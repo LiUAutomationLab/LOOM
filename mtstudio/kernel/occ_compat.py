@@ -23,6 +23,10 @@ def occ_solid(shape):
     return _cast('Solid', shape)
 
 
+def occ_shell(shape):
+    return _cast('Shell', shape)
+
+
 def occ_wire(shape):
     return _cast('Wire', shape)
 
@@ -87,6 +91,14 @@ def harray1_pnt(first, last):
     return TColgp_HArray1OfPnt(first, last)
 
 
+def harray1_real(first, last):
+    c = _collections()
+    if c is not None:
+        return c.HArray1_double(first, last)
+    from OCP.TColStd import TColStd_HArray1OfReal
+    return TColStd_HArray1OfReal(first, last)
+
+
 def array2_pnt(row_low, row_high, col_low, col_high):
     c = _collections()
     if c is not None:
@@ -95,15 +107,22 @@ def array2_pnt(row_low, row_high, col_low, col_high):
     return TColgp_Array2OfPnt(row_low, row_high, col_low, col_high)
 
 
+QUICK_AGREES = 1e-6      # how near (share of the volume) the default integration must be to the Gauss-Kronrod volume to be used
+
+
 def volume_properties(shape, props, volume_only=False):
     """Volume (and centre of mass, inertia) of `shape` into `props`. OCC's default integration is exact for planes, cylinders, cones, spheres and tori
     but can be several percent out on any other face (a helical thread, or a spline turned into a surface of revolution and then trimmed by a cut:
     a screwdriver handle read 40,612 mm3 for a 57,650 mm3 solid), so a shape with any such face is integrated again, by Gauss-Kronrod over the
     surfaces' own spans. Not the adaptive Gauss rule with a tight tolerance: that one read 6,276 mm3 for a 5,964 mm3 plate (a trimmed B-spline
-    skin pushed 1 mm along z: the wall swept from its spline edge integrated 313 mm3 out), where Gauss-Kronrod by spans gives 5,963.5."""
+    skin pushed 1 mm along z: the wall swept from its spline edge integrated 313 mm3 out), where Gauss-Kronrod by spans gives 5,963.5.
+    The volume alone is quick that way; with the centre of mass and the inertia a lofted fuselage took 12 to 37 s in one call, which holds the
+    GIL: the Studio answered nothing, Stop included (the user's jet, 2026-12-17). So the default integration is used when its volume is the
+    Gauss-Kronrod volume, and the slow one only when they differ."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepGProp import BRepGProp
     from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus
+    from OCP.GProp import GProp_GProps
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp_Explorer
     exact = (GeomAbs_Plane, GeomAbs_Cylinder, GeomAbs_Cone, GeomAbs_Sphere, GeomAbs_Torus)
@@ -111,7 +130,16 @@ def volume_properties(shape, props, volume_only=False):
     while explorer.More():
         if BRepAdaptor_Surface(occ_face(explorer.Current())).GetType() not in exact:
             # span by span; the centre of mass and inertia too, unless only the volume is asked for (several times quicker)
-            BRepGProp.VolumePropertiesGK_s(shape, props, 1e-6, False, True, not volume_only, not volume_only)
+            if volume_only:
+                BRepGProp.VolumePropertiesGK_s(shape, props, 1e-6, False, True, False, False)
+                return props
+            sure, quick = GProp_GProps(), GProp_GProps()
+            BRepGProp.VolumePropertiesGK_s(shape, sure, 1e-6, False, True, False, False)
+            BRepGProp.VolumeProperties_s(shape, quick)
+            if abs(quick.Mass() - sure.Mass()) <= QUICK_AGREES * abs(sure.Mass()):
+                props.Add(quick)
+            else:
+                BRepGProp.VolumePropertiesGK_s(shape, props, 1e-6, False, True, True, True)
             return props
         explorer.Next()
     BRepGProp.VolumeProperties_s(shape, props)

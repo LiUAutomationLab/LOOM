@@ -26,9 +26,11 @@ import EmptyAssembly from './emptyScene.jsx';
 import { emptyFile } from './emptyFile.js';
 import './viewBars.css';
 import { modelKind } from './modelKind.js';
+import { t } from './i18n/index.js';
 import { forget as forgetPreview } from './previewDifference.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ModelLoading from './loading/ModelLoading.jsx';
+import HiddenEdgesIcon from './HiddenEdgesIcon.jsx';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { ValueBox } from './ValueBox.jsx';
@@ -50,19 +52,21 @@ import { partOfBody } from './partOfOutput.js';
 import { notePick } from './help/recorder.js';
 import { convertStepPart, convertible, onePartImport } from './convertPart.js';
 import AskFlyout from './AskFlyout.jsx';
-import { ChevronUp, Wand2, FileSymlink, MessageCircleQuestion, Eye, EyeOff, Ghost, Axis3d, Bookmark, Box, Camera, Check, ChevronDown, Code2, Contrast, Cuboid, Frame, Orbit, FolderPlus, Grid3x3, Home, Maximize, Move3d, Paintbrush, PanelBottom, PanelLeft, PanelRight, PanelTop, Ruler, SlidersHorizontal, RefreshCw, RotateCcw, Square, SquareDashed, Sun, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { SeparatorVertical, ChevronUp, Wand2, FileSymlink, MessageCircleQuestion, Eye, EyeOff, Ghost, Axis3d, Bookmark, Box, Camera, Check, ChevronDown, Code2, Contrast, Cuboid, Frame, Orbit, FolderPlus, Grid3x3, Home, Maximize, Move3d, Paintbrush, PanelBottom, PanelLeft, PanelRight, PanelTop, Ruler, SlidersHorizontal, RefreshCw, RotateCcw, Square, SquareDashed, Sun, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import InfoTip from './InfoTip.jsx';
 
 // The visual styles the bottom bar offers; the same choices as Preferences, Graphics.
 // The Views menu's icons: the side panels mark the side you look from.
 const VIEW_ICONS = { front: Square, back: SquareDashed, left: PanelLeft, right: PanelRight, top: PanelTop, bottom: PanelBottom, iso: Cuboid };
-const VISUAL_STYLES = [['shaded-edges', 'Shaded with edges', Box], ['shaded', 'Shaded', Cuboid], ['wireframe', 'Wireframe', Frame], ['hidden-line', 'Hidden line', SquareDashed], ['shaded-hidden', 'Shaded with hidden edges', SquareDashed]];   // the icons are the ones the ribbon's Style panel uses
+const VISUAL_STYLES = [['shaded-edges', 'Shaded with edges', Box], ['shaded', 'Shaded', Cuboid], ['wireframe', 'Wireframe', Frame], ['hidden-line', 'Hidden line', SquareDashed], ['shaded-hidden', 'Hidden edges', HiddenEdgesIcon], ['zebra', 'Zebra', SeparatorVertical]];   // the icons are the ones the ribbon's Style panel uses
 import { api } from './model.js';
 import { geometrySelection, reconcileGeneratedSelection } from './geometrySelection.js';
 import { highlightedGeometryIds, nextGeometrySelection } from './geometryMultiSelection.js';
 import TypedConfiguration from './TypedConfiguration.jsx';
 import { sourceItemSummary } from './collectionShape.js';
+import { WELD_COLOUR, isWeld, styleWeld } from './weldView.js';
 import { reconcileMeshes,sameSegments,updatePositions,scenePoint,boundingPoints } from './sceneGeometry.js';
+import { pictureCorners,syncPictures } from './decals.js';
 import { askColour, displayNow, registerDisplay, showDisplay, tinted } from './displayStates.js';
 import { UNCUT_FROM_START, isUncut, uncutName, withUncut } from './uncutParts.js';
 import { SECTION_OFF, createSectionView, flipToFace, sectionForView, sectionFromView } from './sectionView.js';
@@ -79,7 +83,7 @@ import HistoryTimeline from './HistoryTimeline.jsx';
 import SceneMenu, { fitMenu } from './SceneMenu.jsx';
 import BuildProgress from './BuildProgress.jsx';
 import { setMeshDetail } from './meshDetail.js';
-import { CONSTRUCTION_KINDS, KIND_IDS, constructionItems, displayOf, withConstruction } from './constructionGeometry.js';
+import { CONSTRUCTION_KINDS, KIND_IDS, constructionItems, displayOf, shownPictures, withConstruction } from './constructionGeometry.js';
 import { pickAllowed } from './selectFilters.js';
 import { builtPlanes } from './sketchProfiles.js';
 import { Shapes } from 'lucide-react';
@@ -88,6 +92,7 @@ import { insertedSelection } from './assemblyInsert.js';
 import { emptySceneStats, sceneIsEmpty } from './sceneStats.js';
 import { loopCentre } from './loopCentres.js';
 import BrowserTree from './BrowserTree.jsx';
+import { currentPreview } from './optimize/optimizeSession.js';
 import { sketchStatesOf } from './browserColours.js';
 import FeatureValues from './FeatureValues.jsx';
 import { formatArea, formatLength, formatVolume, fractionLength, lengthShown, lengthValue } from './format.js';
@@ -113,7 +118,7 @@ import GraphicsProblem, { startsAgain } from './graphicsStart.jsx';
 import { LOST } from './graphicsProblem.js';
 import { sceneColors } from './theme.js';
 import { getValues, updateSetting } from './settings.js';
-import { resolveLighting } from './lighting.js';
+import { resolveLighting, presetSettings } from './lighting.js';
 import { useSetting, useSettings } from './useSettings.js';
 import Ribbon from './Ribbon.jsx';
 import { sourceLinkIndex } from './sourceLinks.js';
@@ -124,7 +129,9 @@ import { anglesOf, atIsometric, positionFor, LENS, lensDistance, standBack } fro
 import { CELL_PX, cellLabel, frameCornerMarks, frameGridLines, frameHalfTarget, gridForView, groundReach, lengthLabel, niceStepIn, roundedLength, softGridLines } from './gridExtent.js';
 import { useDisplayUnits } from './documentSettings.js';
 import { createOriginRig } from './originRig.js';
-import { attachAnalysisOverlays } from './analysisOverlays.js';   // P5 analysis overlay hook
+import { attachAnalysisOverlays, zebraMaterial } from './analysisOverlays.js';
+import { attachSubDCage } from './subdCageLayer.js';   // SubD > Edit cage: the cage drawn and dragged (surfacing gap 10)   // P5 analysis overlay hook
+import { attachMarkSampler } from './markSampler.js';
 import { attachAgentMirror } from './agentMirror.js';   // the live window mirror (docs/harness/23)
 import { useFeatureReplay, useShownMarker } from './featureReplay.js';   // SC159 feature replay hook
 import { attachRenderStudio } from './renderStudio.js';   // SC216 render mode hook
@@ -138,8 +145,10 @@ import { attachMotionViewport } from './motionViewport.js';   // P4 motion viewp
 import { attachFaceMakers } from './faceMakerScene.js';   // which step made each face: tree rows light their faces, Colour by feature
 import { ROUND_WALLS } from './instant3d.js';
 import { faceIndexOf, setFaceMakerSource, makersOf, makerOfFace } from './faceMakers.js';
+import { attachRoboticsViewport } from './robotics/roboticsViewport.js';   // Robotics: the scene, targets, reach cloud, floor map and safety ring drawn over the model
 import { lastStep, partStepOf, publishStep } from './selectedStep.js';   // a pick here is the selected step, which the code view in Split marks
 import { shapeEdgesGeometry } from './shapeEdges.js';   // the lines between faces, never inside one
+import { askedAbout } from './partOfOutput.js';   // what "Ask about this" names
 import FaceMakerTag, { FeatureLegend } from './FaceMakerTag.jsx';
 import { ARC_SNAP_DEGREES, arcDegrees, snapDegrees } from './arcHandle.js';   // tool guide TG-109: Place's rotate handle
 
@@ -294,6 +303,7 @@ function Scene3D({
   }, [toolbarMenuOpen]);
   useEffect(() => onViewsChanged(() => setSavedViews(readViews(viewKey))), [viewKey]);   // a view saved in or deleted from the file arrives with the next draft
   const containerRef = useRef(null);
+  const weldsShown = useSetting('graphics.welds');
   const notesShown = [useSetting('graphics.holeNotes'), useSetting('graphics.toleranceNotes'), useSetting('graphics.finishNotes')];      // DM-149
   const sizesShown = useSetting('graphics.dimensions');      // DM-103
   const aoOn = useSetting('graphics.ao'), axesOn = useSetting('graphics.axes'), orbitPerspective = useSetting('nav.orbitPerspective'), preset = useSetting('graphics.preset'), gizmoOn = useSetting('graphics.gizmo'), gizmoRef = useRef(null), gridOn = useSetting('graphics.grid'), projection = useSetting('graphics.projection'), shadowOn = useSetting('graphics.groundShadow'), fpsOn = useSetting('graphics.fps'), visualStyle = useSetting('graphics.visualStyle'), featureColours = useSetting('graphics.featureColours'), fadeOthers = useSetting('design.ghostOthers') === 'faded';
@@ -314,6 +324,7 @@ function Scene3D({
     updateScene = useRef(null), fit = useRef(null), pose = useRef(null), sectionControl = useRef(null), wakeRef = useRef(null);
   useEffect(() => { wakeRef.current?.(); });   // any change that re-renders this view may have changed what it draws
   const [sectionState, setSectionState] = useState(SECTION_OFF);
+  const coloursByPart = useRef(null);   // whether Colour by feature colours by part here (an assembly)
   const mirrorRef = useRef(null);   // the live window mirror: follow what an agent looks at (agentMirror.js)
   const [follow, setFollow] = useState(() => { try { return localStorage.getItem('mt.followAgent') === '1'; } catch { return false; } });
   const [mirror, setMirror] = useState({ following: false });
@@ -373,6 +384,7 @@ function Scene3D({
     const rendererName = (() => { try { const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { return ''; } })();
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(sceneColors(undefined, getValues()['appearance.viewport']).background);
+    const viewBackground = scene.background;   // the view's own colour: Render swaps scene.background for a room, white or nothing while it is open (LGT-009)
     const startValues = getValues();
     const perspective = new THREE.PerspectiveCamera(startValues['graphics.fov'], 1, 0.01, 10000);
     const orthographic = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10000);
@@ -569,18 +581,28 @@ function Scene3D({
       hiddenForPreview = [];
     };
     const onDesignPreview = event => {
-      dropDesignPreview();
       const detail = event.detail;
+      if (detail?.path && detail.path !== current.current.viewKey) return;   // a design of another model than the one drawn here
+      dropDesignPreview();
       if (!detail?.meshes?.length) { wake(); return; }
       const group = new THREE.Group();
       for (const mesh of detail.meshes) if (mesh?.vertices?.length && mesh?.triangles?.length) group.add(previewMesh(mesh.vertices, mesh.triangles, previewMaterials.design, 2));
       for (const mesh of detail.baseline || []) if (mesh?.vertices?.length && mesh?.triangles?.length) group.add(previewMesh(mesh.vertices, mesh.triangles, previewMaterials.start, 5));
       for (const kind of ['removed', 'added']) { const mesh = unpackDifference(detail.difference?.[kind]); if (mesh) group.add(previewMesh(mesh.vertices, mesh.triangles, previewMaterials[kind], 6)); }
+      for (const move of detail.moved || []) {   // a part that only moved (or moved and changed): an arrow from its old place to its new one (OPT-017)
+        if (!move?.from || !move?.to || !(move.distance > 0)) continue;
+        const a = new THREE.Vector3(...scenePoint(move.from)), b = new THREE.Vector3(...scenePoint(move.to)), length = a.distanceTo(b);
+        if (!(length > 0)) continue;
+        const arrow = new THREE.ArrowHelper(b.clone().sub(a).normalize(), a, length, move.changed ? 0xd98c1f : 0x3a7bd5, Math.min(length * 0.25, length), Math.min(length * 0.12, length * 0.5));
+        arrow.traverse(item => { item.raycast = () => {}; item.renderOrder = 7; if (item.material) { item.material.depthTest = false; item.material.transparent = true; } });
+        group.add(arrow);
+      }
       for (const mesh of nativeMeshes.values()) if (mesh.visible) { mesh.visible = false; hiddenForPreview.push(mesh); }
       group.userData.designPreview = true; designPreview = group; scene.add(group);
       wake();
     };
     window.addEventListener('mt-design-preview', onDesignPreview);
+    if (currentPreview()) onDesignPreview({ detail: currentPreview() });   // shown before this view was made (Optimise left and opened again)
     const applyPoses = () => {
       applyPosesNow();
       syncPoseGhosts();
@@ -596,7 +618,21 @@ function Scene3D({
         mesh.matrixWorldNeedsUpdate = true;
       }
     };
-    const onPose = event => { poses = event.detail?.poses || null; applyPoses(); };
+    let awayForPose = [], onlyBox = null, viewBeforeOnly = null;   // `only`: a panel shows these bodies alone and close by; the model's own hidden bodies stay as they are, and the view comes back after
+    const onPose = event => {
+      poses = event.detail?.poses || null;
+      awayForPose.forEach(mesh => { mesh.visible = true; }); awayForPose = [];
+      const only = event.detail?.only;
+      if (only) for (const [id, mesh] of nativeMeshes) if (mesh.visible && !only.includes(id)) { mesh.visible = false; awayForPose.push(mesh); }
+      applyPoses();
+      if (only) {
+        viewBeforeOnly = viewBeforeOnly || pose.current?.get();
+        onlyBox = new THREE.Box3();
+        for (const id of only) { const mesh = nativeMeshes.get(id); if (mesh) { mesh.updateMatrixWorld(true); onlyBox.expandByObject(mesh); } }
+        if (onlyBox.isEmpty()) onlyBox = null; else fit.current?.();
+      } else if (viewBeforeOnly) { pose.current?.set({ position: viewBeforeOnly.position, target: viewBeforeOnly.target }); onlyBox = viewBeforeOnly = null; }
+      wake();
+    };
     window.addEventListener('mt-body-pose', onPose);
     // A flight drawn in the scene (Simulation > Flight): { path, ground, at } in model coordinates. The path and the ground under it are lines.
     // With `at` (where the plane is now) the camera travels with the plane; without it the whole flight is framed once. null clears it and frames the model again.
@@ -625,12 +661,12 @@ function Scene3D({
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const radius = Math.max(size.x, size.y, size.z, 1);
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1);   // the key light of the Lighting workspace, aimed at the model from a chosen direction and height
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1);   // the key light of Review > View > Light, aimed at the model from a chosen direction and height
     scene.add(keyLight); scene.add(keyLight.target);
     const applyLighting = () => {
       const lit = resolveLighting(getValues());
-      light.color.setHex(lit.sky); light.groundColor.setHex(lit.ground); light.intensity = lit.ambient;
-      keyLight.color.setHex(lit.keyColour); keyLight.intensity = lit.key;
+      light.color.setHex(lit.sky); light.groundColor.setHex(lit.ground); light.intensity = lit.ambient * (light.userData.renderDim ?? 1);   // Render dims the view's own lights (LGT-002)
+      keyLight.color.setHex(lit.keyColour); keyLight.intensity = lit.key * (keyLight.userData.renderDim ?? 1);
       const [dx, dy, dz] = lit.direction;   // model axes (z up) to the viewer's (y up)
       keyLight.position.set(center.x + dx * radius * 4, center.y + dz * radius * 4, center.z - dy * radius * 4);
       keyLight.target.position.copy(center);
@@ -675,7 +711,7 @@ function Scene3D({
         const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 40;
         const g = canvas.getContext('2d'); g.font = '600 24px system-ui, -apple-system, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = `#${colour.toString(16).padStart(6, '0')}`; g.fillText(text, 64, 21);
         const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false })); sprite.renderOrder = 5; sprite.raycast = () => {};
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: 0.8, depthWrite: false })); sprite.renderOrder = 5; sprite.raycast = () => {};
         sprite.visible = grid ? grid.visible : true; rig.group.add(sprite); gridLabels.push({ sprite, world });
       });
     };
@@ -701,12 +737,13 @@ function Scene3D({
     refreshGrid(true);
     const retheme = () => {   // light/dark switch: new background and a grid in the new colours
       const colors = sceneColors(undefined, getValues()['appearance.viewport']);
-      scene.background.set(colors.background); renderer.setClearColor(colors.background, 1);
+      viewBackground.set(colors.background); if (scene.background === viewBackground) renderer.setClearColor(colors.background, 1);   // a setting changed while Render is open threw here (LGT-009)
       refreshGrid(true);
     };
     window.addEventListener('mt-theme-change', retheme);
     const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x24313a });
     const hiddenEdgesMaterial = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.48, depthFunc: THREE.GreaterDepth, depthWrite: false });
+    const stripesMaterial = zebraMaterial({ stripes: 12, axis: [0, 0, 1] });   // Visual style Zebra: drawn on the model's own meshes, so it follows every edit (surfacing gap 15)
     let faceScene = null;   // face makers (attachFaceMakers, below): Browser rows light their own faces, Colour by feature
     const applyStyle = () => {   // Graphics > Visual style: shaded with edges, shaded, wireframe, hidden line
       const v = getValues(), style = v['graphics.visualStyle'], bg = sceneColors(undefined, v['appearance.viewport']).background;
@@ -729,11 +766,20 @@ function Scene3D({
           edges.userData.hiddenLines = hiddenLines;
         }
         if (edges.userData.hiddenLines) edges.userData.hiddenLines.visible = style === 'shaded-hidden';
-        edges.visible = style !== 'shaded';
+        let stripes = mesh.userData.stripes;
+        if (style === 'zebra' && (!stripes || mesh.userData.stripesFor !== mesh.userData.shapeVersion || stripes.geometry !== mesh.geometry)) {
+          if (stripes) mesh.remove(stripes);
+          stripes = new THREE.Mesh(mesh.geometry, stripesMaterial);
+          stripes.raycast = () => {}; stripes.renderOrder = 2; stripes.userData.sharedGeometry = true;
+          mesh.add(stripes); mesh.userData.stripes = stripes; mesh.userData.stripesFor = mesh.userData.shapeVersion;
+        }
+        if (stripes) stripes.visible = style === 'zebra' && !mesh.material.transparent;
+        edges.visible = style !== 'shaded' && style !== 'zebra';
         mesh.material.visible = style !== 'wireframe';   // faces hidden, the mesh can still be picked
         const hidden = style === 'hidden-line';
         mesh.userData.styleColor = hidden ? 0x000000 : undefined;
         mesh.material.emissive.setHex(hidden ? bg : 0x000000);
+        styleWeld(mesh, v['graphics.welds']);
         mesh.material.needsUpdate = true;
       }
       faceScene?.refresh();
@@ -896,7 +942,8 @@ function Scene3D({
         // the Browser: a feature row under the pointer lights its body in the hover colour, the rows selected there in the selection colour
         // (until a body is selected in the 3D view, which then shows that selection instead)
         const fromTree = (current.current.treeHoverIds || []).includes(id) && !faceScene?.lights(mesh), treeFocus = !(current.current.selectedObjectIds || []).length && (current.current.treeFocusIds || []).includes(id) && !faceScene?.lights(mesh);
-        mesh.material.color.setHex(groups[1].ids.has(id) || treeFocus ? 0x2878aa : groups[0].ids.has(id) || fromCode || fromTree ? 0xb87920 : (mesh.userData.styleColor ?? mesh.userData.baseColor ?? 0x60a99c));
+        mesh.material.color.setHex(groups[1].ids.has(id) || treeFocus ? 0x2878aa : groups[0].ids.has(id) || fromCode || fromTree ? 0xb87920 : (mesh.userData.styleColor ?? mesh.userData.partColour ?? mesh.userData.weldColour ?? mesh.userData.baseColor ?? 0x60a99c));
+        mesh.userData.weldLine?.material.color.setHex(mesh.userData.styleColor === undefined ? mesh.material.color.getHex() : WELD_COLOUR);
       });
       markers.forEach((marker, id) => {
         marker.material = groups[3].ids.has(id) ? planMaterial : groups[2].ids.has(id) ? reviewMaterial : groups[1].ids.has(id) ? selectedMaterial : groups[0].ids.has(id) ? hoverMaterial : pointMaterial;
@@ -2387,6 +2434,7 @@ function Scene3D({
     const section=createSectionView({renderer,meshes:()=>surfaceMeshes,lineMaterials:[edgeMaterial,hiddenEdgesMaterial,lines.material],box:()=>currentBox,
       uncut:mesh=>isUncut(current.current.selectionInfo?.[mesh.userData.objectId]?.callChain,current.current.uncut)});
     const analysisOverlays=attachAnalysisOverlays({scene,getCamera:()=>camera,renderer,wake,meshes:()=>surfaceMeshes,keeps:point=>section.keeps(point),solidOfMesh:mesh=>partOf(mesh).solid||''});   // P5 analysis overlay hook
+    const dropSubDCage=attachSubDCage({scene,getCamera:()=>camera,renderer,container,wake});
     let agentMirror=null;   // attached below, once animateTo exists
     const sketchOverlay=attachSketchOverlay({scene,getCamera:()=>camera,renderer,wake,path:()=>viewKey});   // CM052 sketches drawn in 3D hook
     const sketch3d=attachSketch3D({scene,getCamera:()=>camera,renderer,controls,container,wake,meshes:()=>surfaceMeshes,keeps:hit=>section.keeps(hit.point,hit.object),active:()=>current.current.active!==false});   // SC289 3D sketch editor hook
@@ -2395,9 +2443,11 @@ function Scene3D({
     const motionViewport=attachMotionViewport({scene,getCamera:()=>camera,renderer,controls,wake,meshes:()=>nativeMeshes});   // P4 motion viewport hook
     const partTriad=attachPartTriad({scene,getCamera:()=>camera,renderer,controls,container,wake,meshes:()=>nativeMeshes});   // AS-017 part triad hook
     const dofTriad=attachDofTriad({scene,meshes:()=>nativeMeshes,chainOf:id=>current.current.selectionInfo?.[id]?.callChain,viewKey:()=>current.current.viewKey,wake});   // AS-013 DOF triad hook
+    const roboticsViewport=attachRoboticsViewport({scene,wake,meshes:()=>nativeMeshes});   // Robotics overlay hook
     const altMate=attachAltDragMate({dom:renderer.domElement,controls,pick:event=>{const saved=entityMode;entityMode='mate';try{const found=pickWith(event),entity=found&&entityOf(found);return entity&&entity.kind!=='vertex'&&entity.at?{kind:entity.kind,facts:entity.facts,at:entity.at,way:entity.way,...partOf(entity.mesh||entity.lines?.parent)}:null;}finally{entityMode=saved;}}});   // AS-012 Alt-drag mate hook
     const contextFade=attachContextFade({meshes:()=>nativeMeshes,wake});   // AS-025 edit in context hook
-    faceScene=attachFaceMakers({THREE,meshes:()=>nativeMeshes,wake:()=>{highlight();wake();},getValues});
+    faceScene=attachFaceMakers({THREE,meshes:()=>nativeMeshes,wake:()=>{highlight();wake();},getValues,chainOf:id=>current.current.selectionInfo?.[id]?.callChain});
+    coloursByPart.current=()=>Boolean(faceScene?.byPart());
     const panelClear=attachPanelClear({THREE,container,getCamera:()=>camera,meshes:()=>nativeMeshes,makeRoom:(room,again)=>slideModel(room,again)});   // HA-16: the command panel moves off a part just picked under it
     let tween = null, captureBox = null;
     const animateTo = (position, target, immediate = false) => {   // Navigation: animate view changes
@@ -2435,7 +2485,7 @@ function Scene3D({
     };
     const fitScale = () => 100 / getValues()['nav.fitSize'];
     const fitView=(immediate=false)=>{
-      const center=currentBox.getCenter(new THREE.Vector3()),size=currentBox.getSize(new THREE.Vector3());
+      const shown=onlyBox||currentBox,center=shown.getCenter(new THREE.Vector3()),size=shown.getSize(new THREE.Vector3());
       // nothing built yet (a new file: one point at the origin): frame the ground plane's outline, so all of it is on screen (2026-12-11)
       const empty=Math.max(size.x,size.y,size.z)<1e-6,ground=empty?frameHalfTarget(0)*1.15:0;
       const box=container.getBoundingClientRect(),span=container.clientWidth>0?freeSpan(box,viewCovers(container.closest('.three-viewport'))):null;
@@ -2484,8 +2534,13 @@ function Scene3D({
     };
     agentMirror=attachAgentMirror({THREE,scene,getCamera:()=>camera,controls,perspective,animateTo,section,onSection:()=>setSectionState(section.get()),wake,
       meshes:()=>nativeMeshes,viewHeight,isActive:()=>current.current.active!==false,sourcePath:()=>/\.mt$/i.test(current.current.viewKey||'')?current.current.viewKey:'',
-      selected:()=>current.current.selectedObjectIds||[],onStatus:setMirror});
+      selected:()=>current.current.selectedObjectIds||[],onStatus:setMirror,
+      onLight:light=>{for(const [id,value] of Object.entries(light||presetSettings('studio')))updateSetting(id,value);}});
     mirrorRef.current=agentMirror;
+    const answerEye=event=>{const to=camera.position.clone().sub(controls.target);event.detail?.reply?.([to.x,-to.z,to.y]);};   // Aim at face: where the eye is, in the model's frame
+    window.addEventListener('mt-view-eye',answerEye);
+    const markSampler=attachMarkSampler({THREE,scene,canvas:renderer.domElement,getCamera:()=>camera,meshes:()=>surfaceMeshes,section,box:()=>currentBox,wake,
+      display:()=>displayNow(current.current.viewKey),path:()=>current.current.viewKey||'',isActive:()=>current.current.active!==false});   // what the Chat's message says of this view, and the marks drawn on it
     if(current.current.follow)agentMirror.setFollow(true);   // Follow was on before this view was made (a reload, another file)
     let lastMiddle = 0;
     const middleClick = event => {   // Navigation: middle double-click
@@ -2645,6 +2700,8 @@ function Scene3D({
       tint.clear();
       const pickedShapes=picks.map(row=>row.mesh?.userData?.shapeVersion);
       const counts=reconcileMeshes(scene,nativeMeshes,data.meshes || []);
+      if(designPreview)for(const mesh of nativeMeshes.values())if(mesh.visible){mesh.visible=false;hiddenForPreview.push(mesh);}   // the model came in after the design: the design stays in its place
+      syncPictures(scene,data.pictures);
       // picked faces and edges belong to the meshes that were drawn: a pick stays while its body is the same mesh with the same shape (fading the other
       // bodies, or a colour change, keeps it), and is dropped when its body changed or went
       if(picks.length){const stale=picks.some((row,i)=>!row.mesh||nativeMeshes.get(row.mesh.userData.objectId)!==row.mesh||row.mesh.userData.shapeVersion!==pickedShapes[i]||(row.lines&&row.lines.parent!==row.mesh));if(stale)clearPicks();}
@@ -2681,6 +2738,7 @@ function Scene3D({
       segments.forEach(row=>{currentBox.expandByPoint(toThreePoint(row.from));currentBox.expandByPoint(toThreePoint(row.to));});
       data.points.forEach(point=>currentBox.expandByPoint(toThreePoint(point.coordinates)));
       (data.meshes || []).forEach(mesh=>boundingPoints(mesh).forEach(point=>currentBox.expandByPoint(toThreePoint(point))));
+      if(currentBox.isEmpty())for(const picture of data.pictures||[])pictureCorners(picture).forEach(point=>currentBox.expandByPoint(toThreePoint(point)));   // only pictures so far: fit them
       if(currentBox.isEmpty())currentBox.expandByPoint(new THREE.Vector3());
       const solids=new THREE.Box3();(data.meshes || []).forEach(mesh=>boundingPoints(mesh).forEach(point=>solids.expandByPoint(toThreePoint(point))));
       // the user, 2026-12-11: "after building a part, it should fit to screen". A part built or grown past its last bounds (a first feature in an
@@ -2688,7 +2746,7 @@ function Scene3D({
       // sketch being drawn (lines, not solids) never moves it. The first update of a view is left to the kept camera below.
       const grew=solidBox!==null&&!solids.isEmpty()&&(solidBox.isEmpty()||!solidBox.clone().expandByScalar(Math.max(solidBox.getSize(new THREE.Vector3()).length()*0.01,1e-6)).containsBox(solids));
       if(solidBox===null||!solids.isEmpty())solidBox=solids;   // a failed or empty preview build keeps the last bounds: the part coming back is not "grown" (HS-11)
-      rig.setQuiet((data.meshes||[]).length>0||segments.length>0);   // a part is there: the origin is drawn faint over it (originRig.js)
+      rig.setQuiet((data.meshes||[]).length>0||segments.length>0);   // a part is there: the origin is drawn faint (originRig.js)
       const newRadius=Math.max(...currentBox.getSize(new THREE.Vector3()).toArray(),1);
       for(const cam of [perspective,orthographic]){cam.near=Math.max(newRadius/1000,.01);cam.far=Math.max(newRadius*20,camera.position.distanceTo(controls.target)*4,100);cam.updateProjectionMatrix();}
       gridBox=currentBox;refreshGrid();
@@ -2729,8 +2787,24 @@ function Scene3D({
       return composer;
     };
     const overlay = new THREE.Scene();   // drawn after the AO composer: the origin
+    // Does a solid stand in front of the origin? One ray at the meshes takes about 20 ms on a million triangles, so a slow answer is asked for less often
+    // (a tenth of the time, at most 0.4 s apart: the view keeps drawing for a second after the last change, so the last answer is always right).
+    const ORIGIN = new THREE.Vector3(); let originDue = 0;
+    const checkOrigin = () => {
+      const start = performance.now();
+      if (start < originDue) return;
+      rig.setCovered(sight.hides(ORIGIN));
+      const end = performance.now(); originDue = end + Math.min(400, (end - start) * 9);
+    };
+    // The composer leaves no depth on the canvas. This draws the scene once more into the depth buffer only, so solids (and the faces of a cut) hide the origin.
+    const drawDepthOnly = () => {
+      const colour = renderer.state.buffers.color;
+      colour.setMask(false); colour.setLocked(true);
+      try { renderer.render(scene, camera); } finally { colour.setLocked(false); colour.setMask(true); }
+    };
     const renderFrame = () => {
       scaleMarkers(); { const upp = unitsPerPixel(); rig.scaleTo(upp); refreshGrid(); placeGridLabels(upp); }
+      checkOrigin();
       sizeGrowthArrow();
       if (getValues()['graphics.ao'] && ensureComposer()) {
         try {
@@ -2738,10 +2812,11 @@ function Scene3D({
           if (Math.abs(radius - aoRadius) > 1e-6) { aoRadius = radius; aoPass.updateGtaoMaterial({ radius, distanceExponent: 1, thickness: 1.5, scale: 1.8, samples: 16 }); }
           renderPass.camera = camera; aoPass.camera = camera;
           // The origin's flat tiles and sprite labels would be darkened to black squares by the AO pass (it reads them as solid geometry),
-          // so they leave the scene while it runs and are drawn on top afterwards.
+          // so they leave the scene while it runs and are drawn afterwards.
           overlay.add(rig.group);
           composer.render();
-          renderer.autoClear = false; renderer.clearDepth(); renderer.render(overlay, camera); renderer.autoClear = true;
+          drawDepthOnly();
+          renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true;
           scene.add(rig.group);
           return;
         } catch (error) { renderer.autoClear = true; scene.add(rig.group); aoBroken = true; console.warn('Ambient occlusion stopped', error); }
@@ -2829,8 +2904,9 @@ function Scene3D({
       viewDimensions.dispose();   // PF-026
       pickOverlay.dispose();   // tool guide batch D
       window.removeEventListener('mt-warn-faces', onWarnFaces);   // PF-027
+      dropSubDCage();
       analysisOverlays.dispose();   // P5 analysis overlay hook
-      agentMirror?.dispose(); mirrorRef.current=null;
+      agentMirror?.dispose(); mirrorRef.current=null; window.removeEventListener('mt-view-eye',answerEye); markSampler.dispose();
       renderStudio.dispose();   // SC216 render mode hook
       sketchOverlay.dispose();   // CM052 sketches drawn in 3D hook
       sketch3d.dispose();   // SC289 3D sketch editor hook
@@ -2840,6 +2916,7 @@ function Scene3D({
       dofTriad.dispose();   // AS-013 DOF triad hook
       altMate.dispose();   // AS-012 Alt-drag mate hook
       contextFade.dispose();   // AS-025 edit in context hook
+      roboticsViewport.dispose();   // Robotics overlay hook
       faceScene.dispose(); faceScene = null;
       renderer.domElement.removeEventListener('pointermove', move);
       window.removeEventListener('mt-entity-mode', onEntityMode); window.removeEventListener('mt-entity-command', onEntityCommand); window.removeEventListener('keydown', onEntityKey);
@@ -2979,6 +3056,7 @@ function Scene3D({
           <label className="menu-select"><span>Preset</span><select value={preset} onChange={event=>updateSetting('graphics.preset',event.target.value)}><option value="performance">Performance</option><option value="quality">Quality</option><option value="custom">Custom</option></select></label>
           <div className="menu-head">Show</div>
           {[['graphics.grid','Grid',gridOn,Grid3x3],['graphics.groundShadow','Ground shadow',shadowOn,Sun],['graphics.ao','Ambient occlusion',aoOn,Contrast],['graphics.axes','Axis lines',axesOn,Axis3d],['graphics.gizmo','Orientation gizmo',gizmoOn,Move3d]].map(([id,label,on,Icon])=><button key={id} role="menuitemcheckbox" aria-checked={on} type="button" className={on?'chosen':''} onClick={()=>updateSetting(id,!on)}><Icon size={15}/>{label}<span className="menu-check">{on && <Check size={14}/>}</span></button>)}
+          {(renderData.meshes || []).some(isWeld) && <label className="menu-select"><span>Welds</span><select value={weldsShown} onChange={event=>updateSetting('graphics.welds',event.target.value)}><option value="full">Full beads</option><option value="line">Lines</option><option value="hidden">Hidden</option></select></label>}
           <div className="menu-head">Sizes on the model</div>
           {[['none','None'],['feature','Selected feature'],['all','All'],['drawing','What a drawing needs']].map(([id,label])=><button key={id} role="menuitemradio" aria-checked={sizesShown===id} type="button" className={sizesShown===id?'chosen':''} onClick={()=>updateSetting('graphics.dimensions',id)}><Ruler size={15}/>{label}<span className="menu-check">{sizesShown===id && <Check size={14}/>}</span></button>)}
           <div className="menu-head">Notes on the model</div>
@@ -2992,7 +3070,7 @@ function Scene3D({
           {VISUAL_STYLES.map(([id,label,Icon])=><button key={id} role="menuitemradio" aria-checked={visualStyle===id} type="button" className={visualStyle===id?'chosen':''} onClick={()=>{updateSetting('graphics.visualStyle',id);setStyleOpen(false);}}><Icon size={15}/>{label}<span className="menu-check">{visualStyle===id && <Check size={14}/>}</span></button>)}
           <hr/>
           <button role="menuitemcheckbox" aria-checked={fadeOthers} type="button" className={fadeOthers?'chosen':''} title="Fade the other bodies while one is selected, so it stands out (Alt+G fades them by hand)" onClick={()=>updateSetting('design.ghostOthers',fadeOthers?'normal':'faded')}><Ghost size={15}/>Fade other bodies<span className="menu-check">{fadeOthers && <Check size={14}/>}</span></button>
-          <button role="menuitemcheckbox" aria-checked={featureColours} type="button" className={featureColours?'chosen':''} title="Draw every face in the colour of the step that made it, with a legend (click a name to select that step)" onClick={()=>updateSetting('graphics.featureColours',!featureColours)}><Paintbrush size={15}/>Colour by feature<span className="menu-check">{featureColours && <Check size={14}/>}</span></button>
+          <button role="menuitemcheckbox" aria-checked={featureColours} type="button" className={featureColours?'chosen':''} title={coloursByPart.current?.()?'Draw every part in a colour of its own, with a legend (click a name to select that part)':'Draw every face in the colour of the step that made it, with a legend (click a name to select that step)'} onClick={()=>updateSetting('graphics.featureColours',!featureColours)}><Paintbrush size={15}/>{coloursByPart.current?.()?'Colour by part':'Colour by feature'}<span className="menu-check">{featureColours && <Check size={14}/>}</span></button>
         </div>}
         {viewsOpen && <div className="three-views-menu" role="menu" aria-label="Views">
           {VIEW_PRESETS.map(row=>{const Icon=VIEW_ICONS[row.id]||Square;return <button key={row.id} role="menuitem" type="button" onClick={()=>pose.current?.preset(row.id)}><Icon size={15}/>{row.label}</button>;})}
@@ -3041,8 +3119,10 @@ export default function ThreeWireframe({
   moduleTools = null,
   ribbonTools = null,   // the tools of a tab that is not in front: moduleTools is null then (the view answers nothing), but the ribbon stays mounted with its open panel
   viewportOverlay = null,
+  bottomRow = null,
   onWireframe = null,
-  showRibbon = true,   // false when the 3D view sits beside the Optimise screen, which has the ribbon
+  showRibbon = true,   // false where the page around the 3D view has the ribbon (Optimise, Nodes)
+  workspace = null,   // the workspace this view is made for, when it is a page of its own (Optimise); null: the one chosen last
   active = true,
   onModuleError = null,
   onModuleNotice = null,
@@ -3238,7 +3318,8 @@ export default function ThreeWireframe({
   useEffect(()=>{const heard=event=>{const next=event.detail?.bodies||[];setPickedBodies(old=>old.length===next.length&&old.every((id,i)=>id===next[i])?old:next);};window.addEventListener('mt-entities-picked',heard);return()=>window.removeEventListener('mt-entities-picked',heard);},[]);
   const fadeFocus=selectedObjectIds.length?selectedObjectIds:pickedBodies;   // Fade other bodies: a picked face or edge holds its body up like a selected body
   const shownGhost=useMemo(()=>effectiveGhost(ghostOutputs,outputGroups,fadeFocus,effectiveHidden,prefs['design.ghostOthers']==='faded'),[ghostOutputs,outputGroups,fadeFocus,effectiveHidden,prefs['design.ghostOthers']]);
-  const renderData=useMemo(()=>filterPreviewOutputs(completeRenderData,evaluated?.wireframe,effectiveHidden,shownGhost,tints),[completeRenderData,evaluated,effectiveHidden,shownGhost,tints]);
+  const pictures=useMemo(()=>shownPictures(construction,constructionDisplay),[construction,constructionDisplay]);   // photos to model over (Geometry.Decals.PicturePlane)
+  const renderData=useMemo(()=>({...filterPreviewOutputs(completeRenderData,evaluated?.wireframe,effectiveHidden,shownGhost,tints),pictures}),[completeRenderData,evaluated,effectiveHidden,shownGhost,tints,pictures]);
   // No scene, no `mt-scene-stats` from it: the status bar is told so here, or it keeps the counts of the model shown before (hands-on HA-02)
   const nothingDrawn = sceneIsEmpty(renderData);
   const emptyStart = emptyFile({ drawn: !nothingDrawn, loading: loadingRecipe, evaluated, modules: moduleTools?.modules, hidden: hiddenOutputs.size > 0, failed: Boolean(untold) });   // GAP-042: the grid and the origin, not a blank view
@@ -3540,14 +3621,14 @@ export default function ThreeWireframe({
             </div>}
           {untold && (renderData.points.size > 0 || renderData.meshes?.length > 0) && <KernelError className="three-message" joined text={untold} />}
           {planFocus && <div className={`three-plan-status plan-${planFocus.effect}`} role="status">{planFocus.title}</div>}
-          <BrowserTree spools={spools} onSelectIds={selectIds} construction={{ items: construction, display: constructionDisplay }} onFeatureSelection={setTreeSelection} name={libraryPreviewPath ? libraryPreviewPath.split('/').pop().replace(/\.mt$/, '') : ''} groups={outputGroups} hidden={hiddenOutputs} steps={steps} position={timelineAt}
+          <BrowserTree home={workspace} spools={spools} onSelectIds={selectIds} construction={{ items: construction, display: constructionDisplay }} onFeatureSelection={setTreeSelection} name={libraryPreviewPath ? libraryPreviewPath.split('/').pop().replace(/\.mt$/, '') : ''} groups={outputGroups} hidden={hiddenOutputs} steps={steps} position={timelineAt}
             parameters={configurationParameters} viewKey={libraryPreviewPath || designId || ''} moduleTools={moduleTools} warnings={evaluated?.warnings} moduleStates={evaluated?.module_states} sketchStates={sketchStatesOf(evaluated?.wireframe)} moduleBlockedBy={evaluated?.module_blocked_by} source={librarySource} onError={onModuleError} onNotice={onModuleNotice}
             onToggleBody={(key, visible) => { const group = outputGroups.find(row => row.key === key); if (group) toggleOutput(group, visible); }}
             onFeature={setTimelinePosition} bodyTarget={bodyTarget} onSceneRun={runSceneItem} lockedBodies={lockedBodies}
             onView={id => window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: `view:${id}` } }))}
             onSavedView={view => window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: 'pose', pose: view } }))} />
           <ViewerPanels active={active} moduleTools={moduleTools} path={libraryPreviewPath || designId || ''} wireframe={evaluated?.wireframe} />
-          <HistoryTimeline steps={steps} position={timelineAt} onChange={setTimelinePosition} path={libraryPreviewPath} replay={moduleTools ? replay : null} evaluation={evaluated} source={librarySource} modules={(moduleTools?.modules || []).filter(module => !/^Geometry\.(Points|Planes)\./.test(module.class || ''))} />
+          {workspace !== 'optimise' && <HistoryTimeline steps={steps} position={timelineAt} onChange={setTimelinePosition} path={libraryPreviewPath} replay={moduleTools ? replay : null} evaluation={evaluated} source={librarySource} modules={(moduleTools?.modules || []).filter(module => !/^Geometry\.(Points|Planes)\./.test(module.class || ''))} />}
           {parameterBusy && !lockedByEdit && <div className="three-edit-status" role="status" style={noticeTop === null ? undefined : { top: noticeTop }}>Updating the model…<BuildProgress path={libraryPreviewPath} /></div>}
           {prefs['design.hiddenBar']!==false && (hiddenOutputs.size>0||ghostOutputs.size>0) && <div className="three-visibility-bar" role="status"><EyeOff size={13} /><span>{reminderText(hiddenOutputs.size,ghostOutputs.size)}</span><button type="button" onClick={() => applyVisibility('all')}>Show all</button></div>}
           {contextMenu && <><div className="scene-context-shield" onPointerDown={() => setContextMenu(null)} onContextMenu={event => { event.preventDefault(); setContextMenu(null); }} /><div ref={fitMenu} className="scene-context-menu" role="menu" style={{ left: Math.max(4, Math.min(contextMenu.x, window.innerWidth - 220)), top: Math.max(4, Math.min(contextMenu.y, window.innerHeight - 250)) }}>
@@ -3555,11 +3636,11 @@ export default function ThreeWireframe({
               const ids = [...new Set([contextMenu.id, ...selectedObjectIds].filter(Boolean))];
               const part = id => { const chain = selectionInfo[id]?.callChain || [], outer = chain[chain.length - 2]; return partOfBody({ chain, source: librarySource, label: selectionInfo[id]?.label || id, libraryPath: libraryPreviewPath }) || (/^User Library\/.+\.mt$/.test(outer?.source_path || '') ? outer.source_path : ''); };   // the call chain first: exact for parts placed in loops
               const paths = [...new Set(ids.map(part).filter(Boolean))], first = ids[0], name = selectionInfo[first]?.label || first || 'this body';
-              const ask = question => { const text = String(question || '').trim(); if (!text) return; setContextMenu(null); window.dispatchEvent(new CustomEvent('mt-chat-command', { detail: { mode: 'ask', text: `About ${ids.length > 1 ? `${ids.length} selected bodies (${ids.map(id => selectionInfo[id]?.label || id).join(', ')})` : name}: ${text}`, at: Date.now() } })); };
-              return <>{ids.length > 0 && <div className="menu-sub"><button role="menuitem" aria-expanded={askIn !== null} className={askIn !== null ? 'open' : ''} onClick={() => setAskIn(askIn === null ? '' : null)}><MessageCircleQuestion size={15} />Ask about this part<ChevronUp size={13} style={{ marginLeft: 'auto' }} /></button>
+              const ask = question => { const text = String(question || '').trim(); if (!text) return; setContextMenu(null); window.dispatchEvent(new CustomEvent('mt-chat-command', { detail: { mode: 'ask', text: `About ${askedAbout(ids.map(id => ({ label: selectionInfo[id]?.label || id, file: part(id) })))}: ${text}`, at: Date.now() } })); };
+              return <>{ids.length > 0 && <div className="menu-sub"><button role="menuitem" aria-expanded={askIn !== null} className={askIn !== null ? 'open' : ''} onClick={() => setAskIn(askIn === null ? '' : null)}><MessageCircleQuestion size={15} />{t('Ask about this')}<ChevronUp size={13} style={{ marginLeft: 'auto' }} /></button>
                   {askIn !== null && <AskFlyout name={name} onClose={() => setAskIn(null)} onAsk={question => ask(question)} />}</div>}
                 {(paths.some(convertible) || onePartImport(libraryPreviewPath, librarySource)) && <button role="menuitem" onClick={() => { setContextMenu(null); (paths.some(convertible) ? paths.filter(convertible) : [libraryPreviewPath]).forEach(path => convertStepPart(path)); }}><Wand2 size={15} />Convert to editable MT</button>}
-                {paths.length > 0 && <button role="menuitem" onClick={() => { setContextMenu(null); paths.forEach(path => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path } }))); }}><FileSymlink size={15} />{paths.length > 1 ? `Open ${paths.length} parts in new tabs` : 'Open part in new tab'}</button>}</>;
+                {paths.length > 0 && <button role="menuitem" onClick={() => { setContextMenu(null); paths.forEach(path => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path } }))); }}><FileSymlink size={15} />{paths.length > 1 ? t('Open {count} in new tabs', { count: paths.length }) : t('Open in new tab')}</button>}</>;
             })()}
             {(() => {   // the commands that fit what was right-clicked (sceneContext.js)
               const info = selectionInfo[contextMenu.id] || {}, chain = info.callChain || [];
@@ -3577,6 +3658,7 @@ export default function ThreeWireframe({
             <button role="menuitem" disabled={!selectedObjectIds.length} onClick={clearSelection}><X size={15} />Clear selection<kbd>Esc</kbd></button>
           </div></>}
         </div>
+        {bottomRow}
         {((panel) => dockTarget ? createPortal(panel, dockTarget) : panel)(<aside className="three-parameters">
           {dockHeader}
           <div className="sketch-slot" />
@@ -3642,7 +3724,7 @@ export default function ThreeWireframe({
       {groupOpen && <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="geometry-group-title" onSubmit={createGroup}>
         <div className="modal-heading"><h2 id="geometry-group-title">Create MT group</h2><button type="button" className="icon-button" title="Close" disabled={groupBusy} onClick={() => setGroupOpen(false)}><X size={16} /></button></div>
         <div className="modal-body"><label className="field"><span>Group name</span><input autoFocus aria-label="Group name" required maxLength={80} pattern="[A-Za-z_][A-Za-z0-9_]*" value={groupName} onChange={event => setGroupName(event.target.value)} /></label>
-          <div className="library-path" aria-label="New MT group file">{libraryPreviewPath.split('/').slice(0, 2).join('/')}/library/{groupName || 'GroupName'}.mt</div>
+          <div className="library-path" aria-label="New MT group file">{libraryPreviewPath.split('/').slice(0, 2).join('/')}/Parts/Made/{groupName || 'GroupName'}.mt</div>
           <p>{selectedObjectIds.length} geometry objects</p>{groupError && <p className="three-group-error" role="alert">{groupError}</p>}</div>
         <div className="modal-actions"><button type="button" className="button" disabled={groupBusy} onClick={() => setGroupOpen(false)}>Cancel</button><button className="button primary" disabled={groupBusy || !canGroup}>{groupBusy ? 'Creating...' : 'Create MT group'}</button></div>
       </form></div>}

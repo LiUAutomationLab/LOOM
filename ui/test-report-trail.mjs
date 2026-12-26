@@ -12,10 +12,10 @@ test('the pick, the menu command and the opened file are in the trail, in order'
   startRecorder(() => Promise.resolve());
   notePick({ label: 'white 10', made: ['knightEyes (BooleanDifference)'] });
   notePick({ label: 'white 10', made: ['knightEyes (BooleanDifference)'] });   // drawn again, not picked again
-  heard.get('click')({ target: { closest: () => ({ textContent: 'Open part in new tab' }) } });
+  heard.get('click')({ target: { closest: () => ({ textContent: 'Open in new tab' }) } });
   heard.get('click')({ target: { closest: () => null } });
-  heard.get('mt-open-model')({ detail: { path: 'User Library/ChessSet/library/Felt.mt' } });
-  assert.deepEqual(recentTrail().map(row => [row.kind, row.what]), [['pick', 'white 10'], ['menu', 'Open part in new tab'], ['open', 'User Library/ChessSet/library/Felt.mt']]);
+  heard.get('mt-open-model')({ detail: { path: 'User Library/ChessSet/Parts/Made/Felt.mt' } });
+  assert.deepEqual(recentTrail().map(row => [row.kind, row.what]), [['pick', 'white 10'], ['menu', 'Open in new tab'], ['open', 'User Library/ChessSet/Parts/Made/Felt.mt']]);
   assert.equal(currentPick().made[0], 'knightEyes (BooleanDifference)');
   notePick(null);
   assert.equal(currentPick(), null);

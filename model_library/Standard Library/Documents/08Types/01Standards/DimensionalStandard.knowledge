@@ -1,0 +1,4 @@
+knowledge Documents.Types.Standards.DimensionalStandard {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a standard made of size tables that standard parts read, such as bolt or washer dimensions.";
+}

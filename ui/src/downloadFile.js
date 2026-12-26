@@ -33,8 +33,11 @@ export function savedMessage(name, bytes, headers) {
 
 export async function downloadFile(url, fallbackName, { notify, fail, fetcher = fetch, save = saveBlob }) {
   notify(`Preparing ${fallbackName}…`);
+  // the first export of a model builds it first (seconds): say so while it runs, with the time so far (audit PRD-048)
+  const started = Date.now();
+  const ticking = typeof setInterval === 'function' ? setInterval(() => notify(`Building the model for ${fallbackName}… ${Math.round((Date.now() - started) / 1000)} s`), 2000) : null;
   try {
-    const response = await fetcher(url);
+    const response = await Promise.resolve().then(() => fetcher(url)).finally(() => { if (ticking) clearInterval(ticking); });
     if (!response.ok) { fail(`Could not export ${fallbackName}: ${await failureReason(response)}.`); return false; }
     const blob = await response.blob();
     const name = filenameFrom(response.headers.get('Content-Disposition'), fallbackName);
@@ -53,4 +56,9 @@ function saveBlob(blob, name) {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+// An export is built from the saved file. With unsaved changes on screen the person must hear that the file does not hold them (audit EXC-010).
+export function exportNotice(notify, unsaved) {
+  return message => notify(unsaved && /^Saved /.test(message) ? `${message} It is the saved file: your unsaved changes are not in it (Ctrl+S, then export again).` : message);
 }

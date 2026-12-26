@@ -1,6 +1,6 @@
 import { ViewPlugin, EditorView } from '@codemirror/view';
 import { forEachDiagnostic } from '@codemirror/lint';
-import { statusAtLine } from './mtBuildStatus.js';
+import { statusAtLine } from './mtBuildStatusView.js';
 
 // A minimap for the code view, as an edge strip: a 12 px hairline at rest (module heads and errors as ticks, a thumb for where you are), which opens to the whole
 // file on hover, tinted by what MT knows (modules built, failed or blocked, errors, the caret line), with a peek of the line under the pointer. Click or drag to scroll.

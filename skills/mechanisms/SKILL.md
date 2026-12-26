@@ -26,7 +26,7 @@ nothing passes through anything on the way. A lid fixed open by a rotate step ha
    `lid.angle = inputs.opening; lid.angleMin = 0 deg; lid.angleMax = 110 deg;` (`offset`, `offsetMin`, `offsetMax` for a slide).
 6. **Coupled motions**: `MotionLink`, `GearCoupling`, `RackPinion`, `CamFollower`; bind the follower's value to the link's output.
 7. **Named positions**: `Geometry.Joints.JointPosition` (`name`, `values` such as `["opening = 110 deg"]`).
-8. **No passing through**: a `Geometry.Joints.ContactSet` (`solid` the base, `solids` the moving parts).
+8. **No passing through**: a `Geometry.Joints.ContactSet` (`solids` the base first, then the moving parts).
 
 Which joint leaves which motion: `skill_read mechanisms` with `reference=joints`. A slider-crank step by step:
 `reference=slider-crank`. The method in full, the faults and the worked example in words: `reference=method`.
@@ -40,7 +40,7 @@ Which joint leaves which motion: `skill_read mechanisms` with `reference=joints`
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); the motion checks are slow (10-90 s), so run them last.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); the motion checks are slow (10-90 s), so run them last.
 - `model.builds` at the default and at both stops; the volume does not change with the value.
 - `assembly.mates`: 0 issues. `geometry.interference`: 0 at the drawn pose.
 - `motion.joint_reach`: each stop is reached and the part moves the right way (the lid up, not into the box).

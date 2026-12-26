@@ -26,7 +26,7 @@ test('labels come from the ribbon, else the class name in words', () => {
   assert.equal(labelOf('Geometry.Points.PointOffset'), 'Offset point');
   assert.equal(wordsOf('AnnularSectorProfile'), 'Annular sector profile');
   assert.equal(wordsOf('NACAProfile'), 'NACA profile');
-  assert.equal(labelOf('FoldingScooter.library.ScStrut'), 'ScStrut', 'a project class keeps its own name');
+  assert.equal(labelOf('FoldingScooter.Parts.Made.ScStrut'), 'ScStrut', 'a project class keeps its own name');
 });
 
 test('reference geometry: every plane and single point, never a point set; the roll-back bar steps over the same', () => {
@@ -43,15 +43,15 @@ test('components: standard components, fasteners and project parts; never hole t
   for (const cls of ['Geometry.Hardware.HoleWizard', 'Geometry.Hardware.IsoTappedHole', 'Geometry.Hardware.IsoHoleSeries', 'Geometry.Hardware.ThreadOnFace']) assert.equal(component(cls), false, cls);
   for (const cls of ['Geometry.Hardware.IsoScrew', 'Geometry.Hardware.StandardPart', 'Geometry.Assembly.Component']) assert.equal(component(cls), true, cls);
   assert.equal(component('Collections.Math.SquareRootReal'), false);
-  assert.equal(component('FoldingScooter.library.ScWeld'), false);
-  assert.equal(component('RoadBike.library.Frame', { part: true }), true);
-  assert.equal(component('ToolBox.library.DrillAcross', { part: false }), false, 'the server says it works on a given solid');
+  assert.equal(component('FoldingScooter.Parts.Made.ScWeld'), false);
+  assert.equal(component('RoadBike.Parts.Made.Frame', { part: true }), true);
+  assert.equal(component('ToolBox.Parts.Made.DrillAcross', { part: false }), false, 'the server says it works on a given solid');
 });
 
 test('a project class takes the colour of what makes its body', () => {
-  assert.equal(kindOf('ToolBox.library.DrillAcross', 'Geometry.Boolean.BooleanDifference'), 'cut');
-  assert.equal(kindOf('Bicycle.library.Strut', 'Geometry.Solids.Cylinder'), 'add');
-  assert.equal(kindOf('Bicycle.library.Strut'), 'other');
+  assert.equal(kindOf('ToolBox.Parts.Made.DrillAcross', 'Geometry.Boolean.BooleanDifference'), 'cut');
+  assert.equal(kindOf('Bicycle.Parts.Made.Strut', 'Geometry.Solids.Cylinder'), 'add');
+  assert.equal(kindOf('Bicycle.Parts.Made.Strut'), 'other');
 });
 
 test('every hole and fastener class folds into its group', () => {

@@ -261,7 +261,57 @@ def isocurves(shape, *, count=8, samples=64):
     return {'lines': lines, 'count': len(lines)}
 
 
+# ---------------------------------------------------------------- control points
+def control_nets(shape, *, most=60):
+    """Each face's own surface as its maker drew it: the kind, the degree each way, the grid of control points (poles) and the spans between
+    knots. A B-spline or Bezier face gives its net (at most `most` points a side; a finer net is thinned for drawing); other faces only their kind."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_BezierSurface, GeomAbs_BSplineSurface, GeomAbs_SurfaceOfExtrusion, GeomAbs_SurfaceOfRevolution
+    from OCP.GeomConvert import GeomConvert
+    from OCP.TopLoc import TopLoc_Location
+    names = {GeomAbs_BSplineSurface: 'B-spline', GeomAbs_BezierSurface: 'Bezier', GeomAbs_SurfaceOfExtrusion: 'extruded curve (as a B-spline)',
+             GeomAbs_SurfaceOfRevolution: 'turned curve (as a B-spline)'}
+    rows = []
+    for index, face in enumerate(faces(shape)):
+        adaptor = BRepAdaptor_Surface(face)
+        kind = adaptor.GetType()
+        if kind not in names:
+            rows.append({'face': index, 'kind': str(kind).rsplit('_', 1)[-1].lower(), 'degree': None, 'poles': None, 'spans': None, 'net': None})
+            continue
+        if kind == GeomAbs_BSplineSurface:
+            surface = adaptor.BSpline()
+        elif kind == GeomAbs_BezierSurface:
+            surface = adaptor.Bezier()
+        else:      # a curve swept straight or round: its own curve's points, carried along
+            from OCP.BRepTools import BRepTools
+            from OCP.Geom import Geom_RectangularTrimmedSurface
+            u0, u1, v0, v1 = BRepTools.UVBounds_s(face)      # the face's own piece: an extruded curve's surface runs on without end
+            surface = GeomConvert.SurfaceToBSplineSurface_s(Geom_RectangularTrimmedSurface(BRep_Tool.Surface_s(face, TopLoc_Location()), u0, u1, v0, v1))
+        location = TopLoc_Location()
+        BRep_Tool.Surface_s(face, location)
+        move = location.Transformation()
+        nu, nv = surface.NbUPoles(), surface.NbVPoles()
+        step_u, step_v = max(1, math.ceil(nu / most)), max(1, math.ceil(nv / most))
+        net = [[_xyz(surface.Pole(i, j).Transformed(move)) for j in range(1, nv + 1, step_v)] for i in range(1, nu + 1, step_u)]
+        spans = [surface.NbUKnots() - 1, surface.NbVKnots() - 1] if hasattr(surface, 'NbUKnots') else [1, 1]
+        rows.append({'face': index, 'kind': names[adaptor.GetType()], 'degree': [surface.UDegree(), surface.VDegree()], 'poles': [nu, nv], 'spans': spans,
+                     'rational': bool(surface.IsURational() or surface.IsVRational()), 'net': net, 'thinned': step_u > 1 or step_v > 1})
+    return rows
+
+
 # ---------------------------------------------------------------- curvature combs
+def smooth_section(shape, origin, normal):
+    """The outline a plane cuts through a shape, as smooth curves (the kernel's approximation on): without it a cut through a free form comes
+    back as straight pieces, which have no curvature to comb."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+    from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
+    cut = BRepAlgoAPI_Section(shape, gp_Pln(gp_Pnt(*origin), gp_Dir(*normal)), False)
+    cut.Approximation(True)
+    cut.Build()
+    return cut.Shape()
+
+
 def curvature_combs(shape, *, samples=40, scale=None):
     """A comb on every curved edge: at each sample a tooth from the edge along its curvature normal (away from the centre of curvature),
     as long as the curvature times `scale`, and the line through the tooth ends. Straight edges have no comb. The automatic scale makes
@@ -305,6 +355,8 @@ def curvature_combs(shape, *, samples=40, scale=None):
         ends = [[p + w * k * scale for p, w in zip(point, way)] for point, k, way in row['teeth']]
         row['segments'] = [[point, end] for (point, _, _), end in zip(row['teeth'], ends)]
         row['envelope'] = ends
+        row['curvatures'] = [k for _, k, _ in row['teeth']]      # the comb as numbers, for agents (surface.comb)
+        row['ways'] = [way for _, _, way in row['teeth']]
         del row['teeth']
         lines.append(row)
     return {'combs': lines, 'scale': scale}

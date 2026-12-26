@@ -1,0 +1,16 @@
+knowledge Geometry.Decals.PicturePlane {
+  input artwork "the picture, as its library path";
+  input view "the side it is looked at from";
+  input width "real width of the whole picture";
+  input height "real height; 0 keeps its proportions";
+  input knownLength "real length of something in the picture";
+  input knownShare "the part of the picture width that thing takes";
+  input across "moves its middle to the right in that view";
+  input up "moves its middle up in that view";
+  input behind "moves it away from you, behind the model";
+  input rotation "turns it to make it level";
+  input opacity "0 invisible, 1 solid";
+  aliases { "reference picture"; "image plane"; "blueprint"; "backdrop"; "photo in the view"; "canvas in 3D"; }
+  works "A picture standing in the view, seen from one side";
+  returns "new";
+}

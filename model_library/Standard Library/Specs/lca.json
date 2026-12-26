@@ -1,0 +1,29 @@
+{
+ "about": {"label": "Footprint factors", "note": "Rough typical values for screening, of the order of the ICE database v3.0 (Circular Ecology / University of Bath, 2019) for materials and of the UK government GHG conversion factors (DESNZ, 2024) for freight and power. They are not cited line by line. For a figure you report, copy this file to User Library/Specs/lca.json and replace an entry with your EPD or database value, and its source: the source shows on every row that uses it."},
+ "transport": {"label": "Freight, kg CO2e per tonne-km", "source": "typical values, of the order of DESNZ 2024 freight factors", "truck": 0.107, "van": 0.6, "rail": 0.028, "sea": 0.016, "air": 1.13},
+ "power": {"label": "Electricity, kg CO2e per kWh", "source": "a typical European grid mix; use your supplier's figure", "grid_kg_kwh": 0.25},
+ "shaping": {"label": "Electricity to shape 1 kg of part, kWh", "source": "rough process figures (laser and brake, saw and weld, milling including the chips, FDM printing, injection moulding)", "sheet": 1.0, "frame": 1.5, "machined": 6.0, "printed": 30.0, "moulded": 2.0, "other": 1.0},
+ "families": {"label": "Material families: making (cradle to gate), carbon share for burning, end of life shares, credit for recycling",
+  "source": "typical values, of the order of ICE v3.0; burning from the carbon share (CO2 = carbon x 44/12)",
+  "items": [
+   {"name": "composite", "match": "fibre|fiber|gfrp|cfrp|composite", "co2_kg_kg": 8.0, "carbon": 0.6, "eol": {"landfill": 0.8, "incinerate": 0.2}, "credit_kg_kg": 0.0},
+   {"name": "stainless", "match": "stainless|inox", "co2_kg_kg": 6.2, "carbon": 0.0, "eol": {"recycle": 0.9, "landfill": 0.1}, "credit_kg_kg": 3.5},
+   {"name": "abs", "match": "\\babs\\b|\\basa\\b", "co2_kg_kg": 3.5, "carbon": 0.85, "eol": {"recycle": 0.1, "incinerate": 0.5, "landfill": 0.4}, "credit_kg_kg": 1.5},
+   {"name": "petg", "match": "petg", "co2_kg_kg": 3.0, "carbon": 0.63, "eol": {"recycle": 0.1, "incinerate": 0.5, "landfill": 0.4}, "credit_kg_kg": 1.2},
+   {"name": "pet", "match": "\\bpet\\b|terephthalate", "co2_kg_kg": 2.2, "carbon": 0.625, "eol": {"recycle": 0.4, "incinerate": 0.4, "landfill": 0.2}, "credit_kg_kg": 1.2},
+   {"name": "pla", "match": "\\bpla\\b|polylactic", "co2_kg_kg": 2.0, "carbon": 0.0, "eol": {"incinerate": 0.5, "landfill": 0.5}, "credit_kg_kg": 0.0, "note": "plant carbon: burning it counts as zero here"},
+   {"name": "pc", "match": "polycarbonate|\\bpc\\b", "co2_kg_kg": 5.0, "carbon": 0.756, "eol": {"recycle": 0.1, "incinerate": 0.5, "landfill": 0.4}, "credit_kg_kg": 2.0},
+   {"name": "nylon", "match": "nylon|polyamide|\\bpa\\s?\\d", "co2_kg_kg": 7.0, "carbon": 0.637, "eol": {"recycle": 0.05, "incinerate": 0.55, "landfill": 0.4}, "credit_kg_kg": 3.0},
+   {"name": "polyolefin", "match": "hdpe|ldpe|polyethylene|polypropylene|\\bpp\\b|\\bpe\\b", "co2_kg_kg": 1.9, "carbon": 0.857, "eol": {"recycle": 0.3, "incinerate": 0.4, "landfill": 0.3}, "credit_kg_kg": 1.0},
+   {"name": "plastic", "match": "plastic|polymer|pom|acetal|pmma|acrylic|pvc|tpu|peek", "co2_kg_kg": 3.5, "carbon": 0.7, "eol": {"recycle": 0.1, "incinerate": 0.5, "landfill": 0.4}, "credit_kg_kg": 1.0},
+   {"name": "glass", "match": "glass", "co2_kg_kg": 1.1, "carbon": 0.0, "eol": {"recycle": 0.7, "landfill": 0.3}, "credit_kg_kg": 0.4},
+   {"name": "aluminium", "match": "alumin", "co2_kg_kg": 8.2, "carbon": 0.0, "eol": {"recycle": 0.9, "landfill": 0.1}, "credit_kg_kg": 7.0},
+   {"name": "copper", "match": "copper|brass|bronze", "co2_kg_kg": 3.8, "carbon": 0.0, "eol": {"recycle": 0.9, "landfill": 0.1}, "credit_kg_kg": 2.5},
+   {"name": "titanium", "match": "titan", "co2_kg_kg": 35.0, "carbon": 0.0, "eol": {"recycle": 0.8, "landfill": 0.2}, "credit_kg_kg": 20.0},
+   {"name": "steel", "match": "steel|iron|s235|s355", "co2_kg_kg": 1.9, "carbon": 0.0, "eol": {"recycle": 0.9, "landfill": 0.1}, "credit_kg_kg": 1.0},
+   {"name": "paper", "match": "paper|card", "co2_kg_kg": 1.0, "carbon": 0.0, "eol": {"recycle": 0.7, "incinerate": 0.2, "landfill": 0.1}, "credit_kg_kg": 0.3, "note": "plant carbon: burning it counts as zero here"},
+   {"name": "wood", "match": "wood|oak|pine|birch|plywood|bamboo|mdf", "co2_kg_kg": 0.5, "carbon": 0.0, "eol": {"recycle": 0.2, "incinerate": 0.6, "landfill": 0.2}, "credit_kg_kg": 0.1, "note": "plant carbon: burning it counts as zero here"}
+  ],
+  "other": {"name": "typical material", "co2_kg_kg": 2.5, "carbon": 0.0, "eol": {"landfill": 1.0}, "credit_kg_kg": 0.0}},
+ "end_of_life": {"label": "kg CO2e per kg handled", "source": "rough: collection, sorting and processing; burning adds the carbon share x 44/12", "recycle": 0.05, "landfill": 0.03, "incinerate": 0.05}
+}

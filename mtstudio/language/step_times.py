@@ -27,3 +27,13 @@ def note(model: str, timings: dict, reused: dict, whole: bool = False) -> tuple[
             if not reused.get(name):
                 known[name] = round(seconds * 1000, 1)
         return dict(timings), {name: known.get(name) for name, kept in reused.items() if kept}
+
+
+def known(model: str) -> dict:
+    """{step: ms it took when it was last really built} of a model, as this Studio remembers it (audit REV-026: shown in Inspect design); {} when
+    it was not built here yet. `model` is the source path; a key that ends with it (another root) is taken too."""
+    with _lock:
+        if model in _built:
+            return dict(_built[model])
+        tail = str(model).replace('\\', '/')
+        return next((dict(row) for key, row in _built.items() if str(key).replace('\\', '/').endswith(tail)), {})

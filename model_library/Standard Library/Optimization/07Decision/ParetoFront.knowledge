@@ -1,0 +1,4 @@
+knowledge Optimization.Decision.ParetoFront {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to pick out the study runs that no other run beats on every objective, when trading off two or more objectives.";
+}

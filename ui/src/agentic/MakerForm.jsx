@@ -6,6 +6,8 @@ import './agentic.css';
 import './agents.css';
 import './proposals.css';
 import { answersOf, chosenModel, keepModel, modelChoices, modelFields, MAKERS } from './makerModel.js';
+import { everyWhileShown } from '../usePolling.js';
+import { reveal } from '../reveal.js';
 
 // New skill and New plugin: the person says what it should do, the model they pick asks what is missing and writes a draft, the Studio checks it
 // (harness/skill_from_words.py, plugin_from_words.py), the person reads, changes, tries and saves it. Used on Agentic > Skills, Agentic > Plugins and
@@ -61,7 +63,7 @@ export default function MakerForm({ kind, project = '', words: given = '', auto 
   const replaced = useRef('');   // the draft a new description is written for: dropped when the new one is in
   const box = useRef(null), alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => { if (!inChat) box.current?.scrollIntoView({ block: 'nearest' }); }, [inChat, Boolean(draft)]);
+  useEffect(() => { if (!inChat) reveal(box.current, { block: 'nearest' }); }, [inChat, Boolean(draft)]);
   const act = (label, work) => { setBusy(label); setError(''); return work().catch(failure => setError(failure.message)).finally(() => { if (alive.current) setBusy(''); }); };
   const final = () => kind === 'skill' ? named(files, name) : files;
   const print = () => JSON.stringify(final()), where = draft?.project || project;
@@ -88,14 +90,15 @@ export default function MakerForm({ kind, project = '', words: given = '', auto 
       else if (state.status === 'cancelled') setJob(null);
       else setJob(now => now && { ...now, message: state.message, seconds: state.seconds });
     }).catch(failure => { if (live) { setError(failure.message); setJob(null); } });
-    const timer = window.setInterval(look, 1000);
-    return () => { live = false; window.clearInterval(timer); };
+    const stopTimer = everyWhileShown(look, 1000);   // not while the page is hidden (SPD-024)
+    return () => { live = false; stopTimer(); };
   }, [running]);   // eslint-disable-line react-hooks/exhaustive-deps
   const write = given => act('write', async () => setJob(await post(`${text.route}/start`, { project, words, ...modelFields(model), ...(given ? { answers: given } : {}) })));
   useEffect(() => { if (auto && !begun.has(auto) && words.trim().length >= 15) { begun.add(auto); write(); } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const check = async () => {
     const result = await post(`${text.route}/check`, { project: where, name, files: final() });
-    setProblems(result.problems || []); setNotes(result.notes || []); setCheckedAs(print());
+    if (result.files) setFiles(result.files);   // a plugin skill's example gets its measured volume written at its top
+    setProblems(result.problems || []); setNotes(result.notes || []); setCheckedAs(result.files ? JSON.stringify(result.files) : print());
     return result.problems || [];
   };
   const save = () => act('save', async () => {

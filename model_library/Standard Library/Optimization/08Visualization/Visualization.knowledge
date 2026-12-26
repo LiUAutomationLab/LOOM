@@ -1,0 +1,4 @@
+knowledge Optimization.Visualization.Visualization {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to set how optimisation histories and trade-offs are shown, such as a Pareto front view, with or without infeasible runs.";
+}

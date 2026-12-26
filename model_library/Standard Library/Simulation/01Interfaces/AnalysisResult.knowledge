@@ -1,0 +1,7 @@
+knowledge Simulation.Interfaces.AnalysisResult {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "the outcome of one run: its status and a short summary";
+  aliases { "analysis result"; "simulation result"; "run result"; }
+  works "holds the run status and a few headline numbers; each number with its unit is a ResultQuantity";
+  notFor "a single number with a unit: use ResultQuantity";
+}

@@ -5,6 +5,8 @@
 // Colour by feature. Naming every face of a big model at once takes seconds (the Bicycle, about 7 s), one body far less.
 import { useEffect, useState } from 'react';
 import { api } from './model.js';
+import { componentsOf } from './explodedViews.js';
+import { BODIES_FOR_NUDGE, modelKind } from './modelKind.js';
 
 let where = { path: '', source: '' };
 const kept = new Map();      // mesh id -> { promise, value }
@@ -26,6 +28,34 @@ export function builtHere(meshId, source) {
   if (!String(meshId).startsWith(OUTPUTS) || !/^\s*output\s/m.test(source)) return true;   // other ids (instances, bundles): the server decides
   const name = String(meshId).slice(OUTPUTS.length).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^\\s*output\\s+[\\w.]+\\s+${name}\\s+source\\b`, 'm').test(source);
+}
+
+/** Whether Colour by feature colours by part: the open model is an assembly, or gives several bodies under names of their own that nothing connects yet (a chair
+    of 97 parts in one file). In a part it colours by feature: also in a welded frame, whose members are one list. `ids`: the ids of the bodies. */
+export function coloursParts(ids, source = where.source) {
+  const kind = modelKind({ source, classes: [...String(source || '').matchAll(/\bmodule\s+([A-Za-z_][\w.]*)\s+\w+\s*;/g)].map(match => match[1]), bodies: ids.length });
+  return kind.kind === 'Assembly' || (!kind.declared && new Set(ids.map(id => String(id).replace(/\[\d+\]$/, ''))).size >= BODIES_FOR_NUDGE);
+}
+
+/** The part each body belongs to ({ id: name }), as the exploded views tell them apart; the copies of a pattern are one part. A body drawn in
+    this file with no component of its own is named after its output (castor1), not after the first cut that shaped it. `bodies`: [{ id, chain }]. */
+export function partsOfBodies(bodies) {
+  return Object.fromEntries(componentsOf(bodies).map(body => {
+    const output = String(body.id).split('.').pop(), steps = body.chain || [];
+    const drawnHere = steps.slice(0, -1).every(link => String(link.source_path || '').startsWith('Standard Library/') && !/\/(?:\d+)?Assembly\/Component\.mt$/.test(link.source_path));
+    const own = drawnHere && steps.some(link => link.instance_path === `make_output.${output}`);
+    return [body.id, own ? output : body.part.split('#')[0] || output.replace(/\[\d+\]$/, '')];
+  }));
+}
+
+/** `count` colours that differ: the palette, then hues a golden angle apart. */
+export function partColours(count) {
+  return Array.from({ length: count }, (_, index) => {
+    if (index < PALETTE.length) return PALETTE[index];
+    const hue = index * 137.508 % 360, light = [0.62, 0.72, 0.52][index % 3], reach = 0.55 * Math.min(light, 1 - light);
+    const channel = n => { const k = (n + hue / 30) % 12; return Math.round(255 * (light - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return channel(0) * 65536 + channel(8) * 256 + channel(4);
+  });
 }
 
 /** The makers of a body's faces, asked for once (a promise of the reply, or of null when the server cannot say). */

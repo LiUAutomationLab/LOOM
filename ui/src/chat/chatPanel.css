@@ -838,8 +838,7 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 :root:not(.pref-chat-plain) .chat-md :is(h1, h2, h3, h4) { color: var(--mtc-head); }
 :root:not(.pref-chat-plain) .chat-md ol > li::marker { color: var(--mtc-head); font-weight: 700; }
 :root:not(.pref-chat-plain) .chat-md ul > li::marker { color: var(--mtc-head); }
-:root:not(.pref-chat-plain) .chat-md li > strong:first-child, :root:not(.pref-chat-plain) .chat-md li > p:first-child > strong:first-child,
-:root:not(.pref-chat-plain) .chat-md p > strong:first-child:not(:only-child) { color: var(--mtc-head); }
+:root:not(.pref-chat-plain) .chat-md strong.mtc-lead { color: var(--mtc-head); }   /* a lead-in only (ChatMarkdown leadIn), never a bold mid-sentence */
 :root:not(.pref-chat-plain) .chat-md :not(pre) > code { color: var(--mtc-name); background: color-mix(in srgb, var(--mtc-name) 10%, transparent); }
 :root:not(.pref-chat-plain) .chat-live-todos code { color: var(--mtc-name); }
 .mtc-answer-foot { margin: 6px 0 0; font-size: var(--mtc-caption); color: var(--k-dim); }
@@ -880,3 +879,94 @@ div.mtc-row:hover .mtc-row-tools .mtc-tool, div.mtc-row .mtc-row-tools:focus-wit
 .mt-chat.mtc .mtc-answers-head { font-size: var(--mtc-small); color: var(--k-dim); }
 .mt-chat.mtc .mtc-answers ul { margin: 0; padding-left: 16px; display: grid; gap: 2px; }
 .mt-chat.mtc .mtc-answers strong { font-weight: 600; }
+
+/* New things slide into place instead of jumping (the user, 2026-12-17): a step opens its row and rises into it, a message and a card rise in.
+   Movement in the chat: Reduce, and the system setting unless Full is chosen, switch it off with the rules above */
+.mtc-timeline > li, .mtc-work.live .mtc-tool-rows > li, .chat-live-todos > li { interpolate-size: allow-keywords; height: auto; overflow: clip; overflow-clip-margin: 3px;
+  transition: height .32s cubic-bezier(.2, .8, .2, 1), opacity .32s ease-out, transform .32s cubic-bezier(.2, .8, .2, 1); }
+@starting-style { .mtc-timeline > li, .mtc-work.live .mtc-tool-rows > li, .chat-live-todos > li { height: 0; opacity: 0; transform: translateY(12px); } }
+.mtc-live > .chat-question, .chat-live-asking, .chat-live-build { animation: mtc-slide-in .34s cubic-bezier(.2, .8, .2, 1); }
+.mtc-streaming .chat-md > * { animation: mtc-slide-in .3s cubic-bezier(.2, .8, .2, 1); }
+.chat-live-build.is-done .chat-live-report, .chat-live-build.is-done > .chat-live-facts ~ .chat-live-facts { animation: mtc-slide-in .34s cubic-bezier(.2, .8, .2, 1); }
+@keyframes mtc-slide-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* The parts an agent is building, in a row of their own under the 3D view (PartStrip.jsx) */
+.three-layout:has(> .part-strip) { grid-template-rows: minmax(0, 1fr) auto; }
+.three-layout > .part-strip { grid-column: 1; grid-row: 2; }
+.three-layout:has(> .part-strip) > .three-viewport { grid-column: 1; grid-row: 1; }
+.three-layout:has(> .part-strip) > .three-parameters { grid-column: 2; grid-row: 1 / -1; }
+@media (max-width: 680px) {
+  .three-layout:has(> .part-strip) { grid-template-rows: minmax(280px, 1fr) auto 200px; }
+  .three-layout:has(> .part-strip) > .three-parameters { grid-column: 1; grid-row: 3; }
+}
+.part-strip { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 7px 10px 8px; border-top: 1px solid var(--k-line, rgba(128, 128, 128, .35)); background: var(--sc-panel); color: var(--sc-text); font-size: 12px; }
+.part-strip > header { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.part-strip > header > b { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.part-strip > header > span:not(.chat-live-dot) { overflow: hidden; color: var(--k-dim, inherit); text-overflow: ellipsis; }
+.part-strip > header > label { display: flex; align-items: center; gap: 5px; margin-left: auto; cursor: pointer; }
+.part-tiles { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+.part-tile { display: flex; flex: 0 0 104px; flex-direction: column; align-items: stretch; min-width: 0; padding: 4px 6px; border: 1px solid var(--k-line, rgba(128, 128, 128, .35)); border-radius: 6px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.part-tile:hover { border-color: var(--k-accent, #2fb593); }
+.part-tile[aria-pressed="true"] { border-color: var(--k-accent, #2fb593); box-shadow: inset 0 0 0 1px var(--k-accent, #2fb593); }
+.part-tile[aria-disabled="true"] { border-style: dashed; cursor: default; }
+.part-tile-picture { display: flex; align-items: center; justify-content: center; height: 48px; overflow: hidden; color: var(--k-dim, inherit); }
+.part-tile-picture img { height: 100%; border-radius: 3px; }
+.part-tile > b { overflow: hidden; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.part-tile > small { overflow: hidden; color: var(--k-dim, inherit); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.live-part-code { display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: auto; }
+.live-part-code > p { flex: none; margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--k-line, rgba(128, 128, 128, .35)); color: var(--k-dim, inherit); font-size: 12px; }
+.live-part-code > :last-child { flex: 1; min-height: 0; }
+/* the part's code reads like the Code view: the editor's size, line height and numbers (it had the browser's large default pre font) */
+.live-part-code .live-part-source { margin: 0; padding: 6px 12px 12px 4px; overflow: auto; font-size: var(--code-size); line-height: var(--code-line); background: none; }
+.live-part-code > p { font-size: 11.5px; padding: 4px 12px; }
+
+/* How full the conversation is (CH-019): a ring beside the model chip */
+.mtc-context-ring { display: inline-flex; align-items: center; justify-content: center; padding: 2px; border: 0; background: transparent; cursor: pointer; border-radius: 50%; }
+.mtc-context-ring:hover, .mtc-context-ring:focus-visible { background: var(--mtc-hover, rgba(127, 127, 127, 0.15)); }
+.mtc-context-ring .track { fill: none; stroke: currentColor; stroke-opacity: 0.2; stroke-width: 2.5; }
+.mtc-context-ring .bar { fill: none; stroke: var(--accent, #4c8bf5); stroke-width: 2.5; stroke-linecap: round; }
+.mtc-context-ring.high .bar { stroke: #d99a1e; }
+.mtc-context-ring.over .bar { stroke: #d0453a; }
+
+/* Ask again with another model (CH-023) */
+.mtc-retry-with { position: relative; display: inline-flex; }
+.mtc-retry-with > .mtc-menu { position: absolute; bottom: calc(100% + 4px); left: 0; width: 240px; padding: 4px; }
+
+/* Messages queued while an answer is written (CH-009) */
+.mtc-queued { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 10px 4px; }
+.mtc-queued .mtc-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+
+/* The parts strip after the build has ended (CH-016) */
+.part-strip-finished header .mtc-icon { margin-left: auto; }
+
+/* Turns left behind by an edit of an earlier message (CH-010) */
+.chat-turn.mtc-branched { opacity: 0.55; }
+
+/* The change card's diff, coloured, a tick per part (CH-012) */
+.mtc-diff-hunks { display: block; max-height: 320px; overflow: auto; padding: 4px 0; white-space: normal; }
+.mtc-diff-line { display: flex; align-items: flex-start; gap: 4px; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; line-height: 1.45; }
+.mtc-diff-line code { white-space: pre; background: none; padding: 0 4px; flex: 1; }
+.mtc-diff-line.add { background: rgba(46, 160, 67, 0.15); }
+.mtc-diff-line.del { background: rgba(248, 81, 73, 0.15); }
+.mtc-diff-line.gap { opacity: 0.6; font-style: italic; }
+.mtc-diff-tick { width: 18px; flex: none; display: inline-flex; justify-content: center; }
+
+/* The / menu in a narrow Chat (UI audit 2026-12-19): the label wraps to a second line, the usage hint gives way, nothing is cut */
+.mtc-menu .mtc-row > span { white-space: normal; overflow-wrap: anywhere; }
+.mtc-menu .mtc-row kbd { flex: 0 1 auto; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A place marked on the 3D view for the message (MarkOverlay.jsx, MarkChips.jsx): the sheet over the view, and the chips above the text */
+.mark-overlay { --mark-colour: #ff7a1a; position: fixed; z-index: 40; cursor: crosshair; touch-action: none; }
+.mark-overlay > svg { position: absolute; inset: 0; pointer-events: none; }
+.mark-overlay > svg polyline, .mark-overlay > svg line { fill: none; stroke: var(--mark-colour); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.mark-bar { position: absolute; left: 50%; top: 84px; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 24px); padding: 4px; transform: translateX(-50%); border: 1px solid var(--k-line);
+  border-radius: 9px; background: var(--k-panel, var(--k-bg, #fff)); color: var(--k-text); font-size: 12px; cursor: default; box-shadow: 0 2px 10px rgb(0 0 0 / 18%); }
+.mark-bar button { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.mark-bar button:hover, .mark-bar button.on { background: color-mix(in srgb, var(--k-accent) 14%, transparent); }
+.mark-bar span { padding: 0 6px; color: var(--k-dim); }
+.mtc-spotmarks { flex-direction: column; align-items: stretch; gap: 4px; }
+.mtc-spotmark { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; border: 1px solid #ff7a1a; border-radius: 8px; color: var(--k-text); font-size: var(--mtc-small); }
+.mtc-spotmark b { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.mtc-spotmark em { flex: 1 1 100%; order: 9; color: var(--k-dim); font-style: normal; }
+.mtc-spotmark button { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border: 1px solid var(--k-line); border-radius: 6px; background: transparent; color: var(--k-dim); font: inherit; cursor: pointer; }
+.mtc-spotmark button.on { border-color: var(--k-accent); color: var(--k-text); background: color-mix(in srgb, var(--k-accent) 12%, transparent); }
+.mtc-spotmark .mtc-spotmark-x { padding: 0 4px; border: 0; }
+.mtc-spotmark-parts { display: inline-flex; flex-wrap: wrap; gap: 4px; }

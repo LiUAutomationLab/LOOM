@@ -295,7 +295,7 @@ export function centredGroups(model) {
   // `helpers`: held points nothing else uses (drawn by the centre rectangle only to hold it): freed together with the rules, else they stay
   // behind as loose points, which a sketch reads as hole centres
   const uses = (name, rules) => model.items.some((item, index) => !rules.includes(index) && !(item.t === 'point' && item.name === name) && JSON.stringify(item).includes(`"${name}"`));
-  return [...groups.values()].map(row => { const rules = [...new Set(row.rules)].sort((a, b) => a - b); return { centre: row.centre, rules, helpers: [...new Set(row.held)].filter(name => !uses(name, rules)) }; });
+  return [...groups.values()].map(row => { const rules = [...new Set(row.rules)].sort((a, b) => a - b); return { centre: row.centre, held: [...new Set(row.held)], rules, helpers: [...new Set(row.held)].filter(name => !uses(name, rules)) }; });
 }
 // Where two edges meet: the end they share (by name, else two ends at the same place), as [u, v]; null when they do not touch. A rule
 // between two touching edges (tangent, perpendicular) is marked once there, not once on each edge: a slot drawn by hand showed ten marks.
@@ -347,6 +347,13 @@ export function addPoint(model, u, v) {
   const name = fresh(model, 'p');
   return [appended(model, { t: 'point', name, u, v, fixed: false }), name];
 }
+// A point put down with the Point tool is named placed1, placed2 ... where the end or centre a curve makes for itself is p1, p2 ...: the name is how the
+// sketch, saved and opened again too, knows that the point was placed on purpose and stays when the curves on it are deleted or trimmed.
+export function addPlacedPoint(model, u, v) {
+  const name = fresh(model, 'placed');
+  return [appended(model, { t: 'point', name, u, v, fixed: false }), name];
+}
+export const isPlacedPoint = name => /^placed\d+$/.test(name);
 export function addEdge(model, t, fields) {
   const name = fresh(model, { line: 'l', axis: 'ax', arc: 'k', circle: 'c', ellipse: 'el', spline: 's' }[t]);
   return [appended(model, { t, name, ...fields }), name];
@@ -507,19 +514,26 @@ function crossingsOn(model, edge, curves = null) {
 // The ends of a cut edge that nothing draws any more go, and with them the rules and dimensions that only held them: a point another
 // edge, a shorthand or a fillet uses stays. A rule alone does not keep a point (21 Nov, in the app: after a corner trim of a line and an
 // arc, `point p6` and `online p6 l1` stayed behind, a stray point on top of the corner).
-const holdsOnly = item => EDGE_RULES.includes(item.t) || POINT_LINE_RULES.includes(item.t) || ['symmetric', 'fix', 'coincident', 'dim'].includes(item.t);
+// A point placed on purpose (isPlacedPoint) stays.
+const RAW_RULES = new Set([...NAMES_ONLY, ...EDGE_RULES, ...POINT_LINE_RULES, 'symmetric']);      // relations kept as typed: `along P E 0.3`, `tangent E F P` ...
+const wordsOfRaw = item => item.text.replace(/"(?:[^"\\]|\\.)*"/g, ' ').trim().split(/\s+/);      // without the letters of a text
+const holdsOnly = item => EDGE_RULES.includes(item.t) || POINT_LINE_RULES.includes(item.t) || ['symmetric', 'fix', 'coincident', 'dim'].includes(item.t)
+  || item.t === 'raw' && (word => word !== 'weight' && RAW_RULES.has(word) || word === 'dim' || word === 'ref')(wordsOfRaw(item)[0]);
 export function dropLoosePoints(model, candidates) {
   const used = new Set();
   for (const item of model.items) {
-    if (item.t === 'point' || holdsOnly(item)) continue;
+    if (item.t === 'point' || holdsOnly(item) || isBlock(item)) continue;      // a block's shapes have names of their own
     for (const key of ['a', 'b', 'c', 'p']) if (typeof item[key] === 'string') used.add(item[key]);
     if (item.points) item.points.forEach(name => used.add(name));
     if (item.refs) item.refs.forEach(name => used.add(name));
-    if (item.t === 'raw') item.text.split(/\s+/).forEach(name => used.add(name));      // a shorthand (rectangle R P Q) names its points too
+    if (item.t === 'raw') wordsOfRaw(item).forEach(name => used.add(name));      // a shorthand (rectangle R P Q) names its points too
   }
-  const dead = new Set(candidates.filter(name => name && name !== ORIGIN && !used.has(name) && model.items.some(item => item.t === 'point' && item.name === name)));
+  const dead = new Set(candidates.filter(name => name && name !== ORIGIN && !isPlacedPoint(name) && !used.has(name) && model.items.some(item => item.t === 'point' && item.name === name)));
   if (!dead.size) return model;
-  return removeDependents({ ...model, items: model.items.filter(item => !(item.t === 'point' && dead.has(item.name))) }, new Set(), dead);
+  // the points a rectangle was drawn from, tied to its corners (r1.p1 ...) when it was written out as lines, go once those corners do
+  const tied = model.items.filter(item => item.t === 'coincident' || item.t === 'midpoint' && item.c).map(item => [item.a, item.b, item.c]).filter(row => row.some(name => name?.includes('.') && dead.has(name))).flat();
+  const next = removeDependents({ ...model, items: model.items.filter(item => !(item.t === 'point' && dead.has(item.name))) }, new Set(), dead);
+  return tied.length ? dropLoosePoints(next, tied) : next;
 }
 
 // A new point where an edge was cut, held on the edge it meets.
@@ -1429,11 +1443,11 @@ function removeDependents(model, deadEdges, deadPoints = new Set()) {
     : isRegion(item) ? regionWithout(item, dead) : item)).filter(item => {
     if (item.t === 'construction') return item.refs?.length !== 0;
     if (isRegion(item) || isBlock(item) || isCopy(item)) return true;
-    if (item.t === 'raw') { const words = item.text.trim().split(/\s+/); return !words.slice(NAMES_ONLY.has(words[0]) ? 1 : 2).some(dead); }
+    if (item.t === 'raw') { const words = item.text.trim().split(/\s+/); return !words.slice(RAW_RULES.has(words[0]) ? 1 : 2).some(dead); }
     if (EDGE_RULES.includes(item.t)) return !item.refs.some(ref => deadEdges.has(ref) || deadPoints.has(ref));
     if (POINT_LINE_RULES.includes(item.t) && item.c) return ![item.a, item.b, item.c].some(name => deadPoints.has(name));
     if (POINT_LINE_RULES.includes(item.t)) return !deadPoints.has(item.a) && !deadEdges.has(item.b);
-    if (item.t === 'symmetric') return !deadPoints.has(item.a) && !deadPoints.has(item.b) && !deadEdges.has(item.line);
+    if (item.t === 'symmetric') return !dead(item.a) && !dead(item.b) && !deadEdges.has(item.line);      // two points, or two shapes
     if (item.t === 'fix') return !deadPoints.has(item.a);
     if (item.t === 'fillet') return item.p ? !deadPoints.has(item.p) : !deadEdges.has(item.a) && !deadEdges.has(item.b);
     if (item.t === 'coincident') return !deadPoints.has(item.a) && !deadPoints.has(item.b);
@@ -1549,7 +1563,7 @@ function pruneAngles(model) {
 // (a fillet, a conic), take the statement with them.
 export function removeSelected(model, keys) {
   ({ model, keys } = skipCopies(model, keys));      // a whole copy of a pattern is skipped, and the pattern stays one statement (SK-044)
-  const picked = madeEdgesOf(model).filter(edge => keys.has(`e:${edge.name}`)), whole = new Set(), names = new Set();
+  const picked = madeEdgesOf(model).filter(edge => keys.has(`e:${edge.name}`)), whole = new Set(), names = new Set(), ends = new Set();
   for (const shape of new Set(picked.map(edge => edge.made))) {
     const sides = madeEdgesOf(model).filter(edge => edge.made === shape), item = shapesOf(model).get(shape);
     if (item.t !== 'raw') continue;      // a fillet goes by its own name
@@ -1563,6 +1577,7 @@ export function removeSelected(model, keys) {
     if (whole.size) {
       const points = new Set(Object.values(model.derived || {}).filter(point => names.has(point.raw)).map(point => point.name));
       const linked = new Set([...whole].map(item => item.linkedStatement).filter(Boolean));      // a derived sketch is two statements of one link
+      for (const item of whole) if (!isPattern(item) && !isCopy(item)) wordsOfRaw(item).slice(2).forEach(word => ends.add(word));      // the corners or centres it was drawn from (a pattern's centre is another shape's)
       model = removeDependents({ ...model, items: model.items.filter(item => !linked.has(item.linkedStatement) && !(item.t === 'raw' && [...whole].some(row => row.text.trim().split(/\s+/)[1] === item.text.trim().split(/\s+/)[1] && !NAMES_ONLY.has(item.text.trim().split(/\s+/)[0])))) }, names, points);
     }
     model = writtenOut(model, picked.filter(edge => !names.has(edge.name)).map(edge => edge.name));
@@ -1576,21 +1591,20 @@ export function removeSelected(model, keys) {
   }
   const textGone = item => item.t === 'raw' && /^\s*text\s/.test(item.text) && deadEdges.has(item.text.trim().split(/\s+/)[1]);
   const items = model.items.filter((item, index) => !deadRules.has(index) && !(item.t === 'point' && deadPoints.has(item.name)) && !(item.name && deadEdges.has(item.name)) && !textGone(item));
-  // The end points of the lines, arcs and splines deleted go with them when nothing else uses them (SolidWorks does the same): a deleted line or
-  // spline left its points behind, to be picked and deleted one by one (sketch pass 9: three orphan points after two lines)
-  const ends = new Set();
+  // The end, centre and control points of what is deleted go with it when no other curve is drawn on them, as in SolidWorks, and with them the sizes
+  // and relations that held them: a size or relation alone kept a point, so a line with a length left both its ends behind (2026-12-24)
   for (const item of model.items) {
     if (textGone(item)) ends.add(item.text.trim().split(/\s+/)[2]);
-    if (!item.name || !deadEdges.has(item.name) || deadPoints.has(item.name)) continue;
-    const names = item.t === 'spline' ? item.points : item.t === 'arc' ? [item.a, item.b] : item.t === 'line' || item.t === 'axis' ? [item.a, item.b] : [];      // not centres: a centre may be a point placed on purpose
-    names.forEach(name => name && name !== ORIGIN && ends.add(name));
+    if (!item.name || !deadEdges.has(item.name)) continue;
+    [...(item.t === 'spline' ? item.points : []), ...(['circle', 'ellipse', 'arc'].includes(item.t) ? [item.c] : []), ...(['line', 'axis', 'arc'].includes(item.t) ? [item.a, item.b] : [])].forEach(name => ends.add(name));
   }
-  const result = removeDependents({ ...model, items }, deadEdges, deadPoints);
-  if (!ends.size) return result;
-  const used = new Set();
-  for (const item of result.items) if (!isBlock(item) && !(item.t === 'point' && ends.has(item.name))) writeItem(item).split(/\s+/).forEach(word => used.add(word));
-  const orphans = new Set([...ends].filter(name => !used.has(name) && !deadPoints.has(name)));
-  return orphans.size ? removeDependents({ ...result, items: result.items.filter(item => !(item.t === 'point' && orphans.has(item.name))) }, new Set(), orphans) : result;
+  // a centre rectangle's own points: the one in the middle of a side goes with that side, the centre with the last side that held it
+  if (deadEdges.size) for (const { centre, held } of centredGroups(model)) {
+    const off = held.filter(name => model.items.some(item => item.t === 'midpoint' && item.a === name && deadEdges.has(item.b)));
+    off.forEach(name => ends.add(name));
+    if (off.length === held.length) ends.add(centre);
+  }
+  return dropLoosePoints(removeDependents({ ...model, items }, deadEdges, deadPoints), [...ends]);
 }
 
 // A dimension pick placed by a click at `world`: where its value goes (`at`, from the middle of what it measures: the two points' midpoint, the

@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Table {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when content is cells along axes, such as a size table, with a signature saying how the table is read.";
+}

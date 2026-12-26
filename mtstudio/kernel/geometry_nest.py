@@ -4,12 +4,14 @@ Two modes. `free` (the default) nests the real outlines: each part is turned thr
 placed bottom-left at the first spot where it touches nothing already on the sheet and keeps a gap to it, so a small part can sit inside another part's
 cut-out and a long part can lie at an angle. `rect` places each part by its bounding rectangle in shelves (quarter turns only): faster and tidy, but it
 wastes the room between irregular outlines. Parts that differ in thickness or material go on different sheets. A part can carry a `Sheet size` property
-("1000 x 2000", millimetres) to choose its stock; the default is 1250 x 2500 mm. The grid is at most about 4 mm, plus a margin of one cell, so a nest is a
+("1000 x 2000", millimetres) to choose its stock; the default is the shop profile's sheet_mm (Specs/shop.json), 1250 x 2500 mm. The export nests the
+quantity of products the shop profile (or the query) makes. The grid is at most about 4 mm, plus a margin of one cell, so a nest is a
 cutting layout to check, not a certified one: keep the gap at 5 mm or more.
 """
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 
@@ -18,10 +20,10 @@ GAP = 5.0
 ANGLES = (0.0, 90.0, 180.0, 270.0, 45.0, 135.0, 225.0, 315.0)
 
 
-def _sheet_size(mesh):
+def _sheet_size(mesh, default=None):
     text = str((mesh.get('properties') or {}).get('Sheet size', '')).lower().replace('mm', '').replace('x', ' ').split()
     try:
-        return (float(text[0]), float(text[1])) if len(text) >= 2 else DEFAULT_SHEET
+        return (float(text[0]), float(text[1])) if len(text) >= 2 else tuple(default or DEFAULT_SHEET)
     except ValueError:
         raise ValueError(f"Sheet size must look like '1000 x 2000' (millimetres), not {mesh['properties']['Sheet size']!r}")
 
@@ -94,8 +96,100 @@ def net_area(loops, fallback):
     return areas[0] - sum(areas[1:])
 
 
-def parts_to_nest(meshes):
+def parts_to_nest(meshes, sheet=None, quantity=1):
+    """The parts to nest: every flat pattern (and plate with a Stock size) `quantity` times, each on the stock its Sheet size names, else `sheet` (the
+    shop's, width x height mm), else 1250 x 2500."""
+    found = _parts_to_nest(meshes, sheet)
+    quantity = max(1, int(quantity or 1))
+    if quantity == 1:
+        return found
+    return [{**part, 'label': f"{part['label']} #{k + 1}"} for part in found for k in range(quantity)]
+
+
+# ---------------------------------------------------------------- stock library, remnants, grain (Production audit PRD-030)
+REMNANT_MIN = 100.0       # a leftover narrower than this (mm) is scrap, not a remnant to keep
+
+
+def stock_library():
+    """{family: entry} of Specs/stock.json (built in, and the User Library's merged over it): per material family a `match` pattern, the thicknesses
+    stocked and the sheet sizes in order of preference, and whether the material has a rolling grain; `remnants` lists leftover sheets to use first."""
+    from mtstudio.kernel.geometry_specs import optional_pack
+    return optional_pack('stock.json') or {}
+
+
+def _family(material, thickness, library=None):
+    """The stock family a part's material and thickness are bought in, or None when the library stocks neither."""
+    for name, entry in (library if library is not None else stock_library()).items():
+        if name == 'remnants' or not isinstance(entry, dict) or not entry.get('match'):
+            continue
+        if re.search(entry['match'], str(material or ''), re.IGNORECASE) and any(abs(float(t) - thickness) < 1e-6 for t in entry.get('thickness_mm') or []):
+            return name, entry
+    return None
+
+
+def _fits(part, size):
+    w, h = part['width'] + 2 * GAP, part['height'] + 2 * GAP
+    return w <= size[0] and h <= size[1] or h <= size[0] and w <= size[1]
+
+
+def remnants_for(thickness, material, library=None):
+    """The remnants of the library in this thickness and material: [{'id', 'size'}]."""
+    items = ((library if library is not None else stock_library()).get('remnants') or {}).get('items') or []
+    found = []
+    for number, item in enumerate(items, 1):
+        try:
+            same = abs(float(item.get('thickness_mm')) - thickness) < 1e-6 and str(item.get('material') or '').lower() in str(material or '').lower()
+            if same and str(item.get('material') or '').strip():
+                found.append({'id': str(item.get('id') or f'R-{number}'), 'size': (float(item['size_mm'][0]), float(item['size_mm'][1]))})
+        except (TypeError, ValueError, KeyError, IndexError):
+            continue
+    return found
+
+
+def _choose_stock(parts, default, library):
+    """Each part without its own Sheet size goes on the first size its material's stock family lists that every part of that family and thickness
+    fits on; with no family, on the shop's sheet. Grain: a family with "grain": true keeps the flat patterns' x along the sheet's long side."""
+    groups = {}
+    for part in parts:
+        if not part.get('own_size'):
+            groups.setdefault(part['stock'][:2], []).append(part)
+    for (thickness, material), members in groups.items():
+        found = _family(material, thickness, library)
+        if not found:
+            continue
+        name, entry = found
+        sizes = [tuple(float(v) for v in size[:2]) for size in entry.get('sizes_mm') or []]
+        size = next((size for size in sizes if all(_fits(part, size) for part in members)), sizes[-1] if sizes else None)
+        for part in members:
+            if size:
+                part['stock'] = (thickness, material, size)
+            part['family'] = name
+            part['grain'] = part.get('grain', bool(entry.get('grain')))
+    return parts
+
+
+def _grain_angles(part, size, angles):
+    """The angles a part may take: all of them, or only those that keep its flat x along the sheet's long side when the material has a grain."""
+    if not part.get('grain'):
+        return angles
+    along_x = size[0] >= size[1]
+    keep = (0.0, 180.0) if along_x else (90.0, 270.0)
+    return tuple(a for a in angles if a % 360 in keep) or keep
+
+
+def remnant_of(sheet):
+    """The leftover strip above the parts (bottom-left filling leaves it whole): (width, height) in mm, or None when it is too small to keep."""
+    width, height = sheet['stock'][2]
+    if not sheet['parts']:
+        return None
+    top = max(p['y'] + p['h'] for p in sheet['parts']) + GAP
+    left = height - top - GAP
+    return (width, round(left, 1)) if left >= REMNANT_MIN and width >= REMNANT_MIN else None
+
+
+def _parts_to_nest(meshes, sheet=None):
     from mtstudio.kernel.geometry_sheet import _flat_drawing, _parts
+    default = sheet
     found = []
     for label, mesh in _parts(meshes):
         drawn = _flat_drawing(mesh)
@@ -103,20 +197,30 @@ def parts_to_nest(meshes):
         sheet = mesh['sheet']
         loops = part_loops(drawn)
         found.append({'label': label, 'drawn': drawn, 'origin': (x0, y0), 'width': x1 - x0, 'height': y1 - y0, 'loops': loops,
-                      'area': net_area(loops, (x1 - x0) * (y1 - y0)),
-                      'stock': (round(sheet['thickness'] * 1000, 4), str(mesh.get('material') or ''), _sheet_size(mesh))})
-    for index, mesh in enumerate(meshes):   # a plate that is not sheet metal but carries its Stock size (Fabricate > StockSize): nested as that rectangle
+                      'area': net_area(loops, (x1 - x0) * (y1 - y0)), **_own(mesh),
+                      'stock': (round(sheet['thickness'] * 1000, 4), str(mesh.get('material') or ''), _sheet_size(mesh, default))})
+    for index, mesh in enumerate(meshes):   # a plate that is not sheet metal but carries its Stock size (Make > Stock size): nested as that rectangle
         stock = _stock_of(mesh)
         if stock is None or isinstance(mesh.get('sheet'), dict):
             continue
         length, width, thickness = stock
         drawn = [('line', a, b) for a, b in zip(((0, 0), (length, 0), (length, width), (0, width)), ((length, 0), (length, width), (0, width), (0, 0)))]
         found.append({'label': str(mesh.get('label') or mesh.get('output_port') or f'part {index + 1}'), 'drawn': drawn, 'origin': (0.0, 0.0), 'width': length,
-                      'height': width, 'loops': part_loops(drawn), 'area': length * width,
-                      'stock': (round(thickness, 4), str(mesh.get('material') or ''), _sheet_size(mesh))})
+                      'height': width, 'loops': part_loops(drawn), 'area': length * width, **_own(mesh),
+                      'stock': (round(thickness, 4), str(mesh.get('material') or ''), _sheet_size(mesh, default))})
     if not found:
         raise ValueError('The model has no sheet-metal parts to nest: start one with Sheet Metal > Base flange')
-    return found
+    return _choose_stock(found, default, stock_library())
+
+
+def _own(mesh):
+    """What a part says itself: its own Sheet size (then the library does not choose), and Grain (yes / no) over its material's."""
+    properties = mesh.get('properties') or {}
+    out = {'own_size': bool(str(properties.get('Sheet size', '')).strip())}
+    grain = str(properties.get('Grain', '')).strip().lower()
+    if grain:
+        out['grain'] = grain not in ('no', 'none', 'false', '0', 'off')
+    return out
 
 
 def _stock_of(mesh):
@@ -305,25 +409,43 @@ def _place_free(sheet, part, angles, shapes=None):
     return True
 
 
-def nest_free(parts, angles=ANGLES):
+def nest_free(parts, angles=ANGLES, remnants=None):
+    """remnants: {(thickness, material): [{'id', 'size'}]} to fill before a new sheet is opened (stock_library's remnants by default)."""
     sheets = []
+    pool = remnants if remnants is not None else {key: remnants_for(*key) for key in {p['stock'][:2] for p in parts}}
     shapes = _Shapes()      # shared by every sheet and every copy of a part in this nest
     for part in sorted(parts, key=lambda p: -p['area']):
         if not part['loops']:
             raise ValueError(f"{part['label']}: its outline does not close, so it cannot be nested free-form")
         placed = False
         for sheet in sheets:
-            if sheet['stock'] == part['stock'] and _place_free(sheet, part, angles, shapes):
+            if sheet['key'] == part['stock'] and _place_free(sheet, part, _grain_angles(part, sheet['stock'][2], angles), shapes):
                 placed = True
                 break
-        if not placed:
-            size = part['stock'][2]
-            cell = max(1.0, min(size) / 300)
-            sheet = _new_sheet(part['stock'], cell)
-            sheets.append(sheet)
-            if not _place_free(sheet, part, angles, shapes):
-                sheets.pop()
-                raise ValueError(f"{part['label']} ({part['width']:.0f} x {part['height']:.0f} mm) does not fit on a {size[0]:g} x {size[1]:g} mm sheet")
+        if placed:
+            continue
+        for remnant in pool.get(part['stock'][:2], []):      # a remnant of this material and thickness before a new sheet
+            if remnant.get('used') or not _fits(part, remnant['size']):
+                continue
+            stock = (*part['stock'][:2], remnant['size'])
+            sheet = _new_sheet(stock, max(1.0, min(remnant['size']) / 300))
+            if _place_free(sheet, part, _grain_angles(part, remnant['size'], angles), shapes):
+                remnant['used'] = True
+                sheet['key'], sheet['remnant'] = part['stock'], remnant['id']
+                sheets.append(sheet)
+                placed = True
+                break
+        if placed:
+            continue
+        size = part['stock'][2]
+        cell = max(1.0, min(size) / 300)
+        sheet = _new_sheet(part['stock'], cell)
+        sheet['key'] = part['stock']
+        sheets.append(sheet)
+        if not _place_free(sheet, part, _grain_angles(part, size, angles), shapes):
+            sheets.pop()
+            raise ValueError(f"{part['label']} ({part['width']:.0f} x {part['height']:.0f} mm) does not fit on a {size[0]:g} x {size[1]:g} mm sheet"
+                             + (' with its grain along the sheet' if part.get('grain') else ''))
     return sheets
 
 
@@ -334,22 +456,27 @@ def nest_rect(parts):
         width, height = part['width'], part['height']
         placed = False
         for sheet in sheets:
-            if sheet['stock'] == part['stock'] and _place_rect(sheet, part, width, height):
+            if sheet['key'] == part['stock'] and _place_rect(sheet, part, width, height):
                 placed = True
                 break
         if not placed:
             size = part['stock'][2]
             if not (width + 2 * GAP <= size[0] and height + 2 * GAP <= size[1] or height + 2 * GAP <= size[0] and width + 2 * GAP <= size[1]):
                 raise ValueError(f"{part['label']} ({width:.0f} x {height:.0f} mm) does not fit on a {size[0]:g} x {size[1]:g} mm sheet")
-            sheet = {'stock': part['stock'], 'parts': [], 'shelves': [], 'used': 0.0}
+            sheet = {'stock': part['stock'], 'key': part['stock'], 'parts': [], 'shelves': [], 'used': 0.0}
             sheets.append(sheet)
-            _place_rect(sheet, part, width, height)
+            if not _place_rect(sheet, part, width, height):
+                sheets.pop()
+                raise ValueError(f"{part['label']} does not fit on a {size[0]:g} x {size[1]:g} mm sheet with its grain along the sheet")
     return sheets
 
 
 def _place_rect(sheet, part, width, height):
     sheet_width, sheet_height = sheet['stock'][2]
+    allowed = _grain_angles(part, (sheet_width, sheet_height), (0.0, 90.0))
     for turned in (False, True):
+        if (90.0 if turned else 0.0) not in allowed:
+            continue
         w, h = (height, width) if turned else (width, height)
         for shelf in sheet['shelves']:   # a row: [y, row height, x cursor]
             if h <= shelf[1] and shelf[2] + w + GAP <= sheet_width:
@@ -370,26 +497,33 @@ def _put(sheet, part, x, y, turned, w, h, shelf):
     return True
 
 
-def nest(meshes, mode='free'):
-    """[{'stock': (thickness mm, material, (width, height)), 'parts': [{'label', 'x', 'y', 'angle', 'part', 'w', 'h'}], 'used': mm2}], one entry per stock sheet."""
+def nest(meshes, mode='free', quantity=1, sheet=None):
+    """[{'stock': (thickness mm, material, (width, height)), 'parts': [{'label', 'x', 'y', 'angle', 'part', 'w', 'h'}], 'used': mm2}], one entry per stock sheet.
+    quantity: how many products are made (every part that many times); sheet: the default stock (width, height) in mm."""
     if mode not in ('free', 'rect'):
         raise ValueError('nest mode must be free or rect')
-    parts = parts_to_nest(meshes)
+    parts = parts_to_nest(meshes, sheet, quantity)
     return nest_free(parts) if mode == 'free' and all(p['loops'] for p in parts) else nest_rect(parts)
 
 
-def nest_csv(meshes, mode='free'):
+def nest_csv(meshes, mode='free', quantity=1, sheet=None):
     import csv
     import io
     out = io.StringIO()
     writer = csv.writer(out, lineterminator=chr(10))
     writer.writerow(['sheet', 'stock', 'part', 'x_mm', 'y_mm', 'angle_deg', 'width_mm', 'height_mm', 'sheet_used_percent'])
-    for number, sheet in enumerate(nest(meshes, mode), 1):
+    kept = []
+    for number, sheet in enumerate(nest(meshes, mode, quantity, sheet), 1):
         thickness, material, size = sheet['stock']
-        stock = f'{size[0]:g} x {size[1]:g} x {thickness:g} {material}'.strip()
+        stock = (f'remnant {sheet["remnant"]} ' if sheet.get('remnant') else '') + f'{size[0]:g} x {size[1]:g} x {thickness:g} {material}'.strip()
         percent = 100 * sheet['used'] / (size[0] * size[1])
         for item in sheet['parts']:
             writer.writerow([number, stock, item['label'], f"{item['x']:.1f}", f"{item['y']:.1f}", f"{item['angle']:g}", f"{item['w']:.1f}", f"{item['h']:.1f}", f'{percent:.1f}'])
+        left = remnant_of(sheet)
+        if left:
+            kept.append((number, thickness, material, left))
+    for number, thickness, material, (w, h) in kept:   # the strips worth keeping: add them to Specs/stock.json remnants to use them next time
+        writer.writerow(['REMNANT', f'{w:g} x {h:g} x {thickness:g} {material}'.strip(), f'top of sheet {number}', '', '', '', f'{w:g}', f'{h:g}', ''])
     return out.getvalue().encode('utf-8')
 
 
@@ -411,10 +545,14 @@ def _transform(item, part, placement):
     return (kind, move(item[1]), item[2], item[3] + angle, item[4] + angle)
 
 
-def nest_svg(meshes, mode='free'):
+def nest_svg(meshes, mode='free', quantity=1, sheet=None):
+    return sheets_svg(nest(meshes, mode, quantity, sheet))
+
+
+def sheets_svg(sheets):
+    """The layout of nested sheets, one under the other."""
     from xml.sax.saxutils import escape
     from mtstudio.kernel.geometry_drawing import _arc_path
-    sheets = nest(meshes, mode)
     scale = 0.3
     gap = 40.0
     width = max(s['stock'][2][0] for s in sheets) * scale + 2 * gap
@@ -425,7 +563,8 @@ def nest_svg(meshes, mode='free'):
     for number, sheet in enumerate(sheets, 1):
         thickness, material, (sheet_width, sheet_height) = sheet['stock']
         percent = 100 * sheet['used'] / (sheet_width * sheet_height)
-        out.append(f'<text x="{gap}" y="{top + 14:.0f}" font-weight="bold">SHEET {number} · {sheet_width:g} x {sheet_height:g} x {thickness:g} mm {escape(material)} · {percent:.1f}% of the sheet is parts · {len(sheet["parts"])} parts</text>')
+        left = remnant_of(sheet)
+        out.append(f'<text x="{gap}" y="{top + 14:.0f}" font-weight="bold">SHEET {number}{" (remnant " + escape(sheet["remnant"]) + ")" if sheet.get("remnant") else ""} · {sheet_width:g} x {sheet_height:g} x {thickness:g} mm {escape(material)} · {percent:.1f}% of the sheet is parts · {len(sheet["parts"])} parts{f" · remnant {left[0]:g} x {left[1]:g} mm to keep" if left else ""}{" · grain along the long side" if any(p["part"].get("grain") for p in sheet["parts"]) else ""}</text>')
         base_y = top + 30 + sheet_height * scale
         out.append(f'<g class="sheet" data-sheet="{number}"><rect x="{gap}" y="{top + 30:.1f}" width="{sheet_width * scale:.1f}" height="{sheet_height * scale:.1f}" fill="#f5f5f0" stroke="#111" stroke-width="1"/>')
         place = lambda p, base_y=base_y: (gap + p[0] * scale, base_y - p[1] * scale)
@@ -447,6 +586,8 @@ def nest_svg(meshes, mode='free'):
                     out.append(f'<path d="{_arc_path(moved[1], moved[2], moved[3], moved[4], place)}" fill="none" stroke="#111" stroke-width="0.8"/>')
             label_x, label_y = place((placement['x'] + 2, placement['y'] + placement['h'] / 2))
             out.append(f'<text x="{label_x:.1f}" y="{label_y:.1f}" fill="#0b5cad" font-size="10">{escape(placement["label"])}</text></g>')
+        if left:
+            out.append(f'<rect class="remnant" x="{gap:.1f}" y="{top + 30:.1f}" width="{left[0] * scale:.1f}" height="{left[1] * scale:.1f}" fill="#e8f4ea" stroke="#1a7f37" stroke-dasharray="6 3" stroke-width="0.8"/>')
         out.append('</g>')
         top += sheet_height * scale + gap + 30
     out.append('</svg>')

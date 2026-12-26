@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Procedure {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a part of a document holds steps done in order, such as an assembly or test sequence; fill it with ProcedureStep blocks.";
+}

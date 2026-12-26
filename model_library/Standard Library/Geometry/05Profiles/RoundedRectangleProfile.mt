@@ -1,6 +1,6 @@
 MT RoundedRectangleProfile {
   descriptor { version "0.1"; usage Template; }
-  about { summary "Closed planar polygon of a rectangle with circular-arc corners, centred on a point and spanned by two in-plane unit directions u (width) and v (height). The caller supplies perpendicular unit vectors; corner arcs are approximated by straight segments."; useWhen "Use it to create a closed rectangular profile with rounded corners, defined by center, width, height, and corner radius."; }
+  about { summary "Closed planar outline of a rectangle with circular-arc corners, centred on a point and spanned by two in-plane unit directions u (width) and v (height). The caller supplies perpendicular unit vectors; the corners of the profile are true arcs. cornerSegments is how many straight pieces stand for each corner in the points output and where a tool needs straight sides (a lofted bend)."; useWhen "Use it to create a closed rectangular profile with rounded corners, defined by center, width, height, and corner radius."; }
   outputs {
     value Length centerX source parameters.centerX;
     value Length centerY source parameters.centerY;
@@ -51,6 +51,17 @@ MT RoundedRectangleProfile {
         append p.point to points;
       }
     }
-    outline.points = points;
+    // The profile itself: the four sharp corners, each rounded with a true arc (straight pieces met at angles too shallow to fillet cleanly).
+    let List<Point> sharp = [];
+    for each c in range(4) {
+      module Geometry.Points.PointXYZ q;
+      q.x = inputs.centerX + su[c] * inputs.width / 2 * inputs.ux + sv[c] * inputs.height / 2 * inputs.vx;
+      q.y = inputs.centerY + su[c] * inputs.width / 2 * inputs.uy + sv[c] * inputs.height / 2 * inputs.vy;
+      q.z = inputs.centerZ + su[c] * inputs.width / 2 * inputs.uz + sv[c] * inputs.height / 2 * inputs.vz;
+      append q.point to sharp;
+    }
+    outline.points = sharp;
+    outline.cornerRadius = inputs.cornerRadius;
+    outline.cornerSegments = inputs.cornerSegments;
   }
 }

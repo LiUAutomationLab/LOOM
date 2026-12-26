@@ -1,4 +1,4 @@
-// A Parameters change of the Bicycle in a real browser, with the edit replies leaving out what the browser holds (studio_delta): the 3D view
+// A Parameters change (crankLen: it stays inside the bike's bounds, so the view is not fitted again) of the retired Bicycle in a real browser, with the edit replies leaving out what the browser holds (studio_delta): the 3D view
 // and the Parameters row follow each change, no reply is asked for again whole (a DeltaMiss), and going back to the first value draws the
 // very picture the model was opened with. Starts its own throwaway Studio (needs ui/dist built). Run: cd ui && node test-edit-delta-live.mjs
 import assert from 'node:assert/strict';
@@ -27,7 +27,7 @@ try {
   });
   await page.goto(studio.base);
   await openModel(page, 'User Library/Bicycle/Bicycle.mt');
-  const input = page.getByRole('spinbutton', { name: /^Parameter wheelbase$/ });
+  const input = page.getByRole('spinbutton', { name: /^Parameter crankLen$/ });
   await input.waitFor({ timeout: 180000 });
   const viewport = page.locator('.three-viewport');
   await viewport.waitFor({ timeout: 180000 });
@@ -71,11 +71,11 @@ try {
     return now;
   };
   let last = opened;
-  const longer = await change('1050'); assert.notEqual(longer, last, 'a longer wheelbase redraws the bicycle'); last = longer;
-  assert.match(await input.inputValue(), /^1050/);
-  const longest = await change('1100'); assert.notEqual(longest, last, 'and again'); last = longest;
-  const back = await change('1000');
-  assert.equal(await input.inputValue().then(value => value.replace(/\.0+$/, '')), '1000');
+  const shorter = await change('165'); assert.notEqual(shorter, last, 'a shorter crank redraws the bicycle'); last = shorter;
+  assert.match(await input.inputValue(), /^165/);
+  const shortest = await change('150'); assert.notEqual(shortest, last, 'and again'); last = shortest;
+  const back = await change('172.5');
+  assert.equal(await input.inputValue().then(value => value.replace(/\.0+$/, '')), '172.5');
   assert.equal(back, opened, 'back at the first value, the very picture the model was opened with');
   assert.equal(await stats(), openedStats, 'the same solids, points and triangles counted');
   const asked = replies.filter(reply => reply.route !== 'evaluate' && !reply.route.startsWith('open'));

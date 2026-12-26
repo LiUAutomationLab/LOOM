@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Caution {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for text that warns of damage to the product or equipment, unlike Warning which warns of harm to people.";
+}

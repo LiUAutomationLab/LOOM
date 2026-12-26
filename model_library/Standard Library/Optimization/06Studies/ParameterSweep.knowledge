@@ -1,0 +1,4 @@
+knowledge Optimization.Studies.ParameterSweep {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to run a design over a range of one or more parameters in set steps and record each result, without seeking an optimum.";
+}

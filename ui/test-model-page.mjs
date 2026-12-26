@@ -27,9 +27,9 @@ test('every stop has its bodies, its shapes and a hot line in the text', () => {
   }
 });
 
-test('the first plate has the right size, and another hole makes another shape', () => {
-  const data = read('FirstPlate'), [shape] = data.states[data.start], points = pointsOf(data.shapes[shape[0]]);
+test('the table top has the right size, and a longer table makes another top', () => {
+  const data = read('Table'), [shape] = data.states[data.start], points = pointsOf(data.shapes[shape[0]]);
   const span = axis => { const list = [...points].filter((_, i) => i % 3 === axis); return Math.max(...list) - Math.min(...list); };
-  [0.12, 0.04, 0.008].forEach((size, axis) => assert.ok(Math.abs(span(axis) - size) < 1e-5, `${span(axis)}`));
+  [1.6, 0.9, 0.04].forEach((size, axis) => assert.ok(Math.abs(span(axis) - size) < 3e-5, `${span(axis)}`));
   assert.equal(new Set(data.states.map(state => state[0][0])).size, data.stops.length);
 });

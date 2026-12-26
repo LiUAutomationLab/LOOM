@@ -36,7 +36,7 @@ A model with fifty fasteners should not have fifty lines in the Browser. Two way
 1. **Write them as a series.** `IsoHoleSeries`, `IsoTappedHoleSeries` and `IsoFastenerSeries` take a list of points (`at`) and are one module and one
    line in the tree and in the MT source, however long the list. Each fastener is still its own solid, so each is still its own line of the bill of
    materials (`Part number`, `Thread`, `Standard` properties). Each hole is recorded in the solid's `Holes` property. See
-   `User Library/CadTools/FastenerSeriesDemo.mt`.
+   `User Library/CADToolsExample/Parts/Made/MachinedPlate.mt`.
 2. **Let the Browser fold alike features.** The Browser's Features list folds, for display only, and never changes the source:
    - a **family**: three or more modules of one class whose names differ only by a trailing number (`deckHole0` to `deckHole7`) become one row
      `deckHole x8`;

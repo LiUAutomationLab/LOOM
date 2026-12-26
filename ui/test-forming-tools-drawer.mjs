@@ -1,10 +1,11 @@
 import { studioForTests } from './studioForTests.mjs';
+import { openModel } from './test-helpers.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
 
-// Sheet > Create > Tool catalogue opens the forming tools drawer; picking a tool opens its feature with the tool set. Run against a Studio
-// (on a scratch library) that has User Library/CadTools/SheetMetalTrayDemo.mt:
+// Sheet > Features > Tool catalogue opens the forming tools drawer; picking a tool opens its feature with the tool set. Run against a Studio
+// (on a scratch library) that has User Library/CADToolsExample/Parts/Made/SheetMetalTray.mt:
 //   STUDIO_URL=http://127.0.0.1:3097/ node test-forming-tools-drawer.mjs
 const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -14,15 +15,14 @@ test('Forming tools: the drawer lists the catalogue by kind, searches, and a pic
   try {
     const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
     await page.goto(base);
-    await page.getByLabel('Search library').fill('SheetMetalTray');
-    await page.getByTitle(/User Library[\\/]CadTools[\\/]SheetMetalTrayDemo\.mt$/).first().click();
+    await openModel(page, 'User Library/CADToolsExample/Parts/Made/SheetMetalTray.mt');
     await page.locator('.ribbon-all').waitFor();
     const sheetTab = page.locator('.ribbon-tabs [role="tab"]', { hasText: /^Sheet$/ });
     await page.waitForTimeout(1500);   // a sheet model brings the Sheet tab forward by itself; clicking the tab in front folds the ribbon
     if (await sheetTab.getAttribute('aria-selected') !== 'true') await sheetTab.click();
 
-    // the button is in the Create panel's list
-    await page.locator('.ribbon button[title*="more create commands" i], .ribbon button[aria-label*="more create commands" i]').first().click();
+    // the button is in the Features panel's list
+    await page.locator('.ribbon button[title*="more features commands" i], .ribbon button[aria-label*="more features commands" i]').first().click();
     await page.getByRole('menuitem', { name: /^Tool catalogue/ }).click();
     const drawer = page.locator('.forming-tools-drawer');
     await drawer.waitFor();
@@ -47,7 +47,7 @@ test('Forming tools: the drawer lists the catalogue by kind, searches, and a pic
     await page.locator('.module-form').getByRole('button', { name: 'Cancel' }).click();
 
     // Escape closes it
-    await page.locator('.ribbon button[title*="more create commands" i], .ribbon button[aria-label*="more create commands" i]').first().click();
+    await page.locator('.ribbon button[title*="more features commands" i], .ribbon button[aria-label*="more features commands" i]').first().click();
     await page.getByRole('menuitem', { name: /^Tool catalogue/ }).click();
     await drawer.waitFor();
     await page.keyboard.press('Escape');

@@ -92,7 +92,7 @@ export function geometrySelection(geometry, recipe, catalog) {
   const unitOf = new Map(), units = new Map();
   generated.forEach(row => {
     const chain = row.mt_call_chain || [], outer = chain[chain.length - 2];
-    if (row.provenance?.generated_index === undefined || !outer?.instance_path || !/^User Library\/[^/]+\/library\//.test(outer.source_path || '')) return;
+    if (row.provenance?.generated_index === undefined || !outer?.instance_path || !/^User Library\/[^/]+\/(library|Parts|Assemblies|SubAssemblies)\//i.test(outer.source_path || '')) return;
     unitOf.set(row.id, outer.instance_path);
     units.set(outer.instance_path, [...(units.get(outer.instance_path) || []), row.id]);
   });

@@ -15,7 +15,7 @@
 <li id="project"><div>
   <h3><span class="tag build">Build</span>A project and a starter file</h3>
   <p><button type="button" data-act="new-project">New project…</button></p>
-  <p>Name the project <code>ManualPart</code>. LOOM then opens <b class="ui">New MT file</b> with <strong>Destination</strong> set to it. Set <strong>Filename</strong> to <code>Plate.mt</code>. The MT source box already holds this starter (if yours shows something else, replace it with this):</p>
+  <p>Name the project <code>ManualPart</code>. LOOM then opens <b class="ui">New MT file</b> with <strong>Project</strong> set to it. Set <strong>Name</strong> to <code>Plate</code>. The MT source box already holds this starter (if yours shows something else, replace it with this):</p>
 <pre><code>MT Plate {
   descriptor { usage Template; }
   about { summary "A plate drawn by hand: a sketch, named dimensions, an extrusion, rounded corners and holes."; }
@@ -175,13 +175,13 @@
   <p>In the <b class="ui">Browser</b> in the 3D view, open <b class="ui">Features</b>. Click <code>rounded</code>, then hold <kbd>Ctrl</kbd> and click <code>drilled</code>. Both rows are highlighted (<kbd>Shift</kbd>-click takes a whole range). Right-click one of them and choose <b class="ui">Create MT class from 2 modules…</b>. The dialog lists what will move. Type the name <code>Finish</code> and click <b class="ui">Create class</b>.</p>
   <p><span class="tag check">Check</span><b class="ui">Features</b> now lists <code>sketch1</code>, <code>plate</code> and <code>finish</code>. The model is exactly the same: still three bodies, and <code>drilled</code> is still 59 167.9 mm³. Nothing is created unless the model comes out identical; if it would change, LOOM undoes the step and says why.</p>
   <p>Open <b class="ui">Code</b>. The two modules are gone and one instance stands in their place, with the model's outputs reading from it:</p>
-<pre><code>module ManualPart.library.Finish finish;
+<pre><code>module ManualPart.Parts.Made.Finish finish;
 finish.plate_solid = plate.solid;
 finish.corner = inputs.corner;
 finish.inset = inputs.inset;
 finish.thickness = inputs.thickness;
 finish.hole = inputs.hole;</code></pre>
-  <p>The class itself is a new file, <code>User Library/ManualPart/library/Finish.mt</code>. What the two modules read from outside became its inputs: <code>plate_solid</code> (the plate they work on) and your parameters, which keep their names and defaults. What the rest of the model read from them became its outputs, <code>rounded</code> and <code>drilled</code>. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> and wait for the <em>MT file saved</em> notice to keep both files.</p>
+  <p>The class itself is a new file, <code>User Library/ManualPart/Parts/Made/Finish.mt</code>. What the two modules read from outside became its inputs: <code>plate_solid</code> (the plate they work on) and your parameters, which keep their names and defaults. What the rest of the model read from them became its outputs, <code>rounded</code> and <code>drilled</code>. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> and wait for the <em>MT file saved</em> notice to keep both files.</p>
   <p class="note">It moves plain <code>module</code> statements with their values. If the modules you pick read something that comes from a module you left out, and that module reads them back, the choice would loop, and LOOM asks you to add it or leave one out.</p>
 </div></li>
 

@@ -5,8 +5,11 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ASKS, FIRST, RELATIONS, askedValues, asksOf, coupleWords, jointOf, relationsFor } from './coupleJoints.js';
 import { STEP_EVENT } from './selectedStep.js';
+import { t } from './i18n/index.js';
+import { useFloatingPanel } from './floatingPanel.jsx';
 
 export default function CoupleJoints({ tools, onNotice = () => {} }) {
+  const float = useFloatingPanel('couple-joints');   // moved by its header, folded to it (floatingPanel.jsx)
   const [joints, setJoints] = useState(null), [picked, setPicked] = useState([]), [relation, setRelation] = useState(''), [values, setValues] = useState(FIRST), [fromParts, setFromParts] = useState(false);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const run = useRef(null); run.current = tools?.run;
@@ -39,16 +42,16 @@ export default function CoupleJoints({ tools, onNotice = () => {} }) {
       close();
     } catch (failure) { setError(failure.message); } finally { setBusy(false); }
   };
-  const list = (label, place, joint) => <label>{label} <select value={joint?.name || ''} disabled={place === 1 && !driver} onChange={choose(place)}><option value="" disabled>Click it, or choose</option>
+  const list = (label, place, joint) => <label>{label} <select value={joint?.name || ''} disabled={place === 1 && !driver} onChange={choose(place)}><option value="" disabled>{t('Click it, or choose')}</option>
     {joints.filter(row => row.name !== picked[1 - place]).map(row => <option key={row.name} value={row.name}>{row.name}</option>)}</select></label>;
-  return createPortal(<form className="edit-in-context part-work" role="dialog" aria-label="Couple joints" onSubmit={couple}>
-    <div className="edit-in-context-head"><strong>Couple joints</strong><button type="button" className="icon-button" title="Close (Esc)" aria-label="Close" onClick={close}><X size={14} /></button></div>
+  return createPortal(<form ref={float.ref} style={float.style} className={`edit-in-context part-work ${float.className}`} role="dialog" aria-label={t('Couple joints')} onSubmit={couple}>
+    <div className="edit-in-context-head" {...float.grip}><strong>{t('Couple joints')}</strong>{float.foldButton}<button type="button" className="icon-button" title={t('Close (Esc)')} aria-label={t('Close')} onClick={close}><X size={14} /></button></div>
     {error && <p role="alert" className="three-group-error">{error}</p>}
     {words && <p className="dialog-hint" role="status">{words}</p>}
     {list('Drives', 0, driver)}{list('Follows', 1, follower)}
-    {kind && <label>Coupling <select value={kind.id} onChange={event => setRelation(event.target.value)}>{RELATIONS.filter(row => kinds.includes(row)).map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>}
-    {kind?.asks.includes('driverTeeth') && <label title="Change the teeth of a gear later and the motion follows."><input type="checkbox" checked={fromParts} onChange={event => setFromParts(event.target.checked)} /> Read the teeth from the two parts</label>}
+    {kind && <label>{t('Coupling')} <select value={kind.id} onChange={event => setRelation(event.target.value)}>{RELATIONS.filter(row => kinds.includes(row)).map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>}
+    {kind?.asks.includes('driverTeeth') && <label title={t('Change the teeth of a gear later and the motion follows.')}><input type="checkbox" checked={fromParts} onChange={event => setFromParts(event.target.checked)} /> {t('Read the teeth from the two parts')}</label>}
     {asksOf(kind, fromParts).map(ask => <label key={ask}>{ASKS[ask]} <input inputMode="decimal" value={values[ask]} onChange={event => setValues(row => ({ ...row, [ask]: event.target.value }))} /></label>)}
-    <div className="row-actions"><button type="submit" className="button primary" disabled={busy || !kind || Boolean(words)}>Couple</button></div>
+    <div className="row-actions"><button type="submit" className="button primary" disabled={busy || !kind || Boolean(words)}>{t('Couple')}</button></div>
   </form>, document.body);
 }

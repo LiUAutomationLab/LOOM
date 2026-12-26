@@ -69,7 +69,7 @@ What the drawing engine cannot do for assemblies yet is listed in the reference 
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun any with `/check <id>`.
 
 - The assembly model builds, its volume is the sum of the parts (`geometry.mass`), and `geometry.interference` shows no overlap.
 - The drawing renders with no problems and no overlap warning; the BOM has one line per component with QTY, material and part number.

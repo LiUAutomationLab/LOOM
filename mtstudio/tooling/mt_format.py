@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 LIBRARY = Path(__file__).resolve().parents[2] / 'model_library'
 MAX_LINE = 120
@@ -66,7 +67,7 @@ def main(argv=None) -> int:
     roots = [Path(arg) for arg in argv if not arg.startswith('--')] or [LIBRARY / 'Standard Library']
     changed = kept = 0
     for root in roots:
-        for path in sorted(root.resolve().rglob('*.mt')):
+        for path in sorted(mt_files(root.resolve())):
             source = path.read_bytes().decode('utf-8')
             try:
                 formatted = format_source(source)

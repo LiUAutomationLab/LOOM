@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { numberedBindings } from './sketch/sketchSizes.js';
 import { api } from './model.js';
 import RenderPanel from './RenderPanel.jsx';
-import Sketch3DEditor from './sketch3d/Sketch3DEditor.jsx';
+import defer from './defer.jsx';
 import { solvedSketch3D } from './sketch3d/useSketch3DSolve.js';
 import { ruled3D } from './sketch3d/sketch3dRules.js';
 import { SKETCH3D_CLASS, SKETCH_CLASS, builtPlanes, displayOf, sketchPlane, sketch3dDrawing, sketch3dModel, sketchDrawing } from './sketchProfiles.js';
@@ -11,6 +11,7 @@ import { evalAngle, evalCount, evalDimension, listItems, stringsIn } from './ske
 import { isLinkStatement } from './sketch/linkedEdges.js';
 import { solveOnce } from './sketch/solveOnce.js';
 import useModelDimensions from './useModelDimensions.js';
+const Sketch3DEditor = defer(() => import('./sketch3d/Sketch3DEditor.jsx'));   // fetched after the first page, not with it
 
 // Panels and drawings over the 3D view that belong to the open file: the render mode's panel (SC216), the 3D sketch editor (SC289) and
 // the sketches drawn in 3D (CM052). ThreeWireframe mounts this once; the drawing itself is done in the scene (renderStudio.js,
@@ -52,7 +53,7 @@ export function useSketchOverlay({ modules, parameters = [], planes = [], path =
     const id = ++sequence.current, choices = sketchChoices(path);
     const sketches = modules.filter(module => !module.suppressed && (module.class === SKETCH_CLASS || module.class === SKETCH3D_CLASS) && module.name !== skip);
     Promise.all(sketches.map(async module => {
-      const display = displayOf(module.name, modules, choices.get(module.name));
+      const display = displayOf(module.name, modules, choices.get(module.name), sourceRef.current);
       if (!display.shown) return null;
       if (module.class === SKETCH3D_CLASS) {
         const model = sketch3dModel(module, parameters), answer = ruled3D(model) ? await solvedSketch3D(model, parameters, { path, source: sourceRef.current }) : null;

@@ -6,8 +6,9 @@ import { broughtBefore, measureContext, neighboursOf, placeNotes, referenceOf, t
 import { applyFade } from './src/contextFade.js';
 import { flatPartItems, partWorkItems } from './src/partWork.js';
 import { pickOnPart } from './src/sketch/sketchLinkTool.js';
+import { readSource } from './testSource.mjs';
 
-const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const read = name => readSource(new URL(name, import.meta.url), 'utf8');
 const place = { name: 'arm', file: 'User Library/Asm/Arm.mt', assembly: 'User Library/Asm/Main.mt', source: 'MT Main {}', meshes: [{ id: 'context:g.plate' }], pending: [], links: [] };
 const SOURCE = 'MT Arm { parameters { parameter List<Point> plate_edge default [{coordinates:[1 mm, 0 mm, 0 mm]}]; } }';
 

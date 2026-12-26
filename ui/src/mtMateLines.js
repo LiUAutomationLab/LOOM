@@ -3,12 +3,12 @@ import { MATE_JOINS, MATE_WORDS } from './mtLexicon.js';
 // The editor sees a line as a step like a `module` line: it has a name (after `as`, else <part>_<word>, numbered when taken) and a class.
 // The words are words of the language only inside such a line: a module may still be called mate, fix or top.
 const JOINT = 'Geometry.Joints.';
-export const MATE_CLASSES = { fix: `${JOINT}RigidJoint`, hinge: `${JOINT}RevoluteJoint`, slide: `${JOINT}SliderJoint`, mate: `${JOINT}Constrain` };
+export const MATE_CLASSES = { fix: `${JOINT}RigidJoint`, hinge: `${JOINT}RevoluteJoint`, slide: `${JOINT}SliderJoint`, mate: `${JOINT}Constrain`, weld: `${JOINT}WeldJoint` };
 export const FACE_WORDS = ['top', 'bottom', 'front', 'back', 'left', 'right', 'round', 'wall'];
-const WORDS = MATE_WORDS.join('|'), JOINS = new Set(MATE_JOINS), NOT_PART = new Set(['on', 'in', 'at', 'flush', 'tangent', 'parallel', 'square']);
+const WORDS = MATE_WORDS.join('|'), JOINS = new Set(MATE_JOINS), NOT_PART = new Set(['on', 'in', 'at', 'flush', 'tangent', 'parallel', 'square', 'to']);
 // `mate.solid = x` is an input of a module called mate, and `mate pin` without a face yet is still being typed
-const START = new RegExp(`^(${WORDS})(?=[ \\t]+[A-Za-z_]\\w*[ \\t]*(?:\\.|[ \\t](?:on|in|at|flush|tangent|parallel|square|near)\\b))`);
-const LINE = new RegExp(`(?:^|[;{}])([ \\t]*)(${WORDS})(?=[ \\t]+[A-Za-z_]\\w*[ \\t]*(?:\\.|[ \\t](?:on|in|at|flush|tangent|parallel|square|near)\\b))([^;{}]*)`, 'gm');
+const START = new RegExp(`^(${WORDS})(?=[ \\t]+[A-Za-z_]\\w*[ \\t]*(?:\\.|[ \\t](?:on|in|at|flush|tangent|parallel|square|near|to)\\b))`);
+const LINE = new RegExp(`(?:^|[;{}])([ \\t]*)(${WORDS})(?=[ \\t]+[A-Za-z_]\\w*[ \\t]*(?:\\.|[ \\t](?:on|in|at|flush|tangent|parallel|square|near|to)\\b))([^;{}]*)`, 'gm');
 
 /** The mate word a statement starts with, or ''. `text` is what is left of the line. */
 export const mateWordAt = text => START.exec(text)?.[1] || '';
@@ -57,6 +57,10 @@ export function mateCompletions(before, partNames = []) {
   if (!line || /^[.=(]/.test(line[2])) return null;
   const [, word, rest] = line, typed = /[A-Za-z_]\w*$/.exec(rest)?.[0] || '', done = rest.slice(0, rest.length - typed.length);
   const offer = (labels, type, detail) => labels.map(label => ({ label, type, detail }));
+  if (word === 'weld') {      // weld tube to plate size 4 mm process "TIG" as seam;
+    if (!done.trim() || /\bto[ \t]+$/.test(done)) return { typed, options: offer(partNames, 'variable', 'instance') };
+    return { typed, options: offer(/[ \t]to[ \t]+[A-Za-z_]/.test(done) ? ['size', 'process', 'as'].filter(join => !new RegExp(`[ \\t]${join}[ \\t]`).test(done)) : ['to'], 'keyword', 'weld') };
+  }
   if (/\.[ \t]*$/.test(done)) return { typed, options: offer(FACE_WORDS, 'property', 'a side of the part') };
   if (!done.trim() || /\b(?:on|in|with|to)[ \t]+$/.test(done) && !/\bfrom\b/.test(done)) return { typed, options: offer(partNames, 'variable', 'instance') };
   const second = /[\w)][ \t]+(?:on|in|flush[ \t]+with|(?:tangent|parallel|square)[ \t]+to|at\b.*?\bto)[ \t]+[A-Za-z_]/.test(done);

@@ -43,12 +43,13 @@ DEFAULTS = {
 }
 FIELDS = {'density', 'color', 'youngs_gpa', 'yield_mpa', 'category'}
 # Optional extra properties (all numbers): ultimate strength MPa, Poisson ratio, conductivity W/mK,
-# expansion um/mK, max service temperature C, rough bulk cost USD/kg, embodied energy MJ/kg, cradle-to-gate
+# specific heat J/kgK (with 'specific_heat_source': where the number was read, filled 2026-12-24), expansion um/mK, max service temperature C, rough bulk cost USD/kg, embodied energy MJ/kg, cradle-to-gate
 # CO2e kg/kg, recycled content %. 'eco' is one of ECO_TAGS (recycled, bio-based, renewable, low-carbon);
 # 'notes' is free text. Sustainability figures are approximate and only for comparing options.
-OPTIONAL_NUMBERS = {'ultimate_mpa': (0, 1e5), 'poisson': (0, 0.5), 'conductivity_w_mk': (0, 1e4),
+OPTIONAL_NUMBERS = {'ultimate_mpa': (0, 1e5), 'poisson': (0, 0.5), 'conductivity_w_mk': (0, 1e4), 'specific_heat_j_kgk': (1, 1e5),
                     'cte_um_mk': (-10, 1e3), 'max_temp_c': (-300, 4000), 'cost_usd_kg': (0, 1e6),
                     'embodied_energy_mj_kg': (0, 1e3), 'co2_kg_kg': (-100, 500), 'recycled_pct': (0, 100)}
+# 'stress_strain' is a tensile test, for Bending and yielding: [[strain, stress in MPa], ...] of the first length and area, from where yielding starts.
 SOURCE_MAX = 80
 ECO_TAGS = {'recycled', 'bio-based', 'renewable', 'low-carbon'}
 BUILTIN_FILE = Path(__file__).with_name('materials_builtin.json')
@@ -65,6 +66,15 @@ def _builtin_table():
     table = {name: {**rows.get(name, {}), **row} for name, row in DEFAULTS.items()}
     table.update({name: row for name, row in rows.items() if name not in DEFAULTS})
     return table
+
+
+def _curve(name, rows):
+    number = lambda value: type(value) in {int, float} and 0 < value < 1e5
+    if not isinstance(rows, list) or not rows or not all(isinstance(row, (list, tuple)) and len(row) == 2 and all(map(number, row)) for row in rows):
+        raise ValueError(f'Material {name!r} stress_strain must be a list of [strain, stress in MPa] pairs above zero')
+    if any(after[0] <= before[0] for before, after in zip(rows, rows[1:])):
+        raise ValueError(f'Material {name!r} stress_strain must go up in strain')
+    return [[float(strain), float(stress)] for strain, stress in rows]
 
 
 def _validated(name, row):
@@ -86,12 +96,16 @@ def _validated(name, row):
         if type(value) not in {int, float} or not low <= value <= high:
             raise ValueError(f'Material {name!r} {key} must be a number between {low} and {high}')
         extra[key] = float(value)
+    if row.get('stress_strain') is not None:
+        extra['stress_strain'] = _curve(name, row['stress_strain'])
     if row.get('eco') is not None:
         if row['eco'] not in ECO_TAGS:
             raise ValueError(f'Material {name!r} eco must be one of: ' + ', '.join(sorted(ECO_TAGS)))
         extra['eco'] = row['eco']
     if row.get('source'):
         extra['source'] = str(row['source'])[:SOURCE_MAX]
+    if row.get('specific_heat_source') and 'specific_heat_j_kgk' in extra:
+        extra['specific_heat_source'] = str(row['specific_heat_source'])[:120]
     if row.get('reference'):
         extra['reference'] = str(row['reference'])[:300]
     if row.get('notes'):
@@ -212,11 +226,25 @@ def split_finish(name):
     return match.group(1), match.group(2).lower(), (int(alpha, 16) / 255 if alpha else None)
 
 
+def _short_name(name, table):
+    """The one material a short name can mean: "ABS" is "ABS Plastic", "nylon 66" is "Nylon 66". None when none or several start with it ("Steel S")."""
+    word = name.casefold()
+    for match in (lambda known: known == word, lambda known: known.startswith(word + ' ')):
+        found = [known for known in table if match(known.casefold())]
+        if found:
+            return found[0] if len(found) == 1 else None
+    return None
+
+
 def get(name, library_root=None):
     table = _table(library_root)
     if name in table:
         return {'name': name, **table[name]}
     base, color, opacity = split_finish(name)
+    if base not in table:
+        base = _short_name(base, table) or base
+        if base in table and color is None:
+            return {'name': base, **table[base]}
     if color is None or base not in table:
         raise ValueError(f'Unknown material {base!r}. Known materials: ' + ', '.join(sorted(table)))
     row = {'name': base, **table[base], 'color': color, 'finish': color}

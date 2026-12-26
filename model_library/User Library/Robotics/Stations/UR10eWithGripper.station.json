@@ -1,0 +1,203 @@
+{
+ "station": 1,
+ "model": "User Library/Robotics/UR10eWithGripper.mt",
+ "arms": {
+  "arm": {
+   "tcp": {
+    "xyz": [
+     0.0,
+     0.0,
+     0.0465
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tool": "Robotiq Hand-E"
+  }
+ },
+ "limits": {
+  "q1": {
+   "speed": 120.0
+  },
+  "q2": {
+   "speed": 120.0
+  },
+  "q3": {
+   "speed": 180.0
+  },
+  "q4": {
+   "speed": 180.0
+  },
+  "q5": {
+   "speed": 180.0
+  },
+  "q6": {
+   "speed": 180.0
+  }
+ },
+ "poses": [
+  {
+   "name": "ready",
+   "values": {
+    "q1": 0.0,
+    "q2": -90.0,
+    "q3": -90.0,
+    "q4": -90.0,
+    "q5": 90.0,
+    "q6": 0.0
+   }
+  }
+ ],
+ "targets": [
+  {
+   "name": "pick and place: above pick",
+   "position": [
+    0.7,
+    -0.2,
+    0.12000000000000001
+   ],
+   "rpy": [
+    180.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "pick and place: pick",
+   "position": [
+    0.7,
+    -0.2,
+    0.02
+   ],
+   "rpy": [
+    180.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "pick and place: above place",
+   "position": [
+    0.45,
+    -0.6,
+    0.12000000000000001
+   ],
+   "rpy": [
+    180.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "pick and place: place",
+   "position": [
+    0.45,
+    -0.6,
+    0.02
+   ],
+   "rpy": [
+    180.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "scene": {
+  "floor": null,
+  "objects": [
+   {
+    "name": "block",
+    "kind": "box",
+    "size": [
+     0.04,
+     0.04,
+     0.04
+    ],
+    "at": [
+     0.7,
+     -0.2,
+     0.02
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "attached": []
+ },
+ "programs": [
+  {
+   "name": "pick and place",
+   "arm": "arm",
+   "steps": [
+    {
+     "do": "move",
+     "kind": "around",
+     "to": "pick and place: above pick"
+    },
+    {
+     "do": "gripper",
+     "state": "open"
+    },
+    {
+     "do": "move",
+     "kind": "linear",
+     "to": "pick and place: pick",
+     "speed": 0.1
+    },
+    {
+     "do": "gripper",
+     "state": "close",
+     "values": {
+      "opening": 0.04
+     }
+    },
+    {
+     "do": "attach",
+     "object": "block"
+    },
+    {
+     "do": "move",
+     "kind": "linear",
+     "to": "pick and place: above pick",
+     "speed": 0.1
+    },
+    {
+     "do": "move",
+     "kind": "around",
+     "to": "pick and place: above place"
+    },
+    {
+     "do": "move",
+     "kind": "linear",
+     "to": "pick and place: place",
+     "speed": 0.1
+    },
+    {
+     "do": "gripper",
+     "state": "open"
+    },
+    {
+     "do": "detach",
+     "object": "block"
+    },
+    {
+     "do": "move",
+     "kind": "linear",
+     "to": "pick and place: above place",
+     "speed": 0.1
+    }
+   ],
+   "start": "ready"
+  }
+ ],
+ "sensors": [],
+ "safety": {},
+ "navigation": {},
+ "twin": {}
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 import hashlib
 import os
+import time
 import shutil
 import pickle
 import re
@@ -15,11 +16,12 @@ from mtstudio.language.mt_source_document import read_source
 from mtstudio.language.path_scope import contained_files
 
 def source_path(root: Path, relative: str) -> Path:
-    root = root.resolve()
+    from mtstudio.language.path_scope import real_path      # not resolve(): it now and then keeps the \\?\ prefix (path_scope.real_path)
+    root = real_path(root)
     requested = Path(relative)
     if not relative or requested.is_absolute() or requested.drive:
         raise ValueError('Choose a relative MT library path')
-    candidate = (root / requested).resolve()
+    candidate = real_path(root / requested)
     if not candidate.is_relative_to(root) or candidate.suffix.lower() != '.mt':
         raise ValueError('Source must be an MT file inside the library')
     if not candidate.is_file():
@@ -155,10 +157,12 @@ def _index_rows(root: Path) -> dict[str, tuple]:
         return rows
 
 
-def _shallow(root: Path, path: Path) -> dict[str, Any]:
-    """An entry from the file's place and name alone (no read of the file): what the panel needs to put it in its folder."""
-    relative = path.relative_to(root).as_posix()
-    parts = path.relative_to(root).parts
+def _shallow(root: Path, path: Path, relative: str | None = None) -> dict[str, Any]:
+    """An entry from the file's place and name alone (no read of the file): what the panel needs to put it in its folder. `relative`
+    (its path from the root, with /) saves working it out again."""
+    if relative is None:
+        relative = path.relative_to(root).as_posix()
+    parts = tuple(relative.split('/'))
     group = parts[0] if parts and parts[0] in {'Standard Library', 'User Library'} else 'Unsorted'
     folders = class_parts(([group] + list(parts[1:-1])) if group != 'Unsorted' else parts[:-1])
     return {'source_path': relative, 'source_absolute_path': str(path), 'name': path.stem, 'namespace': '.'.join(folders), 'category': folders[0] if folders else 'Library',
@@ -168,14 +172,25 @@ def _shallow(root: Path, path: Path) -> dict[str, Any]:
 
 
 def _listed(root: Path):
-    for path in sorted(contained_files(root, allow_file_links=True)):
-        if is_document_file(path):   # documents are listed by the Documents workspace
+    """(path, relative path with /, stat) of every model file in the library, documents aside, in path order. One folder walk that
+    takes the stats from the listing and works with text: the Path objects (relative_to, a resolve per folder) were most of
+    /api/library (0.6 s of 0.64 s for 830 files; speed audit SPD-011). A linked folder is not entered; a linked file counts only when
+    its target is in the library (as contained_files(allow_file_links=True))."""
+    import os
+    from mtstudio.language.path_scope import mt_entries
+    from mtstudio.documents.role import is_document_stat
+    text = str(root)
+    start = len(text) + (0 if text.endswith(('/', os.sep)) else 1)
+    found = []
+    for path, stat in mt_entries(text):
+        if os.path.islink(path) and not Path(path).resolve().is_relative_to(root):
             continue
-        try:
-            stat = path.stat()
-        except OSError:
-            stat = None
-        yield path, stat
+        if is_document_stat(path, stat):   # documents are listed by the Documents workspace
+            continue
+        found.append((path.lower(), path, path[start:].replace(os.sep, '/'), stat))
+    found.sort(key=lambda row: row[0])      # the order sorted(Path) gave: case left out, as Windows compares paths
+    for _key, path, relative, stat in found:
+        yield Path(path), relative, stat
 
 
 def library_shape(root: Path) -> list[dict[str, Any]]:
@@ -184,13 +199,12 @@ def library_shape(root: Path) -> list[dict[str, Any]]:
     root = root.resolve()
     rows = _index_rows(root)
     entries = []
-    for path, stat in _listed(root):
-        relative = path.relative_to(root).as_posix()
+    for path, relative, stat in _listed(root):
         row = rows.get(relative)
         if row is not None and stat is not None and row[0] == stat.st_mtime_ns and row[1] == stat.st_size:
             entries.append(dict(row[2]))
         else:
-            entries.append(_shallow(root, path))
+            entries.append(_shallow(root, path, relative))
     return entries
 
 
@@ -230,9 +244,38 @@ def library_folder_details(root: Path, folder: str) -> list[dict[str, Any]]:
     return library_details(root, names)
 
 
+RUN_FOLDERS = ('runs', 'attachments')   # what an agent run writes in a project's harness folder (git ignores both); the rest there is the person's
+
+
+def is_leftover(folder: Path) -> bool:
+    """What stays of a project whose models are gone: results held for its models (.mt-held) or saved Studies, and nothing of the person's own.
+    Git leaves such a folder behind when a pull takes the project away, and the Library listed it with 0 (the user, 2026-12-24). A new project
+    is never one: it has no results yet, and one where an agent worked in the last day stays listed before its first model is saved. A
+    PROJECT.md, brief or load case in harness/ is the person's own. Only looks: nothing is ever deleted here."""
+    kept = False
+    for at, names, files in os.walk(folder):
+        place = Path(at).relative_to(folder).parts
+        if place[:1] == ('Studies',):
+            if any(name.lower().endswith('.mt') for name in files):      # a model kept there is still listed
+                return False
+            kept = kept or bool(files)
+        elif place[:1] == ('harness',):
+            own = [name for name in files if not name.startswith('.')]
+            if own and (place[1:2] == () or place[1] not in RUN_FOLDERS or any(time.time() - (Path(at) / name).stat().st_mtime < 86400 for name in own)):
+                return False
+        elif any(not name.startswith('.') and not (not place and name == 'project.json') for name in files):
+            return False
+        else:
+            kept = kept or bool(place and files)      # .DS_Store in a folder of the project that git would else have removed
+        for name in [name for name in names if name.startswith('.')]:
+            names.remove(name)
+            kept = kept or any(held for _, _, held in os.walk(Path(at) / name))
+    return kept
+
+
 def library_projects(root: Path) -> list[str]:
     user = root.resolve() / 'User Library'
-    return sorted(path.name for path in user.iterdir() if path.is_dir() and path.name not in ('old', *SCRATCH_FOLDERS)) if user.is_dir() else []
+    return sorted(path.name for path in user.iterdir() if path.is_dir() and path.name not in ('old', *SCRATCH_FOLDERS) and not is_leftover(path)) if user.is_dir() else []
 
 
 def library_modified(root: Path) -> dict[str, float]:
@@ -294,16 +337,19 @@ def _bring_to_front(path: str, name: str) -> None:
         user32.AttachThreadInput(this_thread, front_thread, False)
 
 
-def reveal_folder(root: Path, section: str) -> dict:
-    """Open the folder a library section lists, in the computer's file browser (the Studio runs on the same computer)."""
+def reveal_folder(root: Path, section: str, inside: str | None = None) -> dict:
+    """Open the folder a library section lists, or `inside` (one folder of the User Library), in the computer's file browser (the Studio runs on the same computer)."""
     import os
     import subprocess
     import sys
     folder = {'references': root.resolve()}.get(section, root.resolve() / 'User Library')
+    if inside:
+        from mtstudio.studio.studio_server import user_folder
+        folder = user_folder(root, inside)      # refuses anything but a folder in the User Library
     if not folder.is_dir():
         raise ValueError('That folder does not exist')
     if sys.platform == 'win32':
-        os.startfile(folder)      # noqa: S606 - a folder inside the library, chosen by the section name, not by the caller
+        os.startfile(folder)      # noqa: S606 - a folder inside the library, chosen by the section name or checked by user_folder
         _bring_to_front(str(folder), folder.name)
     else:
         subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(folder)])
@@ -327,12 +373,13 @@ def library_folders(root: Path) -> list[str]:
         return []
     # Hidden folders (.mt-held: results held with a project, .git, editor folders) are not library folders, and are not walked.
     # A project's harness folder (agent runs, pictures sent to them, drawing readings) holds no models: it stood there as a tree of empty
-    # folders, each counting 0 (the user, 2026-12-12). The builds' scratch folders are Studio's own, made again by the next build: not listed.
+    # folders, each counting 0 (the user, 2026-12-12). Its Stations folder (a robot's saved set-up, robotics/station.py) is the same (the user,
+    # 2026-12-24). The builds' scratch folders are Studio's own, made again by the next build: not listed.
     found = []
     for folder, names, _files in os.walk(user):
         inside = Path(folder).parent == user
-        names[:] = sorted(name for name in names if not name.startswith('.') and not (inside and name == 'harness')
-                          and not (Path(folder) == user and name in SCRATCH_FOLDERS))
+        names[:] = sorted(name for name in names if not name.startswith('.') and not (inside and name in ('harness', 'Stations'))
+                          and not (Path(folder) == user and (name in SCRATCH_FOLDERS or is_leftover(Path(folder) / name))))
         for name in list(names):
             path = Path(folder) / name
             if not path.is_symlink() and not (hasattr(path, 'is_junction') and path.is_junction()) and path.resolve().is_relative_to(user):

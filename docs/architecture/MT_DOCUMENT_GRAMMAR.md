@@ -9,18 +9,18 @@ Every form in one table, each with an example the parser reads: MT_DOCUMENT_STAT
 ```
 MT PaperPlaneSpec {
   descriptor { role Document; id "PP-SPEC-001"; title "Paper plane specification"; revision A; status draft; profile norm; genre specification; origin internal; }
-  about { object PaperPlane; level type; }
+  about { object PaperPlane; level type; summary "What the dart must achieve."; }
   source { native "file.md"; sha256 "..."; mode archive; system "file"; extraction { pipeline "markdown"; version "1"; date "2026-11-13"; review extracted; } }
-  about { summary "What the dart must achieve."; }
   languages { written en; show sv; sv { "Paper plane specification" = "Pappersflygplan, specifikation"; } }
   document { ... blocks ... }
 }
 ```
 
-- `descriptor` holds `role Document`, `id`, `title`, `revision`, `status` (draft, in-review, released, superseded, withdrawn, as-received, archived, live), `profile` (norm, proc, narr, form, conv, list, worksheet, calc, draw, model, bundle), `genre`, `origin` (internal, supplier, customer, external), `date`, `supersedes "ID@REV"`. Required: `id`, `title`, `profile`, `status`. `documentType "Documents.Types.<...>"` makes the document an instance of a document class in Standard Library/Documents, whose rules are then checked.
+- `descriptor` holds `role Document`, `id`, `title`, `revision`, `status` (draft, in-review, released, superseded, withdrawn, as-received, archived, live), `profile` (norm, proc, narr, form, conv, list, worksheet, calc, draw, model, bundle), `genre`, `origin` (internal, supplier, customer, external), `date`, `supersedes "ID@REV"`. Required: `id`, `title`, `profile`, `status`. `documentType "Documents.Types.<...>"` makes the document an instance of a document class in Standard Library/Documents, whose rules are then checked. Also read: `phase` and `issuer` (shown on the card), and `contentAuthority native` (the text is the stored file's: values in it are never worked out, and agents do not edit it).
 - `about` names the object the document is about and its level: `type` (a design) or `individual` (one built unit, with `instanceOf`).
 - `requires { "ISO 273"; "ISO 4762@B"; }` lists the documents this one cannot be applied without (its normative references). Standards written under a section titled "Normative references" count too. `doc.closure` shows which are held, missing or in another revision.
-- `languages { written en; show sv; sv { "Label" = "Etikett"; } }`, before `document`: translations of labels (MT_DOCUMENT_LANGUAGES.md). A document without it is in one language.
+- `languages { written en; show sv; sv { "Label" = "Etikett"; } }`: translations of labels. A code with a region is quoted: `written "en-GB";`, `"sv-SE" { ... }`. The sections may come in any order and each once; the order above is the usual one (MT_DOCUMENT_LANGUAGES.md). A document without it is in one language.
+- `revisions { A "2026-11-12" "First issue" by "Ann Berg"; B "2026-12-01" "New limits"; }`: the revision history, oldest first. Its last row should be the revision the descriptor says; Publish revision adds a row. `approvals { prepared "Ann Berg" "2026-11-12"; checked "Bo Ek"; approved "Cia Lund" "2026-11-20"; }`: who signed for what (prepared, reviewed, checked, approved), the date optional. Both print at the end of the page and in exports; a released document whose approvals name no approver is warned about.
 - `source` is only for documents translated from a raw file: the file, its hash, the mode (`archive` or `link`), the system and address it came from, and how it was extracted.
 - Strings are in double quotes. Numbers may carry a unit: `0.3 m`, `6 g`, `5.5 mm`, `3.2 um`, `10 MPa`.
 
@@ -40,14 +40,21 @@ MT PaperPlaneSpec {
 | figure | `figure F-1 "Three view" from drawing(PaperPlane);` or a file beside the document: a picture, or a sketch in MT whose named sizes are the letters of a table (`from "Figures/Screw.mt"`, `mtstudio/documents/figures.py`) |
 | message | `message M-1 from "a@x.com" to "b@x.com" date "2026-11-04T10:00:00+01:00" messageId "<1@x>" subject "..." { ...blocks... }` |
 | decision | `decision D-1 proposed "We accept up to 32 kg." quotes M-1 limit <= 32 kg;`  (proposed, accepted or rejected; an act may say who and when: `decision D-2 accepted "..." applies when "serial 0400 and later" authority "Change board" signed "2026-10-10" effective "2026-10-15" recorded "2026-10-11";`) |
-| identity | `identity I-1 resolved "CL-4 plate" same "CL4-P02" basis "same drawing number" authority "Change board";`  (candidate, resolved or rejected; resolved and rejected say their `basis`) |
+| identity | `identity I-1 resolved "CL-4 plate" same "CL4-P02" basis "same drawing number" authority "Change board";`  (candidate, resolved or rejected; resolved and rejected say their `basis`: the identity class checks it, an error on read and on save) |
 | attachment | `attachment A-1 "drawing.pdf" file "attachments/drawing.pdf" type "application/pdf" bytes 120344 sha256 "...";` |
+| equation | `equation E-1 "F = m * a";`  (the id is optional; with one it is numbered on the page and can be cited) |
+| quote | `quote "Bolts shall be tightened dry." source "ISO 898-1, 9.2";` |
+| footnote | `footnote N-1 "Measured at 20 °C.";`  (printed at the foot of the page; the text cites it as `{#N-1}`) |
+| contents | `contents;`  (the table of contents: sections two levels down, then the tables and figures) |
+| pagebreak | `pagebreak;`  (on paper, what follows starts on a new page) |
+| titlepage | `titlepage "For the review board";`  (a cover page from the descriptor: title, the line given, id, revision, status, date, owner; then a new page) |
+| code | `code "python run.py --load 500" language "shell";`  (shown as written in a fixed-width font; the quotes may hold several lines, as in no other string) |
 
 `shall` (or `must`), `should` and `may` (or `can`) are the modalities. A requirement with a `check` is measured by an evaluator; one without is never reported as passed.
 
 ## Words after a block
 
-Any of these may follow, in any order, before the semicolon:
+These may follow a block, in any order, before the semicolon. Each block takes only some of them: the table "Words after each block" in MT_DOCUMENT_STATEMENTS.md, printed from the parser's own list, says which.
 
 - `at page 2 line 14` (also `bbox`, `sheet`, `cell`, `message`, `paragraph`): where it came from in the raw file.
 - `confidence 0.5`, and `review extracted | reviewed | trusted | rejected`: how sure the extraction is, and whether a person has checked it.
@@ -62,8 +69,8 @@ Any of these may follow, in any order, before the semicolon:
 ## Tables
 
 `columns` names the columns; a unit in square brackets or parentheses at the end of a heading, `"Torque [Nm]"`, gives the column its unit. A cell that is a bare number takes that
-unit, a cell with its own unit keeps it, a cell such as `3.4 - 4.8` or `3,4 to 4,8` is a range, and `<= 25 mm` is a bound. Anything else (`M5`, `steel`) is text and acts as a key.
-Each `row` may carry `at`, `confidence` and `review`. A value is looked up by naming the table, the conditions (column headings and values) and the column wanted;
+unit, a cell with its own unit keeps it, a cell such as `"3.4 - 4.8"` or `"3,4 to 4,8"` is a range, `"12 ± 0.1"`, `"12 +/- 0.1"` and `"12 +0.4 -0.2"` are a range around a nominal, and `"<= 25 mm"`, `"≤ 25"`, `"max 25"` and `"min. 3"` are bounds. These are written in quotes (DOC-024): only a plain number (`5`, `2.5`) may stand unquoted. A decimal comma is read (`2,5`), but `1,000` could be a thousand or one and stays text, with a warning. Anything else (`M5`, `steel`) is text and acts as a key; a quoted cell is always text, never a member or a variable of a formula.
+Each `row` may carry `at`, `confidence` and `review`. Read warns, without stopping a save, when two columns have one name, a value's unit is of another kind than its column's (`2 kg` under `[mm]`), a grid leaves out a member of its first axis, or a footnote mark has no text; a mark given two different texts is an error. A value is looked up by naming the table, the conditions (column headings and values) and the column wanted;
 a receipt for it is `ID#T-1[M5, steel, Torque]`: the leading key cells of the row, then the column. Rows that share a key (they differ by an `applies when`) are named by their line: `ID#T-1[line 17, Seal]`.
 **The signature.** A table is a function, and says so once, after its title, the way a method states its inputs and outputs: `table T-1 "Torque" (Material = Steel, Aluminium; Size = M5, M6) -> "Torque [Nm]" { ... }`. Each input is an axis with its members, separated by `;`; the output is what a cell holds (several are separated by commas, a unit may end a name). With a signature the body holds only cells, a `view`, and a `read` block when something is not the default; `axis`, `values` and `columns` lines are refused because the signature already declares them. A signature without members, `(Size, Fit) -> "Torque [Nm]"`, is a table of rows whose first columns are the inputs: a question must name them, which is the reading of a table of rows. The card (`doc.table_card`), the lookup, the guide and `doc.table_compact_apply` all read the same declaration, and the compact proposal leads with it.
 
@@ -115,6 +122,8 @@ A table whose first column is a text key and whose other columns are numbers can
 
 `ID@REVISION#ANCHOR[row, column]`. The id alone means the latest revision. `#R-2.1` inside a document means a unit of that document. A table cell is `ID#T-1[M5, Clearance medium]`.
 A reference is a string, because `#` is not an MT token. A reference that does not resolve is reported, and does not stop a save.
+
+Inside a text, `{#T-1}` is a reference that prints as the page numbers it: `Table 1`, `Figure 2`, `Equation 1`, the clause `4.2` (or a section's number or title), or a footnote's number raised. When tables are named T-n the number is the name's; otherwise they are counted in order, so a renumbering is followed. `{#T-9}` with no T-9 is reported. In a document written in Swedish the words are Swedish (Tabell 1).
 
 A cell needs no such words: `row "R-1, R-2", "QP-07", "P-118";` is written as on paper. A document, a rule of this document, a rule written after a document (`CS-014 R-4.2`) and a part that a parts list of the project has (a document of profile `list` with a column headed `Part no`) are found in it, and become a link from the table that keeps the row and the column. A name that leads nowhere stays text. `CS-014#T-1[M8]` in a cell is exact, and is reported when it does not resolve.
 

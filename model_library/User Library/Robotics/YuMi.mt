@@ -1,765 +1,654 @@
 MT YuMi {
-  descriptor { version "0.1"; usage Instance; }
-  about { summary "ABB YuMi (IRB 14000) dual-arm collaborative robot, 7 joints per arm and a two-finger gripper on each arm. Every joint origin, orientation and limit is taken from the published YuMi URDF, so the zero pose and the reach are the real robot's. Housings, links, torso and gripper are simple solids with approximate sizes, and the right arm is assumed to have the same joint chain as the left. The arms are chained J1, J2, J7, J3, J4, J5, J6 as in ABB's numbering, so Q1 to Q7 of an arm are J1, J2, J7, J3, J4, J5, J6. Forward is +X, the robot stands on its base plate at the origin. Set the joint angles to pose it, and the grip openings (0 to 25 mm each finger)." ; }
+  descriptor { version "0.2"; usage Instance; }
+  about { summary "ABB YuMi, IRB 14000: a two-armed collaborative robot, 7 joints per arm, 559 mm reach, 0.5 kg payload per arm, with a two-finger gripper on each arm. Forward is +X, the robot stands on the floor at the origin with its control cabinet under the body. Q1 to Q7 of an arm follow the chain, which in ABB's numbering is J1, J2, J7, J3, J4, J5, J6; all zero is the zero pose of the URDF, and the defaults are a pose with both hands in front. Each finger opens 0 to 25 mm. Joint positions and limits: yumi_description (Orebro University, commit fb7f57d, BSD-2-Clause), checked against yumi-crew (commit 93cb168, Apache-2.0) and ABB data, except that joint 3 stands 40.5 mm off the axis of joint 7 as ABB gives it (the ROS files say 41.88). Shapes were measured from the meshes of those two packages and drawn here with arcs, lines and smooth skins; no mesh is used. Masses: ABB gives 38 kg for the robot; how it is shared between the parts, and the 0.25 kg of each gripper, are estimates here, not ABB data. Left out: the logo, the cap screws, the sockets in detail and the two guide pins under the feet (their place is not confirmed). The tool point stored in Stations/YuMi.station.json is the face of the bare flange, given from the tip of the hand, so it holds only while the grippers are fitted."; }
   outputs {
-    output Solid body source steps.body.solid;
-    output Solid basePlate source steps.basePlate.solid;
-    output Solid leftLink1 source steps.leftLink_1.solid;
-    output Solid leftLink2 source steps.leftLink_2.solid;
-    output Solid leftLink3 source steps.leftLink_3.solid;
-    output Solid leftLink4 source steps.leftLink_4.solid;
-    output Solid leftLink5 source steps.leftLink_5.solid;
-    output Solid leftLink6 source steps.leftLink_6.solid;
-    output Solid leftLink7 source steps.leftLink_7.solid;
-    output Solid leftGripperBase source steps.leftGripperBase.solid;
-    output Solid leftFingerA source steps.leftFingerA.solid;
-    output Solid leftFingerB source steps.leftFingerB.solid;
-    output Solid rightLink1 source steps.rightLink_1.solid;
-    output Solid rightLink2 source steps.rightLink_2.solid;
-    output Solid rightLink3 source steps.rightLink_3.solid;
-    output Solid rightLink4 source steps.rightLink_4.solid;
-    output Solid rightLink5 source steps.rightLink_5.solid;
-    output Solid rightLink6 source steps.rightLink_6.solid;
-    output Solid rightLink7 source steps.rightLink_7.solid;
-    output Solid rightGripperBase source steps.rightGripperBase.solid;
-    output Solid rightFingerA source steps.rightFingerA.solid;
-    output Solid rightFingerB source steps.rightFingerB.solid;
+    output Solid body source steps.bodyLifted.solid;
+    output Solid basePlate source steps.baseLifted.solid;
+    output List<Solid> fittings source steps.fittings;
+    output List<Solid> leftArm source steps.leftArm;
+    output List<Solid> rightArm source steps.rightArm;
   }
   parameters {
-    // Joint angles in degrees, zero is the YuMi's home pose in the URDF. Limits are the robot's.
-    parameter Angle leftQ1 domain [-168.5 deg,168.5 deg] default 40 deg;   // J1
-    parameter Angle leftQ2 domain [-143.5 deg,43.5 deg] default 0 deg;   // J2
-    parameter Angle leftQ3 domain [-168.5 deg,168.5 deg] default 0 deg;   // J7
-    parameter Angle leftQ4 domain [-123.5 deg,80 deg] default 0 deg;   // J3
-    parameter Angle leftQ5 domain [-290 deg,290 deg] default 0 deg;   // J4
-    parameter Angle leftQ6 domain [-88 deg,138 deg] default 0 deg;   // J5
-    parameter Angle leftQ7 domain [-229 deg,229 deg] default 0 deg;   // J6
-    parameter Length leftGrip domain [0 m, 0.025 m] default 0.012 m;   // opening of each finger
-    parameter Angle rightQ1 domain [-168.5 deg,168.5 deg] default -40 deg;   // J1
-    parameter Angle rightQ2 domain [-143.5 deg,43.5 deg] default 0 deg;   // J2
-    parameter Angle rightQ3 domain [-168.5 deg,168.5 deg] default 0 deg;   // J7
-    parameter Angle rightQ4 domain [-123.5 deg,80 deg] default 0 deg;   // J3
-    parameter Angle rightQ5 domain [-290 deg,290 deg] default 0 deg;   // J4
-    parameter Angle rightQ6 domain [-88 deg,138 deg] default 0 deg;   // J5
-    parameter Angle rightQ7 domain [-229 deg,229 deg] default 0 deg;   // J6
-    parameter Length rightGrip domain [0 m, 0.025 m] default 0.012 m;   // opening of each finger
-    parameter String bodyColour default "Polycarbonate #eef0f2";
-    parameter String gripperColour default "Polycarbonate #4b4f55";
+    // Joint angles, in the order of the chain. The limits are ABB's.
+    parameter Angle leftQ1 domain [-168.5 deg, 168.5 deg] default 0 deg;   // J1
+    parameter Angle leftQ2 domain [-143.5 deg, 43.5 deg] default -130 deg;   // J2
+    parameter Angle leftQ3 domain [-168.5 deg, 168.5 deg] default 135 deg;   // J7
+    parameter Angle leftQ4 domain [-123.5 deg, 80 deg] default 30 deg;   // J3
+    parameter Angle leftQ5 domain [-290 deg, 290 deg] default 0 deg;   // J4
+    parameter Angle leftQ6 domain [-88 deg, 138 deg] default 40 deg;   // J5
+    parameter Angle leftQ7 domain [-229 deg, 229 deg] default 0 deg;   // J6
+    parameter Length leftGrip domain [0 m, 0.025 m] default 0.012 m;   // how far each finger is open
+    parameter Angle rightQ1 domain [-168.5 deg, 168.5 deg] default 0 deg;   // J1
+    parameter Angle rightQ2 domain [-143.5 deg, 43.5 deg] default -130 deg;   // J2
+    parameter Angle rightQ3 domain [-168.5 deg, 168.5 deg] default -135 deg;   // J7
+    parameter Angle rightQ4 domain [-123.5 deg, 80 deg] default 30 deg;   // J3
+    parameter Angle rightQ5 domain [-290 deg, 290 deg] default 0 deg;   // J4
+    parameter Angle rightQ6 domain [-88 deg, 138 deg] default 40 deg;   // J5
+    parameter Angle rightQ7 domain [-229 deg, 229 deg] default 0 deg;   // J6
+    parameter Length rightGrip domain [0 m, 0.025 m] default 0.012 m;   // how far each finger is open
+    parameter Boolean grippers default true;   // false: bare flanges
+    // How high the underside of the feet stands above the floor: the cabinet hangs below them
+    parameter Length footHeight domain [100 mm, 2 m] default 100 mm;
+    // Radii of the four round housings, the rounds of their caps and the light discs on them
+    parameter Length shoulderRadius domain [40 mm, 50 mm] default 47.5 mm;
+    parameter Length elbowRadius domain [40 mm, 50 mm] default 47 mm;
+    parameter Length capRound domain [1 mm, 6 mm] default 4 mm;
+    parameter Length shoulderDiscRadius domain [20 mm, 36 mm] default 31 mm;
+    parameter Length elbowDiscRadius domain [10 mm, 24 mm] default 17 mm;
+    parameter String bodyColour default "Polycarbonate #e9ebec";
+    parameter String armColour default "Polycarbonate #55585c";
+    parameter String capColour default "Polycarbonate #6b6e72";
+    parameter String discColour default "Polycarbonate #d5d8da";
+    parameter String seamColour default "Polycarbonate #f4f5f5";
+    parameter String gripperColour default "Polycarbonate #eceeef";
+    parameter String fingerColour default "Polycarbonate #3c3f43";
+    parameter String cabinetColour default "Aluminium 6061 #d7dadc";
+    // The mounting holes in the toes
+    parameter Length footHole domain [3 mm, 9 mm] default 6 mm;
+    parameter Length footSeat domain [6 mm, 16 mm] default 10.5 mm;
   }
   steps {
-    module Geometry.Points.PointXYZ basePlateC;
-    basePlateC.x = -0.22000 m; basePlateC.y = -0.26000 m; basePlateC.z = 0.00000 m;
-    module Geometry.Solids.Box basePlateRaw;
-    basePlateRaw.corner = basePlateC.point;
-    basePlateRaw.sizeX = 0.44 m;
-    basePlateRaw.sizeY = 0.52 m;
-    basePlateRaw.sizeZ = 0.1 m;
-    module Geometry.Operations.AssignMaterial basePlate;
-    basePlate.solid = basePlateRaw.solid; basePlate.material = inputs.bodyColour;
-    module Geometry.Points.PointXYZ bodyC;
-    bodyC.x = -0.12000 m; bodyC.y = -0.11000 m; bodyC.z = 0.10000 m;
-    module Geometry.Solids.Box bodyRaw;
-    bodyRaw.corner = bodyC.point;
-    bodyRaw.sizeX = 0.17 m;
-    bodyRaw.sizeY = 0.22 m;
-    bodyRaw.sizeZ = 0.38 m;
-    module Geometry.Operations.AssignMaterial body;
-    body.solid = bodyRaw.solid; body.material = inputs.bodyColour;
-    module Geometry.Points.PointXYZ leftAx1S;
-    leftAx1S.x = 0.05355 m; leftAx1S.y = 0.07250 m; leftAx1S.z = 0.51492 m;
-    module Geometry.Points.PointXYZ leftAx1E;
-    leftAx1E.x = 0.13493 m; leftAx1E.y = 0.10670 m; leftAx1E.z = 0.56190 m;
-    module Geometry.Curves.TwoPointLine leftAxis_1;
-    leftAxis_1.startPoint = leftAx1S.point; leftAxis_1.endPoint = leftAx1E.point;
-    module Geometry.Points.PointXYZ leftAx2S;
-    leftAx2S.x = 0.11779 m; leftAx2S.y = 0.12521 m; leftAx2S.z = 0.57813 m;
-    module Geometry.Points.PointXYZ leftAx2E;
-    leftAx2E.x = 0.12827 m; leftAx2E.y = 0.19609 m; leftAx2E.z = 0.50837 m;
-    module Geometry.Curves.TwoPointLine leftAxis_2;
-    leftAxis_2.startPoint = leftAx2S.point; leftAxis_2.endPoint = leftAx2E.point;
-    module Geometry.Points.PointXYZ leftAx3S;
-    leftAx3S.x = 0.27559 m; leftAx3S.y = 0.16581 m; leftAx3S.z = 0.64310 m;
-    module Geometry.Points.PointXYZ leftAx3E;
-    leftAx3E.x = 0.35697 m; leftAx3E.y = 0.20001 m; leftAx3E.z = 0.69008 m;
-    module Geometry.Curves.TwoPointLine leftAxis_3;
-    leftAxis_3.startPoint = leftAx3S.point; leftAxis_3.endPoint = leftAx3E.point;
-    module Geometry.Points.PointXYZ leftAx4S;
-    leftAx4S.x = 0.36360 m; leftAx4S.y = 0.16689 m; leftAx4S.z = 0.65743 m;
-    module Geometry.Points.PointXYZ leftAx4E;
-    leftAx4E.x = 0.37408 m; leftAx4E.y = 0.23777 m; leftAx4E.z = 0.58767 m;
-    module Geometry.Curves.TwoPointLine leftAxis_4;
-    leftAxis_4.startPoint = leftAx4S.point; leftAxis_4.endPoint = leftAx4E.point;
-    module Geometry.Points.PointXYZ leftAx5S;
-    leftAx5S.x = 0.49064 m; leftAx5S.y = 0.07918 m; leftAx5S.z = 0.58740 m;
-    module Geometry.Points.PointXYZ leftAx5E;
-    leftAx5E.x = 0.54780 m; leftAx5E.y = 0.01748 m; leftAx5E.z = 0.53331 m;
-    module Geometry.Curves.TwoPointLine leftAxis_5;
-    leftAxis_5.startPoint = leftAx5S.point; leftAxis_5.endPoint = leftAx5E.point;
-    module Geometry.Points.PointXYZ leftAx6S;
-    leftAx6S.x = 0.52605 m; leftAx6S.y = 0.00801 m; leftAx6S.z = 0.52041 m;
-    module Geometry.Points.PointXYZ leftAx6E;
-    leftAx6E.x = 0.53653 m; leftAx6E.y = 0.07889 m; leftAx6E.z = 0.45065 m;
-    module Geometry.Curves.TwoPointLine leftAxis_6;
-    leftAxis_6.startPoint = leftAx6S.point; leftAxis_6.endPoint = leftAx6E.point;
-    module Geometry.Points.PointXYZ leftAx7S;
-    leftAx7S.x = 0.56460 m; leftAx7S.y = -0.00065 m; leftAx7S.z = 0.51741 m;
-    module Geometry.Points.PointXYZ leftAx7E;
-    leftAx7E.x = 0.62175 m; leftAx7E.y = -0.06235 m; leftAx7E.z = 0.46331 m;
-    module Geometry.Curves.TwoPointLine leftAxis_7;
-    leftAxis_7.startPoint = leftAx7S.point; leftAxis_7.endPoint = leftAx7E.point;
-    module Geometry.Points.PointXYZ leftHous1A;
-    leftHous1A.x = 0.01693 m; leftHous1A.y = 0.05711 m; leftHous1A.z = 0.49378 m;
-    module Geometry.Points.PointXYZ leftHous1B;
-    leftHous1B.x = 0.09017 m; leftHous1B.y = 0.08789 m; leftHous1B.z = 0.53606 m;
-    module Geometry.Curves.TwoPointLine leftHous1Ax;
-    leftHous1Ax.startPoint = leftHous1A.point; leftHous1Ax.endPoint = leftHous1B.point;
-    module Geometry.Solids.Cylinder leftHous_1;
-    leftHous_1.axis = leftHous1Ax.line; leftHous_1.radius = 0.038 m;
-    module Geometry.Points.PointXYZ leftSeg1A;
-    leftSeg1A.x = 0.05355 m; leftSeg1A.y = 0.07250 m; leftSeg1A.z = 0.51492 m;
-    module Geometry.Points.PointXYZ leftSeg1B;
-    leftSeg1B.x = 0.11779 m; leftSeg1B.y = 0.12521 m; leftSeg1B.z = 0.57813 m;
-    module Geometry.Curves.TwoPointLine leftSeg1Ax;
-    leftSeg1Ax.startPoint = leftSeg1A.point; leftSeg1Ax.endPoint = leftSeg1B.point;
-    module Geometry.Solids.Cylinder leftSeg_1;
-    leftSeg_1.axis = leftSeg1Ax.line; leftSeg_1.radius = 0.028 m;
-    module Geometry.Points.PointXYZ leftHous2A;
-    leftHous2A.x = 0.11359 m; leftHous2A.y = 0.09686 m; leftHous2A.z = 0.60603 m;
-    module Geometry.Points.PointXYZ leftHous2B;
-    leftHous2B.x = 0.12198 m; leftHous2B.y = 0.15356 m; leftHous2B.z = 0.55023 m;
-    module Geometry.Curves.TwoPointLine leftHous2Ax;
-    leftHous2Ax.startPoint = leftHous2A.point; leftHous2Ax.endPoint = leftHous2B.point;
-    module Geometry.Solids.Cylinder leftHous_2;
-    leftHous_2.axis = leftHous2Ax.line; leftHous_2.radius = 0.038 m;
-    module Geometry.Points.PointXYZ leftSeg2A;
-    leftSeg2A.x = 0.11779 m; leftSeg2A.y = 0.12521 m; leftSeg2A.z = 0.57813 m;
-    module Geometry.Points.PointXYZ leftSeg2B;
-    leftSeg2B.x = 0.27559 m; leftSeg2B.y = 0.16581 m; leftSeg2B.z = 0.64310 m;
-    module Geometry.Curves.TwoPointLine leftSeg2Ax;
-    leftSeg2Ax.startPoint = leftSeg2A.point; leftSeg2Ax.endPoint = leftSeg2B.point;
-    module Geometry.Solids.Cylinder leftSeg_2;
-    leftSeg_2.axis = leftSeg2Ax.line; leftSeg_2.radius = 0.028 m;
-    module Geometry.Points.PointXYZ leftHous3A;
-    leftHous3A.x = 0.24304 m; leftHous3A.y = 0.15213 m; leftHous3A.z = 0.62430 m;
-    module Geometry.Points.PointXYZ leftHous3B;
-    leftHous3B.x = 0.30814 m; leftHous3B.y = 0.17949 m; leftHous3B.z = 0.66189 m;
-    module Geometry.Curves.TwoPointLine leftHous3Ax;
-    leftHous3Ax.startPoint = leftHous3A.point; leftHous3Ax.endPoint = leftHous3B.point;
-    module Geometry.Solids.Cylinder leftHous_3;
-    leftHous_3.axis = leftHous3Ax.line; leftHous_3.radius = 0.038 m;
-    module Geometry.Points.PointXYZ leftSeg3A;
-    leftSeg3A.x = 0.27559 m; leftSeg3A.y = 0.16581 m; leftSeg3A.z = 0.64310 m;
-    module Geometry.Points.PointXYZ leftSeg3B;
-    leftSeg3B.x = 0.36360 m; leftSeg3B.y = 0.16689 m; leftSeg3B.z = 0.65743 m;
-    module Geometry.Curves.TwoPointLine leftSeg3Ax;
-    leftSeg3Ax.startPoint = leftSeg3A.point; leftSeg3Ax.endPoint = leftSeg3B.point;
-    module Geometry.Solids.Cylinder leftSeg_3;
-    leftSeg_3.axis = leftSeg3Ax.line; leftSeg_3.radius = 0.028 m;
-    module Geometry.Points.PointXYZ leftHous4A;
-    leftHous4A.x = 0.35940 m; leftHous4A.y = 0.13854 m; leftHous4A.z = 0.68533 m;
-    module Geometry.Points.PointXYZ leftHous4B;
-    leftHous4B.x = 0.36779 m; leftHous4B.y = 0.19524 m; leftHous4B.z = 0.62952 m;
-    module Geometry.Curves.TwoPointLine leftHous4Ax;
-    leftHous4Ax.startPoint = leftHous4A.point; leftHous4Ax.endPoint = leftHous4B.point;
-    module Geometry.Solids.Cylinder leftHous_4;
-    leftHous_4.axis = leftHous4Ax.line; leftHous_4.radius = 0.038 m;
-    module Geometry.Points.PointXYZ leftSeg4A;
-    leftSeg4A.x = 0.36360 m; leftSeg4A.y = 0.16689 m; leftSeg4A.z = 0.65743 m;
-    module Geometry.Points.PointXYZ leftSeg4B;
-    leftSeg4B.x = 0.49064 m; leftSeg4B.y = 0.07918 m; leftSeg4B.z = 0.58740 m;
-    module Geometry.Curves.TwoPointLine leftSeg4Ax;
-    leftSeg4Ax.startPoint = leftSeg4A.point; leftSeg4Ax.endPoint = leftSeg4B.point;
-    module Geometry.Solids.Cylinder leftSeg_4;
-    leftSeg_4.axis = leftSeg4Ax.line; leftSeg_4.radius = 0.028 m;
-    module Geometry.Points.PointXYZ leftHous5A;
-    leftHous5A.x = 0.46778 m; leftHous5A.y = 0.10386 m; leftHous5A.z = 0.60904 m;
-    module Geometry.Points.PointXYZ leftHous5B;
-    leftHous5B.x = 0.51351 m; leftHous5B.y = 0.05450 m; leftHous5B.z = 0.56577 m;
-    module Geometry.Curves.TwoPointLine leftHous5Ax;
-    leftHous5Ax.startPoint = leftHous5A.point; leftHous5Ax.endPoint = leftHous5B.point;
-    module Geometry.Solids.Cylinder leftHous_5;
-    leftHous_5.axis = leftHous5Ax.line; leftHous_5.radius = 0.032 m;
-    module Geometry.Points.PointXYZ leftSeg5A;
-    leftSeg5A.x = 0.49064 m; leftSeg5A.y = 0.07918 m; leftSeg5A.z = 0.58740 m;
-    module Geometry.Points.PointXYZ leftSeg5B;
-    leftSeg5B.x = 0.52605 m; leftSeg5B.y = 0.00801 m; leftSeg5B.z = 0.52041 m;
-    module Geometry.Curves.TwoPointLine leftSeg5Ax;
-    leftSeg5Ax.startPoint = leftSeg5A.point; leftSeg5Ax.endPoint = leftSeg5B.point;
-    module Geometry.Solids.Cylinder leftSeg_5;
-    leftSeg_5.axis = leftSeg5Ax.line; leftSeg_5.radius = 0.024 m;
-    module Geometry.Points.PointXYZ leftHous6A;
-    leftHous6A.x = 0.52185 m; leftHous6A.y = -0.02034 m; leftHous6A.z = 0.54831 m;
-    module Geometry.Points.PointXYZ leftHous6B;
-    leftHous6B.x = 0.53024 m; leftHous6B.y = 0.03636 m; leftHous6B.z = 0.49251 m;
-    module Geometry.Curves.TwoPointLine leftHous6Ax;
-    leftHous6Ax.startPoint = leftHous6A.point; leftHous6Ax.endPoint = leftHous6B.point;
-    module Geometry.Solids.Cylinder leftHous_6;
-    leftHous_6.axis = leftHous6Ax.line; leftHous_6.radius = 0.032 m;
-    module Geometry.Points.PointXYZ leftSeg6A;
-    leftSeg6A.x = 0.52605 m; leftSeg6A.y = 0.00801 m; leftSeg6A.z = 0.52041 m;
-    module Geometry.Points.PointXYZ leftSeg6B;
-    leftSeg6B.x = 0.56460 m; leftSeg6B.y = -0.00065 m; leftSeg6B.z = 0.51741 m;
-    module Geometry.Curves.TwoPointLine leftSeg6Ax;
-    leftSeg6Ax.startPoint = leftSeg6A.point; leftSeg6Ax.endPoint = leftSeg6B.point;
-    module Geometry.Solids.Cylinder leftSeg_6;
-    leftSeg_6.axis = leftSeg6Ax.line; leftSeg_6.radius = 0.024 m;
-    module Geometry.Points.PointXYZ leftHous7A;
-    leftHous7A.x = 0.54174 m; leftHous7A.y = 0.02403 m; leftHous7A.z = 0.53905 m;
-    module Geometry.Points.PointXYZ leftHous7B;
-    leftHous7B.x = 0.58746 m; leftHous7B.y = -0.02533 m; leftHous7B.z = 0.49577 m;
-    module Geometry.Curves.TwoPointLine leftHous7Ax;
-    leftHous7Ax.startPoint = leftHous7A.point; leftHous7Ax.endPoint = leftHous7B.point;
-    module Geometry.Solids.Cylinder leftHous_7;
-    leftHous_7.axis = leftHous7Ax.line; leftHous_7.radius = 0.032 m;
-    module Geometry.Points.PointXYZ leftFlangeA;
-    leftFlangeA.x = 0.56460 m; leftFlangeA.y = -0.00065 m; leftFlangeA.z = 0.51741 m;
-    module Geometry.Points.PointXYZ leftFlangeB;
-    leftFlangeB.x = 0.57603 m; leftFlangeB.y = -0.01299 m; leftFlangeB.z = 0.50659 m;
-    module Geometry.Curves.TwoPointLine leftFlangeAx;
-    leftFlangeAx.startPoint = leftFlangeA.point; leftFlangeAx.endPoint = leftFlangeB.point;
-    module Geometry.Solids.Cylinder leftFlange;
-    leftFlange.axis = leftFlangeAx.line; leftFlange.radius = 0.03 m;
-    module Geometry.Points.PointXYZ leftGripBaseA;
-    leftGripBaseA.x = 0.56860 m; leftGripBaseA.y = -0.00497 m; leftGripBaseA.z = 0.51362 m;
-    module Geometry.Points.PointXYZ leftGripBaseB;
-    leftGripBaseB.x = 0.60861 m; leftGripBaseB.y = -0.04816 m; leftGripBaseB.z = 0.47575 m;
-    module Geometry.Curves.TwoPointLine leftGripBaseAx;
-    leftGripBaseAx.startPoint = leftGripBaseA.point; leftGripBaseAx.endPoint = leftGripBaseB.point;
-    module Geometry.Solids.Cylinder leftGripBase;
-    leftGripBase.axis = leftGripBaseAx.line; leftGripBase.radius = 0.032 m;
-    module Geometry.Points.PointXYZ leftFingerARodA;
-    leftFingerARodA.x = 0.60793 m; leftFingerARodA.y = -0.05276 m; leftFingerARodA.z = 0.48029 m;
-    module Geometry.Points.PointXYZ leftFingerARodB;
-    leftFingerARodB.x = 0.62433 m; leftFingerARodB.y = -0.07047 m; leftFingerARodB.z = 0.46476 m;
-    module Geometry.Curves.TwoPointLine leftFingerARodAx;
-    leftFingerARodAx.startPoint = leftFingerARodA.point; leftFingerARodAx.endPoint = leftFingerARodB.point;
-    module Geometry.Solids.Cylinder leftFingerARod;
-    leftFingerARod.axis = leftFingerARodAx.line; leftFingerARod.radius = 0.005 m;
-    module Geometry.Points.PointXYZ leftFingerBRodA;
-    leftFingerBRodA.x = 0.60929 m; leftFingerBRodA.y = -0.04355 m; leftFingerBRodA.z = 0.47122 m;
-    module Geometry.Points.PointXYZ leftFingerBRodB;
-    leftFingerBRodB.x = 0.62569 m; leftFingerBRodB.y = -0.06126 m; leftFingerBRodB.z = 0.45569 m;
-    module Geometry.Curves.TwoPointLine leftFingerBRodAx;
-    leftFingerBRodAx.startPoint = leftFingerBRodA.point; leftFingerBRodAx.endPoint = leftFingerBRodB.point;
-    module Geometry.Solids.Cylinder leftFingerBRod;
-    leftFingerBRod.axis = leftFingerBRodAx.line; leftFingerBRod.radius = 0.005 m;
-    module Geometry.Points.PointXYZ rightAx1S;
-    rightAx1S.x = 0.05355 m; rightAx1S.y = -0.07250 m; rightAx1S.z = 0.51492 m;
-    module Geometry.Points.PointXYZ rightAx1E;
-    rightAx1E.x = 0.13493 m; rightAx1E.y = -0.10671 m; rightAx1E.z = 0.56190 m;
-    module Geometry.Curves.TwoPointLine rightAxis_1;
-    rightAxis_1.startPoint = rightAx1S.point; rightAxis_1.endPoint = rightAx1E.point;
-    module Geometry.Points.PointXYZ rightAx2S;
-    rightAx2S.x = 0.11779 m; rightAx2S.y = -0.12530 m; rightAx2S.z = 0.57805 m;
-    module Geometry.Points.PointXYZ rightAx2E;
-    rightAx2E.x = 0.10708 m; rightAx2E.y = -0.05467 m; rightAx2E.z = 0.64803 m;
-    module Geometry.Curves.TwoPointLine rightAxis_2;
-    rightAxis_2.startPoint = rightAx2S.point; rightAxis_2.endPoint = rightAx2E.point;
-    module Geometry.Points.PointXYZ rightAx3S;
-    rightAx3S.x = 0.27557 m; rightAx3S.y = -0.16584 m; rightAx3S.z = 0.64311 m;
-    module Geometry.Points.PointXYZ rightAx3E;
-    rightAx3E.x = 0.35694 m; rightAx3E.y = -0.20005 m; rightAx3E.z = 0.69009 m;
-    module Geometry.Curves.TwoPointLine rightAxis_3;
-    rightAxis_3.startPoint = rightAx3S.point; rightAxis_3.endPoint = rightAx3E.point;
-    module Geometry.Points.PointXYZ rightAx4S;
-    rightAx4S.x = 0.36356 m; rightAx4S.y = -0.16682 m; rightAx4S.z = 0.65756 m;
-    module Geometry.Points.PointXYZ rightAx4E;
-    rightAx4E.x = 0.35285 m; rightAx4E.y = -0.09619 m; rightAx4E.z = 0.72754 m;
-    module Geometry.Curves.TwoPointLine rightAxis_4;
-    rightAxis_4.startPoint = rightAx4S.point; rightAxis_4.endPoint = rightAx4E.point;
-    module Geometry.Points.PointXYZ rightAx5S;
-    rightAx5S.x = 0.49055 m; rightAx5S.y = -0.07866 m; rightAx5S.z = 0.58801 m;
-    module Geometry.Points.PointXYZ rightAx5E;
-    rightAx5E.x = 0.54768 m; rightAx5E.y = -0.01668 m; rightAx5E.z = 0.53420 m;
-    module Geometry.Curves.TwoPointLine rightAxis_5;
-    rightAxis_5.startPoint = rightAx5S.point; rightAxis_5.endPoint = rightAx5E.point;
-    module Geometry.Points.PointXYZ rightAx6S;
-    rightAx6S.x = 0.52593 m; rightAx6S.y = -0.00721 m; rightAx6S.z = 0.52131 m;
-    module Geometry.Points.PointXYZ rightAx6E;
-    rightAx6E.x = 0.51522 m; rightAx6E.y = 0.06342 m; rightAx6E.z = 0.59128 m;
-    module Geometry.Curves.TwoPointLine rightAxis_6;
-    rightAxis_6.startPoint = rightAx6S.point; rightAxis_6.endPoint = rightAx6E.point;
-    module Geometry.Points.PointXYZ rightAx7S;
-    rightAx7S.x = 0.56446 m; rightAx7S.y = 0.00153 m; rightAx7S.z = 0.51839 m;
-    module Geometry.Points.PointXYZ rightAx7E;
-    rightAx7E.x = 0.62159 m; rightAx7E.y = 0.06351 m; rightAx7E.z = 0.46457 m;
-    module Geometry.Curves.TwoPointLine rightAxis_7;
-    rightAxis_7.startPoint = rightAx7S.point; rightAxis_7.endPoint = rightAx7E.point;
-    module Geometry.Points.PointXYZ rightHous1A;
-    rightHous1A.x = 0.01693 m; rightHous1A.y = -0.05710 m; rightHous1A.z = 0.49378 m;
-    module Geometry.Points.PointXYZ rightHous1B;
-    rightHous1B.x = 0.09017 m; rightHous1B.y = -0.08790 m; rightHous1B.z = 0.53606 m;
-    module Geometry.Curves.TwoPointLine rightHous1Ax;
-    rightHous1Ax.startPoint = rightHous1A.point; rightHous1Ax.endPoint = rightHous1B.point;
-    module Geometry.Solids.Cylinder rightHous_1;
-    rightHous_1.axis = rightHous1Ax.line; rightHous_1.radius = 0.038 m;
-    module Geometry.Points.PointXYZ rightSeg1A;
-    rightSeg1A.x = 0.05355 m; rightSeg1A.y = -0.07250 m; rightSeg1A.z = 0.51492 m;
-    module Geometry.Points.PointXYZ rightSeg1B;
-    rightSeg1B.x = 0.11779 m; rightSeg1B.y = -0.12530 m; rightSeg1B.z = 0.57805 m;
-    module Geometry.Curves.TwoPointLine rightSeg1Ax;
-    rightSeg1Ax.startPoint = rightSeg1A.point; rightSeg1Ax.endPoint = rightSeg1B.point;
-    module Geometry.Solids.Cylinder rightSeg_1;
-    rightSeg_1.axis = rightSeg1Ax.line; rightSeg_1.radius = 0.028 m;
-    module Geometry.Points.PointXYZ rightHous2A;
-    rightHous2A.x = 0.12207 m; rightHous2A.y = -0.15356 m; rightHous2A.z = 0.55006 m;
-    module Geometry.Points.PointXYZ rightHous2B;
-    rightHous2B.x = 0.11350 m; rightHous2B.y = -0.09705 m; rightHous2B.z = 0.60604 m;
-    module Geometry.Curves.TwoPointLine rightHous2Ax;
-    rightHous2Ax.startPoint = rightHous2A.point; rightHous2Ax.endPoint = rightHous2B.point;
-    module Geometry.Solids.Cylinder rightHous_2;
-    rightHous_2.axis = rightHous2Ax.line; rightHous_2.radius = 0.038 m;
-    module Geometry.Points.PointXYZ rightSeg2A;
-    rightSeg2A.x = 0.11779 m; rightSeg2A.y = -0.12530 m; rightSeg2A.z = 0.57805 m;
-    module Geometry.Points.PointXYZ rightSeg2B;
-    rightSeg2B.x = 0.27557 m; rightSeg2B.y = -0.16584 m; rightSeg2B.z = 0.64311 m;
-    module Geometry.Curves.TwoPointLine rightSeg2Ax;
-    rightSeg2Ax.startPoint = rightSeg2A.point; rightSeg2Ax.endPoint = rightSeg2B.point;
-    module Geometry.Solids.Cylinder rightSeg_2;
-    rightSeg_2.axis = rightSeg2Ax.line; rightSeg_2.radius = 0.028 m;
-    module Geometry.Points.PointXYZ rightHous3A;
-    rightHous3A.x = 0.24302 m; rightHous3A.y = -0.15216 m; rightHous3A.z = 0.62431 m;
-    module Geometry.Points.PointXYZ rightHous3B;
-    rightHous3B.x = 0.30812 m; rightHous3B.y = -0.17953 m; rightHous3B.z = 0.66190 m;
-    module Geometry.Curves.TwoPointLine rightHous3Ax;
-    rightHous3Ax.startPoint = rightHous3A.point; rightHous3Ax.endPoint = rightHous3B.point;
-    module Geometry.Solids.Cylinder rightHous_3;
-    rightHous_3.axis = rightHous3Ax.line; rightHous_3.radius = 0.038 m;
-    module Geometry.Points.PointXYZ rightSeg3A;
-    rightSeg3A.x = 0.27557 m; rightSeg3A.y = -0.16584 m; rightSeg3A.z = 0.64311 m;
-    module Geometry.Points.PointXYZ rightSeg3B;
-    rightSeg3B.x = 0.36356 m; rightSeg3B.y = -0.16682 m; rightSeg3B.z = 0.65756 m;
-    module Geometry.Curves.TwoPointLine rightSeg3Ax;
-    rightSeg3Ax.startPoint = rightSeg3A.point; rightSeg3Ax.endPoint = rightSeg3B.point;
-    module Geometry.Solids.Cylinder rightSeg_3;
-    rightSeg_3.axis = rightSeg3Ax.line; rightSeg_3.radius = 0.028 m;
-    module Geometry.Points.PointXYZ rightHous4A;
-    rightHous4A.x = 0.36784 m; rightHous4A.y = -0.19507 m; rightHous4A.z = 0.62957 m;
-    module Geometry.Points.PointXYZ rightHous4B;
-    rightHous4B.x = 0.35927 m; rightHous4B.y = -0.13857 m; rightHous4B.z = 0.68555 m;
-    module Geometry.Curves.TwoPointLine rightHous4Ax;
-    rightHous4Ax.startPoint = rightHous4A.point; rightHous4Ax.endPoint = rightHous4B.point;
-    module Geometry.Solids.Cylinder rightHous_4;
-    rightHous_4.axis = rightHous4Ax.line; rightHous_4.radius = 0.038 m;
-    module Geometry.Points.PointXYZ rightSeg4A;
-    rightSeg4A.x = 0.36356 m; rightSeg4A.y = -0.16682 m; rightSeg4A.z = 0.65756 m;
-    module Geometry.Points.PointXYZ rightSeg4B;
-    rightSeg4B.x = 0.49055 m; rightSeg4B.y = -0.07866 m; rightSeg4B.z = 0.58801 m;
-    module Geometry.Curves.TwoPointLine rightSeg4Ax;
-    rightSeg4Ax.startPoint = rightSeg4A.point; rightSeg4Ax.endPoint = rightSeg4B.point;
-    module Geometry.Solids.Cylinder rightSeg_4;
-    rightSeg_4.axis = rightSeg4Ax.line; rightSeg_4.radius = 0.028 m;
-    module Geometry.Points.PointXYZ rightHous5A;
-    rightHous5A.x = 0.46770 m; rightHous5A.y = -0.10345 m; rightHous5A.z = 0.60954 m;
-    module Geometry.Points.PointXYZ rightHous5B;
-    rightHous5B.x = 0.51340 m; rightHous5B.y = -0.05387 m; rightHous5B.z = 0.56649 m;
-    module Geometry.Curves.TwoPointLine rightHous5Ax;
-    rightHous5Ax.startPoint = rightHous5A.point; rightHous5Ax.endPoint = rightHous5B.point;
-    module Geometry.Solids.Cylinder rightHous_5;
-    rightHous_5.axis = rightHous5Ax.line; rightHous_5.radius = 0.032 m;
-    module Geometry.Points.PointXYZ rightSeg5A;
-    rightSeg5A.x = 0.49055 m; rightSeg5A.y = -0.07866 m; rightSeg5A.z = 0.58801 m;
-    module Geometry.Points.PointXYZ rightSeg5B;
-    rightSeg5B.x = 0.52593 m; rightSeg5B.y = -0.00721 m; rightSeg5B.z = 0.52131 m;
-    module Geometry.Curves.TwoPointLine rightSeg5Ax;
-    rightSeg5Ax.startPoint = rightSeg5A.point; rightSeg5Ax.endPoint = rightSeg5B.point;
-    module Geometry.Solids.Cylinder rightSeg_5;
-    rightSeg_5.axis = rightSeg5Ax.line; rightSeg_5.radius = 0.024 m;
-    module Geometry.Points.PointXYZ rightHous6A;
-    rightHous6A.x = 0.53021 m; rightHous6A.y = -0.03546 m; rightHous6A.z = 0.49332 m;
-    module Geometry.Points.PointXYZ rightHous6B;
-    rightHous6B.x = 0.52164 m; rightHous6B.y = 0.02105 m; rightHous6B.z = 0.54930 m;
-    module Geometry.Curves.TwoPointLine rightHous6Ax;
-    rightHous6Ax.startPoint = rightHous6A.point; rightHous6Ax.endPoint = rightHous6B.point;
-    module Geometry.Solids.Cylinder rightHous_6;
-    rightHous_6.axis = rightHous6Ax.line; rightHous_6.radius = 0.032 m;
-    module Geometry.Points.PointXYZ rightSeg6A;
-    rightSeg6A.x = 0.52593 m; rightSeg6A.y = -0.00721 m; rightSeg6A.z = 0.52131 m;
-    module Geometry.Points.PointXYZ rightSeg6B;
-    rightSeg6B.x = 0.56446 m; rightSeg6B.y = 0.00153 m; rightSeg6B.z = 0.51839 m;
-    module Geometry.Curves.TwoPointLine rightSeg6Ax;
-    rightSeg6Ax.startPoint = rightSeg6A.point; rightSeg6Ax.endPoint = rightSeg6B.point;
-    module Geometry.Solids.Cylinder rightSeg_6;
-    rightSeg_6.axis = rightSeg6Ax.line; rightSeg_6.radius = 0.024 m;
-    module Geometry.Points.PointXYZ rightHous7A;
-    rightHous7A.x = 0.54161 m; rightHous7A.y = -0.02326 m; rightHous7A.z = 0.53991 m;
-    module Geometry.Points.PointXYZ rightHous7B;
-    rightHous7B.x = 0.58732 m; rightHous7B.y = 0.02632 m; rightHous7B.z = 0.49686 m;
-    module Geometry.Curves.TwoPointLine rightHous7Ax;
-    rightHous7Ax.startPoint = rightHous7A.point; rightHous7Ax.endPoint = rightHous7B.point;
-    module Geometry.Solids.Cylinder rightHous_7;
-    rightHous_7.axis = rightHous7Ax.line; rightHous_7.radius = 0.032 m;
-    module Geometry.Points.PointXYZ rightFlangeA;
-    rightFlangeA.x = 0.56446 m; rightFlangeA.y = 0.00153 m; rightFlangeA.z = 0.51839 m;
-    module Geometry.Points.PointXYZ rightFlangeB;
-    rightFlangeB.x = 0.57589 m; rightFlangeB.y = 0.01393 m; rightFlangeB.z = 0.50762 m;
-    module Geometry.Curves.TwoPointLine rightFlangeAx;
-    rightFlangeAx.startPoint = rightFlangeA.point; rightFlangeAx.endPoint = rightFlangeB.point;
-    module Geometry.Solids.Cylinder rightFlange;
-    rightFlange.axis = rightFlangeAx.line; rightFlange.radius = 0.03 m;
-    module Geometry.Points.PointXYZ rightGripBaseA;
-    rightGripBaseA.x = 0.56846 m; rightGripBaseA.y = 0.00587 m; rightGripBaseA.z = 0.51462 m;
-    module Geometry.Points.PointXYZ rightGripBaseB;
-    rightGripBaseB.x = 0.60845 m; rightGripBaseB.y = 0.04925 m; rightGripBaseB.z = 0.47695 m;
-    module Geometry.Curves.TwoPointLine rightGripBaseAx;
-    rightGripBaseAx.startPoint = rightGripBaseA.point; rightGripBaseAx.endPoint = rightGripBaseB.point;
-    module Geometry.Solids.Cylinder rightGripBase;
-    rightGripBase.axis = rightGripBaseAx.line; rightGripBase.radius = 0.032 m;
-    module Geometry.Points.PointXYZ rightFingerARodA;
-    rightFingerARodA.x = 0.60915 m; rightFingerARodA.y = 0.04466 m; rightFingerARodA.z = 0.47240 m;
-    module Geometry.Points.PointXYZ rightFingerARodB;
-    rightFingerARodB.x = 0.62554 m; rightFingerARodB.y = 0.06245 m; rightFingerARodB.z = 0.45696 m;
-    module Geometry.Curves.TwoPointLine rightFingerARodAx;
-    rightFingerARodAx.startPoint = rightFingerARodA.point; rightFingerARodAx.endPoint = rightFingerARodB.point;
-    module Geometry.Solids.Cylinder rightFingerARod;
-    rightFingerARod.axis = rightFingerARodAx.line; rightFingerARod.radius = 0.005 m;
-    module Geometry.Points.PointXYZ rightFingerBRodA;
-    rightFingerBRodA.x = 0.60776 m; rightFingerBRodA.y = 0.05384 m; rightFingerBRodA.z = 0.48150 m;
-    module Geometry.Points.PointXYZ rightFingerBRodB;
-    rightFingerBRodB.x = 0.62415 m; rightFingerBRodB.y = 0.07163 m; rightFingerBRodB.z = 0.46606 m;
-    module Geometry.Curves.TwoPointLine rightFingerBRodAx;
-    rightFingerBRodAx.startPoint = rightFingerBRodA.point; rightFingerBRodAx.endPoint = rightFingerBRodB.point;
-    module Geometry.Solids.Cylinder rightFingerBRod;
-    rightFingerBRod.axis = rightFingerBRodAx.line; rightFingerBRod.radius = 0.005 m;
-    module Geometry.Boolean.BooleanUnion leftL1U1;
-    leftL1U1.target = leftHous_1.solid; leftL1U1.tool = leftSeg_1.solid;
-    module Geometry.Operations.AssignMaterial leftL1Home;
-    leftL1Home.solid = leftL1U1.solid; leftL1Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid leftLink_1;
-    leftLink_1.solid = leftL1Home.solid; leftLink_1.axis = leftAxis_1.line; leftLink_1.angle = inputs.leftQ1;
-    module Geometry.Boolean.BooleanUnion leftL2U1;
-    leftL2U1.target = leftHous_2.solid; leftL2U1.tool = leftSeg_2.solid;
-    module Geometry.Operations.AssignMaterial leftL2Home;
-    leftL2Home.solid = leftL2U1.solid; leftL2Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid leftLink2R2;
-    leftLink2R2.solid = leftL2Home.solid; leftLink2R2.axis = leftAxis_2.line; leftLink2R2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftLink_2;
-    leftLink_2.solid = leftLink2R2.solid; leftLink_2.axis = leftAxis_1.line; leftLink_2.angle = inputs.leftQ1;
-    module Geometry.Boolean.BooleanUnion leftL3U1;
-    leftL3U1.target = leftHous_3.solid; leftL3U1.tool = leftSeg_3.solid;
-    module Geometry.Operations.AssignMaterial leftL3Home;
-    leftL3Home.solid = leftL3U1.solid; leftL3Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid leftLink3R3;
-    leftLink3R3.solid = leftL3Home.solid; leftLink3R3.axis = leftAxis_3.line; leftLink3R3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftLink3R2;
-    leftLink3R2.solid = leftLink3R3.solid; leftLink3R2.axis = leftAxis_2.line; leftLink3R2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftLink_3;
-    leftLink_3.solid = leftLink3R2.solid; leftLink_3.axis = leftAxis_1.line; leftLink_3.angle = inputs.leftQ1;
-    module Geometry.Boolean.BooleanUnion leftL4U1;
-    leftL4U1.target = leftHous_4.solid; leftL4U1.tool = leftSeg_4.solid;
-    module Geometry.Operations.AssignMaterial leftL4Home;
-    leftL4Home.solid = leftL4U1.solid; leftL4Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid leftLink4R4;
-    leftLink4R4.solid = leftL4Home.solid; leftLink4R4.axis = leftAxis_4.line; leftLink4R4.angle = inputs.leftQ4;
-    module Geometry.Operations.RotateSolid leftLink4R3;
-    leftLink4R3.solid = leftLink4R4.solid; leftLink4R3.axis = leftAxis_3.line; leftLink4R3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftLink4R2;
-    leftLink4R2.solid = leftLink4R3.solid; leftLink4R2.axis = leftAxis_2.line; leftLink4R2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftLink_4;
-    leftLink_4.solid = leftLink4R2.solid; leftLink_4.axis = leftAxis_1.line; leftLink_4.angle = inputs.leftQ1;
-    module Geometry.Boolean.BooleanUnion leftL5U1;
-    leftL5U1.target = leftHous_5.solid; leftL5U1.tool = leftSeg_5.solid;
-    module Geometry.Operations.AssignMaterial leftL5Home;
-    leftL5Home.solid = leftL5U1.solid; leftL5Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid leftLink5R5;
-    leftLink5R5.solid = leftL5Home.solid; leftLink5R5.axis = leftAxis_5.line; leftLink5R5.angle = inputs.leftQ5;
-    module Geometry.Operations.RotateSolid leftLink5R4;
-    leftLink5R4.solid = leftLink5R5.solid; leftLink5R4.axis = leftAxis_4.line; leftLink5R4.angle = inputs.leftQ4;
-    module Geometry.Operations.RotateSolid leftLink5R3;
-    leftLink5R3.solid = leftLink5R4.solid; leftLink5R3.axis = leftAxis_3.line; leftLink5R3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftLink5R2;
-    leftLink5R2.solid = leftLink5R3.solid; leftLink5R2.axis = leftAxis_2.line; leftLink5R2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftLink_5;
-    leftLink_5.solid = leftLink5R2.solid; leftLink_5.axis = leftAxis_1.line; leftLink_5.angle = inputs.leftQ1;
-    module Geometry.Boolean.BooleanUnion leftL6U1;
-    leftL6U1.target = leftHous_6.solid; leftL6U1.tool = leftSeg_6.solid;
-    module Geometry.Operations.AssignMaterial leftL6Home;
-    leftL6Home.solid = leftL6U1.solid; leftL6Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid leftLink6R6;
-    leftLink6R6.solid = leftL6Home.solid; leftLink6R6.axis = leftAxis_6.line; leftLink6R6.angle = inputs.leftQ6;
-    module Geometry.Operations.RotateSolid leftLink6R5;
-    leftLink6R5.solid = leftLink6R6.solid; leftLink6R5.axis = leftAxis_5.line; leftLink6R5.angle = inputs.leftQ5;
-    module Geometry.Operations.RotateSolid leftLink6R4;
-    leftLink6R4.solid = leftLink6R5.solid; leftLink6R4.axis = leftAxis_4.line; leftLink6R4.angle = inputs.leftQ4;
-    module Geometry.Operations.RotateSolid leftLink6R3;
-    leftLink6R3.solid = leftLink6R4.solid; leftLink6R3.axis = leftAxis_3.line; leftLink6R3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftLink6R2;
-    leftLink6R2.solid = leftLink6R3.solid; leftLink6R2.axis = leftAxis_2.line; leftLink6R2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftLink_6;
-    leftLink_6.solid = leftLink6R2.solid; leftLink_6.axis = leftAxis_1.line; leftLink_6.angle = inputs.leftQ1;
-    module Geometry.Boolean.BooleanUnion leftL7U1;
-    leftL7U1.target = leftHous_7.solid; leftL7U1.tool = leftFlange.solid;
-    module Geometry.Operations.AssignMaterial leftL7Home;
-    leftL7Home.solid = leftL7U1.solid; leftL7Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid leftLink7R7;
-    leftLink7R7.solid = leftL7Home.solid; leftLink7R7.axis = leftAxis_7.line; leftLink7R7.angle = inputs.leftQ7;
-    module Geometry.Operations.RotateSolid leftLink7R6;
-    leftLink7R6.solid = leftLink7R7.solid; leftLink7R6.axis = leftAxis_6.line; leftLink7R6.angle = inputs.leftQ6;
-    module Geometry.Operations.RotateSolid leftLink7R5;
-    leftLink7R5.solid = leftLink7R6.solid; leftLink7R5.axis = leftAxis_5.line; leftLink7R5.angle = inputs.leftQ5;
-    module Geometry.Operations.RotateSolid leftLink7R4;
-    leftLink7R4.solid = leftLink7R5.solid; leftLink7R4.axis = leftAxis_4.line; leftLink7R4.angle = inputs.leftQ4;
-    module Geometry.Operations.RotateSolid leftLink7R3;
-    leftLink7R3.solid = leftLink7R4.solid; leftLink7R3.axis = leftAxis_3.line; leftLink7R3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftLink7R2;
-    leftLink7R2.solid = leftLink7R3.solid; leftLink7R2.axis = leftAxis_2.line; leftLink7R2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftLink_7;
-    leftLink_7.solid = leftLink7R2.solid; leftLink_7.axis = leftAxis_1.line; leftLink_7.angle = inputs.leftQ1;
-    module Geometry.Operations.AssignMaterial leftGBHome;
-    leftGBHome.solid = leftGripBase.solid; leftGBHome.material = inputs.gripperColour;
-    module Geometry.Operations.RotateSolid leftGripperBaseR7;
-    leftGripperBaseR7.solid = leftGBHome.solid;
-    leftGripperBaseR7.axis = leftAxis_7.line;
-    leftGripperBaseR7.angle = inputs.leftQ7;
-    module Geometry.Operations.RotateSolid leftGripperBaseR6;
-    leftGripperBaseR6.solid = leftGripperBaseR7.solid;
-    leftGripperBaseR6.axis = leftAxis_6.line;
-    leftGripperBaseR6.angle = inputs.leftQ6;
-    module Geometry.Operations.RotateSolid leftGripperBaseR5;
-    leftGripperBaseR5.solid = leftGripperBaseR6.solid;
-    leftGripperBaseR5.axis = leftAxis_5.line;
-    leftGripperBaseR5.angle = inputs.leftQ5;
-    module Geometry.Operations.RotateSolid leftGripperBaseR4;
-    leftGripperBaseR4.solid = leftGripperBaseR5.solid;
-    leftGripperBaseR4.axis = leftAxis_4.line;
-    leftGripperBaseR4.angle = inputs.leftQ4;
-    module Geometry.Operations.RotateSolid leftGripperBaseR3;
-    leftGripperBaseR3.solid = leftGripperBaseR4.solid;
-    leftGripperBaseR3.axis = leftAxis_3.line;
-    leftGripperBaseR3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftGripperBaseR2;
-    leftGripperBaseR2.solid = leftGripperBaseR3.solid;
-    leftGripperBaseR2.axis = leftAxis_2.line;
-    leftGripperBaseR2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftGripperBase;
-    leftGripperBase.solid = leftGripperBaseR2.solid;
-    leftGripperBase.axis = leftAxis_1.line;
-    leftGripperBase.angle = inputs.leftQ1;
-    module Geometry.Operations.AssignMaterial leftFingerAHome;
-    leftFingerAHome.solid = leftFingerARod.solid; leftFingerAHome.material = inputs.gripperColour;
-    module Geometry.Operations.TranslateSolid leftFingerAOpen;
-    leftFingerAOpen.solid = leftFingerAHome.solid;
-    leftFingerAOpen.dx = 0.81383 * inputs.leftGrip;
-    leftFingerAOpen.dy = 0.34199 * inputs.leftGrip;
-    leftFingerAOpen.dz = 0.46980 * inputs.leftGrip;
-    module Geometry.Operations.RotateSolid leftFingerAR7;
-    leftFingerAR7.solid = leftFingerAOpen.solid;
-    leftFingerAR7.axis = leftAxis_7.line;
-    leftFingerAR7.angle = inputs.leftQ7;
-    module Geometry.Operations.RotateSolid leftFingerAR6;
-    leftFingerAR6.solid = leftFingerAR7.solid; leftFingerAR6.axis = leftAxis_6.line; leftFingerAR6.angle = inputs.leftQ6;
-    module Geometry.Operations.RotateSolid leftFingerAR5;
-    leftFingerAR5.solid = leftFingerAR6.solid; leftFingerAR5.axis = leftAxis_5.line; leftFingerAR5.angle = inputs.leftQ5;
-    module Geometry.Operations.RotateSolid leftFingerAR4;
-    leftFingerAR4.solid = leftFingerAR5.solid; leftFingerAR4.axis = leftAxis_4.line; leftFingerAR4.angle = inputs.leftQ4;
-    module Geometry.Operations.RotateSolid leftFingerAR3;
-    leftFingerAR3.solid = leftFingerAR4.solid; leftFingerAR3.axis = leftAxis_3.line; leftFingerAR3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftFingerAR2;
-    leftFingerAR2.solid = leftFingerAR3.solid; leftFingerAR2.axis = leftAxis_2.line; leftFingerAR2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftFingerA;
-    leftFingerA.solid = leftFingerAR2.solid; leftFingerA.axis = leftAxis_1.line; leftFingerA.angle = inputs.leftQ1;
-    module Geometry.Operations.AssignMaterial leftFingerBHome;
-    leftFingerBHome.solid = leftFingerBRod.solid; leftFingerBHome.material = inputs.gripperColour;
-    module Geometry.Operations.TranslateSolid leftFingerBOpen;
-    leftFingerBOpen.solid = leftFingerBHome.solid;
-    leftFingerBOpen.dx = -0.81383 * inputs.leftGrip;
-    leftFingerBOpen.dy = -0.34199 * inputs.leftGrip;
-    leftFingerBOpen.dz = -0.46980 * inputs.leftGrip;
-    module Geometry.Operations.RotateSolid leftFingerBR7;
-    leftFingerBR7.solid = leftFingerBOpen.solid;
-    leftFingerBR7.axis = leftAxis_7.line;
-    leftFingerBR7.angle = inputs.leftQ7;
-    module Geometry.Operations.RotateSolid leftFingerBR6;
-    leftFingerBR6.solid = leftFingerBR7.solid; leftFingerBR6.axis = leftAxis_6.line; leftFingerBR6.angle = inputs.leftQ6;
-    module Geometry.Operations.RotateSolid leftFingerBR5;
-    leftFingerBR5.solid = leftFingerBR6.solid; leftFingerBR5.axis = leftAxis_5.line; leftFingerBR5.angle = inputs.leftQ5;
-    module Geometry.Operations.RotateSolid leftFingerBR4;
-    leftFingerBR4.solid = leftFingerBR5.solid; leftFingerBR4.axis = leftAxis_4.line; leftFingerBR4.angle = inputs.leftQ4;
-    module Geometry.Operations.RotateSolid leftFingerBR3;
-    leftFingerBR3.solid = leftFingerBR4.solid; leftFingerBR3.axis = leftAxis_3.line; leftFingerBR3.angle = inputs.leftQ3;
-    module Geometry.Operations.RotateSolid leftFingerBR2;
-    leftFingerBR2.solid = leftFingerBR3.solid; leftFingerBR2.axis = leftAxis_2.line; leftFingerBR2.angle = inputs.leftQ2;
-    module Geometry.Operations.RotateSolid leftFingerB;
-    leftFingerB.solid = leftFingerBR2.solid; leftFingerB.axis = leftAxis_1.line; leftFingerB.angle = inputs.leftQ1;
-    module Geometry.Boolean.BooleanUnion rightL1U1;
-    rightL1U1.target = rightHous_1.solid; rightL1U1.tool = rightSeg_1.solid;
-    module Geometry.Operations.AssignMaterial rightL1Home;
-    rightL1Home.solid = rightL1U1.solid; rightL1Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid rightLink_1;
-    rightLink_1.solid = rightL1Home.solid; rightLink_1.axis = rightAxis_1.line; rightLink_1.angle = inputs.rightQ1;
-    module Geometry.Boolean.BooleanUnion rightL2U1;
-    rightL2U1.target = rightHous_2.solid; rightL2U1.tool = rightSeg_2.solid;
-    module Geometry.Operations.AssignMaterial rightL2Home;
-    rightL2Home.solid = rightL2U1.solid; rightL2Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid rightLink2R2;
-    rightLink2R2.solid = rightL2Home.solid; rightLink2R2.axis = rightAxis_2.line; rightLink2R2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightLink_2;
-    rightLink_2.solid = rightLink2R2.solid; rightLink_2.axis = rightAxis_1.line; rightLink_2.angle = inputs.rightQ1;
-    module Geometry.Boolean.BooleanUnion rightL3U1;
-    rightL3U1.target = rightHous_3.solid; rightL3U1.tool = rightSeg_3.solid;
-    module Geometry.Operations.AssignMaterial rightL3Home;
-    rightL3Home.solid = rightL3U1.solid; rightL3Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid rightLink3R3;
-    rightLink3R3.solid = rightL3Home.solid; rightLink3R3.axis = rightAxis_3.line; rightLink3R3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightLink3R2;
-    rightLink3R2.solid = rightLink3R3.solid; rightLink3R2.axis = rightAxis_2.line; rightLink3R2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightLink_3;
-    rightLink_3.solid = rightLink3R2.solid; rightLink_3.axis = rightAxis_1.line; rightLink_3.angle = inputs.rightQ1;
-    module Geometry.Boolean.BooleanUnion rightL4U1;
-    rightL4U1.target = rightHous_4.solid; rightL4U1.tool = rightSeg_4.solid;
-    module Geometry.Operations.AssignMaterial rightL4Home;
-    rightL4Home.solid = rightL4U1.solid; rightL4Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid rightLink4R4;
-    rightLink4R4.solid = rightL4Home.solid; rightLink4R4.axis = rightAxis_4.line; rightLink4R4.angle = inputs.rightQ4;
-    module Geometry.Operations.RotateSolid rightLink4R3;
-    rightLink4R3.solid = rightLink4R4.solid; rightLink4R3.axis = rightAxis_3.line; rightLink4R3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightLink4R2;
-    rightLink4R2.solid = rightLink4R3.solid; rightLink4R2.axis = rightAxis_2.line; rightLink4R2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightLink_4;
-    rightLink_4.solid = rightLink4R2.solid; rightLink_4.axis = rightAxis_1.line; rightLink_4.angle = inputs.rightQ1;
-    module Geometry.Boolean.BooleanUnion rightL5U1;
-    rightL5U1.target = rightHous_5.solid; rightL5U1.tool = rightSeg_5.solid;
-    module Geometry.Operations.AssignMaterial rightL5Home;
-    rightL5Home.solid = rightL5U1.solid; rightL5Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid rightLink5R5;
-    rightLink5R5.solid = rightL5Home.solid; rightLink5R5.axis = rightAxis_5.line; rightLink5R5.angle = inputs.rightQ5;
-    module Geometry.Operations.RotateSolid rightLink5R4;
-    rightLink5R4.solid = rightLink5R5.solid; rightLink5R4.axis = rightAxis_4.line; rightLink5R4.angle = inputs.rightQ4;
-    module Geometry.Operations.RotateSolid rightLink5R3;
-    rightLink5R3.solid = rightLink5R4.solid; rightLink5R3.axis = rightAxis_3.line; rightLink5R3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightLink5R2;
-    rightLink5R2.solid = rightLink5R3.solid; rightLink5R2.axis = rightAxis_2.line; rightLink5R2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightLink_5;
-    rightLink_5.solid = rightLink5R2.solid; rightLink_5.axis = rightAxis_1.line; rightLink_5.angle = inputs.rightQ1;
-    module Geometry.Boolean.BooleanUnion rightL6U1;
-    rightL6U1.target = rightHous_6.solid; rightL6U1.tool = rightSeg_6.solid;
-    module Geometry.Operations.AssignMaterial rightL6Home;
-    rightL6Home.solid = rightL6U1.solid; rightL6Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid rightLink6R6;
-    rightLink6R6.solid = rightL6Home.solid; rightLink6R6.axis = rightAxis_6.line; rightLink6R6.angle = inputs.rightQ6;
-    module Geometry.Operations.RotateSolid rightLink6R5;
-    rightLink6R5.solid = rightLink6R6.solid; rightLink6R5.axis = rightAxis_5.line; rightLink6R5.angle = inputs.rightQ5;
-    module Geometry.Operations.RotateSolid rightLink6R4;
-    rightLink6R4.solid = rightLink6R5.solid; rightLink6R4.axis = rightAxis_4.line; rightLink6R4.angle = inputs.rightQ4;
-    module Geometry.Operations.RotateSolid rightLink6R3;
-    rightLink6R3.solid = rightLink6R4.solid; rightLink6R3.axis = rightAxis_3.line; rightLink6R3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightLink6R2;
-    rightLink6R2.solid = rightLink6R3.solid; rightLink6R2.axis = rightAxis_2.line; rightLink6R2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightLink_6;
-    rightLink_6.solid = rightLink6R2.solid; rightLink_6.axis = rightAxis_1.line; rightLink_6.angle = inputs.rightQ1;
-    module Geometry.Boolean.BooleanUnion rightL7U1;
-    rightL7U1.target = rightHous_7.solid; rightL7U1.tool = rightFlange.solid;
-    module Geometry.Operations.AssignMaterial rightL7Home;
-    rightL7Home.solid = rightL7U1.solid; rightL7Home.material = inputs.bodyColour;
-    module Geometry.Operations.RotateSolid rightLink7R7;
-    rightLink7R7.solid = rightL7Home.solid; rightLink7R7.axis = rightAxis_7.line; rightLink7R7.angle = inputs.rightQ7;
-    module Geometry.Operations.RotateSolid rightLink7R6;
-    rightLink7R6.solid = rightLink7R7.solid; rightLink7R6.axis = rightAxis_6.line; rightLink7R6.angle = inputs.rightQ6;
-    module Geometry.Operations.RotateSolid rightLink7R5;
-    rightLink7R5.solid = rightLink7R6.solid; rightLink7R5.axis = rightAxis_5.line; rightLink7R5.angle = inputs.rightQ5;
-    module Geometry.Operations.RotateSolid rightLink7R4;
-    rightLink7R4.solid = rightLink7R5.solid; rightLink7R4.axis = rightAxis_4.line; rightLink7R4.angle = inputs.rightQ4;
-    module Geometry.Operations.RotateSolid rightLink7R3;
-    rightLink7R3.solid = rightLink7R4.solid; rightLink7R3.axis = rightAxis_3.line; rightLink7R3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightLink7R2;
-    rightLink7R2.solid = rightLink7R3.solid; rightLink7R2.axis = rightAxis_2.line; rightLink7R2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightLink_7;
-    rightLink_7.solid = rightLink7R2.solid; rightLink_7.axis = rightAxis_1.line; rightLink_7.angle = inputs.rightQ1;
-    module Geometry.Operations.AssignMaterial rightGBHome;
-    rightGBHome.solid = rightGripBase.solid; rightGBHome.material = inputs.gripperColour;
-    module Geometry.Operations.RotateSolid rightGripperBaseR7;
-    rightGripperBaseR7.solid = rightGBHome.solid;
-    rightGripperBaseR7.axis = rightAxis_7.line;
-    rightGripperBaseR7.angle = inputs.rightQ7;
-    module Geometry.Operations.RotateSolid rightGripperBaseR6;
-    rightGripperBaseR6.solid = rightGripperBaseR7.solid;
-    rightGripperBaseR6.axis = rightAxis_6.line;
-    rightGripperBaseR6.angle = inputs.rightQ6;
-    module Geometry.Operations.RotateSolid rightGripperBaseR5;
-    rightGripperBaseR5.solid = rightGripperBaseR6.solid;
-    rightGripperBaseR5.axis = rightAxis_5.line;
-    rightGripperBaseR5.angle = inputs.rightQ5;
-    module Geometry.Operations.RotateSolid rightGripperBaseR4;
-    rightGripperBaseR4.solid = rightGripperBaseR5.solid;
-    rightGripperBaseR4.axis = rightAxis_4.line;
-    rightGripperBaseR4.angle = inputs.rightQ4;
-    module Geometry.Operations.RotateSolid rightGripperBaseR3;
-    rightGripperBaseR3.solid = rightGripperBaseR4.solid;
-    rightGripperBaseR3.axis = rightAxis_3.line;
-    rightGripperBaseR3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightGripperBaseR2;
-    rightGripperBaseR2.solid = rightGripperBaseR3.solid;
-    rightGripperBaseR2.axis = rightAxis_2.line;
-    rightGripperBaseR2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightGripperBase;
-    rightGripperBase.solid = rightGripperBaseR2.solid;
-    rightGripperBase.axis = rightAxis_1.line;
-    rightGripperBase.angle = inputs.rightQ1;
-    module Geometry.Operations.AssignMaterial rightFingerAHome;
-    rightFingerAHome.solid = rightFingerARod.solid; rightFingerAHome.material = inputs.gripperColour;
-    module Geometry.Operations.TranslateSolid rightFingerAOpen;
-    rightFingerAOpen.solid = rightFingerAHome.solid;
-    rightFingerAOpen.dx = 0.81375 * inputs.rightGrip;
-    rightFingerAOpen.dy = -0.34212 * inputs.rightGrip;
-    rightFingerAOpen.dz = 0.46985 * inputs.rightGrip;
-    module Geometry.Operations.RotateSolid rightFingerAR7;
-    rightFingerAR7.solid = rightFingerAOpen.solid;
-    rightFingerAR7.axis = rightAxis_7.line;
-    rightFingerAR7.angle = inputs.rightQ7;
-    module Geometry.Operations.RotateSolid rightFingerAR6;
-    rightFingerAR6.solid = rightFingerAR7.solid;
-    rightFingerAR6.axis = rightAxis_6.line;
-    rightFingerAR6.angle = inputs.rightQ6;
-    module Geometry.Operations.RotateSolid rightFingerAR5;
-    rightFingerAR5.solid = rightFingerAR6.solid;
-    rightFingerAR5.axis = rightAxis_5.line;
-    rightFingerAR5.angle = inputs.rightQ5;
-    module Geometry.Operations.RotateSolid rightFingerAR4;
-    rightFingerAR4.solid = rightFingerAR5.solid;
-    rightFingerAR4.axis = rightAxis_4.line;
-    rightFingerAR4.angle = inputs.rightQ4;
-    module Geometry.Operations.RotateSolid rightFingerAR3;
-    rightFingerAR3.solid = rightFingerAR4.solid;
-    rightFingerAR3.axis = rightAxis_3.line;
-    rightFingerAR3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightFingerAR2;
-    rightFingerAR2.solid = rightFingerAR3.solid;
-    rightFingerAR2.axis = rightAxis_2.line;
-    rightFingerAR2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightFingerA;
-    rightFingerA.solid = rightFingerAR2.solid; rightFingerA.axis = rightAxis_1.line; rightFingerA.angle = inputs.rightQ1;
-    module Geometry.Operations.AssignMaterial rightFingerBHome;
-    rightFingerBHome.solid = rightFingerBRod.solid; rightFingerBHome.material = inputs.gripperColour;
-    module Geometry.Operations.TranslateSolid rightFingerBOpen;
-    rightFingerBOpen.solid = rightFingerBHome.solid;
-    rightFingerBOpen.dx = -0.81375 * inputs.rightGrip;
-    rightFingerBOpen.dy = 0.34212 * inputs.rightGrip;
-    rightFingerBOpen.dz = -0.46985 * inputs.rightGrip;
-    module Geometry.Operations.RotateSolid rightFingerBR7;
-    rightFingerBR7.solid = rightFingerBOpen.solid;
-    rightFingerBR7.axis = rightAxis_7.line;
-    rightFingerBR7.angle = inputs.rightQ7;
-    module Geometry.Operations.RotateSolid rightFingerBR6;
-    rightFingerBR6.solid = rightFingerBR7.solid;
-    rightFingerBR6.axis = rightAxis_6.line;
-    rightFingerBR6.angle = inputs.rightQ6;
-    module Geometry.Operations.RotateSolid rightFingerBR5;
-    rightFingerBR5.solid = rightFingerBR6.solid;
-    rightFingerBR5.axis = rightAxis_5.line;
-    rightFingerBR5.angle = inputs.rightQ5;
-    module Geometry.Operations.RotateSolid rightFingerBR4;
-    rightFingerBR4.solid = rightFingerBR5.solid;
-    rightFingerBR4.axis = rightAxis_4.line;
-    rightFingerBR4.angle = inputs.rightQ4;
-    module Geometry.Operations.RotateSolid rightFingerBR3;
-    rightFingerBR3.solid = rightFingerBR4.solid;
-    rightFingerBR3.axis = rightAxis_3.line;
-    rightFingerBR3.angle = inputs.rightQ3;
-    module Geometry.Operations.RotateSolid rightFingerBR2;
-    rightFingerBR2.solid = rightFingerBR3.solid;
-    rightFingerBR2.axis = rightAxis_2.line;
-    rightFingerBR2.angle = inputs.rightQ2;
-    module Geometry.Operations.RotateSolid rightFingerB;
-    rightFingerB.solid = rightFingerBR2.solid; rightFingerB.axis = rightAxis_1.line; rightFingerB.angle = inputs.rightQ1;
+    module Geometry.Points.PointXYZ origin;
+    module Geometry.Planes.StandardPlane front; front.orientation = "XZ";
+    module Geometry.Planes.StandardPlane side; side.orientation = "YZ";
+    module Geometry.Planes.StandardPlane top; top.orientation = "XY";
+    // ==== One arm, drawn once at zero angles in the frame of joint 1 (its axis up along z, the forearm towards -x). Both arms are copies of it.
+    // ---- the four round housings of an arm: links 1 to 4 end in one design, drawn on the XZ plane where the arm stands at zero.
+    // Its outline goes round two circles: the large one is on the joint axis, the small one leans towards the rest of the link.
+    module Geometry.Sketches.Sketch outline1; outline1.plane = front.plane;
+    outline1.sizes = [r1 = inputs.shoulderRadius, r2 = 32 mm];
+    outline1.entities = ["point c 30.000mm 100.000mm fixed", "point d 4.000mm 74.000mm fixed", "point a1 46.299mm 55.384mm", "point a2 14.980mm 43.943mm", "point b1 -14.616mm 116.299mm", "point b2 -26.057mm 84.980mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    module Geometry.Sketches.Sketch inner1; inner1.plane = front.plane;
+    inner1.sizes = [r1 = inputs.shoulderRadius - 1.6 mm, r2 = 30.4 mm];
+    inner1.entities = ["point c 30.000mm 100.000mm fixed", "point d 4.000mm 74.000mm fixed", "point a1 45.750mm 56.887mm", "point a2 14.431mm 45.446mm", "point b1 -13.113mm 115.750mm", "point b2 -24.554mm 84.431mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    module Geometry.Sketches.Sketch outline2; outline2.plane = front.plane;
+    outline2.sizes = [r1 = inputs.shoulderRadius, r2 = 32 mm];
+    outline2.entities = ["point c 30.000mm 100.000mm fixed", "point d 6.000mm 126.000mm fixed", "point a1 -15.490mm 86.327mm", "point a2 -24.646mm 116.789mm", "point b1 47.263mm 144.252mm", "point b2 17.630mm 155.812mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    module Geometry.Sketches.Sketch inner2; inner2.plane = front.plane;
+    inner2.sizes = [r1 = inputs.shoulderRadius - 1.6 mm, r2 = 30.4 mm];
+    inner2.entities = ["point c 30.000mm 100.000mm fixed", "point d 6.000mm 126.000mm fixed", "point a1 -13.957mm 86.788mm", "point a2 -23.113mm 117.249mm", "point b1 46.681mm 142.762mm", "point b2 17.048mm 154.321mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    module Geometry.Sketches.Sketch outline3; outline3.plane = front.plane;
+    outline3.sizes = [r1 = inputs.elbowRadius, r2 = 30 mm];
+    outline3.entities = ["point c -40.500mm 351.560mm fixed", "point d -14.000mm 335.000mm fixed", "point a1 2.082mm 371.453mm", "point a2 13.180mm 347.698mm", "point b1 -39.716mm 304.567mm", "point b2 -13.499mm 305.004mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    module Geometry.Sketches.Sketch inner3; inner3.plane = front.plane;
+    inner3.sizes = [r1 = inputs.elbowRadius - 1.6 mm, r2 = 28.4 mm];
+    inner3.entities = ["point c -40.500mm 351.560mm fixed", "point d -14.000mm 335.000mm fixed", "point a1 0.633mm 370.776mm", "point a2 11.731mm 347.021mm", "point b1 -39.742mm 306.166mm", "point b2 -13.526mm 306.604mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    module Geometry.Sketches.Sketch outline4; outline4.plane = front.plane;
+    outline4.sizes = [r1 = inputs.elbowRadius, r2 = 31 mm];
+    outline4.entities = ["point c -40.500mm 351.560mm fixed", "point d -66.000mm 377.000mm fixed", "point a1 -85.020mm 336.495mm", "point a2 -95.364mm 367.063mm", "point b1 -25.540mm 396.115mm", "point b2 -56.133mm 406.388mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    module Geometry.Sketches.Sketch inner4; inner4.plane = front.plane;
+    inner4.sizes = [r1 = inputs.elbowRadius - 1.6 mm, r2 = 29.4 mm];
+    inner4.entities = ["point c -40.500mm 351.560mm fixed", "point d -66.000mm 377.000mm fixed", "point a1 -83.504mm 337.008mm", "point a2 -93.849mm 367.576mm", "point b1 -26.049mm 394.599mm", "point b2 -56.642mm 404.871mm", "arc big c a1 b1", "line low b1 b2", "arc small d b2 a2", "line up a2 a1", "tangent big low", "tangent low small", "tangent small up", "tangent up big", "dim radius big r1", "dim radius small r2"];
+    let List<ClosedProfile> outlines = [outline1.profile, outline2.profile, outline3.profile, outline4.profile];
+    let List<ClosedProfile> inners = [inner1.profile, inner2.profile, inner3.profile, inner4.profile];
+    let List<Real> away = [1, -1, 1, -1];                          // links 1 and 3 have their cap towards -Y, links 2 and 4 towards +Y
+    let List<Length> axisX = [30 mm, 30 mm, -40.5 mm, -40.5 mm];   // where the joint axis of the housing stands
+    let List<Length> axisZ = [100 mm, 100 mm, 351.56 mm, 351.56 mm];
+    let List<Length> from = [11 mm, 10 mm, 10.5 mm, 10 mm];        // the housing runs from here ...
+    let List<Length> to = [53 mm, 53 mm, 51.5 mm, 51.5 mm];        // ... to the seam under its cap
+    let List<Length> capEnd = [78 mm, 78 mm, 79 mm, 78.2 mm];
+    let List<Length> wide = [73 mm, 73 mm, 63 mm, 73 mm];          // the cone that shapes the cap: its radius at the seam ...
+    let List<Length> narrow = [37 mm, 37 mm, 25 mm, 24 mm];        // ... and at the end
+    let List<Length> discRadius = [inputs.shoulderDiscRadius, inputs.shoulderDiscRadius, inputs.elbowDiscRadius, inputs.elbowDiscRadius];
+    let List<Length> discDepth = [5 mm, 8 mm, 9 mm, 6 mm];         // how far the disc sits below the rim of the cap
+    let List<Solid> housings = [];
+    let List<Solid> seams = [];
+    let List<Solid> caps = [];
+    let List<Solid> discs = [];
+    for each i in range(4) {
+      module Geometry.Solids.ExtrudeClosedProfile housing; housing.profile = outlines[i]; housing.plane = front.plane;
+      housing.startOffset = away[i] * from[i]; housing.distance = away[i] * (to[i] - from[i]);
+      module Geometry.Solids.ExtrudeClosedProfile seam; seam.profile = inners[i]; seam.plane = front.plane;
+      seam.startOffset = away[i] * (to[i] - 2 mm); seam.distance = away[i] * 5 mm;
+      module Geometry.Solids.ExtrudeClosedProfile capBlank; capBlank.profile = outlines[i]; capBlank.plane = front.plane;
+      capBlank.startOffset = away[i] * (to[i] + 1.6 mm); capBlank.distance = away[i] * (capEnd[i] - to[i] - 1.6 mm);
+      module Geometry.Points.PointXYZ coneA; coneA.x = axisX[i]; coneA.y = 0 mm - away[i] * to[i]; coneA.z = axisZ[i];
+      module Geometry.Points.PointXYZ coneB; coneB.x = axisX[i]; coneB.y = 0 mm - away[i] * capEnd[i]; coneB.z = axisZ[i];
+      module Geometry.Curves.TwoPointLine coneAxis; coneAxis.startPoint = coneA.point; coneAxis.endPoint = coneB.point;
+      module Geometry.Solids.Cone cone; cone.axis = coneAxis.line; cone.radiusStart = wide[i]; cone.radiusEnd = narrow[i];
+      module Geometry.Boolean.BooleanIntersection dome; dome.target = capBlank.solid; dome.tool = cone.solid;
+      module Geometry.Solids.CylinderAt recess; recess.base = coneB.point; recess.direction = "Y"; recess.radius = discRadius[i]; recess.height = away[i] * discDepth[i];
+      module Geometry.Boolean.BooleanDifference dished; dished.target = dome.solid; dished.tool = recess.solid;
+      module Geometry.Operations.FilletEdges rim; rim.solid = dished.solid; rim.radius = inputs.capRound;
+      rim.at = [Pick(axisX[i] + narrow[i], 0 mm - away[i] * capEnd[i], axisZ[i])];
+      module Geometry.Points.PointXYZ discAt; discAt.x = axisX[i]; discAt.y = 0 mm - away[i] * (capEnd[i] - discDepth[i]); discAt.z = axisZ[i];
+      module Geometry.Solids.CylinderAt disc; disc.base = discAt.point; disc.direction = "Y"; disc.radius = discRadius[i]; disc.height = 0 mm - away[i] * 1.5 mm;
+      append housing.solid to housings;
+      append seam.solid to seams;
+      append rim.solid to caps;
+      append disc.solid to discs;
+    }
+    // ---- link 1: a flared collar on the body, a saddle for link 2 to turn in, and the shoulder housing on one side
+    module Geometry.Sketches.Sketch collarOutline; collarOutline.plane = front.plane;
+    collarOutline.entities = ["point p1 0.000mm -20.000mm", "point p2 36.000mm -20.000mm", "point p3 36.000mm 0.000mm", "point p4 61.500mm 0.000mm", "point p5 49.500mm 22.000mm", "point p6 1.818mm -18.281mm", "point p7 0.000mm 22.000mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "arc e3 p6 p4 p5", "line e4 p5 p7", "line e5 p7 p1"];
+    module Geometry.Points.PointXYZ upA; upA.x = 0 mm; upA.y = 0 mm; upA.z = 0 mm;
+    module Geometry.Points.PointXYZ upB; upB.x = 0 mm; upB.y = 0 mm; upB.z = 100 mm;
+    module Geometry.Curves.TwoPointLine up; up.startPoint = upA.point; up.endPoint = upB.point;
+    module Geometry.Solids.RevolveProfile collar; collar.profile = collarOutline.profile; collar.axis = up.line;
+    module Geometry.Sketches.Sketch neckOutline1; neckOutline1.plane = front.plane;
+    neckOutline1.entities = ["point p1 -47.500mm 20.000mm", "point p2 -47.500mm 45.000mm", "point p3 14.000mm 144.700mm", "point p4 90.278mm 28.830mm", "point p5 30.000mm 100.000mm", "point p6 64.000mm 67.000mm", "point p7 47.500mm 42.000mm", "point p8 86.452mm 34.237mm", "point p9 47.500mm 20.000mm", "line e0 p1 p2", "arc e1 p4 p2 p3 cw", "line e2 p3 p5", "line e3 p5 p6", "arc e4 p8 p6 p7", "line e5 p7 p9", "line e6 p9 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile neckSlab1; neckSlab1.profile = neckOutline1.profile; neckSlab1.plane = front.plane; neckSlab1.startOffset = 11 mm; neckSlab1.distance = 42 mm;
+    module Geometry.Points.PointXYZ neckRound1At; neckRound1At.x = 0 mm; neckRound1At.y = 0 mm; neckRound1At.z = 20 mm;
+    module Geometry.Solids.CylinderAt neckRound1; neckRound1.base = neckRound1At.point; neckRound1.direction = "Z"; neckRound1.radius = 47.5 mm; neckRound1.height = 130 mm;
+    module Geometry.Boolean.BooleanIntersection neck1; neck1.target = neckSlab1.solid; neck1.tool = neckRound1.solid;
+    module Geometry.Points.PointXYZ saddleBlank1At; saddleBlank1At.x = 0 mm; saddleBlank1At.y = 0 mm; saddleBlank1At.z = 20 mm;
+    module Geometry.Solids.CylinderAt saddleBlank1; saddleBlank1.base = saddleBlank1At.point; saddleBlank1.direction = "Z"; saddleBlank1.radius = 47.5 mm; saddleBlank1.height = 45 mm;
+    module Geometry.Points.PointXYZ saddleAt1; saddleAt1.x = 0 mm; saddleAt1.y = 0 mm; saddleAt1.z = 34 mm;
+    module Geometry.Planes.PlaneThroughPointNormal saddleTop1; saddleTop1.point = saddleAt1.point; saddleTop1.nx = 0.2; saddleTop1.nz = 1;
+    module Geometry.Operations.TrimByPlane saddle1; saddle1.solid = saddleBlank1.solid; saddle1.plane = saddleTop1.plane; saddle1.keep = "below";
+    module Geometry.Operations.FilletEdges saddleSoft1; saddleSoft1.solid = saddle1.solid; saddleSoft1.radius = 7 mm; saddleSoft1.at = [Pick(0 mm, 47.5 mm, 34 mm)];
+    module Geometry.Boolean.BooleanUnion shell1; shell1.target = collar.solid; shell1.tool = saddleSoft1.solid; shell1.tools = [neck1.solid, housings[0]];
+    module Geometry.Operations.AssignMaterial link1ShellPaint; link1ShellPaint.solid = shell1.solid; link1ShellPaint.material = inputs.bodyColour;
+    module Geometry.Operations.SetProperty link1Shell; link1Shell.solid = link1ShellPaint.solid; link1Shell.name = "Mass"; link1Shell.value = "0.5263 kg";
+    module Geometry.Operations.AssignMaterial link1SeamPaint; link1SeamPaint.solid = seams[0]; link1SeamPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link1Seam; link1Seam.solid = link1SeamPaint.solid; link1Seam.name = "Mass"; link1Seam.value = "0.0261 kg";
+    module Geometry.Operations.AssignMaterial link1CapPaint; link1CapPaint.solid = caps[0]; link1CapPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link1Cap; link1Cap.solid = link1CapPaint.solid; link1Cap.name = "Mass"; link1Cap.value = "0.1021 kg";
+    module Geometry.Operations.AssignMaterial link1DiscPaint; link1DiscPaint.solid = discs[0]; link1DiscPaint.material = inputs.discColour;
+    module Geometry.Operations.SetProperty link1Disc; link1Disc.solid = link1DiscPaint.solid; link1Disc.name = "Mass"; link1Disc.value = "0.0030 kg";
+    // ---- link 2: the drum that turns on link 1, a neck round it and the upper arm sleeve
+    module Geometry.Points.PointXYZ drum2At; drum2At.x = 30 mm; drum2At.y = -10.5 mm; drum2At.z = 100 mm;
+    module Geometry.Solids.CylinderAt drum2; drum2.base = drum2At.point; drum2.direction = "Y"; drum2.radius = 47 mm; drum2.height = 22 mm;
+    module Geometry.Sketches.Sketch neckOutline2; neckOutline2.plane = front.plane;
+    neckOutline2.entities = ["point p1 -14.000mm 82.000mm", "point p2 -33.500mm 155.000mm", "point p3 94.725mm 150.148mm", "point p4 -33.500mm 186.000mm", "point p5 33.500mm 186.000mm", "point p6 33.500mm 174.000mm", "point p7 64.000mm 133.000mm", "point p8 87.207mm 182.109mm", "point p9 30.000mm 100.000mm", "arc e0 p3 p1 p2 cw", "line e1 p2 p4", "line e2 p4 p5", "line e3 p5 p6", "arc e4 p8 p6 p7", "line e5 p7 p9", "line e6 p9 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile neckSlab2; neckSlab2.profile = neckOutline2.profile; neckSlab2.plane = front.plane; neckSlab2.startOffset = -53 mm; neckSlab2.distance = 98 mm;
+    module Geometry.Sketches.Sketch neckOval2; neckOval2.plane = top.plane; neckOval2.sizes = [a = 33.5 mm, b = 42.5 mm]; neckOval2.entities = ["point c 0mm 0mm fixed", "ellipse rim c a b"];
+    module Geometry.Solids.ExtrudeClosedProfile neckRound2; neckRound2.profile = neckOval2.profile; neckRound2.plane = top.plane; neckRound2.startOffset = 80 mm; neckRound2.distance = 106 mm;
+    module Geometry.Boolean.BooleanIntersection neckFull2; neckFull2.target = neckSlab2.solid; neckFull2.tool = neckRound2.solid;
+    module Geometry.Points.PointXYZ clear2At; clear2At.x = 30 mm; clear2At.y = -60 mm; clear2At.z = 100 mm;
+    module Geometry.Solids.CylinderAt clear2; clear2.base = clear2At.point; clear2.direction = "Y"; clear2.radius = 70 mm; clear2.height = 70 mm;
+    module Geometry.Points.PointXYZ under2At; under2At.x = -60 mm; under2At.y = -60 mm; under2At.z = 60 mm;
+    module Geometry.Solids.Box under2; under2.corner = under2At.point; under2.sizeX = 160 mm; under2.sizeY = 70 mm; under2.sizeZ = 100 mm;
+    module Geometry.Boolean.BooleanDifference neck2; neck2.target = neckFull2.solid; neck2.tool = clear2.solid; neck2.tools = [under2.solid];
+    module Geometry.Boolean.BooleanUnion shell2; shell2.target = neck2.solid; shell2.tool = housings[1]; shell2.tools = [drum2.solid];
+    // the sleeve: a smooth skin over oval sections, in two covers with the core showing between them
+    let List<Length> sleeve2At = [182 mm, 200 mm, 222 mm, 245 mm, 263.5 mm];      // where each section stands
+    let List<Length> sleeve2A = [35 mm, 40 mm, 47.5 mm, 53 mm, 51.8 mm];       // its two half-widths
+    let List<Length> sleeve2B = [45 mm, 47 mm, 50.2 mm, 53.4 mm, 52 mm];
+    let List<ClosedProfile> sleeve2Rings = [];
+    for each i in range(5) {
+      module Geometry.Planes.OffsetPlane at; at.plane = top.plane; at.distance = sleeve2At[i];
+      module Geometry.Sketches.Sketch ring; ring.plane = at.plane; ring.sizes = [a = sleeve2A[i], b = sleeve2B[i]]; ring.entities = ["point c 0mm 0mm fixed", "ellipse rim c a b"];
+      append ring.profile to sleeve2Rings;
+    }
+    module Geometry.Solids.LoftOptions sleeve2; sleeve2.profiles = sleeve2Rings;
+    let List<ClosedProfile> sleeve2CoreRings = [];
+    for each i in range(5) {
+      module Geometry.Planes.OffsetPlane at; at.plane = top.plane; at.distance = sleeve2At[i];
+      module Geometry.Sketches.Sketch ring; ring.plane = at.plane; ring.sizes = [a = sleeve2A[i] - 2.2 mm, b = sleeve2B[i] - 2.2 mm]; ring.entities = ["point c 0mm 0mm fixed", "ellipse rim c a b"];
+      append ring.profile to sleeve2CoreRings;
+    }
+    module Geometry.Solids.LoftOptions sleeve2Core; sleeve2Core.profiles = sleeve2CoreRings;
+    module Geometry.Points.PointXYZ gap2At; gap2At.x = -70 mm; gap2At.y = -7.5 mm; gap2At.z = 170 mm;
+    module Geometry.Solids.Box gap2; gap2.corner = gap2At.point; gap2.sizeX = 140 mm; gap2.sizeY = 15 mm; gap2.sizeZ = 100 mm;
+    module Geometry.Boolean.BooleanDifference cover2; cover2.target = sleeve2.solid; cover2.tool = sleeve2Core.solid; cover2.tools = [gap2.solid]; cover2.bodies = "keep all";
+    module Geometry.Points.PointXYZ sleeveEnd2At; sleeveEnd2At.x = 0 mm; sleeveEnd2At.y = 0 mm; sleeveEnd2At.z = 262 mm;
+    module Geometry.Solids.CylinderAt sleeveEnd2; sleeveEnd2.base = sleeveEnd2At.point; sleeveEnd2.direction = "Z"; sleeveEnd2.radius = 48.5 mm; sleeveEnd2.height = 10.8 mm;
+    module Geometry.Operations.AssignMaterial link2ShellPaint; link2ShellPaint.solid = shell2.solid; link2ShellPaint.material = inputs.bodyColour;
+    module Geometry.Operations.SetProperty link2Shell; link2Shell.solid = link2ShellPaint.solid; link2Shell.name = "Mass"; link2Shell.value = "0.4115 kg";
+    module Geometry.Operations.AssignMaterial link2CoverPaint; link2CoverPaint.solid = cover2.solid; link2CoverPaint.material = inputs.bodyColour;
+    module Geometry.Operations.SetProperty link2Cover; link2Cover.solid = link2CoverPaint.solid; link2Cover.name = "Mass"; link2Cover.value = "0.0318 kg";
+    module Geometry.Operations.AssignMaterial link2CorePaint; link2CorePaint.solid = sleeve2Core.solid; link2CorePaint.material = inputs.discColour;
+    module Geometry.Operations.SetProperty link2Core; link2Core.solid = link2CorePaint.solid; link2Core.name = "Mass"; link2Core.value = "0.3643 kg";
+    module Geometry.Operations.AssignMaterial link2EndPaint; link2EndPaint.solid = sleeveEnd2.solid; link2EndPaint.material = inputs.bodyColour;
+    module Geometry.Operations.SetProperty link2End; link2End.solid = link2EndPaint.solid; link2End.name = "Mass"; link2End.value = "0.0533 kg";
+    module Geometry.Operations.AssignMaterial link2SeamPaint; link2SeamPaint.solid = seams[1]; link2SeamPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link2Seam; link2Seam.solid = link2SeamPaint.solid; link2Seam.name = "Mass"; link2Seam.value = "0.0258 kg";
+    module Geometry.Operations.AssignMaterial link2CapPaint; link2CapPaint.solid = caps[1]; link2CapPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link2Cap; link2Cap.solid = link2CapPaint.solid; link2Cap.name = "Mass"; link2Cap.value = "0.0957 kg";
+    module Geometry.Operations.AssignMaterial link2DiscPaint; link2DiscPaint.solid = discs[1]; link2DiscPaint.material = inputs.discColour;
+    module Geometry.Operations.SetProperty link2Disc; link2Disc.solid = link2DiscPaint.solid; link2Disc.name = "Mass"; link2Disc.value = "0.0030 kg";
+    // ---- link 3: as link 1, one size smaller and leaning the other way, dark
+    module Geometry.Points.PointXYZ ring3At; ring3At.x = 0 mm; ring3At.y = 0 mm; ring3At.z = 273.3 mm;
+    module Geometry.Solids.CylinderAt ring3; ring3.base = ring3At.point; ring3.direction = "Z"; ring3.radius = 45.5 mm; ring3.height = 6.5 mm;
+    module Geometry.Sketches.Sketch neckOutline3; neckOutline3.plane = front.plane;
+    neckOutline3.entities = ["point p1 47.500mm 279.000mm", "point p2 47.000mm 288.000mm", "point p3 -8.000mm 386.000mm", "point p4 -126.055mm 255.311mm", "point p5 -40.500mm 351.560mm", "point p6 -67.000mm 312.000mm", "point p7 -47.500mm 290.000mm", "point p8 -75.202mm 285.088mm", "point p9 -47.500mm 279.000mm", "line e0 p1 p2", "arc e1 p4 p2 p3", "line e2 p3 p5", "line e3 p5 p6", "arc e4 p8 p6 p7 cw", "line e5 p7 p9", "line e6 p9 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile neckSlab3; neckSlab3.profile = neckOutline3.profile; neckSlab3.plane = front.plane; neckSlab3.startOffset = 10.8 mm; neckSlab3.distance = 40 mm;
+    module Geometry.Points.PointXYZ neckRound3At; neckRound3At.x = 0 mm; neckRound3At.y = 0 mm; neckRound3At.z = 283 mm;
+    module Geometry.Solids.CylinderAt neckRound3; neckRound3.base = neckRound3At.point; neckRound3.direction = "Z"; neckRound3.radius = 47.2 mm; neckRound3.height = 130 mm;
+    module Geometry.Boolean.BooleanIntersection neck3; neck3.target = neckSlab3.solid; neck3.tool = neckRound3.solid;
+    module Geometry.Points.PointXYZ saddleBlank3At; saddleBlank3At.x = 0 mm; saddleBlank3At.y = 0 mm; saddleBlank3At.z = 279 mm;
+    module Geometry.Solids.CylinderAt saddleBlank3; saddleBlank3.base = saddleBlank3At.point; saddleBlank3.direction = "Z"; saddleBlank3.radius = 47.5 mm; saddleBlank3.height = 45 mm;
+    module Geometry.Points.PointXYZ saddleAt3; saddleAt3.x = 0 mm; saddleAt3.y = 0 mm; saddleAt3.z = 299.5 mm;
+    module Geometry.Planes.PlaneThroughPointNormal saddleTop3; saddleTop3.point = saddleAt3.point; saddleTop3.nx = -0.1; saddleTop3.nz = 1;
+    module Geometry.Operations.TrimByPlane saddle3; saddle3.solid = saddleBlank3.solid; saddle3.plane = saddleTop3.plane; saddle3.keep = "below";
+    module Geometry.Operations.FilletEdges saddleSoft3; saddleSoft3.solid = saddle3.solid; saddleSoft3.radius = 9 mm; saddleSoft3.at = [Pick(0 mm, 47.5 mm, 299.5 mm)];
+    module Geometry.Boolean.BooleanUnion shell3; shell3.target = saddleSoft3.solid; shell3.tool = neck3.solid; shell3.tools = [housings[2]];
+    module Geometry.Operations.AssignMaterial link3ShellPaint; link3ShellPaint.solid = shell3.solid; link3ShellPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link3Shell; link3Shell.solid = link3ShellPaint.solid; link3Shell.name = "Mass"; link3Shell.value = "0.3382 kg";
+    module Geometry.Operations.AssignMaterial link3RingPaint; link3RingPaint.solid = ring3.solid; link3RingPaint.material = inputs.seamColour;
+    module Geometry.Operations.SetProperty link3Ring; link3Ring.solid = link3RingPaint.solid; link3Ring.name = "Mass"; link3Ring.value = "0.0282 kg";
+    module Geometry.Operations.AssignMaterial link3SeamPaint; link3SeamPaint.solid = seams[2]; link3SeamPaint.material = inputs.seamColour;
+    module Geometry.Operations.SetProperty link3Seam; link3Seam.solid = link3SeamPaint.solid; link3Seam.name = "Mass"; link3Seam.value = "0.0239 kg";
+    module Geometry.Operations.AssignMaterial link3CapPaint; link3CapPaint.solid = caps[2]; link3CapPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link3Cap; link3Cap.solid = link3CapPaint.solid; link3Cap.name = "Mass"; link3Cap.value = "0.0883 kg";
+    module Geometry.Operations.AssignMaterial link3DiscPaint; link3DiscPaint.solid = discs[2]; link3DiscPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link3Disc; link3Disc.solid = link3DiscPaint.solid; link3Disc.name = "Mass"; link3Disc.value = "0.0009 kg";
+    // ---- link 4: as link 2, one size smaller; its sleeve runs along -X
+    module Geometry.Points.PointXYZ drum4At; drum4At.x = -40.5 mm; drum4At.y = -10 mm; drum4At.z = 351.56 mm;
+    module Geometry.Solids.CylinderAt drum4; drum4.base = drum4At.point; drum4.direction = "Y"; drum4.radius = 38 mm; drum4.height = 22 mm;
+    module Geometry.Sketches.Sketch neckOutline4; neckOutline4.plane = front.plane;
+    neckOutline4.entities = ["point p1 -114.000mm 428.000mm", "point p2 -84.000mm 427.000mm", "point p3 2.000mm 373.000mm", "point p4 -86.550mm 327.457mm", "point p5 -40.500mm 351.560mm", "point p6 -78.000mm 323.000mm", "point p7 -104.000mm 356.000mm", "point p8 -152.500mm 291.045mm", "point p9 -114.000mm 356.000mm", "line e0 p1 p2", "arc e1 p4 p2 p3 cw", "line e2 p3 p5", "line e3 p5 p6", "arc e4 p8 p6 p7", "line e5 p7 p9", "line e6 p9 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile neckSlab4; neckSlab4.profile = neckOutline4.profile; neckSlab4.plane = front.plane; neckSlab4.startOffset = -51.5 mm; neckSlab4.distance = 93.5 mm;
+    module Geometry.Sketches.Sketch neckOval4; neckOval4.plane = side.plane; neckOval4.sizes = [a = 40.3 mm, b = 35.3 mm]; neckOval4.entities = ["point c 0mm 392.06mm fixed", "ellipse rim c a b"];
+    module Geometry.Solids.ExtrudeClosedProfile neckRound4; neckRound4.profile = neckOval4.profile; neckRound4.plane = side.plane; neckRound4.startOffset = -114 mm; neckRound4.distance = 130 mm;
+    module Geometry.Boolean.BooleanIntersection neckFull4; neckFull4.target = neckSlab4.solid; neckFull4.tool = neckRound4.solid;
+    module Geometry.Points.PointXYZ clear4At; clear4At.x = -40.5 mm; clear4At.y = -60 mm; clear4At.z = 351.56 mm;
+    module Geometry.Solids.CylinderAt clear4; clear4.base = clear4At.point; clear4.direction = "Y"; clear4.radius = 60 mm; clear4.height = 70 mm;
+    module Geometry.Points.PointXYZ under4At; under4At.x = -97 mm; under4At.y = -60 mm; under4At.z = 300 mm;
+    module Geometry.Solids.Box under4; under4.corner = under4At.point; under4.sizeX = 137 mm; under4.sizeY = 70 mm; under4.sizeZ = 160 mm;
+    module Geometry.Boolean.BooleanDifference neck4; neck4.target = neckFull4.solid; neck4.tool = clear4.solid; neck4.tools = [under4.solid];
+    module Geometry.Boolean.BooleanUnion shell4; shell4.target = neck4.solid; shell4.tool = housings[3]; shell4.tools = [drum4.solid];
+    let List<Length> sleeve4At = [-125 mm, -140 mm, -160 mm, -181 mm, -196.5 mm];      // where each section stands
+    let List<Length> sleeve4A = [41.8 mm, 44 mm, 45.8 mm, 47.4 mm, 45 mm];       // its two half-widths
+    let List<Length> sleeve4B = [35 mm, 37.5 mm, 40.7 mm, 43.8 mm, 42 mm];
+    let List<ClosedProfile> sleeve4Rings = [];
+    for each i in range(5) {
+      module Geometry.Planes.OffsetPlane at; at.plane = side.plane; at.distance = sleeve4At[i];
+      module Geometry.Sketches.Sketch ring; ring.plane = at.plane; ring.sizes = [a = sleeve4A[i], b = sleeve4B[i]]; ring.entities = ["point c 0mm 392.06mm fixed", "ellipse rim c a b"];
+      append ring.profile to sleeve4Rings;
+    }
+    module Geometry.Solids.LoftOptions sleeve4; sleeve4.profiles = sleeve4Rings;
+    let List<ClosedProfile> sleeve4CoreRings = [];
+    for each i in range(5) {
+      module Geometry.Planes.OffsetPlane at; at.plane = side.plane; at.distance = sleeve4At[i];
+      module Geometry.Sketches.Sketch ring; ring.plane = at.plane; ring.sizes = [a = sleeve4A[i] - 2.2 mm, b = sleeve4B[i] - 2.2 mm]; ring.entities = ["point c 0mm 392.06mm fixed", "ellipse rim c a b"];
+      append ring.profile to sleeve4CoreRings;
+    }
+    module Geometry.Solids.LoftOptions sleeve4Core; sleeve4Core.profiles = sleeve4CoreRings;
+    module Geometry.Points.PointXYZ gap4At; gap4At.x = -200 mm; gap4At.y = -6 mm; gap4At.z = 330 mm;
+    module Geometry.Solids.Box gap4; gap4.corner = gap4At.point; gap4.sizeX = 80 mm; gap4.sizeY = 12 mm; gap4.sizeZ = 120 mm;
+    module Geometry.Boolean.BooleanDifference cover4; cover4.target = sleeve4.solid; cover4.tool = sleeve4Core.solid; cover4.tools = [gap4.solid]; cover4.bodies = "keep all";
+    module Geometry.Sketches.Sketch waist4; waist4.plane = side.plane; waist4.sizes = [a = 38 mm, b = 31.5 mm]; waist4.entities = ["point c 0mm 392.06mm fixed", "ellipse rim c a b"];
+    module Geometry.Solids.ExtrudeClosedProfile sleeveNeck4; sleeveNeck4.profile = waist4.profile; sleeveNeck4.plane = side.plane; sleeveNeck4.startOffset = -126 mm; sleeveNeck4.distance = 13 mm;
+    module Geometry.Points.PointXYZ sleeveEnd4At; sleeveEnd4At.x = -204.6 mm; sleeveEnd4At.y = 0 mm; sleeveEnd4At.z = 392.06 mm;
+    module Geometry.Solids.CylinderAt sleeveEnd4; sleeveEnd4.base = sleeveEnd4At.point; sleeveEnd4.direction = "X"; sleeveEnd4.radius = 39 mm; sleeveEnd4.height = 9 mm;
+    module Geometry.Operations.AssignMaterial link4ShellPaint; link4ShellPaint.solid = shell4.solid; link4ShellPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link4Shell; link4Shell.solid = link4ShellPaint.solid; link4Shell.name = "Mass"; link4Shell.value = "0.3569 kg";
+    module Geometry.Operations.AssignMaterial link4CoverPaint; link4CoverPaint.solid = cover4.solid; link4CoverPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link4Cover; link4Cover.solid = link4CoverPaint.solid; link4Cover.name = "Mass"; link4Cover.value = "0.0251 kg";
+    module Geometry.Operations.AssignMaterial link4CorePaint; link4CorePaint.solid = sleeve4Core.solid; link4CorePaint.material = inputs.seamColour;
+    module Geometry.Operations.SetProperty link4Core; link4Core.solid = link4CorePaint.solid; link4Core.name = "Mass"; link4Core.value = "0.2487 kg";
+    module Geometry.Operations.AssignMaterial link4NeckPaint; link4NeckPaint.solid = sleeveNeck4.solid; link4NeckPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link4Neck; link4Neck.solid = link4NeckPaint.solid; link4Neck.name = "Mass"; link4Neck.value = "0.0327 kg";
+    module Geometry.Operations.AssignMaterial link4EndPaint; link4EndPaint.solid = sleeveEnd4.solid; link4EndPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link4End; link4End.solid = link4EndPaint.solid; link4End.name = "Mass"; link4End.value = "0.0287 kg";
+    module Geometry.Operations.AssignMaterial link4SeamPaint; link4SeamPaint.solid = seams[3]; link4SeamPaint.material = inputs.seamColour;
+    module Geometry.Operations.SetProperty link4Seam; link4Seam.solid = link4SeamPaint.solid; link4Seam.name = "Mass"; link4Seam.value = "0.0253 kg";
+    module Geometry.Operations.AssignMaterial link4CapPaint; link4CapPaint.solid = caps[3]; link4CapPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link4Cap; link4Cap.solid = link4CapPaint.solid; link4Cap.name = "Mass"; link4Cap.value = "0.0951 kg";
+    module Geometry.Operations.AssignMaterial link4DiscPaint; link4DiscPaint.solid = discs[3]; link4DiscPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link4Disc; link4Disc.solid = link4DiscPaint.solid; link4Disc.name = "Mass"; link4Disc.value = "0.0009 kg";
+    // ---- link 5: a disc on the forearm and a curved bracket to the wrist, cut from its side view and its top view
+    module Geometry.Points.PointXYZ bracketEndAt; bracketEndAt.x = -305.5 mm; bracketEndAt.y = -33.4 mm; bracketEndAt.z = 365.06 mm;
+    module Geometry.Solids.CylinderAt bracketEnd; bracketEnd.base = bracketEndAt.point; bracketEnd.direction = "Y"; bracketEnd.radius = 32.4 mm; bracketEnd.height = -25 mm;
+    let List<Length> bracketX = [-209.5 mm, -221 mm, -231 mm, -243 mm, -262 mm, -284 mm, -306 mm, -326 mm];      // where each section stands along X
+    let List<Length> bracketY = [0 mm, -4.5 mm, -27.5 mm, -43 mm, -47.3 mm, -46.5 mm, -46 mm, -45.6 mm];      // its centre
+    let List<Length> bracketZ = [392.06 mm, 392 mm, 392.4 mm, 392.4 mm, 388.5 mm, 378 mm, 368.5 mm, 365.6 mm];
+    let List<Length> bracketWide = [82.6 mm, 86 mm, 55 mm, 37 mm, 33 mm, 28 mm, 26 mm, 23 mm];      // its size
+    let List<Length> bracketHigh = [82.6 mm, 80 mm, 76 mm, 69 mm, 65 mm, 72 mm, 70 mm, 48 mm];
+    let List<Length> bracketRound = [41 mm, 37 mm, 26 mm, 17 mm, 15 mm, 13 mm, 12.4 mm, 11 mm];      // its corner radius
+    let List<ClosedProfile> bracketRings = [];
+    for each i in range(8) {
+      module Geometry.Profiles.RoundedRectangleProfile ring; ring.centerX = bracketX[i]; ring.centerY = bracketY[i]; ring.centerZ = bracketZ[i]; ring.ux = 0; ring.uy = 1;
+      ring.width = bracketWide[i]; ring.height = bracketHigh[i]; ring.cornerRadius = bracketRound[i];
+      append ring.profile to bracketRings;
+    }
+    module Geometry.Solids.LoftOptions bracket; bracket.profiles = bracketRings;
+    module Geometry.Points.PointXYZ hub5A; hub5A.x = -305.5 mm; hub5A.y = -56 mm; hub5A.z = 365.06 mm;
+    module Geometry.Points.PointXYZ hub5B; hub5B.x = -305.5 mm; hub5B.y = -70.4 mm; hub5B.z = 365.06 mm;
+    module Geometry.Curves.TwoPointLine hub5Axis; hub5Axis.startPoint = hub5A.point; hub5Axis.endPoint = hub5B.point;
+    module Geometry.Solids.Cone hub5Cone; hub5Cone.axis = hub5Axis.line; hub5Cone.radiusStart = 32 mm; hub5Cone.radiusEnd = 21 mm;
+    module Geometry.Boolean.BooleanUnion shell5Full; shell5Full.target = bracket.solid; shell5Full.tool = bracketEnd.solid; shell5Full.tools = [hub5Cone.solid];
+    module Geometry.Points.PointXYZ hub5RecessAt; hub5RecessAt.x = -305.5 mm; hub5RecessAt.y = -80 mm; hub5RecessAt.z = 365.06 mm;
+    module Geometry.Solids.CylinderAt hub5Recess; hub5Recess.base = hub5RecessAt.point; hub5Recess.direction = "Y"; hub5Recess.radius = 14.6 mm; hub5Recess.height = 19 mm;
+    module Geometry.Boolean.BooleanDifference shell5; shell5.target = shell5Full.solid; shell5.tool = hub5Recess.solid;
+    module Geometry.Points.PointXYZ ring5At; ring5At.x = -204.8 mm; ring5At.y = 0 mm; ring5At.z = 392.06 mm;
+    module Geometry.Solids.CylinderAt ring5; ring5.base = ring5At.point; ring5.direction = "X"; ring5.radius = 37.5 mm; ring5.height = -4.2 mm;
+    module Geometry.Points.PointXYZ disc5At; disc5At.x = -305.5 mm; disc5At.y = -61 mm; disc5At.z = 365.06 mm;
+    module Geometry.Solids.CylinderAt disc5; disc5.base = disc5At.point; disc5.direction = "Y"; disc5.radius = 14.6 mm; disc5.height = -1.5 mm;
+    module Geometry.Points.PointXYZ drum5At; drum5At.x = -305.5 mm; drum5At.y = -33 mm; drum5At.z = 365.06 mm;
+    module Geometry.Solids.CylinderAt drum5; drum5.base = drum5At.point; drum5.direction = "Y"; drum5.radius = 25 mm; drum5.height = 6 mm;
+    module Geometry.Operations.AssignMaterial link5ShellPaint; link5ShellPaint.solid = shell5.solid; link5ShellPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link5Shell; link5Shell.solid = link5ShellPaint.solid; link5Shell.name = "Mass"; link5Shell.value = "0.2210 kg";
+    module Geometry.Operations.AssignMaterial link5RingPaint; link5RingPaint.solid = ring5.solid; link5RingPaint.material = inputs.seamColour;
+    module Geometry.Operations.SetProperty link5Ring; link5Ring.solid = link5RingPaint.solid; link5Ring.name = "Mass"; link5Ring.value = "0.0124 kg";
+    module Geometry.Operations.AssignMaterial link5DiscPaint; link5DiscPaint.solid = disc5.solid; link5DiscPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link5Disc; link5Disc.solid = link5DiscPaint.solid; link5Disc.name = "Mass"; link5Disc.value = "0.0007 kg";
+    module Geometry.Operations.AssignMaterial link5DrumPaint; link5DrumPaint.solid = drum5.solid; link5DrumPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link5Drum; link5Drum.solid = link5DrumPaint.solid; link5Drum.name = "Mass"; link5Drum.value = "0.0079 kg";
+    // ---- link 6: the wrist, a smooth skin over rounded rectangles that ends in a round nose on the axis of joint 5
+    let List<Length> wristX = [-290 mm, -286.5 mm, -286 mm, -291 mm, -301 mm, -305 mm, -305.5 mm];      // the centre of each section
+    let List<Length> wristY = [-19 mm, -7 mm, 11 mm, 26 mm, 40 mm, 54 mm, 66.5 mm];      // where it stands along Y
+    let List<Length> wristZ = [383 mm, 382 mm, 381.6 mm, 375 mm, 365.6 mm, 365.1 mm, 365.06 mm];
+    let List<Length> wristWide = [80 mm, 91 mm, 93 mm, 87 mm, 66 mm, 49.5 mm, 35 mm];      // its size
+    let List<Length> wristHigh = [88 mm, 99 mm, 101 mm, 86 mm, 57.5 mm, 45.6 mm, 35 mm];
+    let List<Length> wristRound = [34 mm, 40 mm, 42 mm, 38 mm, 27 mm, 22 mm, 17 mm];      // its corner radius
+    let List<ClosedProfile> wristRings = [];
+    for each i in range(7) {
+      module Geometry.Profiles.RoundedRectangleProfile ring; ring.centerX = wristX[i]; ring.centerY = wristY[i]; ring.centerZ = wristZ[i]; 
+      ring.width = wristWide[i]; ring.height = wristHigh[i]; ring.cornerRadius = wristRound[i];
+      append ring.profile to wristRings;
+    }
+    module Geometry.Solids.LoftOptions wrist; wrist.profiles = wristRings;
+    module Geometry.Points.PointXYZ wristRecessAt; wristRecessAt.x = -305.5 mm; wristRecessAt.y = 70 mm; wristRecessAt.z = 365.06 mm;
+    module Geometry.Solids.CylinderAt wristRecess; wristRecess.base = wristRecessAt.point; wristRecess.direction = "Y"; wristRecess.radius = 10.8 mm; wristRecess.height = -17 mm;
+    module Geometry.Boolean.BooleanDifference shell6; shell6.target = wrist.solid; shell6.tool = wristRecess.solid;
+    module Geometry.Points.PointXYZ wristDiscAt; wristDiscAt.x = -305.5 mm; wristDiscAt.y = 53 mm; wristDiscAt.z = 365.06 mm;
+    module Geometry.Solids.CylinderAt wristDisc; wristDisc.base = wristDiscAt.point; wristDisc.direction = "Y"; wristDisc.radius = 10.8 mm; wristDisc.height = 1.5 mm;
+    module Geometry.Points.PointXYZ wristDrumAt; wristDrumAt.x = -305.5 mm; wristDrumAt.y = -26.4 mm; wristDrumAt.z = 365.06 mm;
+    module Geometry.Solids.CylinderAt wristDrum; wristDrum.base = wristDrumAt.point; wristDrum.direction = "Y"; wristDrum.radius = 25 mm; wristDrum.height = 12 mm;
+    module Geometry.Operations.AssignMaterial link6ShellPaint; link6ShellPaint.solid = shell6.solid; link6ShellPaint.material = inputs.armColour;
+    module Geometry.Operations.SetProperty link6Shell; link6Shell.solid = link6ShellPaint.solid; link6Shell.name = "Mass"; link6Shell.value = "0.2988 kg";
+    module Geometry.Operations.AssignMaterial link6DiscPaint; link6DiscPaint.solid = wristDisc.solid; link6DiscPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link6Disc; link6Disc.solid = link6DiscPaint.solid; link6Disc.name = "Mass"; link6Disc.value = "0.0004 kg";
+    module Geometry.Operations.AssignMaterial link6DrumPaint; link6DrumPaint.solid = wristDrum.solid; link6DrumPaint.material = inputs.capColour;
+    module Geometry.Operations.SetProperty link6Drum; link6Drum.solid = link6DrumPaint.solid; link6Drum.name = "Mass"; link6Drum.value = "0.0157 kg";
+    // ---- link 7: the tool flange. Drawn with its face up on its own axis, then set on the wrist: the face is 7 mm past the joint 6 frame.
+    module Geometry.Points.PointXYZ flangeDiscAt; flangeDiscAt.x = 0 mm; flangeDiscAt.y = 0 mm; flangeDiscAt.z = 0 mm;
+    module Geometry.Solids.CylinderAt flangeDisc; flangeDisc.base = flangeDiscAt.point; flangeDisc.direction = "Z"; flangeDisc.radius = 26.5 mm; flangeDisc.height = 7 mm;
+    module Geometry.Points.PointXYZ flangeTabsAAt; flangeTabsAAt.x = -31.5 mm; flangeTabsAAt.y = -4 mm; flangeTabsAAt.z = 0 mm;
+    module Geometry.Solids.Box flangeTabsA; flangeTabsA.corner = flangeTabsAAt.point; flangeTabsA.sizeX = 63 mm; flangeTabsA.sizeY = 8 mm; flangeTabsA.sizeZ = 7 mm;
+    module Geometry.Points.PointXYZ flangeTabsBAt; flangeTabsBAt.x = -4 mm; flangeTabsBAt.y = -31.5 mm; flangeTabsBAt.z = 0 mm;
+    module Geometry.Solids.Box flangeTabsB; flangeTabsB.corner = flangeTabsBAt.point; flangeTabsB.sizeX = 8 mm; flangeTabsB.sizeY = 63 mm; flangeTabsB.sizeZ = 7 mm;
+    module Geometry.Points.PointXYZ flangeHubAt; flangeHubAt.x = 0 mm; flangeHubAt.y = 0 mm; flangeHubAt.z = -10 mm;
+    module Geometry.Solids.CylinderAt flangeHub; flangeHub.base = flangeHubAt.point; flangeHub.direction = "Z"; flangeHub.radius = 24.2 mm; flangeHub.height = 11 mm;
+    module Geometry.Points.PointXYZ airPipeAt; airPipeAt.x = 0 mm; airPipeAt.y = -19 mm; airPipeAt.z = 6 mm;
+    module Geometry.Solids.CylinderAt airPipe; airPipe.base = airPipeAt.point; airPipe.direction = "Z"; airPipe.radius = 3.75 mm; airPipe.height = 6.5 mm;
+    module Geometry.Boolean.BooleanUnion flangeBlank; flangeBlank.target = flangeDisc.solid; flangeBlank.tool = flangeTabsA.solid; flangeBlank.tools = [flangeTabsB.solid, flangeHub.solid, airPipe.solid];
+    let List<Length> flangeHoleX = [28.3 mm, -28.3 mm, 0 mm, 0 mm, 15 mm, 0 mm, 0 mm];       // four screw holes, the dowel hole, the centre bore, the air pipe
+    let List<Length> flangeHoleY = [0 mm, 0 mm, 28.3 mm, -28.3 mm, 0 mm, 0 mm, -19 mm];
+    let List<Length> flangeHoleRadius = [1.45 mm, 1.45 mm, 1.45 mm, 1.45 mm, 1 mm, 7.5 mm, 2.2 mm];
+    let List<Length> flangeHoleFloor = [-1 mm, -1 mm, -1 mm, -1 mm, 3 mm, 2 mm, 2 mm];
+    let List<Solid> flangeDrills = [];
+    for each i in range(7) {
+      module Geometry.Points.PointXYZ drillAt; drillAt.x = flangeHoleX[i]; drillAt.y = flangeHoleY[i]; drillAt.z = flangeHoleFloor[i];
+      module Geometry.Solids.CylinderAt drill; drill.base = drillAt.point; drill.radius = flangeHoleRadius[i]; drill.height = 20 mm;
+      append drill.solid to flangeDrills;
+    }
+    module Geometry.Boolean.BooleanDifference flange; flange.target = flangeBlank.solid; flange.tool = flangeDrills[0]; flange.tools = flangeDrills;
+    module Geometry.Operations.PlaceByMatrix flangeAt; flangeAt.solid = flange.solid;
+    flangeAt.m11 = 0; flangeAt.m13 = -1; flangeAt.m31 = 1; flangeAt.m33 = 0; flangeAt.dx = -334.5 mm; flangeAt.dz = 392.06 mm;
+    module Geometry.Operations.AssignMaterial link7FlangePaint; link7FlangePaint.solid = flangeAt.solid; link7FlangePaint.material = inputs.discColour;
+    module Geometry.Operations.SetProperty link7Flange; link7Flange.solid = link7FlangePaint.solid; link7Flange.name = "Mass"; link7Flange.value = "0.0227 kg";
+    // ---- the gripper, a part of its own: a smooth body and two fingers that slide apart. Drawn on its mounting face, fingers up. The real fingers run on rails that pass each other inside the hand; here each rail stops at its own side, and the pads stop 0.1 mm short of the middle, so closed fingers do not count as a collision.
+    let List<Length> handX = [0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm];      // the centre of each section
+    let List<Length> handY = [0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm];
+    let List<Length> handZ = [0 mm, 10 mm, 21 mm, 34 mm, 50 mm, 65 mm, 80 mm, 93 mm];      // where it stands along Z
+    let List<Length> handWide = [67 mm, 70 mm, 80 mm, 83 mm, 81.4 mm, 77.4 mm, 69.5 mm, 62.5 mm];      // its size
+    let List<Length> handHigh = [68.6 mm, 68 mm, 67.6 mm, 67.2 mm, 64.4 mm, 56 mm, 39 mm, 25.4 mm];
+    let List<Length> handRound = [31 mm, 31 mm, 30 mm, 28 mm, 26 mm, 24 mm, 18 mm, 11 mm];      // its corner radius
+    let List<ClosedProfile> handRings = [];
+    for each i in range(8) {
+      module Geometry.Profiles.RoundedRectangleProfile ring; ring.centerX = handX[i]; ring.centerY = handY[i]; ring.centerZ = handZ[i]; ring.vy = 1; ring.vz = 0;
+      ring.width = handWide[i]; ring.height = handHigh[i]; ring.cornerRadius = handRound[i];
+      append ring.profile to handRings;
+    }
+    module Geometry.Solids.LoftOptions hand; hand.profiles = handRings;
+    module Geometry.Profiles.RoundedRectangleProfile mouth; mouth.centerZ = 80.7 mm; mouth.vy = 1; mouth.vz = 0; mouth.width = 59.5 mm; mouth.height = 21.6 mm; mouth.cornerRadius = 9 mm;
+    module Geometry.Planes.OffsetPlane mouthPlane; mouthPlane.plane = top.plane; mouthPlane.distance = 80.7 mm;
+    module Geometry.Solids.ExtrudeClosedProfile mouthCut; mouthCut.profile = mouth.profile; mouthCut.plane = mouthPlane.plane; mouthCut.distance = 20 mm;
+    module Geometry.Boolean.BooleanDifference handShell; handShell.target = hand.solid; handShell.tool = mouthCut.solid;
+    module Geometry.Points.PointXYZ buttonLAt; buttonLAt.x = -37.5 mm; buttonLAt.y = -18 mm; buttonLAt.z = 38 mm;
+    module Geometry.Solids.CylinderAt buttonL; buttonL.base = buttonLAt.point; buttonL.direction = "X"; buttonL.radius = 8 mm; buttonL.height = 20 mm;
+    module Geometry.Points.PointXYZ buttonRAt; buttonRAt.x = 37.5 mm; buttonRAt.y = -18 mm; buttonRAt.z = 38 mm;
+    module Geometry.Solids.CylinderAt buttonR; buttonR.base = buttonRAt.point; buttonR.direction = "X"; buttonR.radius = 8 mm; buttonR.height = -20 mm;
+    module Geometry.Sketches.Sketch fingerSide; fingerSide.plane = side.plane;
+    fingerSide.entities = ["point p1 -2.500mm 4.500mm", "point p2 8.000mm 4.500mm", "point p3 16.600mm 11.000mm", "point p4 16.000mm 18.000mm", "point p5 13.000mm 46.000mm", "point p6 1.200mm 46.000mm", "point p7 7.100mm 46.294mm", "point p8 -3.000mm 16.000mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "line e3 p4 p5", "arc e4 p7 p5 p6", "line e5 p6 p8", "line e6 p8 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile fingerTower; fingerTower.profile = fingerSide.profile; fingerTower.plane = side.plane; fingerTower.distance = -10.5 mm;
+    module Geometry.Sketches.Sketch fingerFront; fingerFront.plane = front.plane;
+    fingerFront.entities = ["point p1 -0.100mm 0.000mm", "point p2 -5.000mm 0.000mm", "point p3 -5.000mm 6.000mm", "point p4 -10.600mm 11.000mm", "point p5 -5.500mm 52.300mm", "point p6 -0.100mm 52.300mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "line e3 p4 p5", "line e4 p5 p6", "line e5 p6 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile fingerTaper; fingerTaper.profile = fingerFront.profile; fingerTaper.plane = front.plane; fingerTaper.startOffset = -30 mm; fingerTaper.distance = 60 mm;
+    module Geometry.Boolean.BooleanIntersection fingerBlade; fingerBlade.target = fingerTower.solid; fingerBlade.tool = fingerTaper.solid;
+    module Geometry.Points.PointXYZ fingerRailAt; fingerRailAt.x = -10 mm; fingerRailAt.y = -4.6 mm; fingerRailAt.z = 0 mm;
+    module Geometry.Solids.Box fingerRail; fingerRail.corner = fingerRailAt.point; fingerRail.sizeX = 9.9 mm; fingerRail.sizeY = 10.4 mm; fingerRail.sizeZ = 5 mm;
+    module Geometry.Boolean.BooleanUnion finger; finger.target = fingerBlade.solid; finger.tool = fingerRail.solid;
+    // both sit on the flange face, turned half a turn about its axis; the second finger is the first one turned round the same way
+    module Geometry.Operations.PlaceByMatrix fingerHomeA; fingerHomeA.solid = finger.solid; fingerHomeA.dy = -6.5 mm; fingerHomeA.dz = 81.7 mm;
+    module Geometry.Operations.PlaceByMatrix fingerHomeB; fingerHomeB.solid = finger.solid; fingerHomeB.m11 = -1; fingerHomeB.m22 = -1; fingerHomeB.dy = 6.5 mm; fingerHomeB.dz = 81.7 mm;
+    module Geometry.Operations.PlaceByMatrix gripperHandAt; gripperHandAt.solid = handShell.solid; gripperHandAt.m11 = 0; gripperHandAt.m13 = -1; gripperHandAt.m22 = -1; gripperHandAt.m31 = -1; gripperHandAt.m33 = 0; gripperHandAt.dx = -341.5 mm; gripperHandAt.dz = 392.06 mm;
+    module Geometry.Operations.AssignMaterial gripperHandPaint; gripperHandPaint.solid = gripperHandAt.solid; gripperHandPaint.material = inputs.gripperColour;
+    module Geometry.Operations.SetProperty gripperHand; gripperHand.solid = gripperHandPaint.solid; gripperHand.name = "Mass"; gripperHand.value = "0.2359 kg";
+    module Geometry.Operations.PlaceByMatrix gripperButtonLAt; gripperButtonLAt.solid = buttonL.solid; gripperButtonLAt.m11 = 0; gripperButtonLAt.m13 = -1; gripperButtonLAt.m22 = -1; gripperButtonLAt.m31 = -1; gripperButtonLAt.m33 = 0; gripperButtonLAt.dx = -341.5 mm; gripperButtonLAt.dz = 392.06 mm;
+    module Geometry.Operations.AssignMaterial gripperButtonLPaint; gripperButtonLPaint.solid = gripperButtonLAt.solid; gripperButtonLPaint.material = inputs.discColour;
+    module Geometry.Operations.SetProperty gripperButtonL; gripperButtonL.solid = gripperButtonLPaint.solid; gripperButtonL.name = "Mass"; gripperButtonL.value = "0.0027 kg";
+    module Geometry.Operations.PlaceByMatrix gripperButtonRAt; gripperButtonRAt.solid = buttonR.solid; gripperButtonRAt.m11 = 0; gripperButtonRAt.m13 = -1; gripperButtonRAt.m22 = -1; gripperButtonRAt.m31 = -1; gripperButtonRAt.m33 = 0; gripperButtonRAt.dx = -341.5 mm; gripperButtonRAt.dz = 392.06 mm;
+    module Geometry.Operations.AssignMaterial gripperButtonRPaint; gripperButtonRPaint.solid = gripperButtonRAt.solid; gripperButtonRPaint.material = inputs.discColour;
+    module Geometry.Operations.SetProperty gripperButtonR; gripperButtonR.solid = gripperButtonRPaint.solid; gripperButtonR.name = "Mass"; gripperButtonR.value = "0.0027 kg";
+    module Geometry.Operations.PlaceByMatrix gripperFingerAAt; gripperFingerAAt.solid = fingerHomeA.solid; gripperFingerAAt.m11 = 0; gripperFingerAAt.m13 = -1; gripperFingerAAt.m22 = -1; gripperFingerAAt.m31 = -1; gripperFingerAAt.m33 = 0; gripperFingerAAt.dx = -341.5 mm; gripperFingerAAt.dz = 392.06 mm;
+    module Geometry.Operations.AssignMaterial gripperFingerAPaint; gripperFingerAPaint.solid = gripperFingerAAt.solid; gripperFingerAPaint.material = inputs.fingerColour;
+    module Geometry.Operations.SetProperty gripperFingerA; gripperFingerA.solid = gripperFingerAPaint.solid; gripperFingerA.name = "Mass"; gripperFingerA.value = "0.0043 kg";
+    module Geometry.Operations.PlaceByMatrix gripperFingerBAt; gripperFingerBAt.solid = fingerHomeB.solid; gripperFingerBAt.m11 = 0; gripperFingerBAt.m13 = -1; gripperFingerBAt.m22 = -1; gripperFingerBAt.m31 = -1; gripperFingerBAt.m33 = 0; gripperFingerBAt.dx = -341.5 mm; gripperFingerBAt.dz = 392.06 mm;
+    module Geometry.Operations.AssignMaterial gripperFingerBPaint; gripperFingerBPaint.solid = gripperFingerBAt.solid; gripperFingerBPaint.material = inputs.fingerColour;
+    module Geometry.Operations.SetProperty gripperFingerB; gripperFingerB.solid = gripperFingerBPaint.solid; gripperFingerB.name = "Mass"; gripperFingerB.value = "0.0043 kg";
+    let List<Solid> handParts = [];
+    if inputs.grippers {
+      append gripperHand.solid to handParts;
+      append gripperButtonL.solid to handParts;
+      append gripperButtonR.solid to handParts;
+    }
+    // ==== The seven joint axes of the arm at zero angles
+    module Geometry.Points.PointXYZ axisFrom_1; module Geometry.Points.PointXYZ axisTo_1; axisTo_1.z = 100 mm;
+    module Geometry.Curves.TwoPointLine axis_1; axis_1.startPoint = axisFrom_1.point; axis_1.endPoint = axisTo_1.point;   // J1
+    module Geometry.Points.PointXYZ axisFrom_2; axisFrom_2.x = 30 mm; axisFrom_2.z = 100 mm; module Geometry.Points.PointXYZ axisTo_2; axisTo_2.x = 30 mm; axisTo_2.y = -100 mm; axisTo_2.z = 100 mm;
+    module Geometry.Curves.TwoPointLine axis_2; axis_2.startPoint = axisFrom_2.point; axis_2.endPoint = axisTo_2.point;   // J2
+    module Geometry.Points.PointXYZ axisFrom_3; axisFrom_3.z = 272.83 mm; module Geometry.Points.PointXYZ axisTo_3; axisTo_3.z = 372.83 mm;
+    module Geometry.Curves.TwoPointLine axis_3; axis_3.startPoint = axisFrom_3.point; axis_3.endPoint = axisTo_3.point;   // J7
+    module Geometry.Points.PointXYZ axisFrom_4; axisFrom_4.x = -40.5 mm; axisFrom_4.z = 351.56 mm; module Geometry.Points.PointXYZ axisTo_4; axisTo_4.x = -40.5 mm; axisTo_4.y = -100 mm; axisTo_4.z = 351.56 mm;
+    module Geometry.Curves.TwoPointLine axis_4; axis_4.startPoint = axisFrom_4.point; axis_4.endPoint = axisTo_4.point;   // J3
+    module Geometry.Points.PointXYZ axisFrom_5; axisFrom_5.x = -205.11 mm; axisFrom_5.z = 392.06 mm; module Geometry.Points.PointXYZ axisTo_5; axisTo_5.x = -305.11 mm; axisTo_5.z = 392.06 mm;
+    module Geometry.Curves.TwoPointLine axis_5; axis_5.startPoint = axisFrom_5.point; axis_5.endPoint = axisTo_5.point;   // J4
+    module Geometry.Points.PointXYZ axisFrom_6; axisFrom_6.x = -305.5 mm; axisFrom_6.z = 365.06 mm; module Geometry.Points.PointXYZ axisTo_6; axisTo_6.x = -305.5 mm; axisTo_6.y = -100 mm; axisTo_6.z = 365.06 mm;
+    module Geometry.Curves.TwoPointLine axis_6; axis_6.startPoint = axisFrom_6.point; axis_6.endPoint = axisTo_6.point;   // J5
+    module Geometry.Points.PointXYZ axisFrom_7; axisFrom_7.x = -334.5 mm; axisFrom_7.z = 392.06 mm; module Geometry.Points.PointXYZ axisTo_7; axisTo_7.x = -434.5 mm; axisTo_7.z = 392.06 mm;
+    module Geometry.Curves.TwoPointLine axis_7; axis_7.startPoint = axisFrom_7.point; axis_7.endPoint = axisTo_7.point;   // J6
+    module Geometry.Points.PointXYZ fingerAt; fingerAt.x = -425.2 mm; fingerAt.z = 392.06 mm;
+    let List<Solid> link1Parts = [link1Shell.solid, link1Seam.solid, link1Cap.solid, link1Disc.solid];
+    let List<Solid> link2Parts = [link2Shell.solid, link2Cover.solid, link2Core.solid, link2End.solid, link2Seam.solid, link2Cap.solid, link2Disc.solid];
+    let List<Solid> link3Parts = [link3Shell.solid, link3Ring.solid, link3Seam.solid, link3Cap.solid, link3Disc.solid];
+    let List<Solid> link4Parts = [link4Shell.solid, link4Cover.solid, link4Core.solid, link4Neck.solid, link4End.solid, link4Seam.solid, link4Cap.solid, link4Disc.solid];
+    let List<Solid> link5Parts = [link5Shell.solid, link5Ring.solid, link5Disc.solid, link5Drum.solid];
+    let List<Solid> link6Parts = [link6Shell.solid, link6Disc.solid, link6Drum.solid];
+    let List<Solid> link7Parts = [link7Flange.solid];
+    let List<Line> jointAxes = [axis_1.line, axis_2.line, axis_3.line, axis_4.line, axis_5.line, axis_6.line, axis_7.line];
+    // ---- where the two arms stand on the body: roll, pitch and yaw of the shoulder frames from the URDF, made into rotation matrices (row, column).
+    // Left and right are not an exact mirror.
+    let Angle rollL = 0.9781 rad; let Angle pitchL = -0.5716 rad; let Angle yawL = 2.318 rad;   // left
+    let Real mountL11 = cos(yawL) * cos(pitchL); let Real mountL12 = cos(yawL) * sin(pitchL) * sin(rollL) - sin(yawL) * cos(rollL); let Real mountL13 = cos(yawL) * sin(pitchL) * cos(rollL) + sin(yawL) * sin(rollL);
+    let Real mountL21 = sin(yawL) * cos(pitchL); let Real mountL22 = sin(yawL) * sin(pitchL) * sin(rollL) + cos(yawL) * cos(rollL); let Real mountL23 = sin(yawL) * sin(pitchL) * cos(rollL) - cos(yawL) * sin(rollL);
+    let Real mountL31 = 0 - sin(pitchL); let Real mountL32 = cos(pitchL) * sin(rollL); let Real mountL33 = cos(pitchL) * cos(rollL);
+    let Angle rollR = -0.9795 rad; let Angle pitchR = -0.5682 rad; let Angle yawR = -2.3155 rad;   // right
+    let Real mountR11 = cos(yawR) * cos(pitchR); let Real mountR12 = cos(yawR) * sin(pitchR) * sin(rollR) - sin(yawR) * cos(rollR); let Real mountR13 = cos(yawR) * sin(pitchR) * cos(rollR) + sin(yawR) * sin(rollR);
+    let Real mountR21 = sin(yawR) * cos(pitchR); let Real mountR22 = sin(yawR) * sin(pitchR) * sin(rollR) + cos(yawR) * cos(rollR); let Real mountR23 = sin(yawR) * sin(pitchR) * cos(rollR) - cos(yawR) * sin(rollR);
+    let Real mountR31 = 0 - sin(pitchR); let Real mountR32 = cos(pitchR) * sin(rollR); let Real mountR33 = cos(pitchR) * cos(rollR);
+    let List<Real> leftMount = [mountL11, mountL12, mountL13, mountL21, mountL22, mountL23, mountL31, mountL32, mountL33];
+    let List<Length> leftShoulder = [53.55 mm, 72.5 mm, inputs.footHeight + 414.92 mm];
+    let List<Real> rightMount = [mountR11, mountR12, mountR13, mountR21, mountR22, mountR23, mountR31, mountR32, mountR33];
+    let List<Length> rightShoulder = [53.55 mm, -72.5 mm, inputs.footHeight + 414.92 mm];
+    // ==== The left arm: fingers, then the joints from the wrist back to the shoulder; each one carries what the one before it moved
+    module Geometry.Joints.SliderJoint leftFingerA; leftFingerA.solid = gripperFingerA.solid; leftFingerA.fromPoint = fingerAt.point; leftFingerA.toPoint = fingerAt.point;
+    leftFingerA.fromNz = 1; leftFingerA.toNz = 1; leftFingerA.offset = inputs.leftGrip; leftFingerA.offsetMin = 0 m; leftFingerA.offsetMax = 0.025 m;
+    module Geometry.Joints.SliderJoint leftFingerB; leftFingerB.solid = gripperFingerB.solid; leftFingerB.fromPoint = fingerAt.point; leftFingerB.toPoint = fingerAt.point;
+    leftFingerB.fromNz = -1; leftFingerB.toNz = -1; leftFingerB.offset = inputs.leftGrip; leftFingerB.offsetMin = 0 m; leftFingerB.offsetMax = 0.025 m;
+    let List<Solid> leftHand = [];
+    for each item in handParts { append item to leftHand; }
+    if inputs.grippers {
+      append leftFingerA.solid to leftHand;
+      append leftFingerB.solid to leftHand;
+    }
+    module Geometry.Joints.RotateJoint leftJoint_7; leftJoint_7.solids = link7Parts; leftJoint_7.carried = leftHand; leftJoint_7.axis = jointAxes[6]; leftJoint_7.angle = inputs.leftQ7;
+    module Geometry.Joints.RotateJoint leftJoint_6; leftJoint_6.solids = link6Parts; leftJoint_6.carried = leftJoint_7.posed; leftJoint_6.axis = jointAxes[5]; leftJoint_6.angle = inputs.leftQ6;
+    module Geometry.Joints.RotateJoint leftJoint_5; leftJoint_5.solids = link5Parts; leftJoint_5.carried = leftJoint_6.posed; leftJoint_5.axis = jointAxes[4]; leftJoint_5.angle = inputs.leftQ5;
+    module Geometry.Joints.RotateJoint leftJoint_4; leftJoint_4.solids = link4Parts; leftJoint_4.carried = leftJoint_5.posed; leftJoint_4.axis = jointAxes[3]; leftJoint_4.angle = inputs.leftQ4;
+    module Geometry.Joints.RotateJoint leftJoint_3; leftJoint_3.solids = link3Parts; leftJoint_3.carried = leftJoint_4.posed; leftJoint_3.axis = jointAxes[2]; leftJoint_3.angle = inputs.leftQ3;
+    module Geometry.Joints.RotateJoint leftJoint_2; leftJoint_2.solids = link2Parts; leftJoint_2.carried = leftJoint_3.posed; leftJoint_2.axis = jointAxes[1]; leftJoint_2.angle = inputs.leftQ2;
+    module Geometry.Joints.RotateJoint leftJoint_1; leftJoint_1.solids = link1Parts; leftJoint_1.carried = leftJoint_2.posed; leftJoint_1.axis = jointAxes[0]; leftJoint_1.angle = inputs.leftQ1;
+    // onto its shoulder
+    let List<Solid> leftArm = [];
+    for each item in leftJoint_1.posed {
+      module Geometry.Operations.PlaceByMatrix leftPlaced; leftPlaced.solid = item;
+      leftPlaced.m11 = leftMount[0]; leftPlaced.m12 = leftMount[1]; leftPlaced.m13 = leftMount[2];
+      leftPlaced.m21 = leftMount[3]; leftPlaced.m22 = leftMount[4]; leftPlaced.m23 = leftMount[5];
+      leftPlaced.m31 = leftMount[6]; leftPlaced.m32 = leftMount[7]; leftPlaced.m33 = leftMount[8];
+      leftPlaced.dx = leftShoulder[0]; leftPlaced.dy = leftShoulder[1]; leftPlaced.dz = leftShoulder[2];
+      append leftPlaced.solid to leftArm;
+    }
+    // ==== The right arm: fingers, then the joints from the wrist back to the shoulder; each one carries what the one before it moved
+    module Geometry.Joints.SliderJoint rightFingerA; rightFingerA.solid = gripperFingerA.solid; rightFingerA.fromPoint = fingerAt.point; rightFingerA.toPoint = fingerAt.point;
+    rightFingerA.fromNz = 1; rightFingerA.toNz = 1; rightFingerA.offset = inputs.rightGrip; rightFingerA.offsetMin = 0 m; rightFingerA.offsetMax = 0.025 m;
+    module Geometry.Joints.SliderJoint rightFingerB; rightFingerB.solid = gripperFingerB.solid; rightFingerB.fromPoint = fingerAt.point; rightFingerB.toPoint = fingerAt.point;
+    rightFingerB.fromNz = -1; rightFingerB.toNz = -1; rightFingerB.offset = inputs.rightGrip; rightFingerB.offsetMin = 0 m; rightFingerB.offsetMax = 0.025 m;
+    let List<Solid> rightHand = [];
+    for each item in handParts { append item to rightHand; }
+    if inputs.grippers {
+      append rightFingerA.solid to rightHand;
+      append rightFingerB.solid to rightHand;
+    }
+    module Geometry.Joints.RotateJoint rightJoint_7; rightJoint_7.solids = link7Parts; rightJoint_7.carried = rightHand; rightJoint_7.axis = jointAxes[6]; rightJoint_7.angle = inputs.rightQ7;
+    module Geometry.Joints.RotateJoint rightJoint_6; rightJoint_6.solids = link6Parts; rightJoint_6.carried = rightJoint_7.posed; rightJoint_6.axis = jointAxes[5]; rightJoint_6.angle = inputs.rightQ6;
+    module Geometry.Joints.RotateJoint rightJoint_5; rightJoint_5.solids = link5Parts; rightJoint_5.carried = rightJoint_6.posed; rightJoint_5.axis = jointAxes[4]; rightJoint_5.angle = inputs.rightQ5;
+    module Geometry.Joints.RotateJoint rightJoint_4; rightJoint_4.solids = link4Parts; rightJoint_4.carried = rightJoint_5.posed; rightJoint_4.axis = jointAxes[3]; rightJoint_4.angle = inputs.rightQ4;
+    module Geometry.Joints.RotateJoint rightJoint_3; rightJoint_3.solids = link3Parts; rightJoint_3.carried = rightJoint_4.posed; rightJoint_3.axis = jointAxes[2]; rightJoint_3.angle = inputs.rightQ3;
+    module Geometry.Joints.RotateJoint rightJoint_2; rightJoint_2.solids = link2Parts; rightJoint_2.carried = rightJoint_3.posed; rightJoint_2.axis = jointAxes[1]; rightJoint_2.angle = inputs.rightQ2;
+    module Geometry.Joints.RotateJoint rightJoint_1; rightJoint_1.solids = link1Parts; rightJoint_1.carried = rightJoint_2.posed; rightJoint_1.axis = jointAxes[0]; rightJoint_1.angle = inputs.rightQ1;
+    // onto its shoulder
+    let List<Solid> rightArm = [];
+    for each item in rightJoint_1.posed {
+      module Geometry.Operations.PlaceByMatrix rightPlaced; rightPlaced.solid = item;
+      rightPlaced.m11 = rightMount[0]; rightPlaced.m12 = rightMount[1]; rightPlaced.m13 = rightMount[2];
+      rightPlaced.m21 = rightMount[3]; rightPlaced.m22 = rightMount[4]; rightPlaced.m23 = rightMount[5];
+      rightPlaced.m31 = rightMount[6]; rightPlaced.m32 = rightMount[7]; rightPlaced.m33 = rightMount[8];
+      rightPlaced.dx = rightShoulder[0]; rightPlaced.dy = rightShoulder[1]; rightPlaced.dz = rightShoulder[2];
+      append rightPlaced.solid to rightArm;
+    }
+    // ==== The body
+    // ---- the body, drawn about its own origin: the underside of the two toes is at z = 0, the control cabinet hangs below it
+    module Geometry.Sketches.Sketch columnPlan; columnPlan.plane = top.plane;
+    columnPlan.entities = ["point p1 -360.000mm -70.000mm", "point p2 -356.000mm -92.000mm", "point p3 -330.000mm -110.000mm", "point p4 -165.000mm -104.000mm", "point p5 -144.000mm -90.000mm", "point p6 -169.500mm -74.500mm", "point p7 -144.000mm 90.000mm", "point p8 -381.205mm 0.000mm", "point p9 -165.000mm 104.000mm", "point p10 -169.500mm 74.500mm", "point p11 -330.000mm 110.000mm", "point p12 -356.000mm 92.000mm", "point p13 -360.000mm 70.000mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "arc e3 p6 p4 p5", "arc e4 p8 p5 p7", "arc e5 p10 p7 p9", "line e6 p9 p11", "line e7 p11 p12", "line e8 p12 p13", "line e9 p13 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile column; column.profile = columnPlan.profile; column.plane = top.plane; column.startOffset = -88 mm; column.distance = 398 mm;
+    module Geometry.Sketches.Sketch flareSide; flareSide.plane = front.plane;
+    flareSide.entities = ["point p1 -160.000mm -5.000mm", "point p2 0.000mm -5.000mm", "point p3 0.000mm 20.000mm", "point p4 -4.000mm 24.000mm", "point p5 -40.000mm 46.000mm", "point p6 -160.000mm 190.000mm", "point p7 -2.316mm 199.404mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "line e3 p4 p5", "arc e4 p7 p5 p6 cw", "line e5 p6 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile flare; flare.profile = flareSide.profile; flare.plane = front.plane; flare.startOffset = -104.6 mm; flare.distance = 209.2 mm;
+    module Geometry.Sketches.Sketch footPlan; footPlan.plane = top.plane;
+    footPlan.entities = ["point p1 -318.000mm -112.000mm", "point p2 -300.000mm -190.000mm", "point p3 -292.000mm -198.500mm", "point p4 20.000mm -188.500mm", "point p5 126.000mm -177.500mm", "point p6 -10.830mm 624.816mm", "point p7 133.000mm -168.000mm", "point p8 134.900mm -108.000mm", "point p9 129.000mm -102.000mm", "point p10 -2.000mm -95.000mm", "point p11 -2.000mm 95.000mm", "point p12 129.000mm 102.000mm", "point p13 134.900mm 108.000mm", "point p14 133.000mm 168.000mm", "point p15 126.000mm 177.500mm", "point p16 20.000mm 188.500mm", "point p17 -10.830mm -624.816mm", "point p18 -292.000mm 198.500mm", "point p19 -300.000mm 190.000mm", "point p20 -318.000mm 112.000mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "arc e3 p6 p4 p5", "line e4 p5 p7", "line e5 p7 p8", "line e6 p8 p9", "line e7 p9 p10", "line e8 p10 p11", "line e9 p11 p12", "line e10 p12 p13", "line e11 p13 p14", "line e12 p14 p15", "arc e13 p17 p15 p16", "line e14 p16 p18", "line e15 p18 p19", "line e16 p19 p20", "line e17 p20 p1"];
+    module Geometry.Sketches.Sketch footSide; footSide.plane = front.plane;
+    footSide.entities = ["point p1 -325.000mm 0.000mm", "point p2 135.000mm 0.000mm", "point p3 134.000mm 22.000mm", "point p4 120.000mm 35.000mm", "point p5 120.324mm 21.311mm", "point p6 -60.000mm 67.000mm", "point p7 -318.000mm 90.000mm", "point p8 -289.541mm -1049.305mm", "point p9 -325.000mm 82.000mm", "line e0 p1 p2", "line e1 p2 p3", "arc e2 p5 p3 p4", "line e3 p4 p6", "arc e4 p8 p6 p7", "line e5 p7 p9", "line e6 p9 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile footA; footA.profile = footPlan.profile; footA.plane = top.plane; footA.startOffset = 0 mm; footA.distance = 100 mm;
+    module Geometry.Solids.ExtrudeClosedProfile footB; footB.profile = footSide.profile; footB.plane = front.plane; footB.startOffset = -205 mm; footB.distance = 410 mm;
+    // the toes fall off outwards: a shallow roof
+    module Geometry.Sketches.Sketch footRoof; footRoof.plane = side.plane;
+    footRoof.entities = ["point p1 -205.000mm 0.000mm", "point p2 205.000mm 0.000mm", "point p3 205.000mm 75.000mm", "point p4 100.000mm 93.000mm", "point p5 -100.000mm 93.000mm", "point p6 -205.000mm 75.000mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "line e3 p4 p5", "line e4 p5 p6", "line e5 p6 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile footC; footC.profile = footRoof.profile; footC.plane = side.plane; footC.startOffset = -330 mm; footC.distance = 480 mm;
+    module Geometry.Boolean.BooleanIntersection footBlank; footBlank.target = footA.solid; footBlank.tool = footB.solid; footBlank.tools = [footC.solid];
+    module Geometry.Sketches.Sketch footNotch; footNotch.plane = top.plane;
+    footNotch.entities = ["point p1 -150.000mm -104.000mm", "point p2 0.000mm -103.500mm", "point p3 150.000mm -102.500mm", "point p4 150.000mm 102.500mm", "point p5 0.000mm 103.500mm", "point p6 -150.000mm 104.000mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "line e3 p4 p5", "line e4 p5 p6", "line e5 p6 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile footNotchCut; footNotchCut.profile = footNotch.profile; footNotchCut.plane = top.plane; footNotchCut.startOffset = -1 mm; footNotchCut.distance = 120 mm;
+    module Geometry.Boolean.BooleanDifference foot; foot.target = footBlank.solid; foot.tool = footNotchCut.solid; foot.bodies = "keep all";
+    // the head: a smooth skin, and the two shoulders, each square to its first joint axis
+    let List<Length> headSkinX = [-360.7 mm, -350 mm, -330 mm, -280 mm, -200 mm, -120 mm, -60 mm, -20 mm, 12 mm, 36 mm, 56 mm];      // where each section stands along X
+    let List<Length> headSkinY = [0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm, 0 mm];      // its centre
+    let List<Length> headSkinZ = [349 mm, 355 mm, 363.5 mm, 370.5 mm, 374.5 mm, 378 mm, 387 mm, 390.25 mm, 393.5 mm, 395 mm, 396 mm];
+    let List<Length> headSkinWide = [192 mm, 214 mm, 236 mm, 245 mm, 247 mm, 248 mm, 250 mm, 252 mm, 242 mm, 184 mm, 90 mm];      // its size
+    let List<Length> headSkinHigh = [98 mm, 140 mm, 167 mm, 193 mm, 187 mm, 182 mm, 166 mm, 160.5 mm, 151 mm, 122 mm, 88 mm];
+    let List<Length> headSkinRound = [38 mm, 46 mm, 52 mm, 54 mm, 54 mm, 54 mm, 54 mm, 54 mm, 54 mm, 45 mm, 36 mm];      // its corner radius
+    let List<ClosedProfile> headSkinRings = [];
+    for each i in range(11) {
+      module Geometry.Profiles.RoundedRectangleProfile ring; ring.centerX = headSkinX[i]; ring.centerY = headSkinY[i]; ring.centerZ = headSkinZ[i]; ring.ux = 0; ring.uy = 1;
+      ring.width = headSkinWide[i]; ring.height = headSkinHigh[i]; ring.cornerRadius = headSkinRound[i];
+      append ring.profile to headSkinRings;
+    }
+    module Geometry.Solids.LoftOptions headSkin; headSkin.profiles = headSkinRings;
+    let List<Real> sideOf = [1, -1];                 // left, right
+    let List<Real> shoulderNx = [mountL13, mountR13];
+    let List<Real> shoulderNy = [mountL23, mountR23];
+    let List<Real> shoulderNz = [mountL33, mountR33];
+    let List<Solid> shoulders = [];
+    let List<Solid> bores = [];
+    let List<Plane> shoulderFaces = [];
+    for each i in range(2) {
+      module Geometry.Points.PointXYZ shoulderAt; shoulderAt.x = 53.55 mm; shoulderAt.y = sideOf[i] * 72.5 mm; shoulderAt.z = 414.92 mm;
+      module Geometry.Planes.PlaneThroughPointNormal shoulderFace; shoulderFace.point = shoulderAt.point;
+      shoulderFace.nx = shoulderNx[i]; shoulderFace.ny = shoulderNy[i]; shoulderFace.nz = shoulderNz[i];
+      module Geometry.Points.PointXYZ backAt; backAt.x = 53.55 mm - shoulderNx[i] * 95 mm; backAt.y = sideOf[i] * 72.5 mm - shoulderNy[i] * 95 mm; backAt.z = 414.92 mm - shoulderNz[i] * 95 mm;
+      module Geometry.Curves.TwoPointLine shoulderAxis; shoulderAxis.startPoint = shoulderAt.point; shoulderAxis.endPoint = backAt.point;
+      module Geometry.Solids.Cone shoulder; shoulder.axis = shoulderAxis.line; shoulder.radiusStart = 62.4 mm; shoulder.radiusEnd = 71 mm;
+      module Geometry.Solids.CylinderAt bore; bore.base = shoulderAt.point; bore.direction = "vector"; bore.radius = 36.5 mm; bore.height = -32 mm;
+      bore.dx = shoulderNx[i]; bore.dy = shoulderNy[i]; bore.dz = shoulderNz[i];
+      append shoulder.solid to shoulders;
+      append bore.solid to bores;
+      append shoulderFace.plane to shoulderFaces;
+    }
+    module Geometry.Operations.TrimByPlane headCutL; headCutL.solid = headSkin.solid; headCutL.plane = shoulderFaces[0]; headCutL.keep = "below";
+    module Geometry.Operations.TrimByPlane headCut; headCut.solid = headCutL.solid; headCut.plane = shoulderFaces[1]; headCut.keep = "below";
+    module Geometry.Boolean.BooleanUnion headFull; headFull.target = headCut.solid; headFull.tool = shoulders[0]; headFull.tools = [shoulders[1]];
+    module Geometry.Boolean.BooleanDifference head; head.target = headFull.solid; head.tool = bores[0]; head.tools = [bores[1]];
+    // eight mounting holes through the toes, each with a seat for the screw head
+    let List<Solid> footDrills = [];
+    for each i in range(8) {
+      let Integer row = floor(i / 4);
+      let Integer place = i - 4 * row;
+      let List<Length> holeY = [-162 mm, -124 mm, 124 mm, 162 mm];
+      module Geometry.Points.PointXYZ holeAt; holeAt.x = 20 mm + row * 80 mm; holeAt.y = holeY[place]; holeAt.z = -20 mm;
+      module Geometry.Solids.CylinderAt hole; hole.base = holeAt.point; hole.radius = inputs.footHole / 2; hole.height = 140 mm;
+      module Geometry.Points.PointXYZ seatAt; seatAt.x = 20 mm + row * 80 mm; seatAt.y = holeY[place]; seatAt.z = 12 mm;
+      module Geometry.Solids.CylinderAt seat; seat.base = seatAt.point; seat.radius = inputs.footSeat / 2; seat.height = 100 mm;
+      append hole.solid to footDrills;
+      append seat.solid to footDrills;
+    }
+    module Geometry.Boolean.BooleanUnion torsoFull; torsoFull.target = column.solid; torsoFull.tool = flare.solid; torsoFull.tools = [foot.solid, head.solid];
+    // the cabinet slides in under the body
+    module Geometry.Points.PointXYZ cabinetRoomAt; cabinetRoomAt.x = -324 mm; cabinetRoomAt.y = -161 mm; cabinetRoomAt.z = -100 mm;
+    module Geometry.Solids.Box cabinetRoom; cabinetRoom.corner = cabinetRoomAt.point; cabinetRoom.sizeX = 334 mm; cabinetRoom.sizeY = 322 mm; cabinetRoom.sizeZ = 95.1 mm;
+    module Geometry.Boolean.BooleanDifference torso; torso.target = torsoFull.solid; torso.tool = cabinetRoom.solid; torso.tools = footDrills;
+    module Geometry.Operations.AssignMaterial bodyPaint; bodyPaint.solid = torso.solid; bodyPaint.material = inputs.bodyColour;
+    module Geometry.Operations.SetProperty body; body.solid = bodyPaint.solid; body.name = "Mass"; body.value = "25.0462 kg";
+    // the control cabinet, with its plugs, fan grilles and four rubber feet
+    module Geometry.Sketches.Sketch cabinetPlan; cabinetPlan.plane = top.plane;
+    cabinetPlan.entities = ["point p1 -323.000mm -110.000mm", "point p2 -305.000mm -157.500mm", "point p3 -3.000mm -157.500mm", "point p4 0.000mm -154.500mm", "point p5 0.000mm 154.500mm", "point p6 -3.000mm 157.500mm", "point p7 -305.000mm 157.500mm", "point p8 -323.000mm 110.000mm", "line e0 p1 p2", "line e1 p2 p3", "line e2 p3 p4", "line e3 p4 p5", "line e4 p5 p6", "line e5 p6 p7", "line e6 p7 p8", "line e7 p8 p1"];
+    module Geometry.Solids.ExtrudeClosedProfile cabinetBox; cabinetBox.profile = cabinetPlan.profile; cabinetBox.plane = top.plane; cabinetBox.startOffset = -91.5 mm; cabinetBox.distance = 86.5 mm;
+    let List<Solid> slots = [];
+    for each i in range(20) {
+      let Integer bank = floor(i / 10);
+      module Geometry.Points.PointXYZ slotAt; slotAt.x = -3 mm; slotAt.y = -138 mm + bank * 208 mm + (i - 10 * bank) * 7 mm; slotAt.z = -76 mm;
+      module Geometry.Solids.Box slot; slot.corner = slotAt.point; slot.sizeX = 10 mm; slot.sizeY = 3.2 mm; slot.sizeZ = 56 mm;
+      append slot.solid to slots;
+    }
+    module Geometry.Boolean.BooleanDifference cabinetCut; cabinetCut.target = cabinetBox.solid; cabinetCut.tool = slots[0]; cabinetCut.tools = slots;
+    module Geometry.Operations.AssignMaterial basePlatePaint; basePlatePaint.solid = cabinetCut.solid; basePlatePaint.material = inputs.cabinetColour;
+    module Geometry.Operations.SetProperty basePlate; basePlate.solid = basePlatePaint.solid; basePlate.name = "Mass"; basePlate.value = "5.8231 kg";
+    module Geometry.Points.PointXYZ plugAAt; plugAAt.x = -262 mm; plugAAt.y = -157 mm; plugAAt.z = -47 mm;
+    module Geometry.Solids.CylinderAt plugA; plugA.base = plugAAt.point; plugA.direction = "Y"; plugA.radius = 12 mm; plugA.height = -22 mm;
+    module Geometry.Points.PointXYZ plugBAt; plugBAt.x = -210 mm; plugBAt.y = -157 mm; plugBAt.z = -47 mm;
+    module Geometry.Solids.CylinderAt plugB; plugB.base = plugBAt.point; plugB.direction = "Y"; plugB.radius = 9 mm; plugB.height = -22 mm;
+    module Geometry.Points.PointXYZ plugCAt; plugCAt.x = -128 mm; plugCAt.y = 157 mm; plugCAt.z = -70 mm;
+    module Geometry.Solids.Box plugC; plugC.corner = plugCAt.point; plugC.sizeX = 43 mm; plugC.sizeY = 9 mm; plugC.sizeZ = 45 mm;
+    module Geometry.Points.PointXYZ plugDAt; plugDAt.x = -285 mm; plugDAt.y = 157 mm; plugDAt.z = -70 mm;
+    module Geometry.Solids.Box plugD; plugD.corner = plugDAt.point; plugD.sizeX = 135 mm; plugD.sizeY = 3 mm; plugD.sizeZ = 50 mm;
+    let List<Solid> plugs = [];
+    for each item in [plugA.solid, plugB.solid, plugC.solid, plugD.solid] {
+      module Geometry.Operations.AssignMaterial plugDarkPaint; plugDarkPaint.solid = item; plugDarkPaint.material = inputs.capColour;
+      module Geometry.Operations.SetProperty plugDark; plugDark.solid = plugDarkPaint.solid; plugDark.name = "Mass"; plugDark.value = "0.0200 kg";
+      append plugDark.solid to plugs;
+    }
+    let List<Solid> feet = [];
+    for each i in range(4) {
+      module Geometry.Points.PointXYZ rubberAt; rubberAt.x = -30 mm - floor(i / 2) * 270 mm; rubberAt.y = 132 mm - (i - 2 * floor(i / 2)) * 264 mm; rubberAt.z = -100 mm;
+      module Geometry.Solids.CylinderAt rubber; rubber.base = rubberAt.point; rubber.radius = 8 mm; rubber.height = 9 mm;
+      module Geometry.Operations.AssignMaterial rubberDarkPaint; rubberDarkPaint.solid = rubber.solid; rubberDarkPaint.material = inputs.fingerColour;
+      module Geometry.Operations.SetProperty rubberDark; rubberDark.solid = rubberDarkPaint.solid; rubberDark.name = "Mass"; rubberDark.value = "0.0050 kg";
+      append rubberDark.solid to feet;
+    }
+    // ==== The body onto the floor
+    module Geometry.Operations.PlaceByMatrix bodyLifted; bodyLifted.solid = body.solid; bodyLifted.dz = inputs.footHeight;
+    module Geometry.Operations.PlaceByMatrix baseLifted; baseLifted.solid = basePlate.solid; baseLifted.dz = inputs.footHeight;
+    let List<Solid> fittings = [];
+    for each item in plugs {
+      module Geometry.Operations.PlaceByMatrix plugLifted; plugLifted.solid = item; plugLifted.dz = inputs.footHeight;
+      append plugLifted.solid to fittings;
+    }
+    for each item in feet {
+      module Geometry.Operations.PlaceByMatrix footLifted; footLifted.solid = item; footLifted.dz = inputs.footHeight;
+      append footLifted.solid to fittings;
+    }
   }
 }

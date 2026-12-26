@@ -12,6 +12,7 @@ from pathlib import Path
 
 from mtstudio.harness import outside_agent
 from mtstudio.harness.tools import Param, Tool, ToolContext, ToolError, model_path, register, result, source
+from mtstudio.language.path_scope import mt_files
 
 MAX_MT = 120_000
 MAX_BODIES = 60
@@ -34,6 +35,19 @@ def _target(context: ToolContext, source_path: str):
     return path, None
 
 
+def subject(context: ToolContext, source_path: str = ''):
+    """The model a read tool looks at: the open draft, or a saved file built as it is (so an agent at 'read', which cannot open a draft,
+    can probe, select and measure it) (TL-004)."""
+    from mtstudio.harness.draft import Draft
+    path, draft = _target(context, source_path)
+    return draft if draft is not None else Draft(context.root, path)
+
+
+def _studio_measure(context: ToolContext, evaluator: str, source_path: str = '', args=None):
+    from mtstudio.harness import draft_tools
+    return draft_tools._measure(context, evaluator, args or {}, draft=subject(context, source_path))   # TL-004
+
+
 def _built(context: ToolContext, source_path: str):
     from mtstudio.harness.draft import Draft
     path, draft = _target(context, source_path)
@@ -46,19 +60,22 @@ def _built(context: ToolContext, source_path: str):
 
 
 def _projects(context: ToolContext, project=''):
+    from mtstudio.studio.library_main import assemblies, main_models
     root = Path(context.root)
     pinned = context.state.get('pinned_project') or ''
     folder = root / 'User Library'
-    names = [pinned] if pinned else sorted(item.name for item in folder.iterdir() if item.is_dir() and not item.name.startswith('.')) if folder.is_dir() else []
+    names = [pinned, *sorted(set(context.state.get('imported_projects') or ()) - {pinned})] if pinned else sorted(item.name for item in folder.iterdir() if item.is_dir() and not item.name.startswith('.')) if folder.is_dir() else []
     if project:
         if project not in names:
             raise ToolError(f'There is no project {project!r} an outside agent can open here.', hint='Projects: ' + ', '.join(names[:40]) + '.')
         names = [project]
     rows = []
     for name in names:
-        models = sorted(path.relative_to(root).as_posix() for path in (folder / name).rglob('*.mt')
+        models = sorted(path.relative_to(root).as_posix() for path in mt_files((folder / name))
                         if not any(part.startswith('.') or part in {'harness', 'output'} for part in path.relative_to(folder / name).parts[:-1]))
-        rows.append({'project': name, 'models': models[:80], 'more': max(0, len(models) - 80)})
+        found = assemblies(root, models)
+        main = main_models(root, models, found).get(name)
+        rows.append({'project': name, **({'main': main} if main else {}), 'models': models[:80], 'more': max(0, len(models) - 80)})
     return result({'projects': rows, 'pinned': pinned}, [source('model', 'User Library', 'User Library')])
 
 
@@ -89,8 +106,9 @@ def _build(context: ToolContext, source_path=''):
     return result(data, [source('model', path)])
 
 
-def _screenshot(context: ToolContext, source_path='', view='iso', width=800, height=600):
+def _screenshot(context: ToolContext, source_path='', view='iso', width=800, height=600, side=''):
     from mtstudio.harness import snapshot
+    view = side or view   # view_look calls it side: either word works here (TL-026)
     path, of_draft, _, meshes, _ = _built(context, source_path)
     try:
         png, facts = snapshot.picture(meshes, view=view, width=width, height=height)
@@ -121,7 +139,9 @@ def briefs_module():
 
 def _submit(context: ToolContext, task, summary, model=''):
     """Hand in the open draft, or every open file with changes (file tools: a new assembly and its parts), one proposal each."""
-    from mtstudio.harness import file_tools
+    from mtstudio.harness import file_tools, product_tools
+    if product_tools.open_part(context):
+        raise ToolError(f'The part {product_tools.open_part(context)} is still open.', hint='product_finish() saves it and goes back to the assembly; then hand the assembly in.')
     held = file_tools.drafts(context)
     current = context.state.get('draft')
     pending = [draft for path, draft in sorted(held.items()) if draft.script and draft is not current] + ([current] if current is not None else [])
@@ -236,17 +256,23 @@ def _feature_record(context: ToolContext, id):
 
 
 def register_all() -> None:
-    register(Tool('studio.projects', 'List projects and models', 'The User Library projects an agent may open here, with their .mt models (paths relative to the library). Start here to find the model to work on.',
-                  (Param('project', 'string', 'Only this project (optional)', False),), _projects, returns='{projects: [{project, models}], pinned}'))
+    register(Tool('studio.projects', 'List projects and models', 'The User Library projects an agent may open here, with their .mt models (paths relative to the library); main is the project\'s main model, the one the Library shows first. Start here to find the model to work on.',
+                  (Param('project', 'string', 'Only this project (optional)', False),), _projects, returns='{projects: [{project, main, models}], pinned}'))
     register(Tool('studio.read_mt', 'Read a model\'s MT', 'The MT source of a model: of the open draft (as changed so far) when no path is given or the path is the draft\'s, else of the file on disk.',
                   (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),), _read_mt, returns='{source_path, from, mt, cut}',
-                  example='studio_read_mt(source_path="User Library/Table/SimpleTable.mt")'))
+                  example='studio_read_mt(source_path="User Library/Table/TableAssembly.mt")'))
+    register(Tool('studio.measure', 'Measure a model', 'Measure a saved model (or the open draft) with one evaluator: mass, interference, wall thickness, stability ... '
+                  'with units and status. Changes nothing; works at the read level, where no draft can be opened. eval_list names the evaluators.',
+                  (Param('evaluator', 'string', 'The evaluator id, such as geometry.mass'), Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),
+                   Param('args', 'object', 'Its arguments (optional)', False, default={})),
+                  _studio_measure, returns='{evaluator, revision, results: [{quantity, value, unit, low, high, status}]}', example='studio_measure(evaluator="geometry.mass", source_path="User Library/Demo/Plate.mt")'))
     register(Tool('studio.build', 'Build a model', 'Build a model (the open draft, or a file) with the kernel and report what it made: the bodies with material, volume and bounds in metres, warnings, and the outputs the model publishes. Changes nothing.',
                   (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),), _build, returns='{builds, solids, bodies, warnings, outputs}'))
     register(Tool('studio.screenshot', 'Picture of a model', 'A shaded picture (PNG) of a model, the open draft or a file, from one side: iso, front, back, left, right, top or bottom. Use it to check that a change looks right.',
                   (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),
                    Param('view', 'string', 'Where to look from', False, enum=('iso', 'front', 'back', 'left', 'right', 'top', 'bottom'), default='iso'),
-                   Param('width', 'integer', 'Picture width in pixels (64 to 1600)', False, default=800), Param('height', 'integer', 'Picture height in pixels (64 to 1600)', False, default=600)),
+                   Param('width', 'integer', 'Picture width in pixels (64 to 1600)', False, default=800), Param('height', 'integer', 'Picture height in pixels (64 to 1600)', False, default=600),
+                   Param('side', 'string', 'The same as view, in view_look\'s word', False, enum=('', 'iso', 'front', 'back', 'left', 'right', 'top', 'bottom'), default='')),
                   _screenshot, returns='{image, view, size_m, bodies}'))
     register(Tool('studio.submit', 'Hand the draft in', 'Hand the changed draft in for a person to review: it is measured against the project brief and checked by the same guards as Studio\'s own agents, then shows in Studio under Agents > Proposals, where only a person can Apply or Reject it. Nothing is saved before that.',
                   (Param('task', 'string', 'What the change is for, in a sentence (the person reads this first)'), Param('summary', 'string', 'What you changed and why, briefly. Numbers you quote must be ones the tools showed you.'),
@@ -264,4 +290,9 @@ def register_all() -> None:
 
 
 register_all()
-from mtstudio.harness import reference_tools  # noqa: E402,F401  (mt_reference, part_sources: offered over MCP with these)
+from mtstudio.harness import calc_tools, reference_tools  # noqa: E402,F401  (calc_evaluate, calc_solve, mt_reference, part_sources: offered over MCP with these)
+from mtstudio.harness import variant_tools  # noqa: E402,F401  (studio_variants: the what-if sweep and compare, Review > What if for agents)
+from mtstudio.harness import simulation_tools  # noqa: E402,F401  (loads_*, structure_ready, structure_check: the frame check for agents, SIM-033)
+from mtstudio.harness import optimise_tools  # noqa: E402,F401  (optimise_*: set up, check, run, follow and read studies, OPT-027)
+from mtstudio.harness import robotics_tools  # noqa: E402,F401  (robot_*: the Robotics workspace for agents: describe, solve, plan, program, export)
+from mtstudio.harness import import_tools  # noqa: E402,F401  (file_import_step, file_import_status: a STEP file on this computer into the library)

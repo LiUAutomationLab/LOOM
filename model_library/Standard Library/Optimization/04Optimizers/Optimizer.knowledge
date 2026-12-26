@@ -1,0 +1,4 @@
+knowledge Optimization.Optimizers.Optimizer {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to set the search method and its settings, such as NSGA-II with population and evaluation budget, independent of one solver.";
+}

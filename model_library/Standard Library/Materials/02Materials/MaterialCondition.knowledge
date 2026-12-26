@@ -1,0 +1,4 @@
+knowledge Materials.Materials.MaterialCondition {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record the state a material is delivered or used in, such as as rolled, a heat treatment, temper or cold work.";
+}

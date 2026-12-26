@@ -15,6 +15,10 @@ Local models make simpler parts today: <a href="#what-works-today">what works</a
 <a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/liuautomationlab-loom-9tggme?v=65c221891d83d5faf686aae4488cdfdd)](https://m8ven.ai/mcp/liuautomationlab-loom-9tggme?s=readme)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](https://www.python.org/downloads/)
+
 ## Why text
 
 Language models are good at text, so in LOOM the model **is** text:
@@ -93,7 +97,7 @@ A built part is a draft from an AI. Measure what matters before you make it.
 
 ## Your first five minutes
 
-1. Open **User Library → Table → SimpleTable**. Choose **Split** at the top to see the code beside the model.
+1. Open **User Library → Table → TableAssembly**. Choose **Split** at the top to see the code beside the model.
 2. Change a number in the code, or in the **Inspect** tab. The model follows.
 3. Press **Ctrl+K** and type what you want to do.
 4. Open the **Learn** panel (the graduation cap) for the guided tutorials.
@@ -102,29 +106,24 @@ A built part is a draft from an AI. Measure what matters before you make it.
 ## What a model looks like
 
 ```text
-// the middle of FirstPlate.mt: a plate with a row of holes
+// from TableAssembly.mt: the legs are joined to the top, so they follow it
   parameters {
-    parameter Length width domain [40 mm, 400 mm] default 120 mm;
-    parameter Length bore domain [2 mm, 20 mm] default 10 mm;
-    parameter Integer count domain [1, 12] default 4;
+    parameter Length tableLength domain [0.1 m,10 m] default 1.6 m;
+    parameter Length tableWidth domain [0.1 m,10 m] default 0.9 m;
+    parameter Length legHeight domain [0.1 m,3 m] default 0.72 m;
+    parameter Length legRadius domain [0.005 m,0.3 m] default 0.04 m;
+    parameter Length inset domain [0 m,1 m] default 0.08 m;
   }
   steps {
-    module Geometry.Points.PointXYZ corner;
-    corner.x = 0 mm; corner.y = 0 mm; corner.z = 0 mm;
+    module Table.Parts.Made.OakTableTop topPart;   // each part has its own file
+    topPart.length = inputs.tableLength;
+    topPart.inset = inputs.inset;
+    module Table.Parts.Made.TableLeg legPart;
+    legPart.height = inputs.legHeight;
 
-    module Geometry.Solids.Box plate;
-    plate.corner = corner.point;
-    plate.sizeX = inputs.width; plate.sizeY = 40 mm; plate.sizeZ = 8 mm;
-
-    module Geometry.Operations.HoleSolid hole;
-    hole.solid = plate.solid;
-    hole.x = inputs.width / inputs.count / 2; hole.y = 20 mm; hole.z = 8 mm;
-    hole.diameter = inputs.bore; hole.depth = 10 mm;
-
-    module Geometry.Operations.LinearFeaturePattern holes;
-    holes.feature = hole.solid;
-    holes.count = inputs.count;
-    holes.spacing = inputs.width / inputs.count;
+    module Geometry.Joints.RigidJoint leg2Under;   // the second leg, fixed to its place under the top
+    leg2Under.solid = legPart.solid; leg2Under.parent = topOnLegs.solid;
+    leg2Under.fromPoint = legPart.top; leg2Under.toPoint = topPart.leg2; leg2Under.toFrame = "parent";
   }
 ```
 
@@ -135,7 +134,7 @@ A built part is a draft from an AI. Measure what matters before you make it.
 </tr>
 </table>
 
-Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, and the holes space themselves.
+Open it yourself: **User Library → Table → TableAssembly**. Change `tableLength` from 1.6 to 2.4 m, and the legs move with the top.
 
 **Change one number.** `foldAngle` goes from 0 to 45 to 80 degrees, and the scooter folds:
 
@@ -146,12 +145,11 @@ Open it yourself: **User Library → FirstPlate**. Change `count` from 4 to 6, a
 | Model | What it is |
 |---|---|
 | [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. [Turn it on the web page](https://liuautomationlab.github.io/LOOM/#GasTurbine) first: in LOOM it is heavy. The first opening took 3 minutes and 8.5 GB of memory here, and changes up to 34 GB. |
-| [Bicycle](<model_library/User Library/Bicycle/Bicycle.mt>) | A road bike with hollow tubes, cassette, chain, wheels and cables. Change the wheelbase and it all follows. |
+| [Road bike](<model_library/User Library/RoadBike/RoadBike.mt>) | A road bike built from its real parts: welded frame, wheels, gears, brakes, lights and cables. Change the stem length and the handlebar, hoses and cables follow. |
 | [ToolBox](<model_library/User Library/ToolBox/ToolBox.mt>) | A cantilever tool box with its tools. The trays open on a linkage. |
 | [FoldingScooter](<model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds. Drop it or sweep its joints in Simulation → Motion. |
 | [ChessSet](<model_library/User Library/ChessSet/ChessSet.mt>) | A Staunton set with turned and sculpted pieces. |
 | [PaperPlane](<model_library/User Library/PaperPlane/PaperPlane.mt>) | A paper dart folded from one A4 sheet, for Simulation → Flight. |
-| [KernelShowcase](<model_library/User Library/KernelShowcase/KernelShowcase.mt>) | One example of every solid operation. |
 
 More are in the [user guide](docs/USER_GUIDE.md#examples-to-explore).
 
@@ -169,8 +167,8 @@ must be safe.
 ## People and licence
 
 LOOM comes out of research and teaching at Linköping University, Sweden:
-[Mehdi Tarkian](https://www.linkedin.com/in/mehdi-tarkian-b9a13b5a/), [Oscar Ikechukwu](https://www.linkedin.com/in/ikechuquoscar/),
-[Aref Aghaee Hakkak](https://www.linkedin.com/in/aahakkak/) and [Hamideh Pourrasoul Ouzi](https://www.linkedin.com/in/hamidehpourrasoul/). To cite it, use [**Cite this repository**](CITATION.cff) on the GitHub page.
+[Mehdi Tarkian](https://www.linkedin.com/in/mehdi-tarkian-b9a13b5a/) and [Oscar Ikechukwu](https://www.linkedin.com/in/ikechuquoscar/).
+To cite it, use [**Cite this repository**](CITATION.cff) on the GitHub page.
 
 [Apache License 2.0](LICENSE). Packages that LOOM installs keep their own licences; **File → About → Licence** lists them. Two optional ones are copyleft:
 PyMuPDF (AGPL-3.0, reads PDF drawings) and eSpeak NG (GPL-3.0, the helper's voice). `-SkipModels` leaves both out.

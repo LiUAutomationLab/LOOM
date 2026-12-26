@@ -248,11 +248,16 @@ def _sketch_face(loops, normal):
     several separate outlines gives a compound of faces, one per region, so an extrude of it is one solid per region."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
     from OCP.ShapeFix import ShapeFix_Face
+    from mtstudio.kernel.sketch_outline import crosses_message, plane_axes, self_crossing
     wires = []
     for loop in loops:
         builder = BRepBuilderAPI_MakeWire()
         for segment in loop:
-            builder.Add(_sketch_edge(segment, normal))
+            edge = _sketch_edge(segment, normal)
+            loop_in_it = segment['kind'] in ('spline', 'bspline') and self_crossing(edge, plane_axes(normal))
+            if loop_in_it:      # Open CASCADE makes a "valid" solid of the wrong size from it
+                raise ValueError(crosses_message('A curve of the sketch outline'))
+            builder.Add(edge)
         if not builder.IsDone():
             raise ValueError('The sketch profile could not be joined into a closed wire')
         wires.append(builder.Wire())
@@ -312,8 +317,9 @@ def _make_pipe(s):
     from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipeShell
     from OCP.gp import gp_Circ, gp_Pnt, gp_Vec
     points = [tuple(p) for p in s['points']]
-    if s.get('round') or s.get('segments'):   # a rounded polyline: lines and tangent arcs, so no corner transition is needed; a sketch path: its own edges
-        wire, _, tangent = _segments_spine(s['segments']) if s.get('segments') else _spine_of(points, False, s['round'])
+    if s.get('round') or s.get('segments') or s.get('curve'):   # a rounded polyline: lines and tangent arcs, so no corner transition is needed; a sketch path or an exact curve: its own edges
+        wire, start_at, tangent = _exact_spine(s['curve']) if s.get('curve') else _segments_spine(s['segments']) if s.get('segments') else _spine_of(points, False, s['round'])
+        points[0] = tuple(start_at)
 
         class _Spine:   # answers .Wire() like the makers below
             def Wire(self):
@@ -333,10 +339,12 @@ def _make_pipe(s):
         tangent = tuple(b - a for a, b in zip(points[0], points[1]))
     circle = BRepBuilderAPI_MakeEdge(gp_Circ(_axis2(points[0], tangent), s['radius'])).Edge()
     profile = BRepBuilderAPI_MakeWire(circle).Wire()
-    def sweep(transition):
+    def sweep(transition, frenet=False):
         pipe = BRepOffsetAPI_MakePipeShell(spine.Wire())
         if transition is not None:
             pipe.SetTransitionMode(transition)
+        if frenet:
+            pipe.SetMode(True)
         pipe.Add(profile)
         pipe.Build()
         return pipe.Shape() if pipe.IsDone() and pipe.MakeSolid() else None
@@ -352,7 +360,7 @@ def _make_pipe(s):
         volume_properties(shape, properties)
         return properties.Mass() > 0
 
-    tangent_path = bool(s.get('smooth') or s.get('round'))
+    tangent_path = bool(s.get('smooth') or s.get('round') or (s.get('curve') and _one_edge(spine.Wire())))
     shape = sweep(None if tangent_path else BRepBuilderAPI_RoundCorner)
     if not tangent_path and not sound(shape):
         # Open CASCADE's rounded corner fails on some very shallow bends (a stringer over a fuselage taper, for
@@ -361,6 +369,12 @@ def _make_pipe(s):
         mitred = sweep(BRepBuilderAPI_RightCorner)
         if sound(mitred):
             return mitred
+    if tangent_path and not sound(shape) and spine.Wire().Closed():
+        # round a loop that is not flat, the swept circle comes back turned about the path and its seam misses its start. Turned by the path's own
+        # bend it comes back as it left (2026-12-17: a groove beside the widest line of a grip)
+        turned = sweep(None, True)
+        if sound(turned):
+            return turned
     if shape is None:
         raise ValueError('Native pipe sweep failed; check for tight bends or radius larger than segment length')
     return shape
@@ -437,10 +451,48 @@ def op_rounded_polyline(raw):
 
 
 def _path_points(path):
-    """The points a path is followed through: the samples of a rounded polyline (its arcs drawn as many short segments), else its points."""
-    if str(path.get('kind', '')) == 'rounded polyline' and path.get('samples'):
+    """The points a path is followed through: the samples of a rounded polyline (its arcs drawn as many short segments) or of a curve that
+    names only its two ends (a spiral, a fitted or joined curve, an edge), else its points."""
+    if path.get('samples') and (str(path.get('kind', '')) == 'rounded polyline' or _only_ends(path)):
         return [tuple(p) for p in path['samples']]
     return [_point(p, 'path') for p in path['points']]
+
+
+def _only_ends(path):
+    """A curve whose `points` are just its two ends while its samples run between them another way than straight. Read as a path by its points,
+    a spiral, a joined or a fitted curve came out as a straight rod (2026-12-17)."""
+    points, samples = path.get('points') or [], path.get('samples') or []
+    if len(points) > 2 or len(samples) < 3 or 'interpolated' in str(path.get('kind', '')):
+        return False
+    if len(points) == 2:
+        ends = [_point(p, 'path') for p in points]
+        if math.dist(ends[0], samples[0]) > 1e-6 or math.dist(ends[1], samples[-1]) > 1e-6:      # moved or cut since: the samples are of the curve before that
+            return False
+    return True
+
+
+def exact_path(path):
+    """The recipe of a curve's exact edges (geometry_surface_recipes.curve_wire), when it carries one and is read by its ends alone; else None."""
+    return path['curve_spec'] if isinstance(path.get('curve_spec'), dict) and _only_ends(path) else None
+
+
+def path_start(wire):
+    """Where a path wire starts and which way it leaves."""
+    from OCP.BRepAdaptor import BRepAdaptor_CompCurve
+    from OCP.gp import gp_Pnt, gp_Vec
+    curve, start, vector = BRepAdaptor_CompCurve(wire), gp_Pnt(), gp_Vec()
+    curve.D1(curve.FirstParameter(), start, vector)
+    return (start.X(), start.Y(), start.Z()), (vector.X(), vector.Y(), vector.Z())
+
+
+def path_wire(path):
+    """The wire of a Curve value as a path, with the point and direction it starts at."""
+    recipe = exact_path(path)
+    if recipe:
+        return _exact_spine(recipe)
+    if str(path.get('kind', '')) == 'rounded polyline':
+        return _spine_of([_point(p, 'path') for p in path['points']], False, _num(path['radius'], 'corner radius', positive=True))
+    return _spine_of(_path_points(path), 'interpolated' in str(path.get('kind', '')))
 
 
 def path_segments(path):
@@ -470,6 +522,36 @@ def path_segments(path):
                 return None
             at = found
     return segments if at == len(points) - 1 else None
+
+
+def _exact_spine(recipe):
+    from mtstudio.kernel.geometry_surface_recipes import curve_edges, wire_of
+    wire = wire_of([piece for edge in curve_edges(recipe) for piece in _at_corners(edge)])
+    return (wire, *path_start(wire))
+
+
+def _at_corners(edge, degrees=0.5):
+    """An edge cut where its curve turns sharply: two curves joined at an angle are one spline with a corner inside it, and a sweep needs to see the corner."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+    from OCP.Geom import Geom_BSplineCurve
+    curve = BRep_Tool.Curve_s(edge, 0.0, 0.0)
+    first, last = BRep_Tool.Range_s(edge)
+    if not isinstance(curve, Geom_BSplineCurve):
+        return [edge]
+    cuts, step = [], (last - first) * 1e-7
+    for number in range(2, curve.NbKnots()):
+        knot = curve.Knot(number)
+        if curve.Multiplicity(number) >= curve.Degree() and first + step < knot < last - step \
+                and math.degrees(curve.DN(knot - step, 1).Angle(curve.DN(knot + step, 1))) > degrees:
+            cuts.append(knot)
+    ends = [first, *cuts, last]
+    return [BRepBuilderAPI_MakeEdge(curve, a, b).Edge() for a, b in zip(ends, ends[1:])] if cuts else [edge]
+
+
+def _one_edge(wire):
+    from mtstudio.kernel.geometry_surface_recipes import edges_of
+    return len(edges_of(wire)) == 1
 
 
 def _segments_spine(segments):
@@ -661,11 +743,12 @@ def _make_sweep(s):
     from OCP.TopoDS import TopoDS
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
     points, smooth = [tuple(p) for p in s['points']], bool(s.get('smooth'))
-    spine, start, tangent = _segments_spine(s['segments']) if s.get('segments') else _spine_of(points, smooth, s.get('round'))
+    spine, start, tangent = _exact_spine(s['curve']) if s.get('curve') else _segments_spine(s['segments']) if s.get('segments') else _spine_of(points, smooth, s.get('round'))
+    smooth = smooth or bool(s.get('curve') and _one_edge(spine))
     end_scale = float(s.get('endScale', 1.0))
     auxiliary = None
     if s.get('guide'):   # a guide curve beside the path: the section turns so that the direction from the path to the guide stays the same relative to it
-        guide, _, _ = _spine_of([tuple(p) for p in s['guide']['points']], bool(s['guide'].get('smooth')))
+        guide = _exact_spine(s['guide']['curve'])[0] if s['guide'].get('curve') else _spine_of([tuple(p) for p in s['guide']['points']], bool(s['guide'].get('smooth')))[0]
         auxiliary = (guide, False)   # for each point of the path, the guide is met in the plane square to the path there
     face = _place_face(_profile_face(s['profile']), start, tangent, s.get('twist', 0.0), not s.get('asDrawn'))
     outer, holes = _face_wires(face)
@@ -1200,9 +1283,9 @@ def _not_lost(kind, a, b, shape):
     if va <= 0 or vb <= 0:
         return shape
     if kind == 'union':
-        suspect = min(va, vb) > TINY_TOOL * vr and abs(vr - max(va, vb)) <= LOST_TOOL * vr
+        suspect = vr <= 0 or min(va, vb) > TINY_TOOL * vr and abs(vr - max(va, vb)) <= LOST_TOOL * vr
     else:
-        suspect = abs(vr - va) <= LOST_TOOL * va
+        suspect = vr <= 0 or abs(vr - va) <= LOST_TOOL * va      # nothing left: the tool covers the whole part, or the cut went wrong
     if not suspect:
         return shape
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
@@ -1219,7 +1302,12 @@ def _not_lost(kind, a, b, shape):
 def _gap_between(a, b):
     from mtstudio.kernel.true_distance import distance as true_distance
     distance = true_distance(a, b)
-    return distance.Value() if distance.IsDone() else None
+    if not distance.IsDone():
+        return None, ''
+    if not distance.NbSolution():
+        return distance.Value(), ''
+    spots = [f'({p.X() * 1000:.4g}, {p.Y() * 1000:.4g}, {p.Z() * 1000:.4g})' for p in (distance.PointOnShape1(1), distance.PointOnShape2(1))]
+    return distance.Value(), f' (nearest at {spots[0]} mm on the first and {spots[1]} mm on the second)'
 
 
 def _make_boolean(s):
@@ -1254,9 +1342,9 @@ def _make_boolean(s):
             raise ValueError(f'Boolean union: Open CASCADE left a loose chip of {volume * 1e9:.3g} mm3 near ({x * 1000:.1f}, {y * 1000:.1f}, {z * 1000:.1f}) mm; '
                              'the solids overlap, but a tube end or edge meets the other solid awkwardly there. Change a size there slightly '
                              '(a tube diameter, an end point) or close the hollow tube end')
-        gap = _gap_between(a, b)
+        gap, where = _gap_between(a, b)      # where, not only how far: a model moved two screw posts five times by guess (2026-12-17)
         if gap and gap > 1e-9:     # metres: below a micrometre's thousandth it is rounding (2e-17 mm was reported as a gap), so they touch along an edge
-            raise ValueError(f'Boolean union: the two solids are {gap * 1000:.4g} mm apart and do not touch, so the result is {_solid_count(shape)} separate solids; overlap them, close the gap, or group them')
+            raise ValueError(f'Boolean union: the two solids are {gap * 1000:.4g} mm apart and do not touch{where}, so the result is {_solid_count(shape)} separate solids; overlap them, close the gap, or group them')
         raise ValueError(f'Boolean union: the two solids meet only along an edge or at a point, so the result is {_solid_count(shape)} separate solids; overlap them or group them')
     if s['kind'] == 'difference':
         if s.get('bodies'):   # a cut that splits the part keeps every piece: a multi-body result (see _bodies)
@@ -1554,8 +1642,12 @@ def _try_edge_treatment(kind, base, edges, size, second=None, angle=None, rescal
                 builder.Add(size, second, edge, face)    # two distances: the first along the face, the second along the other face
         else:
             builder.Add(size, edge)
-    builder.Build()
-    if not builder.IsDone():
+    try:
+        builder.Build()
+        done = builder.IsDone()
+    except Exception:       # "TopoDS_Builder::Add" on an outline of two splines that touch smoothly: the larger copy builds
+        done = False
+    if not done:
         return _try_edge_treatment_scaled(kind, base, edges, size, second, angle) if rescale else (False, None)
     shape = builder.Shape()
     from mtstudio.kernel import history_naming
@@ -1628,6 +1720,7 @@ def _make_edge_treatment(s):
             raise ValueError('Every selected edge is also in the list of edges to leave out, so nothing is left to treat')
     if s.get('continuity') == 'G2' or s.get('corner') == 'miter' or s.get('tangentChain') is False or s.get('rho') is not None:
         from mtstudio.kernel.geometry_fillet_sections import trimmed_fillet
+        from mtstudio.kernel.geometry_fillet_smooth import plain_edges, smooth_round
         rolling = s.get('corner') == 'rolling ball'
         if rolling and s.get('continuity') == 'G2':
             raise ValueError('A rolling-ball fillet has G1 contact. Choose automatic or miter for G2 contact.')
@@ -1643,11 +1736,17 @@ def _make_edge_treatment(s):
                     if not any(contours.Edge(contour, i).IsSame(edge) for edge in edges):
                         raise ValueError('The rolling-ball corner continues onto an unselected tangent edge. Choose miter to stop there.')
         else:
-            shape = trimmed_fillet(base, edges, s['size'], s.get('continuity') == 'G2', s.get('tangentChain', True), left_out, s.get('rho'))
+            g2 = s.get('continuity') == 'G2'
+            if g2 and s.get('corner') != 'miter' and s.get('tangentChain', True) and not left_out and not plain_edges(base, edges):      # a curved rim, or free-form sides
+                shape = smooth_round(base, edges, s['size'])
+            else:
+                shape = trimmed_fillet(base, edges, s['size'], g2, s.get('tangentChain', True), left_out, s.get('rho'))
             return _bodies(shape, 'Fillet')
     extra = {'second': s.get('size2'), 'angle': s.get('angle')}
     ok, shape = _try_edge_treatment(s['kind'], base, edges, s['size'], **extra)
     if ok:
+        if not any(value is not None for value in extra.values()):
+            shape = _blends_that_meet(base, edges, s, shape)
         return _bodies(shape, s['kind'].capitalize())   # a multi-body part keeps its bodies; the edges named by `at` pick the body
     probe = s['size'] / 50          # smaller than any size a person would ask for: if this also fails, no size will
     if probe < s['size'] and not _try_edge_treatment(s['kind'], base, edges, probe, rescale=False, **{k: (v / 50 if k == 'second' and v else v) for k, v in extra.items()})[0]:
@@ -1658,6 +1757,37 @@ def _make_edge_treatment(s):
                          f'{other} Draw the blend into the sketch instead, or narrow the selector or `at` to avoid that edge.')
     raise ValueError(f"{s['kind'].capitalize()} failed: size {_mm_text(s['size'])} is too large for an edge, "
                      'or an edge (for example a cylinder seam) cannot be treated')
+
+
+def _blends_that_meet(base, edges, s, shape):
+    """`shape`, or the same fillet or chamfer made so that its blends meet, when Open CASCADE left them apart (loose_corners.py):
+    - on a curved outline it is built a hundred times larger and scaled back. In metres the engine takes the two sides of a 7 mm fillet on a
+      spline for one point (both ends of the line across it became one corner, 5 mm off, and the volume was 1 % out);
+    - on an outline of straight pieces it is made edge by edge (fillet_that_meets.py)."""
+    from mtstudio.kernel.loose_corners import loose_corners
+    loose = loose_corners(shape, s['size'])
+    if not loose:
+        return shape
+    for factor in (100.0, 1000.0):        # an adjustable wrench rounded by 1 mm is sound at a hundred times, not at a thousand
+        try:
+            ok, grown = _try_edge_treatment_scaled(s['kind'], base, edges, s['size'], factor=factor)
+        except Exception:      # Open CASCADE's own refusal: the shape at hand stays, and is told about
+            continue
+        if not ok:
+            continue
+        left = loose_corners(grown, s['size'])
+        if not left:
+            return grown
+        if left[0][3] < loose[0][3]:      # the splines meet now and a shallow corner beside them does not: the better of the two
+            shape = grown
+        break
+    from mtstudio.kernel.fillet_that_meets import meeting_blend
+    made = meeting_blend(base, edges, s['size'], s['kind'])
+    if made is None:
+        return shape
+    from mtstudio.kernel import history_naming
+    history_naming.record(s['kind'], made[0], [('A', base)], made[1], generated=True)
+    return made[1]
 
 
 def _mm_text(metres):
@@ -1728,41 +1858,25 @@ def _trsf_of(s):
 
 def _make_shell(s):
     """Hollow a solid inward to a wall thickness, leaving the faces named by `open` (top, bottom, both) open."""
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.BRepBndLib import BRepBndLib
     from OCP.BRepOffsetAPI import BRepOffsetAPI_MakeThickSolid
-    from OCP.GeomAbs import GeomAbs_Plane
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopExp import TopExp
-    from OCP.TopoDS import TopoDS
+    from mtstudio.kernel.geometry_feature_options import _horizontal_faces, _inside_wall, is_free_form
+    from mtstudio.kernel.geometry_wall import smaller
     base = build_shape(s['solid'])
-    box = Bnd_Box()
-    BRepBndLib.AddOptimal_s(base, box, False, False)
-    zmin, zmax = bbox_limits(box)[2], bbox_limits(box)[5]
-    tolerance = 1e-6 * max(1.0, zmax - zmin)
-    faces = indexed_map_of_shape()
-    TopExp.MapShapes_s(base, TopAbs_FACE, faces)
+    opened = _horizontal_faces(base, s['open'])
+    if not opened:
+        raise ValueError(f"Shell found no horizontal {s['open']} face to open on this solid: pick the faces to remove (at)")
+    if is_free_form(base):      # checked against its skin: Open CASCADE handed a SubD body back whole and called it shelled
+        return _single_solid(_inside_wall(base, opened, s['thickness'], ()), 'Shell')
     removed = list_of_shape()
-    for i in range(1, faces.Extent() + 1):
-        face = occ_face(faces.FindKey(i))
-        surface = BRepAdaptor_Surface(face)
-        if surface.GetType() != GeomAbs_Plane or abs(surface.Plane().Axis().Direction().Z()) < 1 - 1e-6:
-            continue
-        face_box = Bnd_Box()
-        BRepBndLib.AddOptimal_s(face, face_box, False, False)
-        low, high = bbox_limits(face_box)[2], bbox_limits(face_box)[5]
-        if s['open'] in ('top', 'both') and low >= zmax - tolerance:
-            removed.Append(face)
-        elif s['open'] in ('bottom', 'both') and high <= zmin + tolerance:
-            removed.Append(face)
-    if removed.Size() == 0:
-        raise ValueError(f"Shell found no horizontal {s['open']} face to open on this solid")
+    for face in opened:
+        removed.Append(face)
     maker = BRepOffsetAPI_MakeThickSolid()
     maker.MakeThickSolidByJoin(base, removed, -s['thickness'], 1e-4)
     maker.Build()
     if not maker.IsDone():
         raise ValueError('Shell failed: the wall thickness is too large for this solid')
+    if not smaller(maker.Shape(), base):
+        return _single_solid(_inside_wall(base, opened, s['thickness'], ()), 'Shell')
     from mtstudio.kernel import history_naming
     history_naming.record('shell', maker, [('A', base)], maker.Shape(), offsets=True)   # Round 3 PF-036
     return _single_solid(maker.Shape(), 'Shell')
@@ -1873,13 +1987,26 @@ def _sound_solids(shape):
 
 
 _COPIES_CACHE = {}
+_COPIES_KEPT = 8                     # files kept: each holds every solid of a STEP file (speed audit SPD-031: it was never emptied)
+_COPIES_LOCK = __import__('threading').Lock()
 
 
 def _step_copy_prototypes(s):
-    """The distinct solids of a copies file, in metres and repaired, read once per file (a class per fastener type asks for the file again and again)."""
+    """The distinct solids of a copies file, in metres and repaired, read once per file (a class per fastener type asks for the file again and again).
+    One thread reads a file at a time, so two builds asking at once do not both read it."""
     key = (s['path'], s.get('sha'))
-    if key in _COPIES_CACHE:
-        return _COPIES_CACHE[key]
+    with _COPIES_LOCK:
+        if key in _COPIES_CACHE:
+            _COPIES_CACHE[key] = _COPIES_CACHE.pop(key)      # most recently used last
+            return _COPIES_CACHE[key]
+        found = _read_step_copy_prototypes(s)
+        _COPIES_CACHE[key] = found
+        while len(_COPIES_CACHE) > _COPIES_KEPT:
+            _COPIES_CACHE.pop(next(iter(_COPIES_CACHE)))
+        return found
+
+
+def _read_step_copy_prototypes(s):
     import json
     from OCP.BRep import BRep_Builder
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -1926,7 +2053,6 @@ def _step_copy_prototypes(s):
                     fixed = candidate
                     break
             prototypes[number] = fixed
-    _COPIES_CACHE[key] = (index, prototypes)
     return index, prototypes
 
 
@@ -2332,7 +2458,16 @@ def _mesh_made(spec, key, quality):
         hint = _failure_hint(spec)
         raise ValueError(f'The {label} did not produce a valid solid ({exc}).{hint}') from exc
     return {**result, 'representation': spec['op'] if spec['op'] != 'boolean' else 'boolean ' + spec['kind'],
-            'build': spec}
+            'build': spec, **_loose_fact(spec, shape)}
+
+
+def _loose_fact(spec, shape):
+    """{'loose_corners': ...} of a fillet or chamfer whose blends do not meet at a corner of the outline (loose_corners.py); {} otherwise."""
+    if spec['op'] != 'edges':
+        return {}
+    from mtstudio.kernel.loose_corners import loose_corners
+    corners = loose_corners(shape, spec['size'])
+    return {'loose_corners': corners} if corners else {}
 
 
 def _mesh_quiet(key, quality='normal'):
@@ -2372,7 +2507,7 @@ def _solid_facts(key, quality='normal'):
             label = {'edges': spec.get('kind', 'edge treatment'), 'boolean': 'boolean ' + str(spec.get('kind'))}.get(spec['op'], spec['op'])
             hint = _failure_hint(spec)
             raise ValueError(f'The {label} did not produce a valid solid ({exc}).{hint}') from exc
-        facts = {**facts, 'representation': spec['op'] if spec['op'] != 'boolean' else 'boolean ' + spec['kind'], 'build': spec}
+        facts = {**facts, 'representation': spec['op'] if spec['op'] != 'boolean' else 'boolean ' + spec['kind'], 'build': spec, **_loose_fact(spec, shape)}
         store.put_later(f'facts|{key}', facts)
     return {**facts, DEFERRED_MESH: quality}
 
@@ -2736,7 +2871,7 @@ def op_revolve(raw):
 
 
 def op_pipe(raw):
-    points = [_point(p, 'path') for p in raw['path']['points']]
+    points = _path_points(raw['path']) if _only_ends(raw['path']) else [_point(p, 'path') for p in raw['path']['points']]
     if len(points) < 2 or any(math.dist(a, b) <= TOLERANCE for a, b in zip(points, points[1:])):
         raise ValueError('Pipe path requires at least two distinct consecutive points')
     spec = {'op': 'pipe', 'points': [list(p) for p in points], 'radius': _num(raw['radius'], 'radius', positive=True)}
@@ -2749,6 +2884,8 @@ def op_pipe(raw):
     segments = path_segments(raw['path'])
     if segments:
         spec['segments'] = segments
+    elif exact_path(raw['path']):
+        spec['curve'] = exact_path(raw['path'])
     return native_solid(spec)
 
 
@@ -2790,7 +2927,7 @@ def op_sweep(raw):
     _closed_profile(raw['profile'], 'sweep')
     if not raw.get('path'):      # path is optional (the edges of a solid can stand in), so a missing one is said, not a bare KeyError 'path' (sketch pass 8)
         raise ValueError('The sweep needs a path: pick the sketch or curve it follows, or choose the edges of a solid (Path solid).')
-    points = [_point(p, 'path') for p in raw['path']['points']]
+    points = _path_points(raw['path']) if _only_ends(raw['path']) else [_point(p, 'path') for p in raw['path']['points']]
     if len(points) < 2 or any(math.dist(a, b) <= TOLERANCE for a, b in zip(points, points[1:])):
         raise ValueError('Sweep path requires at least two distinct consecutive points')
     profile = raw['profile']
@@ -2811,7 +2948,8 @@ def op_sweep(raw):
     guide = raw.get('guide')
     if guide:   # a list holding one curve (an optional input)
         curve = guide[0] if isinstance(guide, list) else guide
-        spec['guide'] = {'points': [list(_point(p, 'guide')) for p in curve['points']], 'smooth': 'interpolated' in str(curve.get('kind', ''))}
+        spec['guide'] = {'points': [list(p) for p in (_path_points(curve) if _only_ends(curve) else [_point(p, 'guide') for p in curve['points']])],
+                         **({'curve': exact_path(curve)} if exact_path(curve) else {}), 'smooth': 'interpolated' in str(curve.get('kind', ''))}
         if len(spec['guide']['points']) < 2:
             raise ValueError('A guide curve needs at least two points')
     elif raw.get('endTwist') is not None and abs(_num(raw['endTwist'], 'endTwist')) > 1e-9:
@@ -2821,6 +2959,8 @@ def op_sweep(raw):
     segments = path_segments(raw['path'])
     if segments:
         spec['segments'] = segments
+    elif exact_path(raw['path']):
+        spec['curve'] = exact_path(raw['path'])
     elif 'interpolated' in str(raw['path'].get('kind', '')):
         spec['smooth'] = True
     elif ('endScale' in spec or 'endTwist' in spec) and _gentle_curve(points):
@@ -2932,7 +3072,7 @@ def op_place_on_path(raw):
     from OCP.BRepAdaptor import BRepAdaptor_CompCurve
     from OCP.GCPnts import GCPnts_AbscissaPoint
     from OCP.gp import gp_Pnt, gp_Vec
-    points = [_point(p, 'path') for p in raw['path']['points']]
+    points = _path_points(raw['path']) if _only_ends(raw['path']) else [_point(p, 'path') for p in raw['path']['points']]
     if len(points) < 2 or any(math.dist(a, b) <= TOLERANCE for a, b in zip(points, points[1:])):
         raise ValueError('Pattern path requires at least two distinct consecutive points')
     count, index = int(round(_num(raw['count'], 'count'))), int(round(_num(raw['index'], 'index')))
@@ -2942,8 +3082,7 @@ def op_place_on_path(raw):
     orientation = str(raw.get('orientation') or 'follow').strip().lower()
     if orientation not in PATH_ORIENTATIONS:
         raise ValueError(f"Pattern orientation must be one of: {', '.join(PATH_ORIENTATIONS)}")
-    rounded = _num(raw['path']['radius'], 'corner radius', positive=True) if str(raw['path'].get('kind', '')) == 'rounded polyline' else None
-    wire, _, _ = _spine_of(points, 'interpolated' in str(raw['path'].get('kind', '')), rounded)
+    wire, _, _ = path_wire(raw['path'])
     curve = BRepAdaptor_CompCurve(wire)
     length = GCPnts_AbscissaPoint.Length_s(curve)
     position = index * spacing if spacing > 0 else (index * length / (count - 1) if count > 1 else 0.0)
@@ -2989,7 +3128,7 @@ def op_trim_by_plane(raw):
 def _carry(result, source):
     """Material, sheet-metal and property metadata is not geometry: results inherit it from their primary operand."""
     for key in ('material', 'color', 'density', 'opacity', 'sheet', 'properties', 'decals', 'ports', 'run', 'pipe_part', 'holes', 'members', 'welds', 'face_colours', 'appearance_maps',
-                'mated', 'holds', 'holds_inside', 'lines', 'face_marks', 'strength'):
+                'mated', 'holds', 'holds_inside', 'lines', 'face_marks', 'strength', 'weld_seam', 'weld_plain'):
         if key in source:
             result[key] = source[key]
     return result
@@ -3120,7 +3259,11 @@ def _edges(kind, key, second=None, angle=None):
             spec = {'op': 'boolean', 'kind': 'difference', 'a': spec, 'b': tool}
         if kept:
             spec = {'op': 'boolean', 'kind': 'union', 'a': spec, 'b': _union_spec(kept, 'union')}
-        return _carry(native_solid(spec), raw['solid'])
+        result = _carry(native_solid(spec), raw['solid'])
+        if result.get('loose_corners'):
+            from mtstudio.kernel.loose_corners import message
+            result['warnings'] = [*(result.get('warnings') or []), message(kind, result['loose_corners'])]
+        return result
     return run
 
 
@@ -3140,6 +3283,11 @@ def _transformed(solid, **fields):
     if result.get('holes'):   # and the holes it has had drilled
         from mtstudio.kernel.geometry_ports import moved as moved_records
         result['holes'] = moved_records(result['holes'], _trsf_of(fields))
+    if result.get('weld_seam'):   # and the line a weld bead runs along
+        from OCP.gp import gp_Pnt
+        trsf = _trsf_of(fields)
+        placed = lambda p: (lambda q: [q.X(), q.Y(), q.Z()])(gp_Pnt(*p).Transformed(trsf))
+        result['weld_seam'] = [[placed(p) for p in run] for run in result['weld_seam']]
     if result.get('face_marks'):   # and what its faces must be like (finish, datums, geometric tolerances)
         from mtstudio.kernel.geometry_face_marks import moved as moved_marks
         result['face_marks'] = moved_marks(result['face_marks'], _trsf_of(fields))
@@ -3570,6 +3718,8 @@ def op_assign_material(raw):
     row = materials.get(str(raw['material']))
     solid = {**copy_solid(raw['solid']), 'material': row['name'], 'color': row['color'], 'density': row['density']}
     solid.pop('opacity', None)
+    if (solid.get('properties') or {}).get('Weld size'):      # a weld nobody painted: the 3D view gives it the weld colour (ui weldView.js)
+        solid['weld_plain'] = row['color']
     return {**solid, 'opacity': row['opacity']} if row.get('opacity', 1) < 1 else solid
 
 
@@ -3667,9 +3817,9 @@ def _op_sketch(raw, build):
     if raw.get('held'):
         from mtstudio.kernel.ops.sketch import held_still
         raw = held_still(raw)
-    if raw.get('origin') or raw.get('horizontal'):
+    if raw.get('origin') or raw.get('horizontal') or raw.get('offset'):
         from mtstudio.kernel.sketch import framed
-        raw = {**raw, 'plane': framed(raw['plane'], raw.get('origin'), raw.get('horizontal'))}
+        raw = {**raw, 'plane': framed(raw['plane'], raw.get('origin'), raw.get('horizontal'), raw.get('offset'))}
     if any(raw.get(key) for key in ('references', 'sketches', 'curves', 'axes', 'marks')):
         from mtstudio.kernel.ops.sketch import op_reference_sketch
         made = op_reference_sketch(raw)
@@ -3879,8 +4029,8 @@ KERNEL = {
                        _routing('points', 'dx', 'dy', 'dz', 'length', 'curve', 'extent', 'length2', 'startOffset', 'directionFrom', 'plane', 'axis', 'axisSolid',
                                 'axisAt', 'reverse'),
                        lambda raw: __import__('mtstudio.kernel.geometry_extrude_surface', fromlist=['x']).op_extrude_surface(raw), 'A surface: a spline through points swept along a direction'),
-    'thickenSurface': ({'surface': 'Surface', 'thickness': 'Length', 'side': 'String', 'dx': 'Real', 'dy': 'Real', 'dz': 'Real', 'more': 'List<Surface>'}, {'solid': 'Solid'},
-                       _routing('surface', 'thickness', 'side', 'dx', 'dy', 'dz', 'more'),
+    'thickenSurface': ({'surface': 'Surface', 'thickness': 'Length', 'side': 'String', 'dx': 'Real', 'dy': 'Real', 'dz': 'Real', 'more': 'List<Surface>', 'at': 'List<Point>', 'thicknesses': 'List<Length>'}, {'solid': 'Solid'},
+                       _routing('surface', 'thickness', 'side', 'dx', 'dy', 'dz', 'more', 'at', 'thicknesses'),
                        lambda raw: __import__('mtstudio.kernel.geometry_thicken', fromlist=['x']).op_thicken_surface(raw), 'A solid from a surface: it is moved along its normal, against it, or half each way by the thickness'),
     'sectionCurve': ({'solid': 'Solid', 'plane': 'Plane'}, {'curve': 'Curve', 'length': 'Length', 'loops': 'Integer'}, _routing('solid', 'plane'),
                      lambda raw: __import__('mtstudio.kernel.geometry_section_curves', fromlist=['x']).op_section_curve(raw), 'Open CASCADE section: the exact line a plane cuts on a solid, its length and how many loops'),
@@ -4168,8 +4318,8 @@ KERNEL = {
                       _routing('solid', 'at', 'origin', 'flip'), op_plane_from_face,
                       'A reference plane on a flat face of a solid named by a picked point: the face outward normal, the model origin projected onto it'),
     'createSketch': ({'plane': 'Plane', 'entities': 'List<String>', 'dimensions': 'List<Length>', 'angles': 'List<Angle>', 'counts': 'List<Integer>', 'sizes': 'List<Size>', 'references': 'List<Solid>',
-                      'sketches': 'List<Plane>', 'curves': 'List<Curve>', 'axes': 'List<Line>', 'marks': 'List<Point>', 'origin': 'List<Point>', 'horizontal': 'List<Line>', 'held': 'List<String>'},
-                     {'profile': 'ClosedProfile', 'path': 'Curve', 'paths': 'List<Curve>', 'axis': 'Line', 'plane': 'Plane', 'included': 'List<Curve>', 'lines': 'List<Line>', 'points': 'List<Point>'}, _routing('plane', 'entities', 'dimensions', 'angles', 'counts', 'sizes', 'references', 'sketches', 'curves', 'axes', 'marks', 'origin', 'horizontal', 'held'), op_sketch,
+                      'sketches': 'List<Plane>', 'curves': 'List<Curve>', 'axes': 'List<Line>', 'marks': 'List<Point>', 'origin': 'List<Point>', 'horizontal': 'List<Line>', 'held': 'List<String>', 'offset': 'Length'},
+                     {'profile': 'ClosedProfile', 'path': 'Curve', 'paths': 'List<Curve>', 'axis': 'Line', 'plane': 'Plane', 'included': 'List<Curve>', 'lines': 'List<Line>', 'points': 'List<Point>'}, _routing('plane', 'entities', 'dimensions', 'angles', 'counts', 'sizes', 'references', 'sketches', 'curves', 'axes', 'marks', 'origin', 'horizontal', 'held', 'offset'), op_sketch,
                      'Solves a constrained sketch of lines, arcs, circles and splines on a plane and returns its exact closed profile (its closed loops) and each open chain as a path'),
 }
 def _load_operation_packages():

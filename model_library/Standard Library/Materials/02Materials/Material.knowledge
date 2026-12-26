@@ -1,0 +1,4 @@
+knowledge Materials.Materials.Material {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare one material shared by every domain, with its family, name and density, such as steel at 7850 kg per cubic metre.";
+}

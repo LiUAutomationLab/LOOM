@@ -1,0 +1,7 @@
+knowledge Robotics.Motion.RobotProgram {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "a robot program written and run offline, then posted as robot code";
+  aliases { "robot program"; "offline programming"; "OLP"; "pick and place"; "robot code"; "post processor"; }
+  works "Programs > Program runs the steps in the station scene, checking reach, stops, singularities and collisions and timing each move; Robot code writes URScript, RAPID, KRL, a CSV of joint values or JSON. Timing is the joint limits, not a vendor controller";
+  notFor "the joint values over time of one move: use Trajectory";
+}

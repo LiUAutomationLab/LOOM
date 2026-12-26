@@ -1,14 +1,14 @@
 import './testPortRules.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { collectionMethods, defaultMapBindings } from './src/collectionComponents.js';
+import { defaultMapBindings, mappableClasses } from './src/collectionComponents.js';
 import { bindValuePort, instanceOutputPorts } from './src/componentPorts.js';
 
-test('Map choices exclude generic templates, specializations and nested list outputs', () => {
-  const method = { id: 'scale', selectable: true, operation: 'mtCompute', method_signature: { outputs: [{type:'Length'}] } };
-  assert.deepEqual(collectionMethods({methods:[method, {...method,id:'generic',generic:true},
-    {...method,id:'closed',compiler_generated:true}, {...method,id:'unsupported',collection_callable:false},
-    {...method,id:'nested',method_signature:{outputs:[{type:'List<Length>'}]}}]}).map(m => m.id), ['scale']);
+test('Map choices exclude generic templates, specializations and classes with no inputs or outputs', () => {
+  const method = { id: 'scale', selectable: true, qualified_class: 'Collections.Math.ScaleLength', method_signature: { value_inputs: [{name:'length'}], outputs: [{type:'Length'}] } };
+  assert.deepEqual(mappableClasses({methods:[method, {...method,id:'generic',generic:true},
+    {...method,id:'closed',compiler_generated:true}, {...method,id:'noInputs',method_signature:{outputs:[{type:'Length'}]}},
+    {...method,id:'noOutputs',method_signature:{value_inputs:[{name:'length'}],outputs:[]}}]}).map(m => m.id), ['scale']);
 });
 
 test('Station mapping exposes actual typed field bindings', () => {

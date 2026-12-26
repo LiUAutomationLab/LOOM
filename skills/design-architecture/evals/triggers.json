@@ -1,0 +1,16 @@
+{
+  "skill": "design-architecture",
+  "pick": [
+    "Make a highly detailed real fighter jet with all the parts.",
+    "Design a main landing gear for a small aircraft.",
+    "Build a two-stage gearbox with all its parts.",
+    "What should I build first in this product, and does it need a skeleton?",
+    "A six-axis robot arm, every part in its own file, then assemble them."
+  ],
+  "skip": [
+    "Make the bracket 5 mm wider.",
+    "A flange with six M8 holes on an 80 mm bolt circle.",
+    "Mate the lid onto the box.",
+    "Check the assembly for collisions."
+  ]
+}

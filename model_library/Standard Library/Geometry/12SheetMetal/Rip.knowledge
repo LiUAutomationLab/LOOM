@@ -6,4 +6,5 @@ knowledge Geometry.SheetMetal.Rip {
   aliases { "rip"; "rip seam"; "slit corner"; }
   works "cuts a slit of the given width along the line through the base flange only";
   shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+  input at "a point on each straight edge of the base to rip; or give path instead";
 }

@@ -1,0 +1,12 @@
+knowledge Geometry.Curves.DraftCurve {
+  input solid "the part";
+  input surface "a surface, in place of the part";
+  input angle "the lean to look for; 0 is the parting line";
+  input dx "the way the mould opens, X part";
+  input dy "the way the mould opens, Y part";
+  input dz "the way the mould opens, Z part";
+  aliases { "parting line"; "draft line"; "isocline"; "silhouette edge"; "reflect line"; }
+  works "the line on a skin where it leans by an angle to the pull";
+  needs "always: solid | surface";
+  returns "new";
+}

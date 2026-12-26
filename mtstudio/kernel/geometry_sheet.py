@@ -1099,6 +1099,18 @@ def _check_threshold(sheet, key):
     return value if value > 0 else CHECK_DEFAULTS[key]
 
 
+def _gaps_on_base(cut, bends):
+    """[(bend number, distance from the hole's centre to the bend line)] of the bends on the base that the hole lies beside."""
+    out = []
+    for index, bend in enumerate(bends[:cut['after']]):
+        if bend['parent'] >= 0:
+            continue
+        along = _dot(_sub(cut['start'], bend['start']), bend['d'])
+        if -cut['radius'] <= along <= bend['width'] + cut['radius']:
+            out.append((index, _dot(_sub(bend['start'], cut['start']), bend['o'])))      # along the base, from the hole to the bend line
+    return out
+
+
 def sheet_findings(meshes):
     """The manufacturability checks of every sheet-metal part, as [(label, [(check, problems, ok text)])]; each problem is
     {'text', 'bend' or 'hole': its number, 'points': where it is on the folded part (a bend line's two ends, or a hole's centre)}.
@@ -1139,13 +1151,9 @@ def sheet_findings(meshes):
             if 2 * cut['radius'] < smallest * t - 1e-9:
                 under_text = f'the thickness {mm(t)}' if smallest == 1 else f'{smallest:g} x thickness ({mm(smallest * t)})'
                 small.append({'text': f"hole {number}: {mm(2 * cut['radius'])} across is under {under_text}", 'hole': number, 'points': [list(centre)]})
-            for index, bend in enumerate(bends[:cut['after']]):
-                if bend['parent'] >= 0:
-                    continue
-                gap = _dot(_sub(bend['start'], centre), bend['o'])   # along the base, from the hole to the bend line
-                along = _dot(_sub(centre, bend['start']), bend['d'])
-                limit = clear * t + bend['radius']
-                if -cut['radius'] <= along <= bend['width'] + cut['radius'] and 0 < gap - cut['radius'] < limit - 1e-9:
+            for index, gap in cut['gaps'] if 'gaps' in cut else _gaps_on_base(cut, bends):      # gaps: measured on the flat the hole is in (bent_sheet.py)
+                limit = clear * t + bends[index]['radius']
+                if 0 < gap - cut['radius'] < limit - 1e-9:
                     near.append({'text': f"hole {number}: its edge is {mm(gap - cut['radius'])} from bend {index + 1}, under {mm(limit)}", 'hole': number, 'points': [list(centre)]})
         rows.append(('hole to bend', near, f'no hole closer to a bend than {clear:g} x thickness + radius'))
         rows.append(('hole size', small, 'no hole narrower than the thickness' if smallest == 1 else f'no hole narrower than {smallest:g} x thickness'))
@@ -1172,11 +1180,12 @@ def sheet_check(meshes):
 
 
 def sheet_check_overlay(meshes):
-    """What Inspect > Sheet check draws on the folded part (audit SM-015, 2026-12-08: the results were only a CSV): each failing bend as a red line along
+    """What Analysis > Check > Sheet check draws on the folded part (audit SM-015, 2026-12-08: the results were only a CSV): each failing bend as a red line along
     its bend line, each failing hole as a marker at its centre, and the rows of the CSV as the table."""
     found = sheet_findings(meshes)
     lines, markers, rows = [], [], []
     for label, checks in found:
+        name = '' if len(found) == 1 else f'{label}: '      # one part: its name on every hole hid the part
         for check, problems, ok_text in checks:
             rows.append({'part': label, 'check': check, 'status': 'warn' if problems else 'ok', 'detail': '; '.join(item['text'] for item in problems) or ok_text})
             for item in problems:
@@ -1184,9 +1193,9 @@ def sheet_check_overlay(meshes):
                     continue
                 if 'bend' in item:
                     lines.append({'points': item['points'], 'color': '#d9453b', 'width': 4})
-                    markers.append({'at': _mul(0.5, _add(*item['points'])), 'label': f"{label}: bend {item['bend']}", 'color': '#d9453b'})
+                    markers.append({'at': _mul(0.5, _add(*item['points'])), 'label': f"{name}bend {item['bend']}", 'color': '#d9453b'})
                 else:
-                    markers.append({'at': item['points'][0], 'label': f"{label}: hole {item['hole']}", 'color': '#e8b030'})
+                    markers.append({'at': item['points'][0], 'label': f"{name}hole {item['hole']}", 'color': '#e8b030'})
     return {'rows': rows, 'warnings': sum(row['status'] == 'warn' for row in rows), 'parts': len(found), 'lines': lines, 'markers': markers}
 
 

@@ -136,6 +136,7 @@ def graph() -> dict:
     for pid, p in list(pages.items()):
         if p['kind'] == 'button' and p.get('inserts') in by_class:
             link(pid, 'inserts class', by_class[p['inserts']], 'inserted by button')
+    _class_parts_and_concepts(registry, pages, by_class, link, page, library_root)
     # tutorials (lesson > step), the FAQ and the MT language, linked to the buttons they name
     names = sorted(((p['title'], pid) for pid, p in pages.items() if p['kind'] in ('button', 'setting') and len(p['title']) >= 4), key=lambda item: -len(item[0]))
     shorts: dict = {}   # a class by its short name, as tutorials and answers write it ("HoleSolid"): only names no other class shares
@@ -171,7 +172,124 @@ def graph() -> dict:
             if mentioned[group] < (4 if group == 'class' else 6) and re.search(rf'\b{re.escape(name)}\b', text):
                 link(sid, 'mentions', target, 'mentioned in')
                 mentioned[group] += 1
+    places = _place_names(pages)
+    for pid, p in list(pages.items()):      # how the app behaves: the buttons and classes its text names, as a tutorial step's are
+        if p['kind'] == 'faq':
+            _answer_links(pid, p['title'], p['text'], pages, link, places)
+        if p['kind'] != 'behaviour':
+            continue
+        mentioned = {'class': 0, 'other': 0}
+        for name, target in names:
+            group = 'class' if pages[target]['kind'] == 'class' else 'other'
+            if mentioned[group] < (4 if group == 'class' else 6) and re.search(rf'\b{re.escape(name)}\b', p['text']):
+                link(pid, 'mentions', target, 'mentioned in')
+                mentioned[group] += 1
+        _answer_links(pid, p['title'], p['text'], pages, link, places)
+    same: dict = {}       # a question asked as a behaviour and as a FAQ answer: the two pages are one answer
+    for pid, p in pages.items():
+        if p['kind'] in ('behaviour', 'faq'):
+            same.setdefault(p['title'].strip().lower(), []).append(pid)
+    for ids in same.values():
+        for other in ids[1:]:
+            link(ids[0], 'same question as', other, 'same question as')
     return pages
+
+
+# A behaviour or FAQ answer names its places in words: "File > New MT file", "Preferences, Sketch editing", "press Ctrl+K", "Agentic, Versions",
+# "Dimension (D)". Each is linked to the page it names (KNOWLEDGE_COVERAGE.md, 2026-12-21: 77 such pages had no link).
+_KEY = re.compile(r'\b((?:(?:Ctrl|Alt|Shift|Cmd)\+)+(?:[A-Z0-9]|F\d{1,2}|Enter|Esc|PageUp|PageDown|Home|Delete))\b')
+_AREAS = {'learn': 'tutorials', 'model library': 'library', 'library panel': 'library', 'user library': 'models', 'agents': 'agent tools'}
+_PLACE_KINDS = ('workspace', 'tab', 'group', 'preferences page', 'setting', 'button', 'tutorials', 'library', 'models', 'mt language', 'preferences')
+
+
+def _place_names(pages: dict) -> tuple:
+    """({title in lower case: page ids}, {key in lower case: page ids}) of the places an answer can name."""
+    titles: dict = {}
+    for other, p in pages.items():
+        if p['kind'] in _PLACE_KINDS and len(p['title']) >= 3:
+            titles.setdefault(p['title'].lower(), []).append(other)
+    keys: dict = {}
+    for other, p in pages.items():
+        for key in re.split(r'\s*[,/]\s*', str(p.get('keys') or '')):
+            if key:
+                keys.setdefault(key.lower(), []).append(other)
+    for alias, target in _AREAS.items():        # the app's areas outside the ribbon that are pages under another title
+        if target in pages:
+            titles.setdefault(alias, []).append(target)
+    return titles, keys
+
+
+def _answer_links(pid: str, title: str, text: str, pages: dict, link, places: tuple) -> None:
+    """Link an answer page to the places, keys and buttons it names, beyond the mention of a button by its exact title."""
+    titles, keys = places
+    found = []
+    for place in re.findall(r'([A-Z][\w ]+(?:\s*(?:>|,)\s*[A-Z][\w ]+)+)', text):     # File > New MT file; Preferences, Sketch editing
+        parts = [part.strip() for part in re.split(r'\s*(?:>|,)\s*', place) if part.strip()]
+        for part in parts:
+            words = part.split()
+            runs = sorted(((a, b) for a in range(len(words)) for b in range(a + 1, len(words) + 1)), key=lambda run: run[0] - run[1])
+            for a, b in runs:          # the longest run of words that names a page ("Choose File", "New MT file inside it")
+                ids = titles.get(' '.join(words[a:b]).lower())
+                if ids and (b - a > 1 or len(ids) <= 3) and words[a][:1].isupper():
+                    found += ids[:3]
+                    break
+    for name in re.findall(r'\b(Learn|Model Library|User Library|Preferences)\b', text):     # an area named anywhere, not only in a path
+        found += titles.get(name.lower(), [])[:1]
+    for name in re.findall(r'\b([A-Z]\w*(?:\.[A-Z]\w*){2,})\b', text):                     # a class by its full name: Geometry.Solids.Box
+        if f'class:{name}' in pages:
+            found.append(f'class:{name}')
+    for key in _KEY.findall(text):
+        found += keys.get(key.lower(), [])[:2]
+    for word in re.findall(r'\b(?:a|an|the)\s+([a-z][a-z ]{2,30}?)\?', title.lower()):    # "What is a fillet?": the button of that name
+        found += [other for other in titles.get(word.strip(), []) if pages[other]['kind'] == 'button'][:2]
+    linked = {target for _, target in pages[pid]['links']}
+    for target in dict.fromkeys(found):
+        if target not in linked:       # a button the answer already mentions by its name is not linked twice
+            link(pid, 'names place', target, 'named in answer')
+
+
+def _class_parts_and_concepts(registry: list, pages: dict, by_class: dict, link, page, library_root: Path) -> None:
+    """A class page linked to the classes it is built of (`module Simulation.Interfaces.AnalysisResult result;`) and to its concepts (`concepts {
+    Interfaces.AnalysisInterface; }`): a concept that is a class or a geometry type links to that page; one that is neither (SPS.Core.Profile,
+    Documents.Type) gets a concept page, so the classes that share it link to each other. The 220 interfaces, Documents types and Analysis declarations
+    take and make no geometry type, so without this they linked only to their family (KNOWLEDGE_COVERAGE.md, 2026-12-21)."""
+    from mtstudio.harness import class_facts as _class_facts
+    by_end: dict = {}
+    for qualified in by_class:
+        parts = qualified.split('.')
+        for cut in range(1, len(parts)):
+            by_end.setdefault('.'.join(parts[cut:]), []).append(qualified)
+    types = {p['title']: pid for pid, p in pages.items() if p['kind'] == 'type'}
+
+    def resolve(name: str, home: str) -> str | None:
+        if name in by_class:
+            return by_class[name]
+        ends = by_end.get(name) or []
+        near = [q for q in ends if q.split('.')[0] == home] or ends
+        if len(near) == 1:
+            return by_class[near[0]]
+        short = name.rsplit('.', 1)[-1]
+        return types.get(short)
+
+    for row in registry:
+        if row.get('kind') != 'class' or row['id'] not in pages:
+            continue
+        try:
+            text = (library_root / str(row.get('source') or '')).read_text(encoding='utf-8-sig', errors='replace')
+        except OSError:
+            continue
+        home = row['name'].split('.')[0]
+        for kind in dict.fromkeys(kind for kind, _ in _class_facts.MODULE.findall(text)):
+            target = resolve(kind, home)
+            if target:
+                link(row['id'], 'has part', target, 'part of')
+        for block in re.findall(r'\bconcepts\s*\{([^}]*)\}', text):
+            for name in dict.fromkeys(re.findall(r'([A-Za-z_][\w.]*)\s*;', block)):
+                target = resolve(name, home)
+                if not target:
+                    target = f'concept:{name}'
+                    page(target, 'concept', name, f'The concept {name}: the classes that are a kind of it.', f'Library > concepts > {name}')
+                link(row['id'], 'is a', target, 'has kind')
 
 
 def _class_words(p: dict) -> set:

@@ -1,0 +1,4 @@
+knowledge Materials.Materials.MaterialGrade {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to name a material grade as a standard defines it, such as EN 10025-2 S355JR or ASTM A36, unlike Material which carries properties.";
+}

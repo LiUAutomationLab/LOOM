@@ -1,0 +1,7 @@
+knowledge Simulation.Checks.MarginOfSafety {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "how much a result is below what is allowed: allowable / (factor x actual) - 1";
+  aliases { "margin of safety"; "safety margin"; "reserve factor"; }
+  works "Save as study of a Frame check writes one for the governing check: the quantity, the actual and allowable values and the margin";
+  notFor "the plain safety factor: it is a ResultQuantity of the study";
+}

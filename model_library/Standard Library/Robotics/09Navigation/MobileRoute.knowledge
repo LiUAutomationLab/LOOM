@@ -1,0 +1,7 @@
+knowledge Robotics.Navigation.MobileRoute {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "the route of a mobile robot or AGV across a floor map, with stops, and the time to drive it";
+  aliases { "route"; "path planning"; "AMR"; "AGV"; "mobile robot"; "A*"; "pure pursuit"; }
+  works "Navigation > Route plans A* over the grid for a round robot, keeping a margin from walls, orders several stops nearest first, then drives a two-wheel base by pure pursuit and says the time and how far it strayed; the map is still, nothing moves in it";
+  notFor "an arm moving its tool: use Trajectory";
+}

@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Section {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to group blocks under a heading, such as 'Scope' or 'Materials'; use Procedure instead when the contents are ordered steps.";
+}

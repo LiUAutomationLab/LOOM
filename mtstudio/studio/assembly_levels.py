@@ -12,6 +12,7 @@ import textwrap
 from pathlib import Path
 
 from mtstudio.language.mt_source_document import mask, sections
+from mtstudio.studio import project_places
 
 WORD = r'(?<![\w.])'
 NEAR = 2e-6      # metres: how far a body's box may differ
@@ -158,7 +159,7 @@ def make_subassembly(root, source: str, params: dict) -> tuple[str, str, dict]:
                 a, b = sc._rows(work)[key]['binding_spans'][port]
                 text = re.sub(WORD + re.escape(step) + r'\.solids\b', whole, work[a:b]) if whole else work[a:b]
                 work = work[:a] + (re.sub(WORD + re.escape(step) + r'\.solid\b', base, text) if base else text) + work[b:]
-    existed = Path(root, 'User Library', *path.split('/')[1:2], 'library', f'{class_name}.mt').is_file()
+    existed = Path(root, project_places.part_file(root, path.split('/')[1], class_name, 'assembly')).is_file()
     changed, _, made = extract_modules(root, work, {'class_name': class_name, 'names': inside, 'source_path': path, 'role': 'Assembly', 'labels': labels,
                                                         **({'finish': lambda file, text: closed(root, file, '', text, always=True, how=params['lines'])} if params.get('lines') else {})})
     try:

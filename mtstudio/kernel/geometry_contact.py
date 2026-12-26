@@ -130,14 +130,15 @@ def _pair(first, second, box_a, box_b, clearance, meshed):
     return None, smallest
 
 
-def contacts(parts, clearance=0.0, moves=None, memo=None):
+def contacts(parts, clearance=0.0, moves=None, memo=None, gaps=True):
     """parts: [(label, shape)]. Every pair that overlaps or comes within `clearance`: {'a', 'b', 'state': 'overlap' | 'touch', 'volume' (m3), 'gap' (m),
     'at': [x, y, z] where (the middle of the shared volume, or midway between the nearest points), for the 3D view's contact markers},
     and the smallest gap between any two parts (None when there are fewer than two; 0 when some pair touches or overlaps).
 
     A motion study checks the same parts frame after frame. It passes `moves` (per part: its rigid 3 x 4 move from the model as drawn, None for no
     move, or 'changed' when the part changed shape) and one `memo` dict for the whole study: a pair whose relative place is the same as when it was
-    last measured (two parts on the same rigid body, or neither moved) keeps that answer, with its contact point carried along."""
+    last measured (two parts on the same rigid body, or neither moved) keeps that answer, with its contact point carried along.
+    `gaps=False` when only the rows matter: the distances between parts that stay apart, which are slow to find, are left out of the smallest gap."""
     import numpy as np
     from mtstudio.kernel.geometry_analysis import _meshed
     boxes = [_box(shape) for _, shape in parts]
@@ -176,7 +177,7 @@ def contacts(parts, clearance=0.0, moves=None, memo=None):
             if row:
                 found.append({'a': parts[i][0], 'b': parts[j][0], **row})
     # The exact gaps of pairs that stay apart only matter when nothing touches: once some pair touches, the smallest gap is 0 whatever they are.
-    for first, second, kept in apart:
+    for first, second, kept in apart if gaps else ():
         if smallest is not None and smallest <= 0.0:
             break
         gap = _gap(first, second)
@@ -196,12 +197,12 @@ def label_of(solid, index):
 
 
 def contact_set(raw):
-    """ContactSet: solid and the parts of solids may not run into each other. enabled true: an overlap is a warning naming the two parts (a drive stops there);
+    """ContactSet: the parts of solids may not run into each other. enabled true: an overlap is a warning naming the two parts (a drive stops there);
     false: nothing is checked. Outputs the smallest gap between the parts and how many pairs touch or overlap."""
     from mtstudio.kernel.geometry_kernel import _num, shape_of
-    # tool guide TG-107 (2026-12-09): the parts are one list (solids); solid is optional and joins it when given (the older two-input form).
-    # A part given twice (solid also in solids) is one part, not a pair that overlaps itself.
-    given = [solid for solid in [raw.get('solid'), *list(raw.get('solids') or [])] if isinstance(solid, dict)]
+    # tool guide TG-107 (2026-12-09): the parts are one list (solids); the older `solid` input was retired on 2026-12-22.
+    # A part given twice is one part, not a pair that overlaps itself.
+    given = [solid for solid in list(raw.get('solids') or []) if isinstance(solid, dict)]
     solids, seen = [], []
     for solid in given:
         shape = shape_of(solid)
@@ -211,7 +212,7 @@ def contact_set(raw):
         solids.append(solid)
     if not solids:
         raise ValueError('A contact set needs its parts: click them (or Ctrl+A in the Browser picks every part)')
-    first = raw['solid'] if isinstance(raw.get('solid'), dict) else solids[0]
+    first = solids[0]
     name = str(raw.get('name') or 'Contact set').strip() or 'Contact set'
     if not raw.get('enabled', True):
         return {'solid': first, 'gap': 0.0, 'contacts': 0}

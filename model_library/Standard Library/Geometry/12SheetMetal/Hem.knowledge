@@ -15,4 +15,10 @@ knowledge Geometry.SheetMetal.Hem {
   aliases { "hem"; "closed hem"; "fold back edge"; "teardrop hem"; }
   works "folds the sheet edge nearest the point 180 degrees back over the picked face";
   returns "changed";
+  input bendTable "a shop bend table (CSV or Excel in Specs/bend_tables) for this feature's bends only; empty uses the part's bend method";
+  input kFactor "this feature's own K-factor (0 to 1), where the neutral line lies; empty uses the part's bend method";
+  input reliefRatio "relief size as a ratio of the thickness (0.05 to 2), wide and past the bend as SolidWorks does; empty uses the default";
+  input flip "folds the hem toward the other face";
+  input position "where the bend sits against the edge: bend outside, material inside or material outside";
+  input cornerGap "mitres hems picked together that meet at a corner, leaving this gap";
 }

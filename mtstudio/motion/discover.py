@@ -34,7 +34,8 @@ NUDGE = {'Angle': 3.0, 'Length': 0.005}   # degrees, metres: small enough to sta
 MOVED = 1e-7                              # m: a vertex that moved less than this has not moved
 RIGID = 1e-5                              # m, the worst vertex misfit of a rigid motion
 SAME = 1e-4                               # how close two parts' motions must be to count as one group (radians and metres)
-CACHE_VERSION = 6
+CACHE_VERSION = 8
+FLEX_SIZE, FLEX_SHARE = 0.2, 0.1            # a part that gives way (a spring): at most this big against the model, and at most this share of the parts that move
 SI = {'Angle': 'deg', 'Length': 'm'}        # what every joint value, range and nudge is in, whatever unit the model writes
 
 
@@ -155,6 +156,42 @@ def compare(base, nudged):
     return groups or None
 
 
+def flexing(base, nudged):
+    """The one rigid group a nudge moved and the small parts that change shape with it: ({parts, motion}, [ids]), or None when the nudge is a design change.
+
+    A chair leans back about its hinge while the tilt spring gives way: `compare` calls that a design parameter, as one part changes shape. Here it is a
+    movement when everything else that moves goes as one rigid body and the parts that change are few and small. A longer wheelbase is still none: the frame
+    that changes is most of the bicycle. Only for trying the product by hand (`playable`); the MuJoCo runs keep to `compare`."""
+    if set(base) != set(nudged):
+        return None
+    soft, stiff = [], {}
+    for key, mesh in base.items():
+        before, after = _points(mesh), _points(nudged[key])
+        if before.shape == after.shape:
+            if np.max(np.abs(before - after)) < MOVED:
+                continue
+            if rigid_fit(before, after)[2] <= RIGID:
+                stiff[key] = mesh
+                continue
+        soft.append(key)
+    if not soft or len(stiff) < 2 or len(soft) > max(1, FLEX_SHARE * len(stiff)):
+        return None
+    size = lambda points: float(np.linalg.norm(np.ptp(points, axis=0)))      # noqa: E731
+    whole = size(np.vstack([_points(mesh) for mesh in base.values()]))
+    if any(size(_points(base[key])) > FLEX_SIZE * whole for key in soft):
+        return None
+    groups = compare(stiff, {key: nudged[key] for key in stiff})
+    return (groups[0], soft) if isinstance(groups, list) and len(groups) == 1 else None
+
+
+def playable(found):
+    """The joints a person can move by hand: those of `discover` and the ones a small part gives way for (`flexing`), parents first."""
+    keep = ('parent', 'shares', 'crossing', 'own')
+    joints = [{k: v for k, v in j.items() if k not in keep} for j in found['joints'] + found.get('flexing', [])]
+    order = {name: n for n, name in enumerate(found.get('parameters') or [])}
+    return nest(sorted(joints, key=lambda j: order.get(j['parameter'], len(order))), None)
+
+
 def _snap_ratio(value):
     """The Studio sends vertices to about a micron, so a measured 1:1 joint reads 0.9999 or 1.0001: within 1 % it is taken as exactly 1."""
     return 1.0 if abs(value - 1.0) < 0.01 else value
@@ -255,7 +292,7 @@ def discover(root, source_path, workers=None, progress=None):
                 if progress: progress(done, len(args))
         else:
             results = _run_workers(args, workers, progress)
-    joints = []
+    joints, soft_joints = [], []
     for p, value, step in jobs:
         meshes, error = results[p['id']]
         name = p.get('source_symbol') or p.get('label') or p['id']
@@ -264,14 +301,21 @@ def discover(root, source_path, workers=None, progress=None):
         found = compare(base, meshes)
         if found is None:
             continue
+        soft, into = [], joints
         if isinstance(found, str):
-            skipped.append({'parameter': name, 'why': f'a design parameter: {found}'}); continue
+            skipped.append({'parameter': name, 'why': f'a design parameter: {found}'})
+            gives = flexing(base, meshes)
+            if gives is None:
+                continue
+            found, soft, into = [gives[0]], gives[1], soft_joints
         scale = math.radians(step) if p['type'] == 'Angle' else step
         main = max(found, key=lambda g: g['size'])
         r, t = main['motion']
         motion = motion_of(r, t, _centroid(base, main['parts']))
         if motion['type'] == 'hinge' and abs(motion.get('shift', 0.0)) > 1e-6:
-            skipped.append({'parameter': name, 'why': 'turns and slides at once (a screw motion is not supported yet)'}); continue
+            if not soft:
+                skipped.append({'parameter': name, 'why': 'turns and slides at once (a screw motion is not supported yet)'})
+            continue
         axis =(np.asarray(motion['axis']) * (1 if scale > 0 else -1)).tolist()   # so that a larger parameter turns or slides forwards
         ratio = _snap_ratio(motion['amount'] / abs(scale))
         axis = _snap_axis(axis)
@@ -291,13 +335,14 @@ def discover(root, source_path, workers=None, progress=None):
         default = float(p.get('default_value') or 0.0)
         low = to_si(float(p['minimum']) - default) if p.get('minimum') is not None else None
         high = to_si(float(p['maximum']) - default) if p.get('maximum') is not None else None
-        joints.append({'parameter': name, 'id': p['id'], 'unit': unit, 'default': default,
+        into.append({'parameter': name, 'id': p['id'], 'unit': unit, 'default': default,
                        'type': motion['type'], 'axis': axis, 'pos': motion['pos'], 'ratio': ratio,
-                       'range': [low, high], 'parts': [k for g in found for k in g['parts']], 'riders': rider_moves, 'source': 'nudged', 'step': None})
+                       'range': [low, high], 'parts': [k for g in found for k in g['parts']], 'riders': rider_moves, 'source': 'nudged', 'step': None, **({'flexes': soft} if soft else {})})
     joints = joint_steps.attach_fixed(read['joints'] + joints, read['fixed'])
+    torn = joint_steps.attach_welds(joints, base)
     return {'source_path': source_path, 'parameters': [p.get('source_symbol') or p['id'] for p in params],
             'joints': nest(joints, base), 'base': sorted(set(base) - {k for j in joints for k in j['parts']}),
-            'fixed': read['fixed'], 'held': read['held'], 'nudged_builds': len(jobs),
+            'fixed': read['fixed'], 'held': read['held'] + joint_steps.torn_notes(torn, base), 'nudged_builds': len(jobs), 'flexing': soft_joints,
             'meshes': {k: {'label': m.get('label') or k} for k, m in base.items()}, 'skipped': skipped}
 
 
@@ -307,8 +352,9 @@ def from_build(meshes, trace, source, params):
     from mtstudio.motion import steps as joint_steps
     read = joint_steps.read(meshes, trace, source, in_si(params))
     joints = joint_steps.attach_fixed(read['joints'], read['fixed'])
+    torn = joint_steps.attach_welds(joints, meshes)
     return {'joints': nest(joints, meshes), 'base': sorted(set(meshes) - {k for j in joints for k in j['parts']}), 'fixed': read['fixed'],
-            'held': read['held'], 'steps': read['steps'], 'bound': sorted(read['bound']), 'meshes': {k: {'label': m.get('label') or k} for k, m in meshes.items()}}
+            'held': read['held'] + joint_steps.torn_notes(torn, meshes), 'steps': read['steps'], 'bound': sorted(read['bound']), 'meshes': {k: {'label': m.get('label') or k} for k, m in meshes.items()}}
 
 
 def nest(joints, base):
@@ -349,9 +395,14 @@ def nest(joints, base):
     return ordered
 
 
-# ---------------------------------------------------------------- cache: a discovery depends only on the saved file (and the library it uses)
+# ---------------------------------------------------------------- cache: a discovery depends on the saved file and the other files of its project
 def _cache_file(root, source_path):
     text = (Path(root) / source_path).read_bytes()
+    parts = Path(source_path).parts
+    if len(parts) > 2:      # an assembly is posed by its sub-assemblies' files too (2026-12-23: a change in one kept the old joints)
+        for path in sorted((Path(root) / parts[0] / parts[1]).rglob('*.mt')):
+            state = path.stat()
+            text += f'{path.name}:{state.st_size}:{state.st_mtime_ns};'.encode()
     key = hashlib.sha256(text + source_path.encode() + str(CACHE_VERSION).encode()).hexdigest()[:24]
     folder = Path(tempfile.gettempdir()) / 'mtstudio-motion'
     folder.mkdir(exist_ok=True)

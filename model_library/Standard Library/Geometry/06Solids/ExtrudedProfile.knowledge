@@ -3,4 +3,6 @@ knowledge Geometry.Solids.ExtrudedProfile {
   input distance "extrusion length normal to the plane";
   input plane "the reference plane the profile lies on";
   input profile "the closed profile that is extruded";
+  returns "new";
+  effects "volume positive, bodies one";
 }

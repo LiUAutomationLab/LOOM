@@ -22,6 +22,16 @@ export function placeFiles(root, files, needle = '') {
   return root;
 }
 
+/** What each folder holds that the Models list leaves out (`elsewhere` in /api/library), its subfolders' too: { folder: number of files }. */
+export function countElsewhere(elsewhere = {}) {
+  const counts = {};
+  for (const [folder, { documents = 0, other = 0 }] of Object.entries(elsewhere)) {
+    const parts = folder.split('/');
+    for (let index = 1; index <= parts.length; index += 1) { const key = parts.slice(0, index).join('/'); counts[key] = (counts[key] || 0) + documents + other; }
+  }
+  return counts;
+}
+
 /** The pictures of the same folder, in the order the Library lists them: what Next and Previous go through. */
 export const picturesBeside = (file, files) => (file.kind !== 'picture' ? [] : files.filter(row => row.kind === 'picture' && folderOf(row.path) === folderOf(file.path)));
 

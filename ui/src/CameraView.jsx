@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Camera, Circle, Copy, Download, Globe, Scan, Video } from 'lucide-react';
 import InfoTip from './InfoTip.jsx';
-import { CAMERAS, cameraInfo, decodeDepth, depthColour, detectPart, detection3DArray, intrinsics, plyFromDepth } from './cameraVision.js';
+import NumberInput from './NumberInput.jsx';
+import { CAMERAS, cameraInfo, decodeDepth, depthColour, detectPart, detection3DArray, intrinsics, placeLabels, plyFromDepth, projectionScale } from './cameraVision.js';
 import { scenePoint, solidColor } from './sceneGeometry.js';
+import { t } from './i18n/index.js';
 
 // Camera vision: what a depth camera (an Intel RealSense, as on the WARA GoFa) sees of the open model.
 // The virtual camera renders the model's solids as colour and as depth, measures the parts it can see (the ground truth a detector is scored against)
@@ -27,9 +29,9 @@ function surfaceSamples(row, count) {   // points on the solid's surface, in sce
     let lo = 0, hi = area.length - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (area[mid] < pick) lo = mid + 1; else hi = mid; }
     const [a, b, c] = tri[lo];
-    let s = random(), t = random();
-    if (s + t > 1) { s = 1 - s; t = 1 - t; }
-    const p = [0, 1, 2].map(k => v[a][k] + s * (v[b][k] - v[a][k]) + t * (v[c][k] - v[a][k]));
+    let s = random(), u = random();
+    if (s + u > 1) { s = 1 - s; u = 1 - u; }
+    const p = [0, 1, 2].map(k => v[a][k] + s * (v[b][k] - v[a][k]) + u * (v[c][k] - v[a][k]));
     out.set(scenePoint(p), i * 3);
   }
   return out;
@@ -134,6 +136,8 @@ export default function CameraView({ meshes, modelName }) {
       const { renderer, camera } = state;
       renderer.setSize(size.width, size.height, false);
       camera.fov = mode.vfov; camera.aspect = size.width / size.height; camera.far = 40; camera.updateProjectionMatrix();
+      const [scaleX, scaleY] = projectionScale(intrinsics(mode, size.width, size.height));   // the picture is the one the published figures describe (audit ROB-007)
+      camera.projectionMatrix.elements[0] = scaleX; camera.projectionMatrix.elements[5] = scaleY; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       aim(camera, pose.p, pose.t);
       data.scene.background = new THREE.Color(0xdfe6ea);
       renderer.setRenderTarget(null);
@@ -182,7 +186,7 @@ export default function CameraView({ meshes, modelName }) {
       found.sort((a, b) => b.score - a.score);
       setResult({ detections: found, k, valid: valid / depth.length, span: depthSpan.current });
       setProblem('');
-    } catch (failure) { setProblem(`The virtual camera cannot render here: ${failure.message}`); }
+    } catch (failure) { setProblem(t('The virtual camera cannot render here: {why}', { why: failure.message })); }
   }, [source, data, pose, modeKey, noise, filter]);
 
   // the boxes of the detections over the colour image
@@ -193,17 +197,21 @@ export default function CameraView({ meshes, modelName }) {
     context.clearRect(0, 0, canvas.width, canvas.height);
     if (source !== 'virtual') return;
     context.font = '12px system-ui, sans-serif';
-    result.detections.slice(0, 40).forEach((d, index) => {
+    const shown = result.detections.slice(0, 40), texts = shown.map(d => `${d.label} ${Math.round(d.score * 100)}%`);
+    shown.forEach((d, index) => {
       const hue = (index * 47) % 360, { u0, v0, u1, v1 } = d.box;
       context.lineWidth = 2;
       context.setLineDash(d.score > 0.5 ? [] : [5, 4]);
       context.strokeStyle = `hsl(${hue} 85% 45%)`;
       context.strokeRect(u0, v0, u1 - u0, v1 - v0);
-      const text = `${d.label} ${Math.round(d.score * 100)}%`, width = context.measureText(text).width + 8;
-      context.fillStyle = `hsl(${hue} 85% 40%)`;
-      context.fillRect(u0, Math.max(0, v0 - 17), width, 17);
+    });
+    context.setLineDash([]);
+    const widths = texts.map(text => context.measureText(text).width + 8);
+    placeLabels(shown.map(d => d.box), widths, { width: canvas.width, height: canvas.height }).forEach((at, index) => {   // tags after the boxes, none over another (audit ROB-009)
+      context.fillStyle = `hsl(${(index * 47) % 360} 85% 40%)`;
+      context.fillRect(at.x, at.y, widths[index], 17);
       context.fillStyle = '#fff';
-      context.fillText(text, u0 + 4, Math.max(12, v0 - 5));
+      context.fillText(texts[index], at.x + 4, at.y + 12);
     });
   }, [result, source]);
 
@@ -230,7 +238,7 @@ export default function CameraView({ meshes, modelName }) {
           video.current.srcObject = stream;
           await video.current.play();
           setDevices((await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'videoinput'));
-        } catch (failure) { setProblem(`The webcam cannot be opened: ${failure.message}`); }
+        } catch (failure) { setProblem(t('The webcam cannot be opened: {why}', { why: failure.message })); }
       }
       draw();
     };
@@ -241,7 +249,7 @@ export default function CameraView({ meshes, modelName }) {
   const rows = result.detections;
   const info = result.k ? cameraInfo(mode, size, frameId) : null;
   const message = () => detection3DArray(rows.map(d => ({ ...d, centre: d.centre.map(v => round(v, 4)), size: d.size.map(v => round(v, 4)) })), frameId);
-  const copy = async (value, what) => { try { await navigator.clipboard.writeText(JSON.stringify(value, null, 2)); setNote(`${what} copied.`); } catch { setNote('The clipboard is not available here.'); } };
+  const copy = async (value, what) => { try { await navigator.clipboard.writeText(JSON.stringify(value, null, 2)); setNote(t('{what} copied.', { what })); } catch { setNote(t('The clipboard is not available here.')); } };
   const saveFrame = async () => {
     try {
       const name = `${modelName || 'camera'}-${stamp()}`;
@@ -250,15 +258,15 @@ export default function CameraView({ meshes, modelName }) {
         saveBlob(await canvasBlob(depthCanvas.current), `${name}-depth.png`);
         saveBlob(new Blob([JSON.stringify({ source: 'mock', model: modelName, camera: modeKey, pose, camera_info: info, detections: message() }, null, 2)], { type: 'application/json' }), `${name}.json`);
       }
-      setNote(source === 'virtual' ? 'Saved the colour image, the depth image and the detections.' : 'Saved the colour image.');
-    } catch (failure) { setNote(`Cannot save the frame: ${failure.message}`); }
+      setNote(source === 'virtual' ? t('Saved the colour image, the depth image and the detections.') : t('Saved the colour image.'));
+    } catch (failure) { setNote(t('Cannot save the frame: {why}', { why: failure.message })); }
   };
   const savePoints = () => {
     const held = depthImage.current;
     if (!held) return;
     const k = intrinsics(held.mode, held.size.width, held.size.height), colours = rgb.current.getContext('2d').getImageData(0, 0, held.size.width, held.size.height).data;
     saveBlob(new Blob([plyFromDepth(held.depth, k, 2, (u, v) => { const i = (v * held.size.width + u) * 4; return [colours[i], colours[i + 1], colours[i + 2]]; })], { type: 'text/plain' }), `${modelName || 'camera'}-${stamp()}.ply`);
-    setNote('Saved the point cloud (PLY, optical frame, metres).');
+    setNote(t('Saved the point cloud (PLY, optical frame, metres).'));
   };
 
   const move = (index, value, key) => setPose(old => ({ ...old, [key]: old[key].map((v, i) => (i === index ? value : v)) }));
@@ -279,83 +287,83 @@ export default function CameraView({ meshes, modelName }) {
     onWheel: event => { if (source === 'virtual') dolly(-Math.sign(event.deltaY) * 0.04 * sceneSize); },
   };
   const status = problem ? { tone: 'bad', text: problem }
-    : source === 'virtual' ? { tone: 'good', text: data.empty ? 'The open model has no solids to look at' : `Virtual ${mode.label.split(' · ')[0]}: ${rows.length} part${rows.length === 1 ? '' : 's'} in view` }
-    : { tone: 'idle', text: source === 'webcam' ? 'Webcam: pictures only, a real depth stream needs the ROS bridge' : 'Stream: pictures only' };
+    : source === 'virtual' ? { tone: 'good', text: data.empty ? t('The open model has no solids to look at') : t(rows.length === 1 ? 'Virtual {camera}: {n} part in view' : 'Virtual {camera}: {n} parts in view', { camera: mode.label.split(' · ')[0], n: rows.length }) }
+    : { tone: 'idle', text: source === 'webcam' ? t('Webcam: pictures only, a real depth stream needs the ROS bridge') : t('Stream: pictures only') };
 
   return <div className="twin camera-vision">
     <div className="twin-bar">
-      <div className="twin-source" role="group" aria-label="Camera source">
+      <div className="twin-source" role="group" aria-label={t('Camera source')}>
         {SOURCES.map(([id, label, Icon]) => <button key={id} type="button" className={source === id ? 'active' : ''} onClick={() => setSource(id)}><Icon size={14} /> {label}</button>)}
       </div>
-      {source === 'virtual' && <label>Mode <select value={modeKey} onChange={event => setModeKey(event.target.value)}>{Object.entries(CAMERAS).map(([id, row]) => <option key={id} value={id}>{row.label}</option>)}</select></label>}
-      {source === 'webcam' && <label>Device <select value={deviceId} onChange={event => setDeviceId(event.target.value)}><option value="">Default</option>{devices.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label || 'Camera'}</option>)}</select></label>}
-      {source === 'stream' && <input value={streamUrl} onChange={event => { setStreamUrl(event.target.value); try { localStorage.setItem('mt-camera-stream', event.target.value); } catch { /* private window */ } }} placeholder="MJPEG address, e.g. http://192.168.0.20:8080/stream" aria-label="Stream address" spellCheck="false" />}
-      <button type="button" onClick={saveFrame}><Download size={14} /> Save frame</button>
+      {source === 'virtual' && <label>{t('Mode')} <select value={modeKey} onChange={event => setModeKey(event.target.value)}>{Object.entries(CAMERAS).map(([id, row]) => <option key={id} value={id}>{row.label}</option>)}</select></label>}
+      {source === 'webcam' && <label>{t('Device')} <select value={deviceId} onChange={event => setDeviceId(event.target.value)}><option value="">{t('Default')}</option>{devices.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label || t('Camera')}</option>)}</select></label>}
+      {source === 'stream' && <input value={streamUrl} onChange={event => { setStreamUrl(event.target.value); try { localStorage.setItem('mt-camera-stream', event.target.value); } catch { /* private window */ } }} placeholder="MJPEG address, e.g. http://192.168.0.20:8080/stream" aria-label={t('Stream address')} spellCheck="false" />}
+      <button type="button" onClick={saveFrame}><Download size={14} /> {t('Save frame')}</button>
       <span className={`twin-status ${status.tone}`}><Circle size={9} fill="currentColor" /> {status.text}</span>
     </div>
     <div className="twin-body">
       <div className="camera-panes">
         <figure>
-          <figcaption>Colour</figcaption>
+          <figcaption>{t('Colour')}</figcaption>
           <div className={`camera-frame ${source === 'virtual' ? 'draggable' : ''}`} {...pointer} style={{ aspectRatio: `${source === 'virtual' ? size.width : rgb.current?.width || 16} / ${source === 'virtual' ? size.height : rgb.current?.height || 9}` }}>
-            <canvas ref={rgb} width={size.width} height={size.height} aria-label="Colour image" />
+            <canvas ref={rgb} width={size.width} height={size.height} aria-label={t('Colour image')} />
             <canvas ref={overlay} width={size.width} height={size.height} className="camera-overlay" aria-hidden="true" />
           </div>
-          {source === 'virtual' && <small><InfoTip about="the picture">Drag to look around, scroll to move forward and back.</InfoTip></small>}
+          {source === 'virtual' && <small><InfoTip about={t('the picture')}>{t('Drag to look around, scroll to move forward and back.')}</InfoTip></small>}
         </figure>
         <figure>
-          <figcaption>Depth {source === 'virtual' && <span>· blue near, red far{result.span ? ` (${round(result.span[0], 2)} to ${round(result.span[1], 2)} m)` : ''} · {Math.round(result.valid * 100)}% measured</span>}</figcaption>
+          <figcaption>{t('Depth')} {source === 'virtual' && <span>{t('· blue near, red far')}{result.span ? ` (${round(result.span[0], 2)} to ${round(result.span[1], 2)} m)` : ''} · {t('{percent}% measured', { percent: Math.round(result.valid * 100) })}</span>}</figcaption>
           <div className="camera-frame" style={{ aspectRatio: `${size.width} / ${size.height}` }}>
-            <canvas ref={depthCanvas} width={size.width} height={size.height} aria-label="Depth image" style={{ visibility: source === 'virtual' ? 'visible' : 'hidden' }} />
-            {source !== 'virtual' && <p className="camera-placeholder">No depth from this source. Use the virtual camera, or bring in the RealSense depth stream over the ROS bridge.</p>}
+            <canvas ref={depthCanvas} width={size.width} height={size.height} aria-label={t('Depth image')} style={{ visibility: source === 'virtual' ? 'visible' : 'hidden' }} />
+            {source !== 'virtual' && <p className="camera-placeholder">{t('No depth from this source. Use the virtual camera, or bring in the RealSense depth stream over the ROS bridge.')}</p>}
           </div>
         </figure>
         <video ref={video} muted playsInline className="camera-hidden" />
-        {source === 'stream' && streamUrl && <img ref={image} src={streamUrl} crossOrigin="anonymous" alt="" className="camera-hidden" onError={() => setProblem('The stream cannot be loaded (address, or the server does not allow this page to read it).')} onLoad={() => setProblem('')} />}
+        {source === 'stream' && streamUrl && <img ref={image} src={streamUrl} crossOrigin="anonymous" alt="" className="camera-hidden" onError={() => setProblem(t('The stream cannot be loaded (address, or the server does not allow this page to read it).'))} onLoad={() => setProblem('')} />}
       </div>
       <aside className="twin-panel">
         {source === 'virtual' && <>
           <section>
-            <h3>Camera pose</h3>
-            <p className="camera-hint">Metres, Z up <InfoTip about="the camera pose">Metres in the model's frame (Z up). The picture looks from the position toward the target.</InfoTip></p>
-            {[['Position', 'p'], ['Target', 't']].map(([title, key]) => <div className="camera-xyz" key={key}><span>{title}</span>{[0, 1, 2].map(i => <input key={i} type="number" step="0.01" value={round(pose[key][i], 4)} aria-label={`${title} ${'XYZ'[i]}`} onChange={event => { const value = Number(event.target.value); if (Number.isFinite(value)) move(i, value, key); }} />)}</div>)}
+            <h3>{t('Camera pose')}</h3>
+            <p className="camera-hint">{t('Metres, Z up')} <InfoTip about={t('the camera pose')}>{t('Metres in the model\'s frame (Z up). The picture looks from the position toward the target.')}</InfoTip></p>
+            {[['Position', 'p'], ['Target', 't']].map(([title, key]) => <div className="camera-xyz" key={key}><span>{title}</span>{[0, 1, 2].map(i => <NumberInput key={i} step="0.01" value={round(pose[key][i], 4)} aria-label={`${title} ${'XYZ'[i]}`} onNumber={value => move(i, value, key)} />)}</div>)}
             <div className="twin-record">
-              <button type="button" onClick={() => setPose(startingPose(data))}><Scan size={14} /> Reset</button>
-              <button type="button" onClick={() => setPose(old => ({ ...old, t: [old.p[0], old.p[1], old.p[2] - 1] }))}>Look down</button>
-              <label className="camera-check"><input type="checkbox" checked={noise} onChange={event => setNoise(event.target.checked)} /> Sensor noise</label>
+              <button type="button" onClick={() => setPose(startingPose(data))}><Scan size={14} /> {t('Reset')}</button>
+              <button type="button" onClick={() => setPose(old => ({ ...old, t: [old.p[0], old.p[1], old.p[2] - 1] }))}>{t('Look down')}</button>
+              <label className="camera-check"><input type="checkbox" checked={noise} onChange={event => setNoise(event.target.checked)} /> {t('Sensor noise')}</label>
             </div>
           </section>
           <section>
-            <h3>Intrinsics (CameraInfo)</h3>
+            <h3>{t('Intrinsics (CameraInfo)')}</h3>
             {result.k && <dl>
-              <dt>Image</dt><dd>{result.k.width} × {result.k.height}</dd>
-              <dt>Focal length</dt><dd>fx {round(result.k.fx, 1)} · fy {round(result.k.fy, 1)} px</dd>
-              <dt>Centre</dt><dd>cx {round(result.k.cx, 1)} · cy {round(result.k.cy, 1)} px</dd>
-              <dt>Field of view</dt><dd>{mode.hfov}° × {mode.vfov}°</dd>
-              <dt>Depth range</dt><dd>{mode.minRange} to {mode.maxRange} m</dd>
+              <dt>{t('Image')}</dt><dd>{result.k.width} × {result.k.height}</dd>
+              <dt>{t('Focal length')}</dt><dd>fx {round(result.k.fx, 1)} · fy {round(result.k.fy, 1)} px</dd>
+              <dt>{t('Centre')}</dt><dd>cx {round(result.k.cx, 1)} · cy {round(result.k.cy, 1)} px</dd>
+              <dt>{t('Field of view')}</dt><dd>{mode.hfov}° × {mode.vfov}°</dd>
+              <dt>{t('Depth range')}</dt><dd>{t('{minRange} to {maxRange} m', { minRange: mode.minRange, maxRange: mode.maxRange })}</dd>
             </dl>}
-            <label className="camera-line"><span>Frame id</span><input value={frameId} onChange={event => setFrameId(event.target.value)} spellCheck="false" /></label>
-            <div className="twin-record"><button type="button" onClick={() => info && copy(info, 'CameraInfo')}><Copy size={14} /> Copy CameraInfo</button></div>
+            <label className="camera-line"><span>{t('Frame id')}</span><input value={frameId} onChange={event => setFrameId(event.target.value)} spellCheck="false" /></label>
+            <div className="twin-record"><button type="button" onClick={() => info && copy(info, 'CameraInfo')}><Copy size={14} /> {t('Copy CameraInfo')}</button></div>
           </section>
           <section>
-            <h3>Parts in view ({rows.length}) <InfoTip about="the virtual camera">The virtual camera simulates the open model. The parts it reports are the ground truth a detector is scored against.</InfoTip></h3>
-            <label className="camera-line"><span>Only parts named</span><input value={filter} onChange={event => setFilter(event.target.value)} placeholder="all, or e.g. slide, tray" spellCheck="false" /></label>
+            <h3>{t('Parts in view ({n})', { n: rows.length })} <InfoTip about={t('the virtual camera')}>{t('The virtual camera simulates the open model. The parts it reports are the ground truth a detector is scored against.')}</InfoTip></h3>
+            <label className="camera-line"><span>{t('Only parts named')}</span><input value={filter} onChange={event => setFilter(event.target.value)} placeholder={t('all, or e.g. slide, tray')} spellCheck="false" /></label>
             <div className="camera-detections">
-              {rows.length === 0 && <small>{data.empty ? 'Open a model with solids.' : 'Nothing in front of the camera. Move or turn it.'}</small>}
+              {rows.length === 0 && <small>{data.empty ? t('Open a model with solids.') : t('Nothing in front of the camera. Move or turn it.')}</small>}
               {rows.slice(0, 30).map(d => <div key={d.label} className="camera-detection">
                 <b>{d.label}</b><span>{Math.round(d.score * 100)}%</span>
                 <small>x {round(d.centre[0], 3)} · y {round(d.centre[1], 3)} · z {round(d.centre[2], 3)} m</small>
               </div>)}
             </div>
             <div className="twin-record">
-              <button type="button" onClick={() => copy(message(), 'Detection3DArray')} disabled={!rows.length}><Copy size={14} /> Copy Detection3DArray</button>
-              <button type="button" onClick={savePoints} disabled={!depthImage.current}><Download size={14} /> Point cloud</button>
+              <button type="button" onClick={() => copy(message(), 'Detection3DArray')} disabled={!rows.length}><Copy size={14} /> {t('Copy Detection3DArray')}</button>
+              <button type="button" onClick={savePoints} disabled={!depthImage.current}><Download size={14} /> {t('Point cloud')}</button>
             </div>
           </section>
         </>}
         {source !== 'virtual' && <section>
-          <h3>{source === 'webcam' ? 'Webcam' : 'Stream'} <InfoTip about="this source">{source === 'webcam' ? 'A RealSense appears here as its colour camera. The browser asks for permission to use the camera.' : 'An MJPEG address of a camera on the network, for example a Jetson serving the RealSense colour image.'} Detection and depth need the virtual camera or the vision pipeline (ROS bridge, planned).</InfoTip></h3>
-          <div className="twin-record"><button type="button" onClick={saveFrame}><Download size={14} /> Save frame</button></div>
+          <h3>{source === 'webcam' ? t('Webcam') : t('Stream')} <InfoTip about={t('this source')}>{source === 'webcam' ? t('A RealSense appears here as its colour camera. The browser asks for permission to use the camera.') : t('An MJPEG address of a camera on the network, for example a Jetson serving the RealSense colour image.')} {t('Detection and depth need the virtual camera or the vision pipeline (ROS bridge, planned).')}</InfoTip></h3>
+          <div className="twin-record"><button type="button" onClick={saveFrame}><Download size={14} /> {t('Save frame')}</button></div>
         </section>}
         {note && <p className="twin-note">{note}</p>}
       </aside>

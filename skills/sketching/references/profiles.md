@@ -7,6 +7,8 @@ Chat). The statement syntax: sketch-language.
 
 - One or more **closed loops** of lines and arcs (or a shape tool). A loop inside another is a hole; a loop inside that hole is material
   again. Loops that touch or cross become one region: keep a hole clear of the outline it sits in, or the result changes shape.
+- A curved side is an arc with its radius as a size, or arcs tangent to each other; a spline only for a free shape that arcs cannot describe.
+  Never a row of short lines: a list of points is for real flat sides and corners.
 - Separate loops side by side make separate bodies from one extrude: wanted for a layout (two parts), a mistake for one part.
 - Sketch on the plane the feature starts from: the datum for a base feature, an `OffsetPlane` at the face for a pocket or boss. A cut
   sketched on a top face cuts down: its distance is negative (or `ExtrudeCutThroughAll`).

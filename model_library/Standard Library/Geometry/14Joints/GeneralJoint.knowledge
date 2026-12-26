@@ -1,5 +1,5 @@
 knowledge Geometry.Joints.GeneralJoint {
-  source "written with the class, gap audit AS-063, 2026-12-14";
+  source "written with the class, gap audit AS-063, 2026-12-14; input meanings for the axis, pick and relation inputs drafted by Claude 2026-12-21, not reviewed by a person";
   input solid "the part that is moved by the joint";
   input solids "all bodies of a multi-body part, moved together instead of solid";
   input fromPoint "the centre of the joint on the part, in its own coordinates";
@@ -26,4 +26,15 @@ knowledge Geometry.Joints.GeneralJoint {
   leaves "one motion for each tick: slides along X, Y, Z and turns about X, Y, Z of the joint";
   frames "point frames: fromPoint (+ axis) on the part in its own coordinates onto toPoint (+ axis) on the parent; or picks: fromEntity / toEntity face or edge snap onto what was picked";
   returns "new";
+  input fromNx "x of the part frame's axis direction, in the part's own coordinates";
+  input fromNy "y of the part frame's axis direction, in the part's own coordinates";
+  input fromNz "z of the part frame's axis direction, in the part's own coordinates";
+  input toNx "x of the parent frame's axis direction";
+  input toNy "y of the parent frame's axis direction";
+  input toNz "z of the parent frame's axis direction";
+  input fromEntity "what fromPoint was picked on: point, face or edge, which snaps the part frame onto it";
+  input toEntity "what toPoint was picked on: point, face or edge, which snaps the parent frame onto it";
+  input relation "coincident puts origin on origin; parallel, perpendicular, pointOnPlane, pointOnLine and lineOnPlane only turn or only place the part";
+  input flip "turns the part over, for faces put against each other";
+  input axisEnds "picks: when both picks are round, the clicks choose the way round instead of flip";
 }

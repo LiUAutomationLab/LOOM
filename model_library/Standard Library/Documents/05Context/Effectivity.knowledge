@@ -1,0 +1,4 @@
+knowledge Documents.Context.Effectivity {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to say from which serial, date or lot a statement or act takes effect and until which, such as serial 101 onward.";
+}

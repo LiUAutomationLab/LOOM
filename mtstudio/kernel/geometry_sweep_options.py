@@ -41,16 +41,151 @@ def _polygon_wire(points):
     return polygon.Wire()
 
 
+CORNER = 25.0      # degrees an outline turns by at a point before that is a corner of it and not a step along a round
+
+
+def _corners(ring):
+    """The points of a closed outline where it turns sharply, by number."""
+    count = len(ring)
+    found = []
+    for k in range(count):
+        a, b = _sub(ring[k], ring[k - 1]), _sub(ring[(k + 1) % count], ring[k])
+        size = _norm(a) * _norm(b)
+        if size > 1e-18 and math.degrees(math.acos(max(-1.0, min(1.0, _dot(a, b) / size)))) > CORNER:
+            found.append(k)
+    return found
+
+
+def _evenly(line, count):
+    """`count` points spread evenly by length along an open run of points, its last point left out."""
+    steps = [math.dist(a, b) for a, b in zip(line, line[1:])]
+    total, out, at, walked = sum(steps), [], 0, 0.0
+    for k in range(count):
+        target = total * k / count
+        while walked + steps[at] < target - 1e-15 and at < len(steps) - 1:
+            walked += steps[at]
+            at += 1
+        share = (target - walked) / steps[at] if steps[at] else 0.0
+        out.append(_add(line[at], _mul(share, _sub(line[at + 1], line[at]))))
+    return out
+
+
+def section_loops(rings, normals, reference):
+    """(loops, corners): the outlines as loops of matching points, and which of those points are corners of the section ([] for a smooth one). A smooth outline
+    facing one with corners is cut where those corners point; outlines whose corners cannot be matched give (loops, None) and are skinned point by point."""
+    from mtstudio.kernel.geometry_kernel import _aligned_to, _basis_about, _resampled_loop
+    ways = [list(normals[0])]      # sections drawn facing opposite ways would run opposite ways round, and the loft between them fold up
+    for n in normals[1:]:
+        ways.append(list(n) if _dot(n, ways[-1]) >= -1e-9 else _mul(-1.0, n))
+    normals = ways
+    plain = [_resampled_loop(ring, n, reference, LOOP_POINTS) for ring, n in zip(rings, normals)]
+    for k in range(1, len(plain)):
+        plain[k] = _aligned_to(plain[k], plain[k - 1])
+    turned = []
+    for ring, n in zip(rings, normals):      # every outline the same way round, without its closing point
+        ring = [list(p) for p in ring]
+        if len(ring) > 1 and math.dist(ring[0], ring[-1]) < 1e-9:
+            ring.pop()
+        u, v, _ = _basis_about(n, reference)
+        area = sum(_dot(a, u) * _dot(b, v) - _dot(b, u) * _dot(a, v) for a, b in zip(ring, ring[1:] + ring[:1]))
+        turned.append((ring[::-1] if area < 0 else ring, u, v))
+    sharp = [_corners(ring) for ring, _, _ in turned]
+    counts = {len(found) for found in sharp if found}
+    if not counts:
+        return plain, []
+    if len(counts) > 1 or max(counts) > LOOP_POINTS // 4:
+        return plain, None
+    count = counts.pop()
+
+    def directions(ring, u, v, at):
+        centre = _mul(1.0 / len(ring), [sum(p[i] for p in ring) for i in range(3)])
+        return [math.atan2(_dot(_sub(ring[k], centre), v), _dot(_sub(ring[k], centre), u)) for k in at]
+    gap = lambda a, b: abs(math.atan2(math.sin(a - b), math.cos(a - b)))
+    model = next(index for index, found in enumerate(sharp) if found)
+    wanted = directions(*turned[model], sharp[model])
+    loops, size = [], max(4, LOOP_POINTS // count)
+    for (ring, u, v), found in zip(turned, sharp):
+        if found:
+            angles = directions(ring, u, v, found)
+            shift = min(range(count), key=lambda s: sum(gap(angles[(s + i) % count], wanted[i]) for i in range(count)))
+            cuts = [found[(shift + i) % count] for i in range(count)]
+        else:
+            angles = directions(ring, u, v, range(len(ring)))
+            cuts = [min(range(len(ring)), key=lambda k, a=a: gap(angles[k], a)) for a in wanted]
+            if len(set(cuts)) < count:
+                return plain, None
+        loop = []
+        for i, start in enumerate(cuts):
+            end = cuts[(i + 1) % count]
+            run = [ring[(start + k) % len(ring)] for k in range((end - start) % len(ring) + 1)] if end != start else [*ring[start:], *ring[:start + 1]]
+            loop += _evenly(run, size)
+        loops.append(loop)
+    return loops, [i * size for i in range(count)]
+
+
+def _smooth_wire(points, corners, straight):
+    """A closed section: one periodic spline through its points, or a spline (or a line) between each two corners."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
+    from OCP.GeomAPI import GeomAPI_Interpolate
+    from OCP.collections import HArray1_double
+    from OCP.gp import gp_Pnt
+    from mtstudio.kernel.occ_compat import harray1_pnt
+
+    def spline(rows, closed):
+        array, values = harray1_pnt(1, len(rows)), HArray1_double(1, len(rows) + closed)      # the same parameters in every section, so the skin does not shear
+        for k, p in enumerate(rows, start=1):
+            array.SetValue(k, gp_Pnt(*p))
+        for k in range(1, len(rows) + closed + 1):
+            values.SetValue(k, float(k - 1))
+        maker = GeomAPI_Interpolate(array, values, bool(closed), 1e-9)
+        maker.Perform()
+        if not maker.IsDone():
+            raise ValueError('A section could not be drawn through its points')
+        return BRepBuilderAPI_MakeEdge(maker.Curve()).Edge()
+    if not corners:
+        return BRepBuilderAPI_MakeWire(spline(points, 1)).Wire()
+    wire, ring = BRepBuilderAPI_MakeWire(), points + points[:1]
+    for i, start in enumerate(corners):
+        run = ring[start:(corners[i + 1] if i + 1 < len(corners) else len(points)) + 1]
+        wire.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(*run[0]), gp_Pnt(*run[-1])).Edge() if straight[i] else spline(run, 0))
+    return wire.Wire()
+
+
+def _is_straight(run):
+    a, b = run[0], run[-1]
+    size = math.dist(a, b)
+    return size > 1e-12 and all(_norm(_cross(_sub(p, a), _sub(b, a))) / size < 1e-8 for p in run)
+
+
+def _smooth_sections(s):
+    """Sections as wires of a few smooth edges: the skin is one face between each two corners, or one all round."""
+    corners = s['corners']
+    ends = [*corners[1:], None]
+    pieces = [[(section + section[:1])[a:(b if b is not None else len(section)) + 1] for a, b in zip(corners, ends)] for section in s['sections']]
+    straight = [all(_is_straight(row[i]) for row in pieces) for i in range(len(corners))]
+    return [_smooth_wire(section, corners, straight) for section in s['sections']]
+
+
 def make_sections(s):
-    """A solid skinned through closed section polygons (ThruSections; ruled or smooth, with a continuity)."""
+    """A solid skinned through closed sections (ThruSections; ruled or smooth, with a continuity). With `corners` each section is a few smooth edges and the
+    skin a few faces; point by point (the only way until 2026-12-17) it is 64 strips, which show and cannot be rounded or given a wall."""
+    if s.get('corners') is not None:
+        try:
+            return _skinned(s, _smooth_sections(s))
+        except (ValueError, RuntimeError):
+            pass
+    return _skinned(s, [_polygon_wire(section) for section in s['sections']])
+
+
+def _skinned(s, wires):
     from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
     from OCP.GeomAbs import GeomAbs_C0, GeomAbs_C1, GeomAbs_C2
     from mtstudio.kernel.geometry_kernel import _single_solid, _sound_solid
     loft = BRepOffsetAPI_ThruSections(True, bool(s.get('ruled')), 1e-6)
     loft.CheckCompatibility(False)
     loft.SetContinuity({'C0': GeomAbs_C0, 'C1': GeomAbs_C1, 'C2': GeomAbs_C2}[s.get('continuity') or 'C2'])
-    for section in s['sections']:
-        loft.AddWire(_polygon_wire(section))
+    for wire in wires:
+        loft.AddWire(wire)
     loft.Build()
     if not loft.IsDone() or not _sound_solid(loft.Shape()):
         raise ValueError(f"The {s.get('what') or 'loft'} could not be skinned: the sections may cross or twist")
@@ -163,14 +298,13 @@ def sweep_rails_wrap(impl):
         from OCP.BRepAdaptor import BRepAdaptor_CompCurve
         from OCP.GCPnts import GCPnts_AbscissaPoint
         from mtstudio.kernel.geometry_construct import curve_wire
-        from mtstudio.kernel.geometry_kernel import _resampled_loop
         curve = BRepAdaptor_CompCurve(curve_wire(raw['path']))
         length = GCPnts_AbscissaPoint.Length_s(curve)
         rail_samples = [_samples(rail) for rail in rails]
         loops, normal = outline_loops(raw['profile'])
         start, tangent = _station_frame(curve, length, 0.0)
         reference = [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0]
-        outer = _resampled_loop(loops[0], normal, reference, LOOP_POINTS)
+        (outer,), corners = section_loops([loops[0]], [normal], reference)
         sections, base = [], None
         for k in range(STATIONS + 1):
             origin, t = _station_frame(curve, length, length * k / STATIONS)
@@ -187,7 +321,7 @@ def sweep_rails_wrap(impl):
             ratio = size / base[0]
             across, along = (ratio, ratio) if fit == 'scale' else (ratio, 1.0)
             sections.append([_add(origin, _add(_mul(across * a, u), _mul(along * b, v))) for a, b in base[1]])
-        made = native_solid({'op': 'p14_sections', 'sections': _rounded(sections), 'what': 'sweep'})
+        made = native_solid({'op': 'p14_sections', 'sections': _rounded(sections), 'what': 'sweep', **({'corners': corners} if corners is not None else {})})
         from mtstudio.kernel.geometry_feature_options import apply_operation
         return apply_operation(made, raw, 'Sweep')
     return run
@@ -232,7 +366,7 @@ def op_guided_loft(raw):
     guide nearest it; fit scale grows or shrinks the whole section evenly about its middle so it reaches the guides. continuity C0, C1 or C2
     is the smoothness of the skin through the sections. operation join / cut / intersect with targets as on the other features; pieces one
     fuses a joined loft into one body with what it only touches."""
-    from mtstudio.kernel.geometry_kernel import _aligned_to, _carry, _resampled_loop, native_solid, spec_of
+    from mtstudio.kernel.geometry_kernel import _carry, native_solid, spec_of
     profiles = [p for p in raw.get('profiles') or [] if isinstance(p, dict)]
     if len(profiles) < 2:
         raise ValueError('A guided loft needs at least two profiles, in order')
@@ -248,28 +382,29 @@ def op_guided_loft(raw):
         raise ValueError(f"pieces must be one of: {', '.join(PIECES)}")
     first_loops, normal = outline_loops(profiles[0])
     reference = [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0]
-    loops = []
-    for profile in profiles:
-        outline, n = outline_loops(profile)
-        loops.append(_resampled_loop(outline[0], n, reference, LOOP_POINTS))
-    for k in range(1, len(loops)):
-        loops[k] = _aligned_to(loops[k], loops[k - 1])
+    outlines = [outline_loops(profile) for profile in profiles]
+    loops, corners = section_loops([outline[0] for outline, _ in outlines], [n for _, n in outlines], reference)
     if not guides:
         sections = loops
     else:
         samples = [_guide_points(g) for g in guides]
         marks = [[_along(s, _centre_nearest(loop, s)) for loop in loops] for s in samples]      # where each guide meets each profile
+        centres = [[sum(p[i] for p in loop) / len(loop) for i in range(3)] for loop in loops]
+        places = [0.0]
+        for p, q in zip(centres, centres[1:]):
+            places.append(places[-1] + max(math.dist(p, q), 1e-9))
+        through = _linear if continuity == 'C0' or len(loops) == 2 else _rounded_through      # three profiles joined by straight lines have a kink at the middle one
         sections = []
         for i in range(len(loops) - 1):
-            a, b = loops[i], loops[i + 1]
             for step in range(SPAN_SECTIONS + (1 if i == len(loops) - 2 else 0)):
                 tau = step / SPAN_SECTIONS
-                blend = [_add(_mul(1 - tau, p), _mul(tau, q)) for p, q in zip(a, b)]
+                at = places[i] + tau * (places[i + 1] - places[i])
+                blend = loops[i] if step == 0 else loops[i + 1] if tau == 1 else [through(places, [loop[k] for loop in loops], at) for k in range(len(loops[0]))]
                 if 0 < tau < 1:
-                    targets = [_point_at(s, m[i] + tau * (m[i + 1] - m[i])) for s, m in zip(samples, marks)]
+                    targets = [_point_at(s, min(max(through(places, [[mark] for mark in m], at)[0], min(m[i], m[i + 1])), max(m[i], m[i + 1]))) for s, m in zip(samples, marks)]
                     blend = _pulled(blend, targets, fit)
                 sections.append(blend)
-    made = native_solid({'op': 'p14_sections', 'sections': _rounded(sections), 'continuity': continuity, 'what': 'guided loft'})
+    made = native_solid({'op': 'p14_sections', 'sections': _rounded(sections), 'continuity': continuity, 'what': 'guided loft', **({'corners': corners} if corners is not None else {})})
     operation = str(raw.get('operation') or 'new').strip().lower()
     if operation == 'join' and pieces == 'one':
         targets = [t for t in raw.get('targets') or [] if isinstance(t, dict)]
@@ -281,6 +416,42 @@ def op_guided_loft(raw):
         return _carry(native_solid(spec), targets[0])
     from mtstudio.kernel.geometry_feature_options import apply_operation
     return apply_operation(made, raw, 'Guided loft')
+
+
+def _linear(places, values, at):
+    i = max(0, min(len(places) - 2, sum(at >= p for p in places) - 1))
+    tau = (at - places[i]) / (places[i + 1] - places[i])
+    return [a + tau * (b - a) for a, b in zip(values[i], values[i + 1])]
+
+
+def _rounded_through(places, values, at):
+    """The value at `at` of the smooth curve through a value at each place: a cubic between each two, its slope at a place that of the parabola through its neighbours."""
+    def slope(i):
+        if i == 0 or i == len(places) - 1:
+            j = 1 if i == 0 else i
+            direct = [(b - a) / (places[j] - places[j - 1]) for a, b in zip(values[j - 1], values[j])]
+            inner = slope(1 if i == 0 else i - 1)
+            return [1.5 * d - 0.5 * s for d, s in zip(direct, inner)]
+        before, after = places[i] - places[i - 1], places[i + 1] - places[i]
+        return [((b - a) / before * after + (c - b) / after * before) / (before + after) for a, b, c in zip(values[i - 1], values[i], values[i + 1])]
+    i = max(0, min(len(places) - 2, sum(at >= p for p in places) - 1))
+    span = places[i + 1] - places[i]
+    x = (at - places[i]) / span
+    h = (2 * x ** 3 - 3 * x ** 2 + 1, (x ** 3 - 2 * x ** 2 + x) * span, -2 * x ** 3 + 3 * x ** 2, (x ** 3 - x ** 2) * span)
+    return [h[0] * a + h[1] * m + h[2] * b + h[3] * n for a, m, b, n in zip(values[i], slope(i), values[i + 1], slope(i + 1))]
+
+
+def _on_section(section, target):
+    """(how many points round the section, with its fraction, and the point there) of the place nearest the target."""
+    best = None
+    for k, a in enumerate(section):
+        way = _sub(section[(k + 1) % len(section)], a)
+        size = _dot(way, way)
+        share = min(1.0, max(0.0, _dot(_sub(target, a), way) / size)) if size > 1e-24 else 0.0
+        here = _add(a, _mul(share, way))
+        if best is None or math.dist(here, target) < best[0]:
+            best = (math.dist(here, target), k + share, here)
+    return best[1:]
 
 
 def _centre_nearest(loop, samples):
@@ -307,17 +478,17 @@ def _pulled(section, targets, fit):
             return section
         factor = (there - low) / (here - low)
         return [_add(p, _mul((h - low) * (factor - 1.0), e)) for p, h in zip(section, heights)]
+    # between two guides next to each other the pull passes evenly from one to the other, so the section meets every guide
     count = len(section)
-    moves = [_sub(target, section[k]) for target, k in zip(targets, nearest)]
+    pulls = sorted(((at % count, _sub(target, here)) for target, (at, here) in ((target, _on_section(section, target)) for target in targets)), key=lambda row: row[0])
     out = []
     for index, p in enumerate(section):
-        weights = []
-        for k in nearest:
-            gap = min(abs(index - k), count - abs(index - k)) / count        # how far round the section from the guide's point (0 to 0.5)
-            weights.append(math.cos(math.pi * gap) ** 2)
-        total = sum(weights) or 1.0
-        shift = [sum(w * m[i] for w, m in zip(weights, moves)) / total for i in range(3)]
-        out.append(_add(p, shift))
+        after = next((k for k, (at, _) in enumerate(pulls) if at >= index), 0)
+        (a, move_a), (b, move_b) = pulls[after - 1], pulls[after]
+        span = (b - a) % count
+        share = ((index - a) % count) / span if span > 1e-9 else 0.0
+        w = math.cos(math.pi / 2 * min(share, 1.0)) ** 2
+        out.append(_add(p, _add(_mul(w, move_a), _mul(1 - w, move_b))))
     return out
 
 

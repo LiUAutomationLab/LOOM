@@ -1,0 +1,4 @@
+knowledge Systems.Locations.Location {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare where something is, such as a site, building, room or position in a product, as a location aspect.";
+}

@@ -21,7 +21,7 @@ from mtstudio.harness import evaluators
 
 NOT_DRAFTABLE = {'module.extract', 'component.make_subassembly', 'component.move_level', 'component.new_part', 'component.from_block', 'component.pose', 'component.save_out', 'component.link', 'links.keep', 'component.reach', 'component.tab_slot'}   # writes a new class file into the library: not offered as a plain draft command
 FILE_STEPS = {'module.extract', 'component.make_subassembly'}      # ...but file_extract_part and assembly_group take them (harness/file_tools.py, assembly_tools.py), and a proposal with it replays (the class is then there, same text)
-READ_ONLY = {'commands.list', 'module.describe', 'module.catalog', 'module.symbols', 'module.list', 'parameter.list', 'document.get', 'inspect.sweep', 'pick.words'}
+READ_ONLY = {'commands.list', 'module.describe', 'module.catalog', 'module.symbols', 'module.list', 'draft.lists', 'parameter.list', 'document.get', 'inspect.sweep', 'pick.words'}
 
 
 def fingerprint(source: str) -> str:
@@ -34,20 +34,35 @@ def editing_commands() -> dict:
     return {key: {'summary': row[0], 'params': row[1]} for key, row in COMMANDS.items() if key not in READ_ONLY and key not in NOT_DRAFTABLE and row[2] is not None}
 
 
+def inside_library(root, source_path: str) -> str:
+    """The path as given, once it is known to stay inside the library: no '..' and no absolute path that leaves it (TL-002)."""
+    text = str(source_path or '').replace('\\', '/')
+    base = Path(root).resolve()
+    try:
+        (base / text).resolve().relative_to(base)
+    except ValueError:
+        raise ValueError(f'{source_path} is outside the model library.') from None
+    if any(part == '..' for part in Path(text).parts):
+        raise ValueError(f'{source_path} goes up a folder (..): use the path from the library root.')
+    return source_path
+
+
 class Draft:
     kind = 'model'
+    only = None      # "change only this": what refuses an edit outside the marked part (change_only.hold)
 
     def __init__(self, root, source_path: str, source: str | None = None):
         self.root = Path(root)
         self.source_path = source_path
         if source is None:
-            file = self.root / source_path
+            file = self.root / inside_library(self.root, source_path)
             if not file.is_file():
                 raise ValueError(f'There is no model at {source_path}.')
             from mtstudio.language.mt_source_document import read_source
             source = read_source(file)   # exactly as on disk, line endings included: the commands and the save's content hash both expect that
         self.base = self.source = source
         self.script: list[dict] = []
+        self._before: list[tuple] = []      # (a step, the draft as it was before it, the source it left): what undo goes back to
         self.refresh()
 
     def refresh(self) -> None:
@@ -65,21 +80,34 @@ class Draft:
             raise ValueError(f'{command!r} is not an editing command. Editing commands: {", ".join(sorted(editing_commands()))}.')
         from mtstudio.studio.studio_commands import run_command
         result = run_command(self.root, {'command': command, 'params': params or {}, 'source': self.source, 'source_path': self.source_path})
+        if result['source'] == self.source and command not in FILE_STEPS:   # it changed nothing: no step, so no empty proposal or undo (TL-021)
+            return {'command': command, 'params': params or {}, 'summary': f'No change: {result.get("summary") or command} left the draft as it was.',
+                    'revision': self.revision, 'unchanged': True}
+        refused = self.only.refuse(result['source']) if self.only is not None else ''
+        if refused:
+            raise ValueError(refused)
+        was = (self.source, self.modules, self.parameters)
         self.source = result['source']
         self.modules, self.parameters = result.get('modules', []), result.get('parameters', [])
         step = {'command': command, 'params': params or {}, 'summary': result.get('summary', ''), 'revision': self.revision}
         self.script.append(step)
+        self._before.append((step, was, self.source))
         return step
 
     def undo(self) -> dict | None:
-        """Take the last command back by replaying the rest on the base."""
+        """Take the last command back: the draft as it was before it, or, when that was not kept, the rest replayed on the base. Replaying for every step of a batch
+        that failed took the agent of a pen's barrel 105 s (2026-12-17)."""
         if not self.script:
             return None
+        if self._before and self._before[-1][0] is self.script[-1] and self._before[-1][2] == self.source:
+            self.script = self.script[:-1]
+            step, (self.source, self.modules, self.parameters), _ = self._before.pop()
+            return step
         removed, rest = self.script[-1], self.script[:-1]
         fresh = Draft(self.root, self.source_path, self.base)
         for step in rest:
             fresh.apply(step['command'], step['params'])
-        self.source, self.script = fresh.source, fresh.script
+        self.source, self.script, self._before = fresh.source, fresh.script, fresh._before
         self.refresh()
         return removed
 

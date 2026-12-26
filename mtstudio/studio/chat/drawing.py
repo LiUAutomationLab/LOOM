@@ -91,7 +91,7 @@ def look_views(root, source_path: str, source: str, pictures: list, task: str, c
         status = studio_harness.reader_status(Path(root), reader_model or '', agent_model or '')
         if not status['ready']:
             return {'views': [], 'problems': [], 'error': status['note']}
-        client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=600, context=32768)
+        client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=600, context=model_answerer.reading_context(status['endpoint'], status['model']))
     seen = validator.look(Path(root), source_path, task or 'Build the part in the drawing.', client, list(pictures or [])[:MAX_PAGES], source=source)
     return {'views': seen.get('views') or [], 'problems': seen.get('problems') or [], 'extra': seen.get('extra') or [],
             **({'error': seen['error']} if seen.get('error') else {}), 'model': getattr(client, 'model', '')}
@@ -209,7 +209,7 @@ def build(root, project: str, pictures: list[str], note: str, source: str, *, cl
         status = studio_harness.reader_status(Path(root), reader_model or '', agent_model or '')
         if not status['ready']:
             raise ValueError(status['note'])
-        client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=32768)
+        client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=model_answerer.reading_context(status['endpoint'], status['model']))
     saved = [studio_harness.attachment_save(Path(root), project, f'chat-drawing-{number}.png', picture)['path']
              for number, picture in enumerate(pictures[:MAX_PAGES], 1)]
     reading = f'Reading the drawing with {getattr(client, "model", "the reader")} (a few minutes)'

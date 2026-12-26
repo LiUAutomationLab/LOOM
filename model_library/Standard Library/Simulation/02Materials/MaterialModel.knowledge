@@ -1,0 +1,7 @@
+knowledge Simulation.Materials.MaterialModel {
+  source "drafted by Claude for the Simulation audit (SIM-035, SIM-048), 2026-12-19; not reviewed by a person";
+  useWhen "how a material behaves in a solver; today only linear elastic is used";
+  aliases { "material model"; "elastic model"; "constitutive model"; }
+  works "the solvers read stiffness, Poisson ratio, density, yield, ultimate strength and conductivity from the material library; a missing Poisson ratio is taken as 0.3 and the result says so; a saved study keeps behaviour linear elastic, the only one a solver reads today";
+  notFor "choosing the material of a part: use AssignMaterial";
+}

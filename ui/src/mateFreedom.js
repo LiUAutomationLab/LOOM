@@ -133,16 +133,18 @@ function freedomByKind(mates, modules, trace) {
 
 // { part: { dof, text } } for the Browser's Components. `mates` are the assembly's mate rows ({ module, label, parts }), `partOf` names the one
 // part a row without `parts` moves.
+// A weld holds two parts together and places neither, so it says nothing of how far a part can move.
+const holdsStill = module => /\.WeldJoint$/.test(module?.class || '');
 export function partFreedoms(mates = [], partOf = () => '', modules = [], trace = null, counted = null) {
   const byPart = new Map();
-  for (const row of mates) for (const part of row.parts?.length ? row.parts : [partOf(row)].filter(Boolean)) byPart.set(part, [...(byPart.get(part) || []), row.module]);
+  for (const row of mates) if (!holdsStill(row.module)) for (const part of row.parts?.length ? row.parts : [partOf(row)].filter(Boolean)) byPart.set(part, [...(byPart.get(part) || []), row.module]);
   return new Map([...byPart].map(([part, found]) => [part, countedPart(counted, part) || partFreedom(found, modules, trace)]));
 }
 
 // { name: text }: each mate row by its module, and each mated part by the mates that move it ("1 DOF left: turns about Z (hinge)").
 export function freedomTips(mates = [], partOf = () => '', modules = [], trace = null, counted = null) {
   const tips = new Map();
-  for (const row of mates) { const free = mateFreedom(row.module); if (free) tips.set(row.module.name, free.text); }
+  for (const row of mates) { if (holdsStill(row.module)) { tips.set(row.module.name, 'holds the two parts together, and moves neither'); continue; } const free = mateFreedom(row.module); if (free) tips.set(row.module.name, free.text); }
   for (const [part, free] of partFreedoms(mates, partOf, modules, trace, counted)) tips.set(part, free.text);
   return tips;
 }

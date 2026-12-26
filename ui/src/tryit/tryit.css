@@ -1,0 +1,9 @@
+.tryit-panel { padding: 6px 12px 10px; }
+.tryit-panel .dialog-hint { margin: 6px 0; }
+.tryit-wide { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 6px 0; }
+.tryit-panel h4 { margin: 12px 0 4px; font-size: 12px; }
+.tryit-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 8px 0; font-size: 12px; }
+.tryit-row output { color: var(--sc-muted); font-variant-numeric: tabular-nums; }
+.tryit-row input[type="range"], .tryit-row small { grid-column: 1 / -1; width: 100%; margin: 0; }
+.tryit-row small { color: var(--sc-muted); }
+.tryit-stage { display: flex; align-items: center; gap: 6px; }

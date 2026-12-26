@@ -82,14 +82,36 @@ def _section_wire(points2d, origin, u, v):
     return BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(interpolate.Curve()).Edge()).Wire()
 
 
-def _pipe(spine, wires, orientation):
+def _level(spine, up, most=0.95):
+    """Whether the path is never nearly along `up`, so the section can be kept square to it all the way."""
+    from OCP.BRepAdaptor import BRepAdaptor_CompCurve
+    from OCP.gp import gp_Pnt, gp_Vec
+    curve = BRepAdaptor_CompCurve(spine)
+    first, last = curve.FirstParameter(), curve.LastParameter()
+    up = np.asarray(up, float) / np.linalg.norm(up)
+    for k in range(65):
+        p, d = gp_Pnt(), gp_Vec()
+        curve.D1(first + (last - first) * k / 64, p, d)
+        if d.Magnitude() > 1e-12 and abs(np.dot(up, d.Coord())) / d.Magnitude() > most:
+            return False
+    return True
+
+
+def _pipe(spine, wires, orientation, up=(0, 0, 1)):
     from OCP.BRepBuilderAPI import BRepBuilderAPI_RightCorner, BRepBuilderAPI_RoundCorner
     from OCP.BRepOffsetAPI import BRepOffsetAPI_MakePipeShell
+    from OCP.gp import gp_Dir
     from mtstudio.kernel.geometry_kernel import _sound_solid
-    for transition in (BRepBuilderAPI_RoundCorner, BRepBuilderAPI_RightCorner):
+    # Square to `up` all the way, as both end sections are drawn. The frame that turns with the bend (Frenet) rolls half way round where an S-shaped
+    # path changes its bend, and the skin between the two ends was squeezed there by 5 to 9 % of the volume (2026-12-17).
+    level = orientation != 'fixed' and _level(spine, up)
+    for held, transition in [(way, corner) for way in ((True, False) if level else (False,)) for corner in (BRepBuilderAPI_RoundCorner, BRepBuilderAPI_RightCorner)]:
         pipe = BRepOffsetAPI_MakePipeShell(spine)
         pipe.SetTransitionMode(transition)
-        pipe.SetMode(orientation != 'fixed')
+        if held:
+            pipe.SetMode(gp_Dir(*up))
+        else:
+            pipe.SetMode(orientation != 'fixed')
         for wire in wires:
             pipe.Add(wire, False, False)
         try:
@@ -118,14 +140,14 @@ def make_shaped_tube(s):
     frames = [_frame(p, t, s['up'], s['rotation']) for p, t in ends]
     outer = [section_points(s['section'], s['width'], s['height'], s['corner']),
              section_points(s['endSection'], s['endWidth'], s['endHeight'], s['corner'])]
-    solid = _pipe(spine, [_section_wire(pts, o, u, v) for pts, (o, u, v, _) in zip(outer, frames)], s['orientation'])
+    solid = _pipe(spine, [_section_wire(pts, o, u, v) for pts, (o, u, v, _) in zip(outer, frames)], s['orientation'], s['up'])
     if s['wall'] > 0:
         inner = []
         for (shape, w, h), (o, u, v, _) in zip(((s['section'], s['width'], s['height']), (s['endSection'], s['endWidth'], s['endHeight'])), frames):
             if s['wall'] * 2 >= min(w, h):
                 raise ValueError('Shaped tube: the wall must be less than half the smaller of width and height')
             inner.append(_section_wire(_bore(shape, w, h, s['corner'], s['wall']), o, u, v))
-        cut = tune(BRepAlgoAPI_Cut(solid, _pipe(spine, inner, s['orientation'])))
+        cut = tune(BRepAlgoAPI_Cut(solid, _pipe(spine, inner, s['orientation'], s['up'])))
         cut.Build()
         if not cut.IsDone() or cut.Shape().IsNull():
             raise ValueError('Shaped tube: the bore could not be cut (the wall may be too thick for the section)')

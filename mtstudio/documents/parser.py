@@ -18,7 +18,8 @@ from mtstudio.harness import units as harness_units
 from mtstudio.language.mt_descriptor import DescriptorError, Parser, literal, read_to_the_end
 
 ROLE = 'Document'
-SECTIONS = ('descriptor', 'about', 'requires', 'source', 'languages', 'document')
+SECTIONS = ('descriptor', 'about', 'requires', 'source', 'languages', 'revisions', 'approvals', 'document')
+APPROVAL_ROLES = ('prepared', 'reviewed', 'checked', 'approved')   # who signed for what, in this order on the page (DOC-088)
 OLD_SECTIONS = ('naturalLanguage',)      # its summary is written in `about` since 2026-12-14; still read
 # a drawing (profile draw) carries its sheet in these blocks; mtstudio.language.mt_drawing reads them (MT_DRAWINGS.md)
 LANGUAGE_CODE = re.compile(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$')
@@ -28,7 +29,8 @@ PROFILES = ('norm', 'proc', 'narr', 'form', 'conv', 'list', 'worksheet', 'calc',
 # (its descriptor `keyword`), and each profile is a class in Documents/07Profiles (its descriptor `profile`);
 # tests/test_library_foundations.py keeps the two in step (LIBRARY_ROOTS.md section 3.4).
 BLOCK_KEYWORDS = ('section', 'procedure', 'clause', 'paragraph', 'note', 'caution', 'warning', 'item', 'list', 'step',
-                  'requirement', 'assumption', 'value', 'table', 'figure', 'message', 'decision', 'attachment', 'identity')
+                  'requirement', 'assumption', 'value', 'table', 'figure', 'message', 'decision', 'attachment', 'identity',
+                  'equation', 'quote', 'footnote', 'contents', 'pagebreak', 'titlepage', 'code')   # the last seven: DOC-087, DOC-089
 # Whether two names mean the same thing (SPS2027 gap: identity states). `identity I-1 candidate "CL-4 plate" same "CL4-P02";`
 # candidate: may be the same, not yet shown; resolved: shown to be the same; rejected: shown to be different things.
 # A resolved or rejected identity says how it is known: `basis "same drawing number and revision"`.
@@ -38,9 +40,34 @@ IDENTITY_STATES = ('candidate', 'resolved', 'rejected')
 # signed is when the person with authority decided, effective when it takes effect, recorded when it was entered here.
 # These are the parameters of Documents.Acts.Act (tests/test_library_foundations.py keeps them in step).
 ACT_FIELDS = ('authority', 'signed', 'effective', 'recorded')
+# The words that may follow each block, before its ; or { (DOC-032): the parser reads exactly these, and the grammar guide
+# (mtstudio/language/document_grammar.py, docs/architecture/MT_DOCUMENT_GRAMMAR.md) prints this table.
+_TAIL = frozenset({'at', 'confidence', 'review', 'applies'})
+_SAYS = _TAIL | {'about'}     # a block that says something: it can name the thing it says it about
+BLOCK_WORDS = {
+    **dict.fromkeys(('section', 'clause', 'procedure'), _TAIL),
+    **dict.fromkeys(('paragraph', 'note', 'caution', 'warning', 'item'), _SAYS | {'quotes'}),
+    'step': _SAYS | {'controls', 'when'},
+    'requirement': _SAYS | {'by', 'when', 'verify', 'derivedFrom', 'limit', 'binds', 'default'},
+    'assumption': _SAYS,
+    'value': _SAYS | {'from', 'on', 'verifies', 'binds', 'limit', 'default'},
+    'table': _SAYS | {'from'},
+    'figure': _SAYS | {'from'},
+    'decision': _SAYS | {'quotes', 'limit'} | set(ACT_FIELDS),
+    'message': _TAIL,
+    'attachment': _TAIL,
+    'identity': _TAIL | {'basis', 'authority', 'quotes'},
+    'equation': _SAYS,
+    'quote': _SAYS | {'source', 'quotes'},
+    'footnote': _TAIL,
+    'contents': frozenset(),
+    'pagebreak': frozenset(),
+    'titlepage': frozenset(),
+    'code': _TAIL | {'language'},
+}
 ACT_DATES = ('signed', 'effective', 'recorded')
 # The unit kind a keyword makes, where it is not the keyword itself.
-KEYWORD_OF_UNIT_KIND = {'statement': 'assumption', 'parameter_value': 'value'}
+KEYWORD_OF_UNIT_KIND = {'statement': 'assumption', 'parameter_value': 'value', 'procedure_step': 'step'}   # the unit kind, and the keyword its class in Standard Library/Documents is found by
 GENRES = ('specification', 'procedure', 'report', 'record', 'plan', 'policy', 'description', 'correspondence', 'request', 'model', 'dataset')
 STATUSES = ('draft', 'in-review', 'released', 'superseded', 'withdrawn', 'as-received', 'archived', 'live')
 ORIGINS = ('internal', 'supplier', 'customer', 'external')
@@ -84,11 +111,23 @@ class DocumentParser(Parser):
     def line(self, offset: int) -> int:
         return self.source.count('\n', 0, offset) + 1
 
-    def string(self, what: str) -> str:
+    def string(self, what: str, lines: bool = False) -> str:
+        """A quoted string. A line break inside the quotes is a plain error, not a crash; a `code` block (lines=True) may hold several lines."""
         token = self.take()
         if token[0] != 'string':
             self.fail(f'Expected {what} in double quotes', token[2])
-        return json.loads(token[1])
+        text = token[1].replace('\r\n', '\n').replace('\t', '\\t')   # a pasted tab is a tab (R2-P30)
+        if '\n' in text:
+            if not lines:
+                self.fail(f'{what[0].upper() + what[1:]} ends at the end of its line: close the quotes there, or write \\n for a new line', token[2])
+            text = text.replace('\n', '\\n')
+        if lines:   # code is shown as written: a backslash that starts no escape is a backslash, so C:\Users reads (R2-P29)
+            text = re.sub(r'\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})', r'\\\\', text)
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as error:
+            self.fail(f'{what[0].upper() + what[1:]} has a character that is not allowed in quotes ({error.msg.lower()}): '
+                      'write \\\\ for a backslash and \\" for a quote', token[2])
 
     def anchor(self) -> str:
         """An anchor such as R-3.1, T-1, 4.1 or M-2: the tokens written with nothing between them."""
@@ -139,6 +178,7 @@ class DocumentParser(Parser):
         """The descriptor's `key value;` lines. A bare word with hyphens (`status as-received`, `status in-review`) is text, as the status list itself shows it."""
         self.take('{')
         result = {}
+        self.property_spans = {}   # key -> (start, end) of its value in the source: an edit sets a value by place, never by a search that can meet a title (R2-P06)
         while self.peek() != '}':
             key = self.name()
             if key in result:
@@ -150,6 +190,7 @@ class DocumentParser(Parser):
             else:
                 self.index = start
                 result[key] = self.expression()
+            self.property_spans[key] = (self.tokens[start][2], self.tokens[self.index - 1][2] + len(self.tokens[self.index - 1][1]))
             self.take(';')
         self.take('}')
         return result
@@ -228,7 +269,10 @@ class DocumentParser(Parser):
                 marker = self.label()
                 unit.setdefault('marks', []).append(marker)
                 if self.peek().startswith('"'):   # the footnote text, written where the marker is first used
-                    self.mark_texts.setdefault(marker, self.string('the footnote text'))
+                    text = self.string('the footnote text')
+                    if self.mark_texts.get(marker, text) != text:
+                        self.fail(f'Footnote {marker} already has a text ({self.mark_texts[marker]!r}); write its text once, beside its first use')
+                    self.mark_texts.setdefault(marker, text)
             elif key == 'means':
                 meaning = None if self.peek().startswith('"') else self.joined_words(self.CELL_TAIL)
                 unit['means'] = meaning if meaning is not None else self.label()
@@ -255,6 +299,10 @@ class DocumentParser(Parser):
                 unit['binds'] = self.dotted()
             elif key == 'limit':
                 unit['limit'] = self.limit()
+            elif key == 'source':
+                unit['source'] = self.string('where the quoted words come from, such as "ISO 2768-1, 4.2"')
+            elif key == 'language':
+                unit['language'] = self.string('the language the code is written in, such as "mt" or "python"')
             elif key == 'basis':
                 unit['basis'] = self.string('how it is known, such as "same drawing number and revision"')
             elif key in ACT_FIELDS:
@@ -310,8 +358,8 @@ class DocumentParser(Parser):
         self.units.append(unit)
         return unit
 
-    TAIL = {'at', 'confidence', 'review', 'applies'}
-    SAYS = TAIL | {'about'}     # a block that says something: it can name the thing it says it about
+    TAIL = set(_TAIL)
+    SAYS = set(_SAYS)
     CELL_TAIL = TAIL | {'mark', 'means'}
     TABLE_WORDS = {'columns', 'row', 'axis', 'values', 'cell', 'rest', 'read', 'grid', 'view', 'look', 'check'}
 
@@ -332,7 +380,7 @@ class DocumentParser(Parser):
             anchor = None if self.peek().startswith('"') else self.anchor()
             title = self.string('the section title')
             unit = self.unit(keyword, offset, path, anchor, title=title, text=title, statementType='description')
-            self.attributes(unit, self.TAIL)
+            self.attributes(unit, BLOCK_WORDS[keyword])
             unit.pop('_seen', None)
             self.units.append(unit)
             unit['children'] = self.blocks([*path, title])
@@ -340,7 +388,24 @@ class DocumentParser(Parser):
         if keyword in {'paragraph', 'note', 'caution', 'warning', 'item'}:
             text = self.string(f'the {keyword} text')
             unit = self.unit(keyword, offset, path, text=text, statementType='description')
-            self.attributes(unit, self.SAYS | {'quotes'})
+            self.attributes(unit, BLOCK_WORDS[keyword])
+            return self.finish(unit)
+        if keyword in {'equation', 'quote', 'footnote'}:   # DOC-089: a formula as written, quoted words with where they come from, a footnote the text cites as {#F-1}
+            anchor = None if self.peek().startswith('"') else self.anchor()
+            if keyword == 'footnote' and anchor is None:
+                self.fail('A footnote has a name the text cites it by: footnote F-1 "..."; and in the text {#F-1}', offset)
+            unit = self.unit(keyword, offset, path, anchor, text=self.string(f'the {keyword} text'), statementType='description')
+            self.attributes(unit, BLOCK_WORDS[keyword])
+            return self.finish(unit)
+        if keyword in {'contents', 'pagebreak'}:   # DOC-087: the table of contents, and a new page on paper
+            return self.finish(self.unit(keyword, offset, path, statementType='description'))
+        if keyword == 'titlepage':   # DOC-087: a cover page from the descriptor (title, id, revision, status, date, owner), with an optional line under the title
+            unit = self.unit(keyword, offset, path, text=self.string('the line under the title') if self.peek().startswith('"') else '', statementType='description')
+            return self.finish(unit)
+        if keyword == 'code':   # DOC-089: lines of code or a command, shown as written; the quotes may hold several lines
+            anchor = None if self.peek().startswith('"') else self.anchor()
+            unit = self.unit(keyword, offset, path, anchor, text=self.string('the code', lines=True), statementType='description')
+            self.attributes(unit, BLOCK_WORDS[keyword])
             return self.finish(unit)
         if keyword == 'list':
             unit = self.unit('list', offset, path)
@@ -351,14 +416,14 @@ class DocumentParser(Parser):
         if keyword == 'step':
             anchor = self.anchor()
             unit = self.unit('procedure_step', offset, path, anchor, text=self.string('the step text'), statementType='description')
-            self.attributes(unit, self.SAYS | {'controls', 'when'})     # `when A-1`: the step belongs to the unit A-1 (a WHEN link, as on a requirement)
+            self.attributes(unit, BLOCK_WORDS['step'])     # `when A-1`: the step belongs to the unit A-1 (a WHEN link, as on a requirement)
             return self.finish(unit)
         if keyword == 'requirement':
             return self.requirement(offset, path)
         if keyword == 'assumption':
             anchor = self.anchor()
             unit = self.unit('statement', offset, path, anchor, text=self.string('the assumption'), statementType='assumption')
-            self.attributes(unit, self.SAYS)
+            self.attributes(unit, BLOCK_WORDS['assumption'])
             return self.finish(unit)
         if keyword == 'value':
             anchor = self.anchor()
@@ -375,7 +440,7 @@ class DocumentParser(Parser):
                     unit['quantity'] = {'value': typed['value'], 'unit': typed['unit']}
                 elif typed:
                     unit['typed'] = typed
-            self.attributes(unit, self.SAYS | {'from', 'on', 'verifies', 'binds', 'limit', 'default'})
+            self.attributes(unit, BLOCK_WORDS['value'])
             return self.finish(unit)
         if keyword == 'table':
             return self.table(offset, path)
@@ -383,7 +448,7 @@ class DocumentParser(Parser):
             anchor = self.anchor()
             caption = self.string('the figure caption')
             unit = self.unit('figure', offset, path, anchor, title=caption, text=caption, statementType='description')
-            self.attributes(unit, self.SAYS | {'from'})
+            self.attributes(unit, BLOCK_WORDS['figure'])
             return self.finish(unit)
         if keyword == 'message':
             return self.message(offset, path)
@@ -393,7 +458,7 @@ class DocumentParser(Parser):
             if state not in DECISION_STATES:
                 self.fail(f'A decision is {", ".join(DECISION_STATES)}')
             unit = self.unit('decision', offset, path, anchor, text=self.string('the decision'), state=state, statementType='decision')
-            self.attributes(unit, self.SAYS | {'quotes', 'limit'} | set(ACT_FIELDS))
+            self.attributes(unit, BLOCK_WORDS['decision'])
             return self.finish(unit)
         if keyword == 'attachment':
             return self.attachment(offset, path)
@@ -411,10 +476,9 @@ class DocumentParser(Parser):
                 self.fail('An identity links two different names')
             unit = self.unit('identity', offset, path, anchor, title=f'{name} = {other}', text=f'{name} is the same as {other}',
                              state=state, names=[name, other], statementType='identity')
-            self.attributes(unit, self.TAIL | {'basis', 'authority', 'quotes'})
+            self.attributes(unit, BLOCK_WORDS['identity'])
             return self.finish(unit)
-        self.fail(f"'{keyword}' is not a document block. Blocks are section, clause, procedure, paragraph, note, caution, warning, list, "
-                  "item, step, requirement, assumption, value, table, figure, message, attachment, decision and identity", offset)
+        self.fail(f"'{keyword}' is not a document block. Blocks are {', '.join(BLOCK_KEYWORDS[:-1])} and {BLOCK_KEYWORDS[-1]}", offset)   # from the one list (R2-P28)
 
     def requirement(self, offset: int, path: list[str]) -> dict:
         """`requirement R-3.1 shall "Span limit" : PaperPlane.span <= 0.3 m;` or the long form with a { } body."""
@@ -425,7 +489,7 @@ class DocumentParser(Parser):
         title = self.string('the requirement title')
         unit = self.unit('requirement', offset, path, anchor, title=title, text=title, modality=modality,
                          statementType=STATEMENT_OF_MODALITY[modality], priority=MODALITIES[modality], check=None, expression='')
-        words = self.SAYS | {'by', 'when', 'verify', 'derivedFrom', 'limit', 'binds', 'default'}
+        words = BLOCK_WORDS['requirement']
         if self.peek() == ':':
             self.take(':')
             unit['_check'], unit['expression'] = self.spanned_expression()
@@ -465,7 +529,7 @@ class DocumentParser(Parser):
         unit = self.unit('table', offset, path, anchor, title=title, text=title, statementType='description', columns=[], rows=[])
         if self.peek() == '(':
             self.signature(unit, anchor)
-        self.attributes(unit, self.SAYS | {'from'})
+        self.attributes(unit, BLOCK_WORDS['table'])
         if self.peek() == ';':
             tables.apply_types(unit)
             return self.finish(unit)
@@ -781,7 +845,7 @@ class DocumentParser(Parser):
     def cell(self) -> dict:
         expression, text = self.spanned_expression()
         if expression['kind'] == 'string':
-            return {'text': expression['value']}
+            return {'text': expression['value'], 'quoted': True}   # quoted is text, always: never a member or a variable of a formula (DOC-030)
         if expression['kind'] == 'ref' and len(expression.get('path') or []) == 1 and expression['path'][0] == text.strip():   # a bare word in a table is a label, not a reference to a model parameter
             return {'text': text.strip()}
         quantity = _quantity(expression)
@@ -796,7 +860,7 @@ class DocumentParser(Parser):
             key = self.take()[1]
             value = literal(self.expression())
             unit['attachment'][key] = int(value) if key == 'bytes' and isinstance(value, (int, float)) else _text(value)
-        self.attributes(unit, self.TAIL)
+        self.attributes(unit, BLOCK_WORDS['attachment'])
         return self.finish(unit)
 
     def message(self, offset: int, path: list[str]) -> dict:
@@ -808,7 +872,7 @@ class DocumentParser(Parser):
             unit['header'][key] = self.string(f'the message {key}')
         unit['title'] = unit['header'].get('subject', '')
         unit['text'] = unit['title']
-        self.attributes(unit, self.TAIL)
+        self.attributes(unit, BLOCK_WORDS['message'])
         unit.pop('_seen', None)
         self.units.append(unit)
         unit['children'] = self.blocks([*path, anchor])
@@ -824,19 +888,22 @@ class DocumentParser(Parser):
         while self.peek() != '}':
             token = self.take()
             key, offset = token[1], token[2]
-            if token[0] != 'name':
+            if token[0] == 'string':   # a code with a region, such as "en-GB", is quoted: en-GB unquoted reads as en minus GB (DOC-033)
+                key = json.loads(key)
+            elif token[0] != 'name':
                 self.fail(f"Expected written, show or a language code in the languages section, found '{key}'", offset)
             if key in {'written', 'show'}:
                 if found[key] is not None:
                     self.fail(f'`{key}` is said twice in the languages section', offset)
                 value = self.take()
-                if value[0] != 'name' or not (LANGUAGE_CODE.match(value[1]) or (key == 'show' and value[1] == 'both')):
-                    self.fail(f"`{key}` takes a language code such as en or sv" + (' or both' if key == 'show' else ''), value[2])
-                found[key] = value[1]
+                code = json.loads(value[1]) if value[0] == 'string' else value[1] if value[0] == 'name' else None
+                if code is None or not (LANGUAGE_CODE.match(code) or (key == 'show' and code == 'both')):
+                    self.fail(f"`{key}` takes a language code such as en, sv or \"en-GB\"" + (' or both' if key == 'show' else ''), value[2])
+                found[key] = code
                 self.take(';')
                 continue
             if not LANGUAGE_CODE.match(key):
-                self.fail(f"'{key}' is not a language code (two or three letters, such as en, sv or nb)", offset)
+                self.fail(f"'{key}' is not a language code (two or three letters, such as en, sv or nb; with a region quoted, \"en-GB\")", offset)
             if key in found['translations']:
                 self.fail(f"The languages section has two blocks for '{key}'", offset)
             self.take('{')
@@ -862,10 +929,46 @@ class DocumentParser(Parser):
             self.fail(f"`show {found['show']}` names a language the document does not have: {', '.join([found['written'], *found['translations']])}")
         return found
 
+    def revisions_section(self) -> list[dict]:
+        """`revisions { A "2026-11-12" "First issue" by "Ann Berg"; B "2026-12-01" "Limits from the test"; }`: the revision history, oldest first (DOC-088)."""
+        self.take('{')
+        rows = []
+        while self.peek() != '}':
+            token = self.take()
+            if token[0] not in {'name', 'number', 'string'}:
+                self.fail('A revision row starts with its revision, such as A, B or "1.2"', token[2])
+            revision = json.loads(token[1]) if token[0] == 'string' else token[1]
+            if any(row['revision'] == revision for row in rows):
+                self.fail(f'Revision {revision} is in the history twice', token[2])
+            row = {'revision': revision, 'date': self.string('the date of the revision, such as "2026-12-18"'), 'change': self.string('what changed in the revision'), 'by': ''}
+            if self.peek() == 'by':
+                self.take('by')
+                row['by'] = self.string('the name of who made the revision')
+            self.take(';')
+            rows.append(row)
+        self.take('}')
+        return rows
+
+    def approvals_section(self) -> list[dict]:
+        """`approvals { prepared "Ann Berg" "2026-11-12"; checked "Bo Ek"; approved "Cia Lund" "2026-11-20"; }`: who signed the document for what (DOC-088)."""
+        self.take('{')
+        rows = []
+        while self.peek() != '}':
+            token = self.take()
+            if token[0] != 'name' or token[1] not in APPROVAL_ROLES:
+                self.fail(f"An approval row starts with {', '.join(APPROVAL_ROLES)}", token[2])
+            row = {'role': token[1], 'name': self.string(f'the name of who {token[1]} the document'), 'date': ''}
+            if self.index < len(self.tokens) and self.tokens[self.index][0] == 'string':
+                row['date'] = self.string('the date')
+            self.take(';')
+            rows.append(row)
+        self.take('}')
+        return rows
+
     def parse_document(self) -> dict:
         self.take('MT')
         name_offset = self.tokens[self.index][2] if self.index < len(self.tokens) else 0
-        result = {'name': self.name(), 'descriptor': {}, 'about': None, 'requires': [], 'source': None, 'summary': '', 'languages': None, 'blocks': [],
+        result = {'name': self.name(), 'descriptor': {}, 'about': None, 'requires': [], 'source': None, 'summary': '', 'languages': None, 'revisions': [], 'approvals': [], 'blocks': [],
                   'spans': {'name': (name_offset, name_offset + len(self.tokens[self.index - 1][1]))}}
         self.take('{')
         seen = set()
@@ -878,14 +981,22 @@ class DocumentParser(Parser):
             if section in seen:
                 self.fail(f"Duplicate section '{section}'", token[2])
             seen.add(section)
+            section_start = token[2]
             if section == 'descriptor':
                 start = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)   # a file cut off here is an error with a line, not an IndexError
                 result['descriptor'] = {key: _text(literal(value)) for key, value in self.properties().items()}
                 result['spans']['descriptor'] = (start, self.tokens[self.index - 1][2] + 1)
+                result['spans']['descriptor_values'] = dict(self.property_spans)
             elif section == 'naturalLanguage':
                 result['summary'] = _text(literal(self.properties().get('summary'), ''))
             elif section == 'languages':
                 result['languages'] = self.languages_section()
+            elif section == 'revisions':
+                start = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)
+                result['revisions'] = self.revisions_section()
+                result['spans']['revisions'] = (start, self.tokens[self.index - 1][2] + 1)
+            elif section == 'approvals':
+                result['approvals'] = self.approvals_section()
             elif section == 'about':
                 result['about'], said = self.about()
                 result['summary'] = said if said is not None else result['summary']
@@ -908,6 +1019,7 @@ class DocumentParser(Parser):
             else:
                 result['blocks'] += self.blocks([])
                 result['spans']['document_close'] = self.tokens[self.index - 1][2]
+            result['spans'].setdefault('sections', {})[section] = (section_start, self.tokens[self.index - 1][2] + 1)   # from its word to its closing brace
         self.take('}')
         if self.index != len(self.tokens):
             self.fail('Nothing may follow the closing brace of the document')
@@ -915,6 +1027,12 @@ class DocumentParser(Parser):
             raise DocumentError('A document says `role Document;` in its descriptor')
         if result.get('drawing_sections') and result['descriptor'].get('profile') != 'draw':
             raise DocumentError(f"Only a drawing (profile draw) has the sections {', '.join(result['drawing_sections'])}")
+        named: dict = {}
+        for unit in self.units:   # two units called T-1: a reference #T-1 would quietly mean one of them
+            first = named.setdefault(unit['anchor'], unit)
+            if first is not unit:
+                line = (unit.get('locator') or {}).get('mt_line')
+                raise DocumentError(f"Two units are called {unit['anchor']} (lines {(first.get('locator') or {}).get('mt_line')} and {line}); give the second another name.")
         result['units'] = self.units
         return result
 
@@ -1042,8 +1160,42 @@ def parse_document(source: str) -> dict:
         return read_to_the_end(parser, parser.parse_document)
     except DocumentError:
         raise
-    except DescriptorError as error:
-        raise DocumentError(str(error)) from error
+    except (ValueError, RecursionError) as error:   # DescriptorError, and the tokenizer's MTParseError (an unclosed quote): always a DocumentError, so a broken file still opens to be fixed (R2-P01)
+        raise DocumentError(_plain_token_error(str(error), source)) from error
+
+
+_CHARACTER_HINTS = {'^': 'a power is written d * d (or sqrt(x) for a root)', '%': 'a per cent is written in a quoted cell, "5 %", or as 0.05',
+                    '$': 'a price is written in a quoted cell, "12 $"', '&': 'write "and"', '|': 'write "or"', '?': 'a question is written inside quotes'}
+
+
+def _plain_token_error(message: str, source: str) -> str:
+    """'Unsupported MT token' says which character cannot be written there, and what to write instead (DOC-034)."""
+    found = re.match(r'Line (\d+): Unsupported MT token \(column (\d+)\)', message)
+    if not found:
+        return message
+    lines = source.splitlines()
+    line, column = int(found[1]), int(found[2])
+    character = lines[line - 1][column - 1] if line <= len(lines) and 0 < column <= len(lines[line - 1]) else ''
+    hint = _CHARACTER_HINTS.get(character, 'put text with this sign in double quotes')
+    return f"Line {line}: '{character}' cannot be written here (column {column}): {hint}." if character else message
 
 
 from mtstudio.documents.role import is_document_source  # noqa: E402,F401  (the one test; kept here for older imports)
+
+
+def descriptor_issues(descriptor: dict) -> list[str]:
+    """What is wrong in a document's descriptor: a missing id, title, profile or status, a word outside its list, a date that is not a date. Empty when it is right."""
+    found = [f'The descriptor has no {key}.' for key in REQUIRED_FIELDS if not str(descriptor.get(key) or '').strip()]
+    for key, allowed in (('status', STATUSES), ('profile', PROFILES), ('genre', GENRES), ('origin', ORIGINS)):
+        value = descriptor.get(key)
+        if value not in (None, '') and str(value) not in allowed:
+            found.append(f'The descriptor says {key} {value}; {key} is one of {", ".join(allowed)}.')
+    for key in ('date', *ACT_DATES):
+        value = descriptor.get(key)
+        if value in (None, ''):
+            continue
+        try:
+            date.fromisoformat(str(value))
+        except ValueError:
+            found.append(f'The descriptor date {key} {value!r} is not a date written YYYY-MM-DD.')
+    return found

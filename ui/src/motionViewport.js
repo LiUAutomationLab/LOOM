@@ -7,6 +7,7 @@
 //                      contacts: contact rows ({a, b, state, at}); trace: [[x, y, z]...]; target: [x, y, z]; trails: [[[x, y, z]...]...] (exploded views)
 //   mt-joint-drag      detail: { handles } | null                       turn dragging on for these joint handles (motion.handles), or off
 //   mt-joint-dragging  detail: { parameter, value, unit, text }         sent by this module while a part is dragged
+//   mt-try-dragging    detail: as mt-joint-dragging                      sent instead of it (and of a pose) for handles with `live` (ui/src/tryit)
 //   mt-joint-dragged   detail: { parameter, value, unit, text }         sent when the drag ends: the value to write
 //   mt-body-pose       (existing) sent by this module: the poses of the dragged parts, null when the drag is done
 import * as THREE from 'three';
@@ -204,8 +205,8 @@ export function attachMotionViewport({ scene, getCamera, renderer, controls, wak
     if (!drag) return;
     const [origin, direction] = modelRay(rayAt(event));
     drag = dragTo(drag, origin, direction);
-    fire('mt-body-pose', { poses: dragPoses(drag.handle, drag.start, drag.value) });
-    send('mt-joint-dragging', drag);
+    if (drag.handle.live) send('mt-try-dragging', drag);   // Simulation > Motion > By hand poses the whole model itself, and writes nothing
+    else { fire('mt-body-pose', { poses: dragPoses(drag.handle, drag.start, drag.value) }); send('mt-joint-dragging', drag); }
     wake();
     event.stopPropagation();
   };
@@ -216,6 +217,7 @@ export function attachMotionViewport({ scene, getCamera, renderer, controls, wak
     if (controls) controls.enabled = true;
     renderer.domElement.style.cursor = '';
     event.stopPropagation();
+    if (done.handle.live) return;
     if (done.value !== done.start) send('mt-joint-dragged', done);
     else fire('mt-body-pose', { poses: null });
   };

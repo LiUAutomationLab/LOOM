@@ -46,8 +46,13 @@ def _project(context: ToolContext, project: str) -> str:
         name = project_of(current.source_path) if current is not None else ''
     if not name:
         raise ToolError('Say which project the file goes in.', hint='project: a folder under User Library (studio_projects lists them), or open a model of it first.')
+    if not re.fullmatch(r'[^\\/:*?"<>|]+', name) or name in ('.', '..'):   # a plain folder name: no '..' or path into another project (TL-002)
+        raise ToolError(f'{name!r} is not a project name.', hint='The name of a folder under User Library (studio_projects lists them).')
     if not (Path(context.root) / 'User Library' / name).is_dir():
         raise ToolError(f'There is no project {name!r}.', hint='studio_projects lists the projects.')
+    pinned = context.state.get('pinned_project') or ''
+    if pinned and name != pinned:
+        raise ToolError(f'This agent works in {pinned} only, so no file is made in {name}.', hint=f'Make it in {pinned}.')
     return name
 
 
@@ -56,6 +61,18 @@ def _name(name: str) -> str:
     if not NAME.match(text):
         raise ToolError(f'{text!r} is not a file name MT can use.', hint='A class name: a capital letter first, then letters, digits or _ (RackAssembly, Bracket_2).')
     return text
+
+
+def _place(context: ToolContext, project: str, kind: str, name: str) -> str:
+    """Where File > New puts it: a part in the project's folder for parts, the first assembly at the top, later ones in Assemblies. A name the project has
+    already is refused, wherever that file is."""
+    from mtstudio.studio import project_places
+    top = f'User Library/{project}/{name}.mt'
+    there = [path for path in (top, project_places.part_file(context.root, project, name)) if (Path(context.root) / path).is_file()]
+    if there:
+        raise ToolError(f'{there[0]} already exists.', hint='Choose another name, or open it with file_switch.')
+    folder = project_places.new_file_places(context.root, project)['assembly' if kind == 'assembly' else 'made']
+    return f'User Library/{project}/{folder}/{name}.mt' if folder else top
 
 
 def _starter(kind: str, name: str) -> str:
@@ -67,10 +84,15 @@ def _starter(kind: str, name: str) -> str:
 
 
 def _open_as_current(context: ToolContext, path: str):
+    from mtstudio.harness.outside_agent import in_scope
+    in_scope(context, path)   # the pinned project and no '..' (TL-002)
     held = drafts(context)
     if path not in held:
         held[path] = open_draft(context.root, path)
     context.state['draft'] = held[path]
+    if context.state.get('outside_rules'):   # an outside agent: the opened file's project rules, however it was opened (TL-001)
+        from mtstudio.harness.outside_agent import rules
+        rules(context, held[path])
     return held[path]
 
 
@@ -91,15 +113,20 @@ def _write(context: ToolContext, relative: str, text: str) -> None:
     except (ValueError, OSError) as error:
         raise ToolError(str(error), hint='Choose another name: nothing was written.') from error
     created(context)[relative] = text
+    context.forget('library')      # the new class is found from now on
 
 
 def made_by(context: ToolContext, draft) -> dict:
     """The files a draft's proposal made: the draft's own file if the agent made it, and the classes its extraction steps wrote."""
     from mtstudio.harness.outside_agent import project_of
+    from mtstudio.studio.project_places import part_file
     made = created(context)
-    paths = {draft.source_path} | {f'User Library/{project_of(draft.source_path)}/library/{step["params"].get("class_name")}.mt'
+    paths = {draft.source_path} | {part_file(context.root, project_of(draft.source_path), step['params'].get('class_name'))
                                    for step in draft.script if step['command'] in FILE_STEPS}
-    return {path: text for path, text in made.items() if path in paths}
+    from mtstudio.harness import product_tools
+    plan = product_tools.load(context.root, draft.source_path)      # the assembly of a planned product: the parts built for it are its files too
+    paths |= {product_tools._path(context.root, project_of(draft.source_path), name) for name in (plan or {}).get('built') or {}}
+    return {path: text for path, text in sorted(made.items(), key=lambda item: item[0] == draft.source_path) if path in paths}      # its own file last: a part that names its assembly is taken back before it (runs.drop_created)
 
 
 def others(context: ToolContext, main) -> list:
@@ -116,6 +143,11 @@ def _new(context: ToolContext, kind, name, project='', subject=''):
     if kind == 'drawing':
         return _new_drawing(context, subject or (context.state['draft'].source_path if context.state.get('draft') is not None else ''), name)
     name, project = _name(name), _project(context, project)
+    from mtstudio.studio.blank_files import home
+    try:
+        project = home(context.root, project, name)      # a named file is a real one: never inside the blank draft that is open
+    except (ValueError, OSError) as error:
+        raise ToolError(str(error), hint='Choose another name: nothing was written.') from error
     if kind == 'document':
         from mtstudio.documents import library as documents
         try:
@@ -124,9 +156,9 @@ def _new(context: ToolContext, kind, name, project='', subject=''):
             raise ToolError(str(error), hint='Choose another name: nothing was written.') from error
         relative = str(made.get('source_path') or made.get('path') or f'User Library/{project}/Documents/{name}.mt')
         created(context)[relative] = _starter('document', name)
-        return result({'source_path': relative, 'kind': 'document', **_pointer(context, 'document'), 'next': 'Write it with the doc tools (doc_read, doc_table_import_apply ...); '
-                       'a document is not a draft.'}, [source('model', relative)])
-    relative = f'User Library/{project}/{name}.mt'
+        return result({'source_path': relative, 'kind': 'document', **_pointer(context, 'document'), 'next': 'A document is not a draft, and writing into one is a person\'s step (doc_add and doc_edit are not offered to agents): '
+                       'read and cite with doc_read and doc_cite, and tell the person what to add (TL-019).'}, [source('model', relative)])
+    relative = _place(context, project, kind, name)
     _write(context, relative, _starter(kind, name))
     draft = _open_as_current(context, relative)
     return result({**_state(draft), 'kind': kind, **_pointer(context, kind), 'created': relative, 'open_files': sorted(drafts(context)),
@@ -196,6 +228,44 @@ def _switch(context: ToolContext, source_path):
     return result({**_state(draft), **_pointer(context, kind_of(draft)), 'open_files': sorted(drafts(context))}, [source('model', path)])
 
 
+def _close(context: ToolContext, source_path='', discard=False):
+    """Close an open file (TL-012). One with changes is closed only with discard: its changes are thrown away and studio_submit no longer
+    hands it in. The current file passes to another open one, or none."""
+    held = drafts(context)
+    current = context.state.get('draft')
+    path = str(source_path or '').strip() or (current.source_path if current is not None else '')
+    if path not in held:
+        raise ToolError(f'{path or "No file"} is not open.', hint='file_list shows the open files.')
+    steps = len(held[path].script)
+    if steps and not discard:
+        raise ToolError(f'{path} has {steps} change(s): closing it throws them away.', hint='Hand it in with studio_submit, or call file_close again with discard=true.')
+    held.pop(path)
+    if current is not None and current.source_path == path:
+        others = sorted(held)
+        if others:
+            context.state['draft'] = held[others[0]]
+        else:
+            context.state.pop('draft', None)
+    now = context.state.get('draft')
+    return result({'closed': path, 'changes_dropped': steps, 'current': now.source_path if now is not None else '', 'open_files': sorted(held)}, [source('model', path)])
+
+
+def _revert(context: ToolContext):
+    """The open draft back to its file as it is on disk: every change of this draft is thrown away (TL-012)."""
+    current = context.state.get('draft')
+    if current is None:
+        raise ToolError('No draft is open.', hint='Open one with draft_open or file_switch.')
+    steps = len(current.script)
+    drafts(context).pop(current.source_path, None)
+    context.state.pop('draft', None)   # else drafts() puts the changed draft back before it is opened again
+    try:
+        draft = _open_as_current(context, current.source_path)
+    except ValueError as error:
+        context.state['draft'] = drafts(context)[current.source_path] = current   # it could not be read again: keep the draft as it was
+        raise ToolError(f'The file could not be read again, so the draft is as it was: {error}') from error
+    return result({**_state(draft), 'changes_dropped': steps, 'open_files': sorted(drafts(context))}, [source('model', draft.source_path)])
+
+
 def _list(context: ToolContext):
     current = context.state.get('draft')
     rows = [{'source_path': path, 'current': current is not None and path == current.source_path, 'steps': len(draft.script),
@@ -216,8 +286,10 @@ def _extract(context: ToolContext, modules, name):
         step = current.apply('module.extract', {'class_name': name, 'names': names})
     except ValueError as error:
         raise ToolError(str(error), hint='Nothing was changed. Choose the modules that make one part together (with what they read), and a new name.') from error
+    context.forget('library')
     from mtstudio.harness.outside_agent import project_of
-    relative = f'User Library/{project_of(current.source_path)}/library/{name}.mt'
+    from mtstudio.studio.project_places import part_file
+    relative = part_file(context.root, project_of(current.source_path), name)
     if (Path(context.root) / relative).is_file():
         created(context)[relative] = (Path(context.root) / relative).read_text(encoding='utf-8').replace('\r\n', '\n')
     return result({**_state(current), 'applied': step['summary'], 'created': relative,
@@ -259,6 +331,7 @@ def _copy_design(context: ToolContext, name, parts='', source_path='', project='
         made = copy_design(Path(context.root), path, _name(name), rows or [], str(project or '').strip() or None)
     except (ValueError, OSError) as error:
         raise ToolError(str(error), hint='Nothing was written. file_reads lists the parts the assembly uses.') from error
+    context.forget('library')
     for row in made['created']:
         created(context)[row['path']] = (Path(context.root) / row['path']).read_text(encoding='utf-8').replace('\r\n', '\n')
     return result({**made, 'next': 'file_switch opens a copy as the draft.'}, [source('model', made['source_path'])])
@@ -278,7 +351,7 @@ def register_tools():
                    where, Param('project', 'string', 'The project the copy goes in; default: the assembly\'s own', False, default='')),
                   _copy_design, access='propose', returns='{source_path, created, added, shared}'))
     register(Tool('file.new', 'Make a new file', 'Make a new part, assembly, document or drawing in a project, from the same starter as File > New, and '
-                  'open it as the draft (other open files stay open: file_switch goes back). Use it when the work needs another file: an assembly to '
+                  'open it as the draft (other open files stay open: file_switch goes back). A part goes in the project\'s folder for parts, the first assembly at its top. Use it when the work needs another file: an assembly to '
                   'put parts together, a part of its own, a document. Nothing is overwritten; a proposal that is rejected takes an untouched new file back.',
                   (Param('kind', 'string', 'part, assembly, document or drawing', enum=KINDS),
                    Param('name', 'string', 'The file and class name, such as RackAssembly (a capital letter first)'),
@@ -293,10 +366,17 @@ def register_tools():
     register(Tool('file.switch', 'Switch to another file', 'Make another file the draft the draft tools act on: one already open (its changes are kept) or '
                   'any model of the library, opened now.', (Param('source_path', 'string', 'The file, such as User Library/Project/Part.mt'),),
                   _switch, access='propose', returns='{source_path, modules, parameters, open_files}'))
+    register(Tool('file.close', 'Close a file', 'Close an open file so studio_submit no longer hands it in. A file with changes is closed only with '
+                  'discard=true, which throws its changes away; the current file passes to another open one.',
+                  (Param('source_path', 'string', 'The open file (default: the current one)', False), Param('discard', 'boolean', 'Throw its changes away', False, default=False)),
+                  _close, access='propose', returns='{closed, changes_dropped, current, open_files}', example='file_close(source_path="User Library/P/Try.mt", discard=true)'))
+    register(Tool('draft.revert', 'Throw away the draft\'s changes', 'Put the open draft back to its file as it is on disk: every change you made to it '
+                  'is dropped (draft_undo takes back one step at a time). The file itself is never touched.', (),
+                  _revert, access='propose', returns='{modules, parameters, changes_dropped, open_files}'))
     register(Tool('file.list', 'Open files', 'The files open as drafts, which one is current, how many changes each has, and the files you made.', (),
                   _list, access='propose', returns='{open_files: [{source_path, current, steps, made_by_you}], made_files}'))
     register(Tool('file.extract_part', 'Move modules into a part of their own', 'Move modules of the open draft into a new reusable part (in the '
-                  'project\'s library folder) and put one instance of it where they were, so the part can be used again or placed in an assembly. '
+                  'project\'s folder for parts) and put one instance of it where they were, so the part can be used again or placed in an assembly. '
                   'Refused if the geometry would change.',
                   (Param('modules', 'value', 'The modules to move, as a list or comma separated'), Param('name', 'string', 'The new part\'s class name')),
                   _extract, access='propose', returns='{created, applied, modules}'))

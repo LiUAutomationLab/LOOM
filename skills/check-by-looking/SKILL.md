@@ -17,12 +17,15 @@ wrong face, a hole that misses the part, a rib inside where it should be outside
   `elevation` (90 from straight above). `fit` fills the picture with a body or path; `zoom` comes closer after fitting. `hide`, `only`
   and `highlight` take body names (the reply's `in_view` lists them). `section_axis` x, y or z cuts the model open (`section_at_mm`
   where; `section_flip` keeps the other side). Paths and curves are drawn on top as P1, P2 ..., with a small circle where each starts;
+  `stripes` draws the skin as a mirror of light and dark bands: a band that jumps at an edge is a crease, one with a corner is only tangent.
   `marks` draws points you name ("x, y, z" in mm) as M1, M2 ...
 - `view_move`: move the last view: `orbit_right` and `orbit_up` in degrees, `pan_right` and `pan_up` in shares of the picture height,
   `zoom` (towards `zoom_at_x`, `zoom_at_y` when given, as the mouse wheel), `fit` a body, a path or "all".
 - `view_pick`: what a pixel of the last picture shows: the body, its face number, the point in mm and the way the face points.
 - `view_from_window`: what the person sees in their Studio window: its picture, camera and the bodies they selected. Use it when they
   say "this" or "here". It needs Follow agent on in their 3D view; then they also watch each view you take.
+- `view_select`: select faces, edges, points or bodies by what `view_pick` named, so the person sees what you mean.
+- `view_person_selection`: what the person has selected in their Studio window now (faces, edges, bodies): use it for "this face".
 
 ## How to look
 1. After the build passes, `view_look` the whole model from iso. Read `in_view`: is every body you made there, and nothing extra?

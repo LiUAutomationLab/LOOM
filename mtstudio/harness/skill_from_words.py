@@ -22,6 +22,7 @@ from mtstudio.harness import brief as briefs
 from mtstudio.harness import maker, skills
 from mtstudio.harness.maker import Stopped as _Stop
 from mtstudio.language import mt_words
+from mtstudio.language.path_scope import mt_files
 
 MAX_WORDS, MIN_WORDS = 4000, 15        # characters of the description
 ROUNDS = 3                             # the first answer and two corrections
@@ -146,7 +147,16 @@ def _cases(skill) -> list[str]:
 
 
 # The rules of skills/README.md a program can see (user, 2026-12-09 and -13). Tried on the 35 Standard skills on 2026-12-14: next to no false alarm.
-_FORMULA = re.compile(r'[A-Za-z_]\w*\s*=\s*[^=\n;,`]*[\w)]\s*[*/^×÷]\s*[\w(][^\n;`]{0,40}|\b(?:sqrt|sin|cos|tan)\s*\(|[π√]')
+_FORMULA = re.compile(r'[A-Za-z_]\w*\s*=\s*[^=\n;,`]*[\w)]\s*[*/^×÷]\s*[\w(][^\n;`]{0,40}|\b(?:sqrt|sin|cos|tan)\s*\(|[π√]'
+                      r'|\bpi\b\s*(?:[x*/(]|\w+\^)|\b\w+\s*\^\s*\d|\b0\.866\b')   # pi r^2, 5^2, a hex's 0.866 s^2 (HB-025)
+
+
+def formula_lines(text: str) -> list[str]:
+    """The lines of a skill's text that hold a hand formula: a skill says what to measure, not how to work it out (the user, 2026-12-13)."""
+    return [line.strip() for line in text.splitlines() if _HAND.search(line) and not line.lstrip().startswith(('|', '//', '#'))]
+
+
+_HAND = re.compile(r'\bpi\b\s*(?:[x*/(]|\w+\^)|\b\w+\s*\^\s*\d|\b0\.866\b|\bsqrt\s*\(|[π√]|\bvolume of [^.\n]*=\s*[\d(]', re.I)   # arithmetic done by hand, not an MT expression
 _OLD = re.compile(r'\b(naturalLanguage|methodSignature)\b|\b(configuration|algorithm)\s*[.{]|\bvalues\s+(configuration)\b')
 _CLASS = re.compile(r'`(?:[A-Z]\w*\.)*([A-Z][a-z]+(?:[A-Z][a-z0-9]+)+)`')
 _TOOL = re.compile(r'`([a-z]+[_.][a-z_]+)\b')
@@ -160,7 +170,7 @@ def _kebab(name: str) -> str:
 
 def class_names(root=None) -> set[str]:
     base = Path(root) / 'Standard Library' if root is not None else skills.STANDARD.parent / 'model_library' / 'Standard Library'
-    return {path.stem for path in base.rglob('*.mt')}
+    return {path.stem for path in mt_files(base)}
 
 
 def _one_tool(name: str, classes: set) -> str:
@@ -170,11 +180,11 @@ def _one_tool(name: str, classes: set) -> str:
     return next((item for item in sorted(classes) if core and (_kebab(item) == core or (ends and _kebab(item).endswith(ends)))), '')
 
 
-def method_problems(name: str, body: str, root=None) -> list[str]:
-    """Where the how-to is not a method, or names what LOOM does not have."""
+def method_problems(name: str, body: str, root=None, own_classes=()) -> list[str]:
+    """Where the how-to is not a method, or names what LOOM does not have. own_classes: the classes of the plugin the skill comes with."""
     from mtstudio.harness import evaluators, tools
     _tools()   # registers every tool
-    rows, classes = [], class_names(root)
+    rows, classes = [], class_names(root) | set(own_classes)
     formula = _FORMULA.search(body)
     if formula:
         rows.append(f'It holds a formula ("{_line(formula.group(0), 60)}"). Nobody sees a formula in a skill: put it in an MT class or a parameter, and say here what to decide.')
@@ -217,8 +227,8 @@ def duplicate_problems(body: str, pick: list[str], uses, others: dict) -> list[s
     return rows
 
 
-def problems_of(name: str, files: dict, found: dict, root=None) -> list[str]:
-    """What is wrong with a draft, in words a person and a model can act on. `found`: the skills that are there."""
+def problems_of(name: str, files: dict, found: dict, root=None, own_classes=()) -> list[str]:
+    """What is wrong with a draft, in words a person and a model can act on. `found`: the skills that are there; own_classes as in method_problems."""
     try:
         meta, body = skills.parse(files.get('SKILL.md') or '', 'SKILL.md')
         meta = skills.validate(meta, 'SKILL.md')
@@ -250,7 +260,7 @@ def problems_of(name: str, files: dict, found: dict, root=None) -> list[str]:
     skill = skills.Skill(name, meta['description'], meta['when'], meta['tools'], meta['checks'], meta['uses'], body, Path('.'), 'project', says=meta['says'], unless=meta['unless'])
     others = {key: row for key, row in found.items() if key != name}
     both = {**others, name: skill}
-    rows += method_problems(name, body, root) + duplicate_problems(body, pick, meta['uses'], others)
+    rows += method_problems(name, body, root, own_classes) + duplicate_problems(body, pick, meta['uses'], others)
     for task in pick:
         if not _picked(name, task, both):
             first = skills.match(task, both, 1)
@@ -312,7 +322,7 @@ def asker(root, model: str, opencode: str = ''):
         raise ValueError(status['note'])
 
     def ask(messages, stop, schema=SCHEMA):
-        client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=32768, max_tokens=8000)
+        client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=model_answerer.reading_context(status['endpoint'], status['model']), max_tokens=8000)
         client.abortable = True   # a Stop cuts the request, so the GPU is free at once
         done = threading.Event()
 

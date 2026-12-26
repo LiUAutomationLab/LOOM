@@ -7,14 +7,14 @@ import { closeBrackets, closeBracketsKeymap, autocompletion, completionKeymap } 
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { forEachDiagnostic, lintGutter, lintKeymap, openLintPanel, setDiagnostics } from '@codemirror/lint';
 import { diffGutter, setBaseline } from './diffGutter.js';
-import { setBuildStatus } from './mtBuildStatus.js';
+import { setBuildStatus } from './mtBuildStatusView.js';
 import { foldLongStrings } from './mtNavigation.js';
 import { numberScrub, scrubHint, scrubbing } from './mtScrub.js';
 import { mtLanguage } from './mtLanguage.js';
 import { editorGuides } from './editorGuides.js';
 import { mtMinimap } from './mtMinimap.js';
 import { formatMt, intelligentCompletions, mtIntelligence, openSymbolPicker, renameSymbol } from './mtIntelligence.js';
-import { refreshDefaults } from './mtValues.js';
+import { refreshDefaults } from './mtValuesView.js';
 import { SPEEDS, endOfWork, lineEnd, setWaiting, typedCode, typedPieces, typist, waiting, writtenPieces } from './typedCode.js';
 import { useSetting } from './useSettings.js';
 import { getValues, updateSetting } from './settings.js';
@@ -159,7 +159,7 @@ const hanging = ViewPlugin.fromClass(class {
 }, { decorations: instance => instance.decorations });
 const wrapLines = [EditorView.lineWrapping, hanging];
 
-const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, onUndo, onRedo, readOnly = false, diagnostics = [], classes, onOpenFile, baseline, buildStatus = null, dockProblems = false, following = false, label = 'MT editor' }, ref) {
+const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, onUndo, onRedo, readOnly = false, diagnostics = [], classes, onOpenFile, baseline, buildStatus = null, dockProblems = false, following = false, label = 'MT editor', spellcheck = false }, ref) {
   const host = useRef(null), view = useRef(null), latest = useRef({}), pendingScrub = useRef(null);
   latest.current = { onChange, onCaret, onUndo, onRedo, classes, onOpenFile, value, dockProblems };
   const defaultsOn = useSetting('appearance.codeDefaults');
@@ -209,7 +209,7 @@ const CodeEditor = forwardRef(function CodeEditor({ value, onChange, onCaret, on
         ]),
         editable.current.of([EditorView.editable.of(!readOnly), EditorState.readOnly.of(readOnly)]),
         wrapping.current.of(getValues()['appearance.codeWrap'] === false ? [] : wrapLines),
-        EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false' }),
+        EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: spellcheck ? 'true' : 'false' }),   // a document's prose is spell checked by the browser (DOC-090); model code is not
         EditorView.updateListener.of(update => {
           // a number being dragged (mtScrub.js) reaches the app at most every 250 ms, so the 3D view rebuilds as you drag;
           // all of one drag carries its group, so the app keeps it as one undo step

@@ -78,7 +78,7 @@ KERNEL_OPS = {
                         _mechanism('body_of_solid'), 'One body of a multi-body part as a component of its own'),
     'groundMove': _row({'solid': 'Solid', 'grounded': 'Solid'}, {'solid': 'Solid'},
                        _mechanism('ground_move'), 'Ground: undo the moves of the grounded part on this part too, so the grounded part stays where it was drawn'),
-    'contactSet': _row({'solid': 'Solid', 'solids': 'List<Solid>', 'name': 'String', 'enabled': 'Boolean', 'clearance': 'Length'}, {'solid': 'Solid', 'gap': 'Length', 'contacts': 'Integer'},
+    'contactSet': _row({'solids': 'List<Solid>', 'name': 'String', 'enabled': 'Boolean', 'clearance': 'Length'}, {'solid': 'Solid', 'gap': 'Length', 'contacts': 'Integer'},
                        _contact('contact_set'), 'Contact set: parts that stop each other; an overlap is an error naming the two parts while the set is enabled'),
 }
 

@@ -22,14 +22,9 @@ MT Engrave {
       shape.profile = laid.profile;
       shape.plane = inputs.plane;
       shape.distance = 0 m - inputs.reach;
-      module Geometry.Operations.OffsetSolid core;
-      core.solid = inputs.solid;
-      core.distance = 0 m - inputs.depth;
-      core.corners = "sharp";
-      module Geometry.Boolean.BooleanDifference band;
-      band.target = shape.solid;
-      band.tool = core.solid;
-      band.bodies = "keep all";
+      module Geometry.Operations.SkinBand band;
+      band.solid = inputs.solid; band.within = shape.solid; band.plane = inputs.plane;
+      band.thickness = inputs.depth; band.side = "inside";
       append band.solid to cutters;
     } else {
     if inputs.follow {
@@ -37,14 +32,9 @@ MT Engrave {
       shape.profile = inputs.profile;
       shape.plane = inputs.plane;
       shape.distance = 0 m - inputs.reach;
-      module Geometry.Operations.OffsetSolid core;
-      core.solid = inputs.solid;
-      core.distance = 0 m - inputs.depth;
-      core.corners = "sharp";
-      module Geometry.Boolean.BooleanDifference band;
-      band.target = shape.solid;
-      band.tool = core.solid;
-      band.bodies = "keep all";
+      module Geometry.Operations.SkinBand band;
+      band.solid = inputs.solid; band.within = shape.solid; band.plane = inputs.plane;
+      band.thickness = inputs.depth; band.side = "inside";
       append band.solid to cutters;
     } else {
       module Geometry.Solids.ExtrudeClosedProfile shape;

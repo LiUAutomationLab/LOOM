@@ -186,6 +186,29 @@
 /* the agent's own to-do list on a live build (loop_aids.todo_write) */
 .chat-live-todos { list-style: none; margin: 4px 0; padding: 0; font-size: var(--mtc-small); }
 .chat-live-todos li { padding: 1px 0; }
+/* the plan of a product of many parts (ProductPlan.jsx) */
+.chat-plan { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--mtc-line, rgba(128, 128, 128, .28)); border-radius: 8px; font-size: var(--mtc-small, 12px); }
+.chat-plan p { margin: 0; }
+.chat-plan .chat-plan-title { margin-bottom: 4px; font-weight: 600; }
+.chat-plan button.chat-plan-title > svg { flex: none; }
+.chat-plan button.chat-plan-title > span:first-child { flex: 1; min-width: 0; }
+.chat-plan button.chat-plan-title > .chat-plan-size { margin-left: 0; font-weight: 400; }
+.chat-plan.is-folded .chat-plan-title { margin-bottom: 0; }
+.chat-live-build.is-running > .chat-plan.is-folded { position: sticky; top: -12px; z-index: 2; }
+.chat-plan .chat-plan-group { margin-top: 6px; color: var(--k-dim, #8a8f98); }
+.chat-plan-parts { list-style: none; margin: 0; padding: 0; }
+.chat-plan-row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.chat-plan-row:focus-visible { outline: 2px solid var(--accent, #2f6fed); outline-offset: 1px; border-radius: 4px; }
+.chat-plan-icon { display: inline-flex; flex: none; }
+.chat-plan-size { margin-left: auto; color: var(--k-dim, #8a8f98); white-space: nowrap; }
+/* how the part is made (product_tools.PROCESSES): a small tag after its name */
+.chat-plan-made { font-size: 10.5px; padding: 0 5px; border-radius: 3px; border: 1px solid var(--k-line, rgba(127,127,127,.35)); color: var(--k-dim, #8a8f98); white-space: nowrap; }
+.chat-plan-row svg.is-open { transform: rotate(90deg); }
+.chat-plan .chat-plan-what { padding: 0 0 4px 22px; color: var(--k-dim, #8a8f98); line-height: 1.4; }
+.chat-plan .chat-plan-apart { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.chat-plan-more { margin-top: 4px; }
+.chat-plan-more summary { cursor: pointer; }
+.chat-plan-more ul { margin: 2px 0 2px 22px; padding: 0; color: var(--k-dim, #8a8f98); }
 .chat-live-todos li.is-done, .chat-live-todos li.is-dropped { color: var(--muted, #8a8f98); }
 .chat-live-todos li.is-dropped { text-decoration: line-through; }
 .chat-live-todos li.is-in_progress { font-weight: 600; }
@@ -195,7 +218,9 @@
 .chat-live-picks { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; font-size: var(--mtc-small); }
 
 /* ---- live card option A (2026-12-11): a one-line header, a facts line, then steps; sizes from the Chat type scale ---- */
-.chat-live-build { gap: 4px; padding: 8px 10px; border: 1px solid var(--k-line, #3a3f47); border-radius: 10px; }
+.chat-live-build { gap: 4px; padding: 4px 6px; border: 1px solid var(--k-line, #3a3f47); border-radius: 8px; }
+/* thin bezels (2026-12-22): the card reaches 6px into the Chat's own side padding, so the steps get the width */
+.mt-chat .chat-live-build { margin-inline: -6px; }
 .chat-live-head { min-width: 0; font-size: var(--mtc-body, 14px); line-height: 1.35; }
 .chat-live-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .chat-live-time { color: var(--k-dim, #8a8f98); font-size: var(--mtc-caption, 11px); font-variant-numeric: tabular-nums; }
@@ -234,6 +259,8 @@
 .mtc-web .button { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
 .mtc-link-button { margin-left: 6px; padding: 0; border: 0; background: none; color: var(--k-accent, #d97757); cursor: pointer; font-size: var(--mtc-caption); }
 .mt-chat.mtc .chat-live-asking { margin: 6px 0; }
+/* the build stands still until this is answered, so it stays in sight however far the steps were scrolled (2026-12-17: 15 minutes went by unseen) */
+.mt-chat.mtc .chat-live-build.is-running > .chat-live-asking { position: sticky; bottom: -12px; z-index: 3; max-height: 60vh; overflow-y: auto; padding-bottom: 6px; background: var(--k-panel, Canvas); }
 .mt-chat.mtc .chat-live-overlay { display: block; width: 100%; max-height: 360px; object-fit: contain; margin-bottom: 6px; border-radius: 6px; background: #fff; }
 .mt-chat.mtc .mtc-proposal-built > summary { cursor: pointer; font-size: var(--mtc-small); color: var(--k-dim); }
 .mt-chat.mtc .mtc-warn-text { color: var(--mtc-warn); }
@@ -241,7 +268,33 @@
 /* What the agent thought and did, in order (BuildTimeline.jsx). A sign and a colour for each sort of call, so reading, looking and building are
    told apart at a glance; "Answer colours: Plain" (pref-chat-plain) leaves the signs and takes the colours away. */
 .mt-chat, .mtc-side { --mtc-look: light-dark(#8250df, #bc8cff); --mtc-read: light-dark(#0969da, #79c0ff); }
-.mtc-timeline { display: grid; gap: 5px; max-height: 280px; margin: 4px 0 0; padding: 0 4px 0 0; overflow: auto; list-style: none; font-size: var(--mtc-small); line-height: 1.45; }
+.mtc-timeline { display: grid; gap: 5px; margin: 4px 0 0; padding: 0 4px 0 0; list-style: none; font-size: var(--mtc-small); line-height: 1.45; }
+/* The build card's list grows in the Chat's one scroll (BuildTimeline). A small list beside it (an agent drawing one part) scrolls in itself;
+   contain: paint keeps its rows out of the Chat's scroll height (they made the Chat scroll into empty space, 2026-12-22). */
+.mtc-timeline.is-scrolling { max-height: 280px; overflow: auto; contain: paint; }
+.chat-live-now.is-status { min-width: 0; margin: 4px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line: it changes all the time */
+.chat-live-now.is-status > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-live-plan-line { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; margin: 2px 0; overflow: hidden; color: var(--k-dim); font-size: var(--mtc-small, 12px); text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+.mtc-timeline-box { position: relative; min-width: 0; }
+.mt-chat.mtc .mtc-latest { position: absolute; bottom: 6px; left: 50%; display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 3px 11px; transform: translateX(-50%); border: 1px solid var(--k-line); border-radius: 999px;
+  background: var(--k-panel); color: var(--k-text); font: inherit; font-size: var(--mtc-small); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); white-space: nowrap; cursor: pointer; }
+.mt-chat.mtc .mtc-latest:hover { background: color-mix(in srgb, var(--k-text) 10%, var(--k-panel)); }
+.chat-live-views { display: inline-flex; flex: none; overflow: hidden; border: 1px solid var(--k-line, #3a3f47); border-radius: 6px; }
+.mt-chat.mtc .chat-live-views button { min-height: 24px; padding: 1px 8px; border: 0; border-radius: 0; background: none; color: var(--k-dim); font: inherit; font-size: var(--mtc-small); cursor: pointer; }
+.mt-chat.mtc .chat-live-views button.on { background: color-mix(in srgb, var(--k-text) 12%, transparent); color: var(--k-text); }
+.mt-chat.mtc :is(.mtc-latest, .chat-live-views button):focus-visible { outline: 2px solid var(--accent, #2f6fed); outline-offset: -2px; }
+/* the agents that each draw one part of a product, a line each; a click opens that agent's own steps (PartAgents.jsx) */
+.chat-agents { margin: 4px 0; font-size: var(--mtc-small, 12px); }
+.chat-agents > ul { margin: 0; padding: 0; list-style: none; }
+.chat-agents .mtc-timeline { max-height: 200px; margin: 2px 0 6px 6px; padding-left: 10px; border-left: 1px solid var(--k-line, rgba(128, 128, 128, .35)); }
+.chat-live-earlier { justify-self: start; font-size: var(--mtc-small); }
+/* Latest: every row is one line of a fixed height and none slides open, so a new row in place of an old one never moves the card. A thought still opens by a click. */
+.mtc-timeline.is-latest > li { height: 1.45em; transition: none; }
+.mtc-timeline.is-latest > li:has(.is-open) { height: auto; }
+.mtc-timeline.is-latest > li > span, .mt-chat.mtc .mtc-timeline.is-latest .mtc-tl-thought:not(.is-open) { -webkit-line-clamp: 1; }
+.mtc-timeline.is-latest .chat-md > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mtc-timeline.is-latest .chat-md { min-width: 0; }
+.mtc-timeline.is-latest .chat-md > :not(:first-child) { display: none; }
 .mtc-timeline > li { display: flex; gap: 7px; align-items: flex-start; min-width: 0; }
 .mtc-timeline > li > svg { flex: none; margin-top: 2px; color: var(--mtc-sort, var(--k-dim)); }
 .mtc-timeline > li > span { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
@@ -257,6 +310,10 @@
 :root:not(.pref-chat-plain) .mtc-tl-call.is-ask { --mtc-sort: var(--mtc-head); }
 .mtc-timeline > .mtc-tl-call[data-state="failed"] { --mtc-sort: var(--mtc-bad); }
 .mtc-tl-call .mtc-tl-why { color: var(--mtc-bad); }
+/* sent another way by the harness (tools.ToolError steer), such as "plan the product first": a turn in the build, not an error */
+.mtc-timeline > .mtc-tl-call[data-state="steered"] { --mtc-sort: var(--k-dim); }
+.mtc-timeline > li[data-state="steered"] > span { -webkit-line-clamp: 4; }
+.mtc-tl-call[data-state="steered"] .mtc-tl-why { color: var(--k-dim); }
 .mt-chat.mtc .mtc-tl-thought { display: -webkit-box; min-width: 0; padding: 0; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; border: 0; background: none; color: var(--k-dim);
   font: inherit; font-style: italic; font-synthesis: style; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
 .mt-chat.mtc .mtc-tl-thought.is-open { display: block; }

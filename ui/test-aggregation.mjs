@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { aggregateMtGraph } from './src/mtAggregation.js';
-import { aggregateLibrary, categoryId, pageId } from './src/libraryAggregation.js';
 import { layoutLibraryGraph } from './src/libraryForceLayout.js';
 
 const path = 'User Library/Test/Model.mt';
@@ -58,56 +57,6 @@ test('MT sections remain open together and exposed instances retain cross-sectio
       : node.kind === 'instance' ? 'class' : 'category' })),
   edges: view.edges.map(edge => ({ ...edge, kind: edge.kind === 'dependency' ? 'use' : 'membership' })) });
   assert.ok(view.nodes.every(node => Number.isFinite(laid[node.id].x) && Number.isFinite(laid[node.id].y)));
-});
-
-test('library reference counts follow the visible aggregate boundary', () => {
-  const entries = [
-    { source_path: 'Standard Library/Geometry/Point.mt', name: 'Point', kind: 'Method',
-      library_group: 'Standard Library', category: 'Geometry',
-      method_signature: { output: { type: 'Point' } } },
-    { source_path: 'User Library/Test/Model.mt', name: 'Model', kind: 'Model', project: 'Test', library_group: 'User Library' },
-    { source_path: 'User Library/Test/Part.mt', name: 'Part', kind: 'Model', project: 'Test', library_group: 'User Library' },
-  ];
-  const links = [
-    { source_path: entries[1].source_path, target_path: entries[0].source_path, count: 2 },
-    { source_path: entries[2].source_path, target_path: entries[0].source_path, count: 3 },
-  ];
-  const top = aggregateLibrary(entries, links);
-  assert.equal(top.nodes.length, 2);
-  assert.equal(top.edges.find(edge => edge.kind === 'use')?.count, 5);
-  const group = aggregateLibrary(entries, links, { group: 'User Library/Test' });
-  assert.ok(group.nodes.some(node => node.id === categoryId('User Library/Test', 'Model')));
-  assert.ok(group.nodes.some(node => node.id === 'group:Standard Library/Geometry'));
-  const open = aggregateLibrary(entries, links, { group: 'User Library/Test', category: 'Model' });
-  assert.equal(open.nodes.filter(node => node.kind === 'class').length, 2);
-  assert.equal(open.nodes.filter(node => node.kind === 'category').length, 1);
-  assert.equal(open.edges.filter(edge => edge.kind === 'use').reduce((sum, edge) => sum + edge.count, 0), 5);
-  const both = aggregateLibrary(entries, links, { openGroups: ['User Library/Test', 'Standard Library/Geometry'],
-    openCategories: [categoryId('User Library/Test', 'Model'),
-      categoryId('Standard Library/Geometry', 'Point')] });
-  assert.equal(both.nodes.filter(node => node.kind === 'class').length, 3);
-  assert.ok(both.edges.some(edge => edge.source === `class:${entries[1].source_path}` &&
-    edge.target === `class:${entries[0].source_path}` && edge.count === 2));
-  const laid = layoutLibraryGraph(both);
-  assert.ok(both.nodes.every(node => Number.isFinite(laid[node.id].x) && Number.isFinite(laid[node.id].y)));
-});
-
-test('library category paging retains hidden classes and their references', () => {
-  const entries = Array.from({ length: 9 }, (_, index) => ({
-    source_path: `Standard Library/Geometry/Method${index}.mt`, name: `Method${index}`,
-    kind: 'Method', library_group: 'Standard Library', category: 'Geometry',
-    method_signature: { output: { type: `Type${index}` } },
-  }));
-  const links = [{ source_path: entries[8].source_path, target_path: entries[0].source_path, count: 3 }];
-  const main = aggregateLibrary(entries, links, { group: 'Standard Library/Geometry' });
-  const more = aggregateLibrary(entries, links, { group: 'Standard Library/Geometry',
-    openPages: [pageId('Standard Library/Geometry')] });
-  assert.equal(main.nodes.filter(node => node.kind === 'category').length, 6);
-  assert.equal(main.nodes.find(node => node.id === pageId('Standard Library/Geometry'))?.count, 3);
-  assert.equal(more.nodes.filter(node => node.kind === 'category').length, 9);
-  assert.equal(more.nodes.find(node => node.id === pageId('Standard Library/Geometry'))?.count, 3);
-  assert.equal(main.edges.find(edge => edge.kind === 'use')?.count, 3);
-  assert.equal(more.edges.find(edge => edge.kind === 'use')?.count, 3);
 });
 
 test('expanded dense branches reserve space and reflow neighboring clusters', () => {

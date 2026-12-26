@@ -42,9 +42,9 @@ test('an unknown module takes its family icon, and unknown families the plain bo
   assert.equal(iconFor(undefined), 'Box');
 });
 
-test('every icon exists in the icon library that is installed', { skip: !existsSync('node_modules/lucide-react') && !existsSync('../../cadagent/ui/node_modules/lucide-react') }, async () => {
+test('every icon exists in the icon library that is installed, or is one of our own files', { skip: !existsSync('node_modules/lucide-react') && !existsSync('../../cadagent/ui/node_modules/lucide-react') }, async () => {
   const dir = existsSync('node_modules/lucide-react') ? 'node_modules/lucide-react' : '../../cadagent/ui/node_modules/lucide-react';
   const text = readFileSync(`${dir}/dist/lucide-react.d.ts`, 'utf8');
-  const absent = [...drawable].filter(name => !(text.includes(`declare const ${name}:`) || text.includes(` as ${name},`)));   // a renamed icon is still exported under its old name
+  const absent = [...drawable].filter(name => !(text.includes(`declare const ${name}:`) || text.includes(` as ${name},`) || existsSync(`src/${name}.jsx`)));   // a renamed icon is still exported under its old name
   assert.deepEqual(absent, []);
 });

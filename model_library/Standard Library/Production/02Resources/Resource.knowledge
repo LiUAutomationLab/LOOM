@@ -1,0 +1,4 @@
+knowledge Production.Resources.Resource {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare something production uses that has capacity, such as a machine, worker, fixture, tool or gauge, with its availability.";
+}

@@ -1,0 +1,4 @@
+knowledge Documents.Acts.Decision {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record a choice made and its state, proposed, accepted or rejected, for example a design review outcome in minutes.";
+}

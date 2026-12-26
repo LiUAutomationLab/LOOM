@@ -11,4 +11,6 @@ knowledge Geometry.SheetMetal.MiterFlange {
   aliases { "miter flange"; "mitre flange"; "tray flange"; "closed corner flange"; }
   works "flanges every picked edge of a chain, mitring the corners where they meet";
   returns "changed";
+  input bendTable "a shop bend table (CSV or Excel in Specs/bend_tables) for this feature's bends only; empty uses the part's bend method";
+  input kFactor "this feature's own K-factor (0 to 1), where the neutral line lies; empty uses the part's bend method";
 }

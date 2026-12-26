@@ -5,8 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sectionMenu } from './src/browserRowMenus.js';
+import { readSource } from './testSource.mjs';
 
-const tree = readFileSync(new URL('./src/BrowserTree.jsx', import.meta.url), 'utf8');
+const tree = readSource(new URL('./src/BrowserTree.jsx', import.meta.url), 'utf8');
 
 test('the component menu toggles graphics only and resolve', () => {
   assert.match(tree, /moduleTools\.run\('component\.lightweight', \{ name, lightweight: !lightweight\.includes\(name\) \}\)/);

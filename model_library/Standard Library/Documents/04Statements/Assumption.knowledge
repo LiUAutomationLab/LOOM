@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Assumption {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for something a document takes as true without showing it, for example an assumed load case or material value.";
+}

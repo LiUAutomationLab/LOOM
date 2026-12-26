@@ -11,4 +11,7 @@ knowledge Geometry.Operations.SplitFace {
   notFor "cutting the solid into pieces: use SplitSolid";
   returns "changed";
   effects "volume same, bodies same";
+  input planeAt "a click on a flat face whose own plane splits the faces, in place of plane";
+  input planeSolid "the body planeAt clicks on; empty is the solid itself";
+  input planeOffset "moves the clicked face's plane this far along its outward normal";
 }

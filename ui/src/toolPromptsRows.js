@@ -49,9 +49,8 @@ export const PROMPTS = {
     offsetLength: 'Added to the length out, e.g. 10 mm.',
   },
   ContactSet: {
-    // TG-107 (2026-12-09): the parts are one list; solid is the older first-part row, optional
+    // TG-107 (2026-12-09): the parts are one list (the older solid row was retired on 2026-12-22)
     solids: 'Click the parts that may not pass through each other (Ctrl+A in the Browser picks every part). The first comes out unchanged: carry on from it, so the set is checked on every build.',
-    solid: 'Not needed: files made before 2026-12-09 name their first part here. A part given here joins the set.',
     enabled: 'On: every build checks the set, and a joint driven into an overlap stops there. Off: the set is kept but checks nothing.',
     clearance: 'Parts closer than this count as touching, e.g. 0.5 mm. 0: only a real overlap counts.',
     name: 'The name the set shows in the Browser and in the message when parts meet.',
@@ -193,6 +192,13 @@ export const PROMPTS = {
     crown: 'Filling only: raises the middle of the patch by this height, e.g. 3 mm; negative lowers it.',
     join: 'Optional: click surfaces to sew the patch to, giving one surface.',
   },
+  NetSurface: {
+    along: 'Click the curves that run one way, side by side.',
+    across: 'Click the curves that cross them; each must cross every curve of the first set.',
+    adjacent: 'Optional: click the surfaces the outer curves lie on, to run smoothly into them.',
+    continuity: 'How the outer edges meet those surfaces: C0 sharp, G1 tangent (no crease), G2 smooth (no jump in reflections), G3 smoother still.',
+    continuities: 'Optional: one word per outer edge: first along, last along, first across, last across, e.g. ["G2", "C0", "G1", "G1"].',
+  },
   SewSurfaces: { surfaces: 'Click the surfaces to join; they must share edges. The result is one surface and may stay open.', tolerance: STITCH_TOL },
   StitchSurfaces: { surfaces: 'Click every surface round the volume (top, bottom and sides); together they must close it with no gap.', tolerance: STITCH_TOL },
   // Threads (TG-272)
@@ -210,7 +216,7 @@ export const LABELS = {
   ExplodeSolid: { centre: 'Explode from', factor: 'Distance factor', step: 'Explode step' },
   GearCoupling: { driverRadius: 'Driver pitch radius', followerRadius: 'Follower pitch radius', driverAngle: 'Driver angle' },
   MotionLink: { perRadian: 'Length per radian turned', offsetAngle: 'Angle offset', offsetLength: 'Length offset' },
-  ContactSet: { solids: 'Parts', solid: 'First part (older files)', enabled: 'Check while moving' },
+  ContactSet: { solids: 'Parts', enabled: 'Check while moving' },
   RackPinion: { radius: 'Pinion pitch radius', pitchCircle: 'Pitch circle', drive: 'Part you move' },
   ScrewJoint: { pitch: 'Advance per turn', angleMin: 'Least turn', angleMax: 'Most turn' },
   IsoHoleSeries: { at: 'Hole spots' },
@@ -228,6 +234,7 @@ export const LABELS = {
   FilletSetback: { at: 'Corner', setback: 'Setback along each edge' },
   SweepSections: { profiles: 'Sections', scales: 'Sizes along the path', law: 'Size change' },
   BoundarySurface: { curves: 'Edge curves', adjacent: 'Surfaces round it', continuity: 'Meets them', continuities: 'Per curve' },
+  NetSurface: { along: 'Curves one way', across: 'Curves across', adjacent: 'Surfaces round it', continuity: 'Meets them', continuities: 'Per edge' },
   SewSurfaces: { surfaces: 'Surfaces to join' },
   StitchSurfaces: { surfaces: 'Surfaces round the volume' },
   ThreadOnFace: { upToAt: 'Up to face', easeOut: 'Fade-out length' },

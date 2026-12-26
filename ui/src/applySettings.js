@@ -82,6 +82,7 @@ let last = {};
 export function applyValues(values) {
   if (last['appearance.theme'] !== values['appearance.theme']) applyTheme(values['appearance.theme']);
   if (last['appearance.customTheme'] !== values['appearance.customTheme']) applyCustomTheme(values['appearance.customTheme']);
+  root().lang = values['general.language'] === 'sv' ? 'sv' : 'en';   // spell-check, hyphenation and screen readers follow the interface language
   root().style.setProperty('--ui-font', uiFontStack(values['appearance.font']));
   if (values['appearance.codeTheme'] && values['appearance.codeTheme'] !== 'auto') root().dataset.codeTheme = values['appearance.codeTheme']; else delete root().dataset.codeTheme;
   root().dataset.minimap = values['appearance.minimap'] === false ? 'off' : 'on';

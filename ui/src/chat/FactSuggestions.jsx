@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Brain } from 'lucide-react';
 import { runAction } from '../actions.js';
+import { t } from '../i18n/index.js';
 
 // After a Chat change is applied the server may suggest up to 3 facts to remember (harness/fact_proposals.py); the card then shows a small
 // link to review them on Project memory. The count is kept per run here, so a card drawn after the (automatic) apply still finds it.
@@ -22,6 +23,6 @@ export default function FactsToRemember({ run }) {
     return () => window.removeEventListener('mt-facts-proposed', heard);
   }, [run?.id]);
   if (!count) return null;
-  return <p className="mtc-remembered"><Brain size={13} aria-hidden="true" /><span>{count} fact{count === 1 ? '' : 's'} to remember?</span>
-    <button type="button" className="mtc-link-btn" title="See the suggested facts on Project memory and accept or dismiss each" onClick={() => runAction('agentic:project')}>Review</button></p>;
+  return <p className="mtc-remembered"><Brain size={13} aria-hidden="true" /><span>{count} fact{count === 1 ? '' : 's'} {t('to remember?')}</span>
+    <button type="button" className="mtc-link-btn" title={t('See the suggested facts on Project memory and accept or dismiss each')} onClick={() => runAction('agentic:project')}>{t('Review')}</button></p>;
 }

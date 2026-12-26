@@ -65,7 +65,10 @@ def post(handler) -> None:
         status, headers, reply = run.post(body) if run else (404, {}, {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32000, 'message': 'This run has ended.'}})
         _send(handler, status, reply, headers)
         return
-    status, headers, reply = sessions(handler.library_root).post(body, handler.headers.get('Mcp-Session-Id'))
+    from urllib.parse import parse_qs, urlparse
+    wanted = (parse_qs(urlparse(handler.path).query).get('groups') or [''])[0]   # /mcp?groups=studio,draft,part: only these tool groups (TL-009)
+    groups = tuple(part for part in wanted.split(',') if part.strip()) or None
+    status, headers, reply = sessions(handler.library_root).post(body, handler.headers.get('Mcp-Session-Id'), groups)
     _send(handler, status, reply, headers)
 
 
@@ -88,8 +91,10 @@ def settings(root, port: int | None = None) -> dict:
     live = sessions(root)
     with live.guard:
         clients = sorted({str(server.context.state.get('client_name') or 'an MCP client') for server, _, _ in live.sessions.values()})
+        states = [server.context.state for server, _, _ in live.sessions.values()]
     return {**values, 'levels': list(outside_agent.LEVELS), 'url': url, 'sessions': len(live.sessions), 'clients': clients,
             'forced': outside_agent.forced(), 'projects': projects(root), 'proposals': waiting(root), 'waiting': waiting_by_project(root),
+            'made_files': made_files(root, states),
             'claude_code': f'claude mcp add --transport http mt-studio {url}',
             'python': sys.executable, 'repo': str(Path(__file__).resolve().parents[2]), 'bridge': f'python -m mtstudio.harness.mcp_bridge {url}'}
 
@@ -121,5 +126,46 @@ def waiting(root) -> int:
 
 def save_settings(root, payload: dict, port: int | None = None) -> dict:
     from mtstudio.harness import outside_agent
+    if payload.get('remove_made'):   # a person removes a file an outside session made and has not handed in (TL-027)
+        remove_made(root, str(payload['remove_made']))
+        return settings(root, port)
     outside_agent.save_settings(root, payload)
     return settings(root, port)
+
+
+def made_files(root, states: list) -> list[dict]:
+    """The files the open outside sessions made and have not handed in (TL-027): who made it, the path, and whether it is still as
+    made. They go when the session ends (TL-003); this lets a person see and remove them sooner."""
+    base, rows = Path(root).resolve(), []
+    for state in states:
+        handed = set(state.get('handed_in') or [])
+        for path, text in list((state.get('created') or {}).items()):
+            if path in handed:
+                continue
+            target = base / path
+            try:
+                now = target.read_text(encoding='utf-8').replace('\r\n', '\n') if target.is_file() else None
+            except OSError:
+                now = None
+            if now is None:
+                continue
+            rows.append({'path': path, 'client': str(state.get('client_name') or 'an MCP client'), 'untouched': now == str(text or '').replace('\r\n', '\n')})
+    return sorted(rows, key=lambda row: row['path'])
+
+
+def remove_made(root, path: str) -> list[str]:
+    """Remove one file an open outside session made, on the rule a rejected proposal follows: only if still as made and nothing else uses it."""
+    from mtstudio.harness import outside_agent, runs
+    live = sessions(root)
+    with live.guard:
+        states = [server.context.state for server, _, _ in live.sessions.values()]
+    for state in states:
+        text = (state.get('created') or {}).get(path)
+        if text is None or path in set(state.get('handed_in') or []):
+            continue
+        removed = runs.drop_created(root, {'project': outside_agent.project_of(path), 'made_files': [{'path': path, 'text': text}]}, record=False)
+        if not removed:
+            raise ValueError(f'{path} was changed since it was made, or another file uses it: it stays.')
+        state['created'].pop(path, None)
+        return removed
+    raise ValueError(f'No open outside session made {path}.')

@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from mtstudio.language.mt_source_document import mask, sections
+from mtstudio.language.path_scope import mt_files
 
 OUTPUT = re.compile(r'\boutput\s+[\w<>, ]+?\s+(\w+)\s+source\s+(?:steps|algorithm)\.(\w+)\b')
 
@@ -30,7 +31,7 @@ def readers(root, path: str, output: str) -> list[str]:
         return []
     cls, found = qualified_name(path), []
     used = re.compile(r'\bmodule\s+' + re.escape(cls) + r'(?:\.Variant_\w+)?\s+(\w+)')
-    for file in sorted((Path(root) / 'User Library').rglob('*.mt')):
+    for file in sorted(mt_files((Path(root) / 'User Library'))):
         relative = file.relative_to(root).as_posix()
         if relative == path:
             continue

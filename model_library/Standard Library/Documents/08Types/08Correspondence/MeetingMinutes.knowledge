@@ -1,0 +1,4 @@
+knowledge Documents.Types.Correspondence.MeetingMinutes {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record what a meeting discussed and decided, and who will do which action.";
+}

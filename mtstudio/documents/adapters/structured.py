@@ -235,13 +235,16 @@ class HtmlAdapter(Adapter):
         page, skipped = self.page(raw), {}
         blocks: list = []
         stack = [(0, blocks)]
+        heading, tables = '', 0
         for item in page.items:
             if item[0] == 'heading':
                 _nest(stack, item[1], item[2], {'line': item[3]})
+                heading = str(item[2])
             elif item[0] == 'paragraph':
                 stack[-1][1].append({'kind': 'paragraph', 'text': item[1], 'confidence': 0.9, 'locator': {'line': item[2]}})
             else:
-                block = table_block(f'Table at line {item[2]}', [(index, row) for index, row in enumerate(item[1], 1)], lambda number, line=item[2]: {'line': line}, skipped)
+                tables += 1   # named after the heading above it, as a reader would (R2-F35); the line stays in the locator
+                block = table_block(heading or f'Table {tables}', [(index, row) for index, row in enumerate(item[1], 1)], lambda number, line=item[2]: {'line': line}, skipped)
                 if block:
                     stack[-1][1].append(block)
         return Outline(container=container, blocks=blocks, skipped=skipped, notes=notes)

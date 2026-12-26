@@ -1,5 +1,6 @@
 """What the About dialog shows: the build this server is running and what it runs on."""
 import json
+import threading
 import os
 import platform
 import subprocess
@@ -31,8 +32,18 @@ def _package(name):
         return ''
 
 
-@lru_cache(maxsize=1)
+_working_out = threading.Lock()
+
+
 def about():
+    """What this Studio is (version, commit, packages), worked out once. One caller works it out while any other waits: the server starts
+    it on a thread (studio_freshness.note_start), and a window asking meanwhile must get that same answer, not ask git again later."""
+    with _working_out:
+        return _about()
+
+
+@lru_cache(maxsize=1)
+def _about():
     try:
         version = json.loads((ROOT / 'ui' / 'package.json').read_text(encoding='utf-8')).get('version', '')
     except (OSError, ValueError):
@@ -64,3 +75,6 @@ def identity(library_root=None, host=None, port=None):
         warnings = []
     return {**about(), 'pid': os.getpid(), 'root': str(ROOT), 'library_root': str(library), 'started': STARTED,
             'host': host, 'port': port, 'library_warnings': warnings, 'launch': dict(LAUNCH)}
+
+
+about.cache_clear = _about.cache_clear      # as when about was the cached function itself

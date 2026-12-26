@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LENS, SNAP, SPIN_STOPS, TILT_STOPS, anglesOf, arcPoint, clampTilt, lensFromDrag, lensLabel, normaliseSpin, snapTo, stepLens, stepSpin, stepStop, tapeTicks, tiltFromPoint } from './viewAngles.js';
+import { t } from './i18n/index.js';
 
 // Spin and tilt: what opens from the small round view button once it has taken the view to isometric. A strip of ticks below and to its left is the spin of the
 // model about its vertical axis (drag it like a turntable, click a tick to go there), and an arc between them is the tilt (drag the bead, click a stop).
@@ -125,18 +126,18 @@ export default function ViewAngles({ pose, onClose }) {
 
   const ticks = tapeTicks(angles.spin, HALF, TAPE.px), bead = onArc(angles.tilt, RADIUS), label = onArc(angles.tilt, RADIUS + 17);
   const arc = `M${CX - RADIUS} ${CY} A${RADIUS} ${RADIUS} 0 0 0 ${CX} ${CY + RADIUS}`;
-  return <svg ref={svg} className="view-angles" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Spin, tilt and perspective">
+  return <svg ref={svg} className="view-angles" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="group" aria-label={t('Spin, tilt and perspective')}>
     <g className="va-tilt">
       <path d={arc} className="va-arc" />
       <path d={arc} className="va-arc-hit" onPointerDown={arcDown} onPointerMove={arcMove} onPointerUp={arcUp} onPointerCancel={arcUp} />
       {TILT_STOPS.map(stop => { const [x, y] = onArc(stop, RADIUS); return <circle key={stop} cx={x} cy={y} r="3.2" className="va-stop" data-tilt={stop} onClick={() => go(angles.spin, stop)} />; })}
-      <g role="slider" tabIndex={0} aria-label="Tilt" aria-valuemin={0} aria-valuemax={90} aria-valuenow={Math.round(angles.tilt)} aria-valuetext={`${Math.round(angles.tilt)} degrees`} onKeyDown={tiltKey} className="va-bead-group">
+      <g role="slider" tabIndex={0} aria-label={t('Tilt')} aria-valuemin={0} aria-valuemax={90} aria-valuenow={Math.round(angles.tilt)} aria-valuetext={`${Math.round(angles.tilt)} degrees`} onKeyDown={tiltKey} className="va-bead-group">
         <circle cx={bead[0]} cy={bead[1]} r="9" className="va-bead-hit" onPointerDown={arcDown} onPointerMove={arcMove} onPointerUp={arcUp} onPointerCancel={arcUp} />
         <circle cx={bead[0]} cy={bead[1]} r="6.5" className="va-bead" />
       </g>
       <text x={label[0]} y={label[1]} className="va-read" textAnchor="middle" dominantBaseline="central" data-readout="tilt">{Math.round(angles.tilt)}°</text>
     </g>
-    <g className="va-spin" role="slider" tabIndex={0} aria-label="Spin" aria-valuemin={0} aria-valuemax={360} aria-valuenow={Math.round(angles.spin)} aria-valuetext={`${Math.round(angles.spin)} degrees`} onKeyDown={spinKey}>
+    <g className="va-spin" role="slider" tabIndex={0} aria-label={t('Spin')} aria-valuemin={0} aria-valuemax={360} aria-valuenow={Math.round(angles.spin)} aria-valuetext={`${Math.round(angles.spin)} degrees`} onKeyDown={spinKey}>
       <line x1={TAPE.left} y1={TAPE.y} x2={TAPE.right} y2={TAPE.y} className="va-tape" />
       {ticks.map(tick => <g key={tick.angle + ':' + Math.round(tick.x)}>
         <line x1={NOTCH + tick.x} x2={NOTCH + tick.x} y1={TAPE.y - (tick.corner ? 7 : 4)} y2={TAPE.y + (tick.corner ? 7 : 4)} className={`va-tick ${tick.corner ? 'corner' : 'face'}`} data-angle={tick.angle} />
@@ -146,7 +147,7 @@ export default function ViewAngles({ pose, onClose }) {
       <text x={NOTCH} y={TAPE.y - 22} className="va-read" textAnchor="middle" dominantBaseline="central" data-readout="spin">{Math.round(angles.spin) % 360}°</text>
       <rect x={TAPE.left - 4} y={TAPE.y - 7} width={TAPE.right - TAPE.left + 8} height="22" className="va-tape-hit" onPointerDown={tapeDown} onPointerMove={tapeMove} onPointerUp={tapeUp} onPointerCancel={tapeUp} />
     </g>
-    <g className="va-lens" role="slider" tabIndex={0} aria-label="Perspective angle" aria-valuemin={0} aria-valuemax={LENS.max} aria-valuenow={lens} aria-valuetext={lens ? `${lens} degrees` : 'Flat'} onKeyDown={lensKey}
+    <g className="va-lens" role="slider" tabIndex={0} aria-label={t('Perspective angle')} aria-valuemin={0} aria-valuemax={LENS.max} aria-valuenow={lens} aria-valuetext={lens ? `${lens} degrees` : 'Flat'} onKeyDown={lensKey}
       onPointerDown={lensDown} onPointerMove={lensMove} onPointerUp={lensUp} onPointerCancel={lensUp}>
       <title>{`Perspective angle: drag up for more, down for less. Click to ${lens ? 'go flat (parallel lines stay parallel)' : `go back to ${lensLabel(lastLens.current)}`}`}</title>
       <rect x={LENS_BOX.x} y={LENS_BOX.y} width={LENS_BOX.w} height={LENS_BOX.h} rx="6" className="va-lens-box" />

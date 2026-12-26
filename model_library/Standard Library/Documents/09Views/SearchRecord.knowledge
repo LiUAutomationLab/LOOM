@@ -1,0 +1,4 @@
+knowledge Documents.Views.SearchRecord {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for one document unit as the search index holds it, with text, kind and links, so a question can find it.";
+}

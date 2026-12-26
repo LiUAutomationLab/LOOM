@@ -4,7 +4,7 @@ Asked for by the folding-scooter workspace (docs/harness/needs/scooter-weldments
 Here they are generic, so any model can be measured and an agent can see the effect of an edit.
 
   assembly.connected   parts that touch nothing, and parts held by one neighbour only (contact within a tolerance)
-  weld.coverage        pairs of weldment members that touch with no weld bead touching both
+  weld.coverage        pairs of welded parts (members of a frame, plates a bead joins) that touch with no weld bead touching both
   faces.coplanar       pairs of parts with a flat face each lying in one plane, facing the same way, overlapping: they flicker when drawn
 
 They are geometric rules, not a strength or fit analysis: a part that touches may still not be fixed, and a clean result is not a proof.
@@ -95,6 +95,16 @@ def uncovered_joints(touching: dict, members: set, beads: set) -> list[tuple]:
     return out
 
 
+def welded_parts(touching: dict, beads: set, bought: set) -> set:
+    """The parts that a bead joins to another part: plates, ribs and sleeves, which have no Stock profile. A bead along one part alone joins nothing."""
+    out = set()
+    for bead in beads:
+        joined = touching[bead] - beads - bought
+        if len(joined) > 1:
+            out |= joined
+    return out
+
+
 def _connected(context, tolerance, seconds):
     parts, labels, touching, skipped = _neighbours(context, tolerance, seconds)
     truncated = False
@@ -121,13 +131,15 @@ def _weld_coverage(context, tolerance, seconds):
     place = _places(parts, labels)
     members = {labels[index] for index, (mesh, _) in enumerate(parts) if (mesh.get('properties') or {}).get('Stock') and not _is_bead(mesh)}
     beads = {labels[index] for index, (mesh, _) in enumerate(parts) if _is_bead(mesh)}
+    bought = {labels[index] for index, (mesh, _) in enumerate(parts) if (mesh.get('properties') or {}).get('Standard') and not (mesh.get('properties') or {}).get('Stock')}
+    members |= welded_parts(touching, beads, bought)
     if len(members) < 2:
-        raise NotApplicable('The model has fewer than two weldment members (solids with a Stock profile), so there are no joints to weld.')
+        raise NotApplicable('The model has fewer than two weldment members (solids with a Stock profile) and no weld bead that joins two parts, so there are no joints to check.')
     joints = sorted({tuple(sorted((a, b))) for a in members for b in touching[a] & members})
     missing = uncovered_joints(touching, members, beads)
     names = '; '.join(f'{a} x {b}' for a, b in missing[:NAME_LIMIT]) + (f' and {len(missing) - NAME_LIMIT} more' if len(missing) > NAME_LIMIT else '')
-    return [measurement('joints', len(joints), 'count', note=f'Pairs of weldment members that touch within {tolerance * 1000:g} mm.'), measurement('welded_joints', len(joints) - len(missing), 'count'),
-            measurement('unwelded_joints', len(missing), 'count', note=(names + ' touch with no bead touching both; they may be joined another way (a plate, a bolt, a hinge).') if names else 'Every touching pair of members has a bead touching both.',
+    return [measurement('joints', len(joints), 'count', note=f'Pairs of welded parts that touch within {tolerance * 1000:g} mm.'), measurement('welded_joints', len(joints) - len(missing), 'count'),
+            measurement('unwelded_joints', len(missing), 'count', note=(names + ' touch with no bead touching both; they may be joined another way (a plate, a bolt, a hinge).') if names else 'Every touching pair of welded parts has a bead touching both.',
                         findings=[finding(f'{a} x {b}', 'touch with no weld bead touching both', place[a], place[b]) for a, b in missing]), measurement('weld_beads', len(beads), 'count')]
 
 
@@ -270,8 +282,8 @@ def register_assembly():
                        _connected, requires=('model', 'solids'), fidelity=0, cost={'seconds': 20.0, 'money': 0.0},
                        args={'tolerance': {'type': 'number', 'default': 0.0005, 'description': 'Contact distance in metres (0.0005 = 0.5 mm)'},
                              'seconds': {'type': 'number', 'default': 120.0, 'description': 'The most time to spend measuring contact'}}))
-    register(Evaluator('weld.coverage', 'Weld coverage', 'Pairs of weldment members that touch with no weld bead touching both: the joints that are missing a weld.',
-                       (Output('joints', 'count', 'number', 'Touching pairs of members'), Output('welded_joints', 'count', 'number', 'Pairs with a bead touching both'),
+    register(Evaluator('weld.coverage', 'Weld coverage', 'Pairs of welded parts (members of a frame, and plates that a bead joins to another part) that touch with no weld bead touching both: the joints that are missing a weld. A part with no Stock profile and no bead at all is not looked at.',
+                       (Output('joints', 'count', 'number', 'Touching pairs of welded parts'), Output('welded_joints', 'count', 'number', 'Pairs with a bead touching both'),
                         Output('unwelded_joints', 'count', 'number', 'Pairs with no bead'), Output('weld_beads', 'count', 'number', 'Weld beads in the model')),
                        _weld_coverage, requires=('model', 'solids'), fidelity=0, cost={'seconds': 20.0, 'money': 0.0},
                        args={'tolerance': {'type': 'number', 'default': 0.0005, 'description': 'Contact distance in metres (0.0005 = 0.5 mm)'},

@@ -1,0 +1,4 @@
+knowledge Engineering.Furniture.Leg {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for one load-bearing furniture leg, by height, width and depth, attached to a TableTop or Shelf port.";
+}

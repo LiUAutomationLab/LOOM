@@ -274,6 +274,7 @@ def _reversed_path(path):
     out = {**path, 'points': list(reversed(path['points']))}
     if out.get('samples'):
         out['samples'] = list(reversed(out['samples']))
+    out.pop('curve_spec', None)      # the exact edges run the old way
     return out
 
 
@@ -294,10 +295,9 @@ def op_path_feature_pattern(raw):
     from OCP.GCPnts import GCPnts_AbscissaPoint
     from OCP.gp import gp_Pnt, gp_Vec
     from mtstudio.kernel.geometry_feature_copy import STEPS, _remembered, apply_step, steps_of
-    from mtstudio.kernel.geometry_kernel import _num, _point, _spine_of, spec_of
+    from mtstudio.kernel.geometry_kernel import _num, path_wire, spec_of
     path = _reversed_path(raw['path']) if _flag(raw.get('flip')) else raw['path']
-    points = [_point(p, 'path') for p in path['points']]
-    if len(points) < 2:
+    if len(path.get('points') or []) < 2:
         raise ValueError('The path needs at least two points')
     count = int(_num(raw.get('count', 4), 'count'))
     if not 1 <= count <= 512:
@@ -306,8 +306,7 @@ def op_path_feature_pattern(raw):
     orientation = str(raw.get('orientation') or 'follow').strip().lower()
     if orientation not in ('follow', 'identical'):
         raise ValueError('orientation must be follow or identical')
-    rounded = _num(path['radius'], 'corner radius', positive=True) if str(path.get('kind', '')) == 'rounded polyline' else None
-    wire, _, _ = _spine_of(points, 'interpolated' in str(path.get('kind', '')), rounded)
+    wire, _, _ = path_wire(path)
     curve = BRepAdaptor_CompCurve(wire)
     length = GCPnts_AbscissaPoint.Length_s(curve)
 

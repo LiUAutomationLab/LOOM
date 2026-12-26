@@ -21,6 +21,8 @@ test('pictures and text documents are listed, counted, and open to look at', asy
     await page.waitForTimeout(1500);
     if (await page.locator('.library-panel.collapsed').count()) await page.locator('button[aria-label="Model Library"]').click();
     if (!await folder(PROJECT).count()) await tree.locator('.library-folder', { hasText: 'Projects' }).click();
+    const group = tree.locator('.library-folder', { hasText: 'Samples' }).first();      // it is a finished sample since 2026-12-24
+    if (!await folder(PROJECT).count()) await group.click();
     await folder(PROJECT).click(); await folder(`${PROJECT}/Pictures`).click();
     assert.equal(await folder(`${PROJECT}/Pictures`).locator('.project-count').textContent(), String(pictures.length));
     await file('Pictures/01-whole-machine.jpg').click();

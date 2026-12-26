@@ -104,13 +104,16 @@ def symmetry_planes(bodies, options):
             along = [sum((c - p) * a for c, p, a in zip(corner, at, axis)) for corner in corners]
             reach.append((min(along) * 1.08, max(along) * 1.08))
         frame = [[p + a * s + b * t for p, a, b in zip(at, u, v)] for s, t in ((reach[0][0], reach[1][0]), (reach[0][1], reach[1][0]), (reach[0][1], reach[1][1]), (reach[0][0], reach[1][1]))]
-        lines.append({'points': [*frame, frame[0]], 'color': GREEN if plane['symmetric'] else '#e8913a', 'width': 2, 'row': number})
+        lines.append({'points': [*frame, frame[0]], 'color': {'symmetric': GREEN, 'nearly': '#e8913a'}.get(plane.get('level'), '#9aa4ad'), 'width': 2, 'row': number})
         if plane['at_m']:
             markers.append({'at': plane['at_m'], 'label': str(number), 'color': RED, 'row': number})
         rows.append({'no': number, 'plane': _plane_name(plane['normal']), **plane, 'reach_m': max(h - l for l, h in zip(low, high)) * 0.2})
-    exact = sum(1 for row in rows if row['symmetric'])
-    return {'title': 'Symmetry', 'summary': [['Planes of symmetry', exact, ''], ['Nearly symmetric', len(rows) - exact, '']], 'rows': rows, 'columns': ['no', 'plane', 'symmetric'],
-            'overlay': {'lines': lines, 'markers': markers, 'ghost': bool(rows), **({'legend': {'type': 'classes', 'classes': [{'label': 'Symmetric', 'color': GREEN}, {'label': 'Nearly', 'color': '#e8913a'}]}} if rows else {})}}
+    count = lambda level: sum(1 for row in rows if row.get('level') == level)
+    # audit REV-003: "nearly" only when little differs; the other planes tried are counted apart. REV-001: say whether the shape itself was checked.
+    summary = [['Planes of symmetry', count('symmetric'), ''], ['Nearly symmetric', count('nearly'), ''], ['Tried, not symmetric', count('not'), ''],
+               ['Checked on the exact shape', {'all': 'yes', 'some': 'some planes (time ran out)', 'none': 'no: too many bodies, sampled points only'}.get(found.get('exact'), 'yes'), '']]
+    return {'title': 'Symmetry', 'summary': summary, 'rows': rows, 'columns': ['no', 'plane', 'level'], 'exact': found.get('exact'),
+            'overlay': {'lines': lines, 'markers': markers, 'ghost': bool(rows), **({'legend': {'type': 'classes', 'classes': [{'label': 'Symmetric', 'color': GREEN}, {'label': 'Nearly', 'color': '#e8913a'}, {'label': 'Not symmetric', 'color': '#9aa4ad'}]}} if rows else {})}}
 
 
 def _text(root, path, source):

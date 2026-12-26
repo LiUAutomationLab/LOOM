@@ -5,6 +5,8 @@ import { nextTutorial, readProgress, shelves, suggestTutorial, tutorialEyebrow, 
 import { CHECKPOINTS, OVERVIEW, SERIES, TUTORIALS } from './tutorials.js';
 import GitPage from './GitPage.jsx';
 import './learn.css';
+import { t } from '../i18n/index.js';
+import { reveal } from '../reveal.js';
 
 // The Learn panel: the tutorials next to the model they are about. It stays open while you work in any view, and it
 // works before a model is open. A tutorial page is plain HTML (learn/content); this file adds what a handout cannot do:
@@ -72,15 +74,15 @@ export default function LearnPanel({ page, step, openPath = '', onPage, onClose,
     } catch (failure) { problems(failure.problems || [failure.message]); }
   };
 
-  return <aside className="learn-panel" aria-label="Learn">
+  return <aside className="learn-panel" aria-label={t('Learn')}>
     <header className="learn-head">
       <GraduationCap size={16} />
-      <strong>Learn</strong>
-      <nav className="learn-tabs" aria-label="Learn pages">
-        <button type="button" className={page !== 'git' ? 'active' : ''} aria-pressed={page !== 'git'} onClick={() => onPage(page === 'git' ? (progress.last || 'home') : 'home')}>Tutorials</button>
-        <button type="button" className={page === 'git' ? 'active' : ''} aria-pressed={page === 'git'} onClick={() => onPage('git')}><GitBranch size={13} />GitHub</button>
+      <strong>{t('Learn')}</strong>
+      <nav className="learn-tabs" aria-label={t('Learn pages')}>
+        <button type="button" className={page !== 'git' ? 'active' : ''} aria-pressed={page !== 'git'} onClick={() => onPage(page === 'git' ? (progress.last || 'home') : 'home')}>{t('Tutorials')}</button>
+        <button type="button" className={page === 'git' ? 'active' : ''} aria-pressed={page === 'git'} onClick={() => onPage('git')}><GitBranch size={13} />{t('GitHub')}</button>
       </nav>
-      <button type="button" className="icon-button" title="Close Learn" aria-label="Close Learn" onClick={onClose}><X size={15} /></button>
+      <button type="button" className="icon-button" title={t('Close Learn')} aria-label={t('Close Learn')} onClick={onClose}><X size={15} /></button>
     </header>
     <div className="learn-body" ref={body}>
       {page === 'git' ? <GitPage progress={progress} onProgress={change} notify={notify} />
@@ -114,8 +116,8 @@ function Home({ progress, onPage, onAct, openPath }) {
     <p className="learn-eyebrow">{SERIES.eyebrow}</p>
     <h2>{SERIES.title}</h2>
     <p className="learn-lede">{SERIES.lede}</p>
-    {suggested && <button type="button" className="learn-suggest" onClick={() => onPage(suggested.id)}><Lightbulb size={15} /><span><small>For the model you have open</small><b>{suggested.number} {suggested.title}</b></span><ArrowRight size={14} /></button>}
-    {next && next.id !== suggested?.id && <button type="button" className="button primary learn-continue" onClick={() => onPage(next.id)}>{anyDone ? 'Continue' : 'Start'}: {next.number} {next.title}<ArrowRight size={15} /></button>}
+    {suggested && <button type="button" className="learn-suggest" onClick={() => onPage(suggested.id)}><Lightbulb size={15} /><span><small>{t('For the model you have open')}</small><b>{suggested.number} {suggested.title}</b></span><ArrowRight size={14} /></button>}
+    {next && next.id !== suggested?.id && <button type="button" className="button primary learn-continue" onClick={() => onPage(next.id)}>{anyDone ? t('Continue') : t('Start')}: {next.number} {next.title}<ArrowRight size={15} /></button>}
     {shelves(TUTORIALS).map(shelf => <section key={shelf.id} className="learn-shelf" aria-label={shelf.title}>
       <h3>{shelf.title}</h3><p className="learn-shelf-note">{shelf.note}</p>
       <ol className="learn-list">{shelf.items.map(row)}</ol>
@@ -129,10 +131,10 @@ function Reader({ tutorial, progress, onProgress, onPage, onAct }) {
   const index = TUTORIALS.indexOf(tutorial), before = TUTORIALS[index - 1], after = TUTORIALS[index + 1];
   return <article className="learn-reader">
     <div className="learn-reader-bar">
-      <button type="button" className="learn-back" onClick={() => onPage('home')}><ArrowLeft size={14} />All tutorials</button>
-      <span className="learn-count" title="Steps ticked off">{state.done} / {state.total}</span>
-      <span className="learn-bar" role="progressbar" aria-valuemin={0} aria-valuemax={state.total} aria-valuenow={state.done} aria-label="Steps done"><i style={{ width: `${state.total ? 100 * state.done / state.total : 0}%` }} /></span>
-      {state.started && <button type="button" className="learn-reset" title="Untick every step of this tutorial" aria-label="Untick every step" onClick={() => onProgress(resetTutorial(progress, tutorial.id))}><RotateCcw size={13} /></button>}
+      <button type="button" className="learn-back" onClick={() => onPage('home')}><ArrowLeft size={14} />{t('All tutorials')}</button>
+      <span className="learn-count" title={t('Steps ticked off')}>{state.done} / {state.total}</span>
+      <span className="learn-bar" role="progressbar" aria-valuemin={0} aria-valuemax={state.total} aria-valuenow={state.done} aria-label={t('Steps done')}><i style={{ width: `${state.total ? 100 * state.done / state.total : 0}%` }} /></span>
+      {state.started && <button type="button" className="learn-reset" title={t('Untick every step of this tutorial')} aria-label={t('Untick every step')} onClick={() => onProgress(resetTutorial(progress, tutorial.id))}><RotateCcw size={13} /></button>}
     </div>
     <p className="learn-eyebrow">{tutorialEyebrow(tutorial, TUTORIALS)}</p>
     <h2>{tutorial.title}</h2>
@@ -140,7 +142,7 @@ function Reader({ tutorial, progress, onProgress, onPage, onAct }) {
     <footer className="learn-reader-foot">
       {before && !before.soon ? <button type="button" className="button" onClick={() => onPage(before.id)}><ArrowLeft size={14} />{before.number} {before.title}</button> : <span />}
       {after && !after.soon ? <button type="button" className={`button ${state.complete ? 'primary' : ''}`} onClick={() => onPage(after.id)}>{after.number} {after.title}<ArrowRight size={14} /></button>
-        : after ? <span className="learn-soon">Next: {after.number} {after.title} (coming soon)</span> : <span />}
+        : after ? <span className="learn-soon">{t('Next: {number} {title} (coming soon)', { number: after.number, title: after.title })}</span> : <span />}
     </footer>
   </article>;
 }
@@ -186,7 +188,7 @@ function Page({ html, done, onStep, onAct }) {
       navigator.clipboard.writeText(code).then(() => { target.textContent = 'Copied'; window.setTimeout(() => { target.textContent = 'Copy'; }, 1400); }).catch(() => { target.textContent = 'Select and copy by hand'; });
     } else if (target.dataset.step && onStep) onStep(target.dataset.step);
     else if (target.dataset.act) onAct(target);
-    else if (target.tagName === 'A' && target.getAttribute('href')?.startsWith('#')) { event.preventDefault(); host.current.querySelector(target.getAttribute('href'))?.scrollIntoView({ block: 'start' }); }
+    else if (target.tagName === 'A' && target.getAttribute('href')?.startsWith('#')) { event.preventDefault(); reveal(host.current.querySelector(target.getAttribute('href')), { block: 'start' }); }
   };
   return <div className="learn-doc" ref={host} onClick={click} dangerouslySetInnerHTML={markup} />;
 }

@@ -1,12 +1,13 @@
 // What a click on the drawing does under each tool (draw, dimension, relate, trim, extend, fillet, mirror ...). Moved out of
 // SketchEditor.jsx unchanged (audit SK-046, 2026-12-09).
+import { noLength, SECOND_PLACE } from './outlineCheck.js';
 import { ROUNDED } from './sketchCurveFillet.js';
 import { copyOf } from './blockText.js';
 import { lastValue, sharedCorner } from './sketchCorners.js';
 import { arcBetween, arcEndsDimension, midpointOf, runPick } from './sketchDimKinds.js';
 import { arcPrompt } from './DimPromptBox.jsx';
 import { getValues } from '../settings.js';
-import { lineGap, pointLine, pointsAngle, angleOf, addDimension, addEdge, addPoint, addRectangle, addRule, arcThrough, edgesOf, extendEdge, extendEdgeToSegments, mirrorEdges, pointAt, cornerEdges, addCentreRectangle, ellipseFrom, addPolygon, addSlot } from './sketchModel.js';
+import { lineGap, pointLine, pointsAngle, angleOf, addDimension, addEdge, addPlacedPoint, addPoint, addRectangle, addRule, arcThrough, edgesOf, extendEdge, extendEdgeToSegments, mirrorEdges, pointAt, cornerEdges, addCentreRectangle, ellipseFrom, addPolygon, addSlot } from './sketchModel.js';
 import { clickToolOf, meshSection } from './sketchTools.js';
 import { planeAxes } from './sketchUnderlay.js';
 import { trimWithOptions, cornerTrimWith, trimBetweenWith, trimNote, ignoredByTrim } from './sketchGaps.js';
@@ -22,7 +23,7 @@ export function runClick(ctx, at) {
   const current = live.current.model;
   const clickTool = clickToolOf(tool, variants), said = next => { const note = trimNote(current, next, live.current.solved?.samples); if (note) setInferred(note); };
   if (clickTool) { runClickTool(clickTool, at); return; }
-  if (tool === 'point') { if (!at.point) commit(addPoint(current, at.world[0], at.world[1])[0]); return; }
+  if (tool === 'point') { if (!at.point) commit(addPlacedPoint(current, at.world[0], at.world[1])[0]); return; }
   if (CONSTRAINT_TOOLS.includes(tool)) {
     // Two selected points still work for Horizontal and Vertical; otherwise the two items are clicked one after the other.
     if ((tool === 'horizontal' || tool === 'vertical') && !draft && applyRule(tool)) return;
@@ -296,6 +297,7 @@ export function runClick(ctx, at) {
     [m, b] = ensure(m, at);
     if (!at.point && at.onEdges) m = relateOn(m, b, at.onEdges);
     if (a === b) return;
+    if (noLength(pointAt(m, a), pointAt(m, b))) { setInferred(SECOND_PLACE); return; }
     const [next, name] = addEdge(m, tool, { a, b }); m = next;
     const p = pointAt(m, a), q = pointAt(m, b), wide = Math.abs(q.u - p.u), tall = Math.abs(q.v - p.v);
     const held = value => value.onEdges?.some(edge => edge.startsWith('mid:'));

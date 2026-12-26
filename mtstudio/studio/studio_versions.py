@@ -134,11 +134,45 @@ def start(root: Path, project) -> dict:
     if not _run(root, project, 'config', 'user.name').stdout.strip():
         _ok(_run(root, project, 'config', 'user.name', USER_NAME), 'set the author name')
         _ok(_run(root, project, 'config', 'user.email', USER_EMAIL), 'set the author email')
-    exclude = history / 'info' / 'exclude'
-    exclude.parent.mkdir(parents=True, exist_ok=True)
-    exclude.write_text('*.tmp\n__pycache__/\n', encoding='utf-8')
+    _write_exclude(history)
+    _EXCLUDED.add(str(history))
     checkpoint(root, project, 'Started the version history')
     return status(root, project)
+
+
+# What a history never keeps: caches and the harness's own bookkeeping, which change on every run and would fill every version (PG-001,
+# HB-021). The Brief, rules, skills, PROJECT.md and attachments stay versioned.
+EXCLUDE = ('*.tmp', '__pycache__/', '.mt-held/', 'harness/runs/', 'harness/live/', 'harness/missions/',
+           'harness/automations-log.json', 'harness/automations-schedule.json', 'harness/automations-clock*', '*.activity.jsonl', '*.told.jsonl', '*.cancel')
+UNTRACK = ('harness/runs', 'harness/live', 'harness/missions', 'harness/automations-log.json', 'harness/automations-schedule.json',
+           ':(glob)harness/automations-clock*', ':(glob)**/*.tmp', ':(glob)**/__pycache__/**', ':(glob)**/.mt-held/**',
+           ':(glob)**/*.activity.jsonl', ':(glob)**/*.told.jsonl', ':(glob)**/*.cancel')   # the same, as pathspecs, for a history that took them in
+_EXCLUDED: set = set()   # histories whose exclude list was checked in this process
+
+
+def _write_exclude(history: Path) -> bool:
+    """Put every EXCLUDE line in the history's info/exclude; True when one was missing."""
+    exclude = history / 'info' / 'exclude'
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    have = exclude.read_text(encoding='utf-8').splitlines() if exclude.is_file() else []
+    missing = [row for row in EXCLUDE if row not in have]
+    if missing:
+        exclude.write_text('\n'.join([*have, *missing]) + '\n', encoding='utf-8')
+    return bool(missing)
+
+
+def _repair_exclude(root: Path, project) -> None:
+    """A history started before EXCLUDE grew: write the list, and stop keeping files it already took in (one version that says so)."""
+    _, history = _project(root, project)
+    if str(history) in _EXCLUDED or not (history / 'HEAD').is_file():   # only a real history folder (a test may stand in for git)
+        return
+    _EXCLUDED.add(str(history))
+    if not _write_exclude(history):
+        return
+    if _run(root, project, 'rm', '-r', '--cached', '--quiet', '--ignore-unmatch', '--', *UNTRACK, timeout=120).returncode != 0:
+        return
+    if _run(root, project, 'diff', '--cached', '--quiet').returncode != 0:
+        _run(root, project, 'commit', '--quiet', '--no-verify', '-m', 'Stopped keeping caches and run files in the history', timeout=120)
 
 
 def _changes(root: Path, project) -> list[dict]:
@@ -156,6 +190,7 @@ def _changes(root: Path, project) -> list[dict]:
 def status(root: Path, project) -> dict:
     if not tracking(root, project):
         return {'project': project, 'tracking': False}
+    _repair_exclude(root, project)
     # Four independent git commands, started together: starting a process costs about 30 ms on Windows, so one after the other
     # took 110 ms and together they take about 35. Results are read in the old order, so a failure is the same failure.
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -210,6 +245,7 @@ def checkpoint_after_save(root: Path, relative: str) -> str | None:
     try:
         if not tracking(root, parts[1]):
             return None
+        _repair_exclude(root, parts[1])
         with _git_lock(root, parts[1]):     # the commit and the id read back must be this save's, not one made in between
             # only the new version's id is wanted: not the whole status (four more git commands, 110 ms on every save)
             if not _commit_all(root, parts[1], f'Saved {"/".join(parts[2:])}'):
@@ -238,7 +274,67 @@ def create_branch(root: Path, project, name, at='HEAD') -> dict:
     return {**status(root, project), 'done': f'Created the branch {name}.'}
 
 
-def history(root: Path, project, path=None, limit=60, *, checkpoints=False) -> dict:
+def _branch_name(name) -> str:
+    if not isinstance(name, str) or not BRANCH.fullmatch(name) or '..' in name or name.endswith('.lock'):
+        raise ValueError('That is not a branch name.')
+    return name
+
+
+@_one_at_a_time
+def switch_branch(root: Path, project, name) -> dict:
+    """Work on another branch (PG-020): the project's files become that branch's. Refused with unsaved changes: save a version first."""
+    name = _branch_name(name)
+    if _changes(root, project):
+        raise ValueError('There are changes not saved as a version: save a version first, then switch.')
+    _ok(_run(root, project, 'switch', '--quiet', name, timeout=120), f'switch to {name}')
+    return {**status(root, project), 'done': f'Now on {name}.'}
+
+
+@_one_at_a_time
+def delete_branch(root: Path, project, name, force: bool = False) -> dict:
+    """Delete a branch that is not the current one. Without `force`, only one whose versions are in the current branch already."""
+    name = _branch_name(name)
+    current = _ok(_run(root, project, 'branch', '--show-current'), 'read the branch').strip()
+    if name == current:
+        raise ValueError('That is the branch you are on: switch to another first.')
+    result = _run(root, project, 'branch', '-D' if force else '-d', name)
+    if result.returncode != 0:
+        raise ValueError(f'{name} has versions the current branch does not: merge it first, or delete it anyway.' if not force else (result.stderr or 'Could not delete it.').strip()[:300])
+    return {**status(root, project), 'done': f'Deleted the branch {name}.'}
+
+
+def compare_branch(root: Path, project, name) -> dict:
+    """What a branch changed against the current one, since they parted (PG-020): the files, each with its change; diff() shows one."""
+    name = _branch_name(name)
+    base = _ok(_run(root, project, 'merge-base', 'HEAD', name), 'find where they parted').strip()
+    output = _ok(_run(root, project, 'diff', '--name-status', f'{base}', name), 'compare the branches')
+    files = []
+    for line in output.splitlines():
+        code, *names = line.split('\t')
+        if names:
+            files.append({'path': names[-1], 'change': {'A': 'added', 'D': 'deleted', 'R': 'renamed'}.get(code[:1], 'modified')})
+    ahead = _ok(_run(root, project, 'rev-list', '--count', f'HEAD..{name}'), 'count the versions').strip()
+    return {'project': project, 'branch': name, 'base': base[:12], 'ahead': int(ahead or 0), 'files': files}
+
+
+@_one_at_a_time
+def merge_branch(root: Path, project, name, author: str | None = None) -> dict:
+    """Merge a branch into the current one (PG-020). Refused with unsaved changes. When both changed the same lines, nothing is merged
+    and the files that clash are named."""
+    name = _branch_name(name)
+    if _changes(root, project):
+        raise ValueError('There are changes not saved as a version: save a version first, then merge.')
+    result = _run(root, project, 'merge', '--no-edit', '--no-ff', '-m', f'Merged {name}', name, timeout=120, author=author)
+    if result.returncode != 0:
+        clashes = _run(root, project, 'diff', '--name-only', '--diff-filter=U').stdout.split()
+        _run(root, project, 'merge', '--abort')
+        if clashes:
+            raise ValueError(f'Not merged: {name} and this branch changed the same lines in {", ".join(clashes[:8])}. Compare them and bring the change over by hand.')
+        raise ValueError((result.stderr or result.stdout or 'The merge failed.').strip()[:300])
+    return {**status(root, project), 'done': f'Merged {name} into this branch.'}
+
+
+def history(root: Path, project, path=None, limit=60, *, checkpoints=False, skip=0) -> dict:
     """Versions newest first, across all branches, with their parents (for drawing) and the files each one changed."""
     if not tracking(root, project):
         return {'project': project, 'tracking': False, 'commits': []}
@@ -249,7 +345,8 @@ def history(root: Path, project, path=None, limit=60, *, checkpoints=False) -> d
         if database.exists():
             with closing(sqlite3.connect(database)) as connection:
                 hidden = {row[0] for row in connection.execute('SELECT revision FROM forgotten WHERE path = ?', (_file(root, project, path),))}
-    arguments = ['log', '--topo-order', f'--max-count={limit + len(hidden)}', '--name-status',
+    skip = max(0, int(skip or 0)) if not checkpoints else 0   # older versions, a page at a time (PG-020)
+    arguments = ['log', '--topo-order', f'--max-count={limit + len(hidden)}', *([f'--skip={skip}'] if skip else []), '--name-status',
                  '--format=' + '\x1e' + FIELD.join(['%H', '%h', '%P', '%an', '%aI', '%ar', '%s', '%D'])]
     arguments.append('HEAD' if checkpoints else '--all')
     logs = []
@@ -281,7 +378,7 @@ def history(root: Path, project, path=None, limit=60, *, checkpoints=False) -> d
         order = _ok(_run(root, project, 'rev-list', '--topo-order', 'HEAD'), 'order the checkpoints').splitlines()
         rank = {rev: index for index, rev in enumerate(order)}
         commits.sort(key=lambda row: rank[row['hash']])
-    return {'project': project, 'tracking': True, 'commits': commits[:limit]}
+    return {'project': project, 'tracking': True, 'commits': commits[:limit], 'skip': skip, 'more': len(commits) >= limit}
 
 
 def read(root: Path, project, path, revision=WORKING) -> str | None:

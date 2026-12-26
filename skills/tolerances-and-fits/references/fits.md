@@ -54,7 +54,7 @@ A size that needs less than its general tolerance gives it gets its own; one tha
 ## Recording a fit MT has no field for
 
 The shaft example below keeps its seat a parameter at nominal and carries the fit as a property the bill of materials lists. No check
-reads the property: say so in the reply. Volume: pi x 4^2 x 30 = 1508.0 mm3.
+reads the property: say so in the reply. `geometry.mass` reads 1508.0 mm3.
 
 ```mt
 // expected volume: 1508.0 mm3

@@ -420,7 +420,14 @@ def example(form: Form) -> str:
 
 def check(tokens: list[str], where: str) -> None:
     """Raise the parser's SketchError with the forms of the statement when its words fit none of them."""
-    if not tokens or tokens[0] not in BY_HEAD or fits(tokens):
+    if not tokens or tokens[0] not in BY_HEAD:
+        return
+    if tokens[0] == 'circle' and (len(tokens) == 3 and tokens[2][:1] in '0123456789.-+#(' or len(tokens) == 4 and tokens[2] == 'dia'):      # "circle c 16mm": c was meant as the centre, ten times over (2026-12-17); "circle h c" misses its radius
+        from mtstudio.kernel.sketch import SketchError
+        own = 'k' if tokens[1] != 'k' else 'k1'
+        raise SketchError(f'{where}: a circle has a name of its own and then the point at its centre, so one word is missing. '
+                          f'If {tokens[1]} is the centre point, write: circle {own} {tokens[1]} {" ".join(tokens[2:])}')
+    if fits(tokens):
         return
     forms = BY_HEAD[tokens[0]]
     if tokens[0] in ('dim', 'ref'):
@@ -430,6 +437,9 @@ def check(tokens: list[str], where: str) -> None:
         forms = [form for form in BY_HEAD['dim'] if form.pattern.split()[1] == tokens[1]]
     from mtstudio.kernel.sketch import SketchError
     near = one_missing(tokens, forms)
+    if tokens[0] == 'arc' and any(re.match(r'[-+(]*[\d.]', word) for word in tokens[2:]):      # "arc a1 through 60mm 0mm 40mm 10mm to p": places written where the points' names go (2026-12-23)
+        near = ''
+        where += ': an arc takes points by name, so write each place first, such as "point q 60mm 10mm", and then the arc with q'
     raise SketchError(f'{where}: ' + (f'one word is missing; you may mean: {near}. ' if near else '') + 'write '
                       + '; or '.join(f'{form.pattern} ({form.meaning}), e.g. {example(form)}' for form in forms[:8])
                       + ' (a field:type slot takes only the value, without the field word)')

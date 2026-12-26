@@ -1,0 +1,4 @@
+knowledge Collections.Lists.Count {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to count the items of a list whose item type is given at the call site; prefer CountItems for an already typed list.";
+}

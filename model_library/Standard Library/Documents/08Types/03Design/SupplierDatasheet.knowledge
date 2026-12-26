@@ -1,0 +1,4 @@
+knowledge Documents.Types.Design.SupplierDatasheet {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to hold a supplier's stated properties of a bought part, such as a bearing's load ratings.";
+}

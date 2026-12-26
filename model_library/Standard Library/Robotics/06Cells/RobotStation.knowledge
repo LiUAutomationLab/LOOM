@@ -1,0 +1,7 @@
+knowledge Robotics.Cells.RobotStation {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "the set-up of a robot model kept beside it: tool point, limits, poses, targets, scene, programs, sensors";
+  aliases { "station"; "robot set-up"; "cell set-up"; "tool point"; "targets"; }
+  works "every Robotics page reads and writes the station of the open model (Stations folder beside the model); its scene boxes count in collision checks and on the floor map";
+  notFor "the model geometry itself: the station never changes the model";
+}

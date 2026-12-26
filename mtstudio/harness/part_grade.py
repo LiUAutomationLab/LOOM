@@ -14,7 +14,7 @@ The checks are deterministic and each is reported apart, so a failure says where
                 volume. A solid block the size of an L-bracket has the bracket's box; this does not pass it. When the agent chose the
                 frame (a loose description, a drawing), the part is first turned and moved onto the gold one the best of 24 ways.
 
-    python -m mtstudio.harness.part_grade "User Library/Practice/Level01_BasicSketch/PP1_01.mt"
+    python -m mtstudio.harness.part_grade "User Library/Table/TableAssembly.mt"
 """
 from __future__ import annotations
 
@@ -60,10 +60,10 @@ def _volume(shape) -> float:
 
 def _box(shapes: list) -> list[float]:
     from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from mtstudio.kernel.geometry_mesh import _tight_box
     box = Bnd_Box()
     for shape in shapes:
-        BRepBndLib.AddOptimal_s(shape, box, False, False)
+        box.Add(_tight_box(shape))
     low, high = box.CornerMin(), box.CornerMax()
     return [low.X(), low.Y(), low.Z(), high.X(), high.Y(), high.Z()]
 
@@ -344,7 +344,7 @@ def grade(measured: dict, gold: dict, *, placed: bool = True, any_axis: bool = F
         holes['pass'] = holes['pass'] and sorted(h['diameter_mm'] for h in measured['holes']) == sorted(h['diameter_mm'] for h in gold['holes'])
     out['holes'] = holes
     if fit == {}:
-        out['shape'] = {'pass': False, 'got': None, 'want': 'a part that lines up with the reference', 'error_pct': None}
+        out['shape'] = {'pass': False, 'got': None, 'want': 'a part that lines up with the reference and can be compared with it', 'error_pct': None}
     elif fit is not None:
         wrong = fit['extra_mm3'] + fit['missing_mm3']
         out['shape'] = {'pass': wrong <= SHAPE_TOLERANCE * gold['volume_mm3'], 'got': fit, 'want': f"under {SHAPE_TOLERANCE * gold['volume_mm3']:.0f} mm3 misplaced",

@@ -7,7 +7,7 @@ real clashes. `<project>/harness/allowances.json` lists what a person has agreed
 
 `a` and `b` are case-insensitive wildcards over the part names in either order; `max_volume_m3` bounds the overlap that is allowed (leave it
 out to allow any). An overlap that exceeds its bound is a real clash again. `min_gap_m` is the same for a pair that sits closer than the
-clearance asked for: accepted down to that gap. `on` is the day it was agreed. Review > Inspect > Interference writes a row per accepted pair
+clearance asked for: accepted down to that gap. `on` is the day it was agreed. Analysis > Check > Interference writes a row per accepted pair
 (`accept`), the Brief's rules card edits the list as text. The agent can read this file (project.rules) and no tool it
 can call writes it, so it cannot make a clash go away by allowing it.
 """

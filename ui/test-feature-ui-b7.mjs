@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 
-const source = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const source = path => readSource(new URL(path, import.meta.url), 'utf8');
 
 // Audit PF-058 (2026-12-08): the Fit button's tooltip names its real key, F6 (F is Fillet in the 3D view).
 test('the Fit tooltips say F6, not F', () => {

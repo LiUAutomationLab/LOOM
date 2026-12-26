@@ -33,6 +33,8 @@
 .dc-tbl-body.dc-look.lk-text-heading-bold table thead th { text-transform: none; letter-spacing: 0; font-size: 1em; font-weight: 700; font-style: normal; }
 .dc-tbl-body.dc-look.lk-text-heading-italic table thead th { text-transform: none; letter-spacing: 0; font-size: 1em; font-weight: 400; font-style: italic; }
 .dc-tbl-body.dc-look.lk-text-heading-normal table thead th { text-transform: none; letter-spacing: 0; font-size: 1em; font-weight: 400; font-style: normal; }
+/* a unit keeps its letters in every look: mA is milliampere, MA would be megaampere */
+.dc-unit { text-transform: none; }
 .dc-tbl-body.dc-look.lk-text-labels-caps table tbody th { text-transform: uppercase; letter-spacing: .05em; font-size: .82em; }
 .dc-tbl-body.dc-look.lk-text-labels-bold table tbody th { font-weight: 700; }
 .dc-tbl-body.dc-look.lk-text-labels-italic table tbody th { font-style: italic; font-weight: 400; }

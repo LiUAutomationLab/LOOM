@@ -4,7 +4,7 @@ MT ISO4762 {
     id "ISO 4762";
     title "Hexagon socket head cap screws";
     revision "snapshot";
-    status draft;
+    status as-received;
     date "2026-11-12";
     profile norm;
     documentType "Documents.Types.Standards.DimensionalStandard";

@@ -1,0 +1,4 @@
+knowledge Documents.Types.Standards.CompanyStandard {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a company's own design rules and preferred values applied on top of national and international standards.";
+}

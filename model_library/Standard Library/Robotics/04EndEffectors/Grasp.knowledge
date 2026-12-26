@@ -1,0 +1,7 @@
+knowledge Robotics.EndEffectors.Grasp {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "where a two-finger gripper can take hold of a part, and which way it comes in";
+  aliases { "grasp"; "grip point"; "antipodal grasp"; "pick point"; }
+  works "Manipulation > Grasps spreads points over the part, keeps pairs of faces that look at each other inside the friction cone and fit the opening, and ranks them by squareness, nearness to the centre of mass and spare opening";
+  notFor "the gripper itself: use EndEffector";
+}

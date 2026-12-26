@@ -87,12 +87,15 @@ def coverage(parsed: dict) -> dict:
             'complete': all(not row['missing'] for row in per.values())}
 
 
-def reverse(block: dict | None) -> dict:
+def reverse(block: dict | None, parsed: dict | None = None) -> dict:
     """What a translated label stands for in the written language, across every language of the document, so a question asked in Swedish (`Villkor: Enkelfel`) finds the same cells as the written
-    one. A translation that is also a written label of the document, or that two different labels share, is left out: it would be a guess."""
+    one. A translation that is also a written label of the document, or that two different labels share, is left out: it would be a guess. With the parsed
+    document every label counts as written, also one with no translation: else a translation equal to it would turn a written name into another."""
     if not block:
         return {}
     written = {label for entries in block['translations'].values() for label in entries}
+    if parsed:
+        written |= {row['label'] for row in labels(parsed.get('units') or [], parsed)}
     found: dict[str, str] = {}
     unclear = set()
     for entries in block['translations'].values():
@@ -111,11 +114,11 @@ def _word(text: str) -> str:
 
 def section_text(written: str, show: str | None, translations: dict, indent: str = '  ') -> str:
     """The `languages` section as MT, every label that needs quotes quoted."""
-    lines = [f'{indent}languages {{', f'{indent}  written {written};']
+    lines = [f'{indent}languages {{', f'{indent}  written {_word(written)};']
     if show:
-        lines.append(f'{indent}  show {show};')
+        lines.append(f'{indent}  show {_word(show)};')
     for language, entries in translations.items():
-        lines.append(f'{indent}  {language} {{')
+        lines.append(f'{indent}  {_word(language)} {{')
         lines += [f'{indent}    {_word(key)} = {_word(value)};' for key, value in entries.items()]
         lines.append(f'{indent}  }}')
     lines.append(f'{indent}}}')

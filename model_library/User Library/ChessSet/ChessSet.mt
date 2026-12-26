@@ -11,7 +11,7 @@ MT ChessSet {
   }
   algorithm {
     // the board: the base of the assembly, grounded, with its 64 veneer squares in its pockets (a1 is dark)
-    module ChessSet.library.Board boardBody;
+    module ChessSet.Parts.Made.Board boardBody;
     module Geometry.Operations.AssignMaterial boardWood;
     boardWood.solid = boardBody.solid;
     boardWood.material = "Walnut";
@@ -37,12 +37,12 @@ MT ChessSet {
     board.grounded = true;
 
     // each piece once, from its own file, in each wood; a felt pad for each base size
-    module ChessSet.library.Pawn pawn;
-    module ChessSet.library.Rook rook;
-    module ChessSet.library.KnightCarved knightCarved;
-    module ChessSet.library.Bishop bishop;
-    module ChessSet.library.Queen queen;
-    module ChessSet.library.King king;
+    module ChessSet.Parts.Made.Pawn pawn;
+    module ChessSet.Parts.Made.Rook rook;
+    module ChessSet.Parts.Made.KnightCarved knightCarved;
+    module ChessSet.Parts.Made.Bishop bishop;
+    module ChessSet.Parts.Made.Queen queen;
+    module ChessSet.Parts.Made.King king;
     module Geometry.Operations.AssignMaterial whitePawnWood;
     whitePawnWood.solid = pawn.solid;
     whitePawnWood.material = "Boxwood";
@@ -91,10 +91,10 @@ MT ChessSet {
     blackKingWood.solid = king.solid;
     blackKingWood.material = "Ebony";
     blackKingWood.finish = "wood";
-    module ChessSet.library.Felt pawnFelt; pawnFelt.radius = 14mm;
-    module ChessSet.library.Felt pieceFelt; pieceFelt.radius = 16.5mm;
-    module ChessSet.library.Felt queenFelt; queenFelt.radius = 18.5mm;
-    module ChessSet.library.Felt kingFelt; kingFelt.radius = 19.5mm;
+    module ChessSet.Parts.Made.Felt pawnFelt; pawnFelt.radius = 14mm;
+    module ChessSet.Parts.Made.Felt pieceFelt; pieceFelt.radius = 16.5mm;
+    module ChessSet.Parts.Made.Felt queenFelt; queenFelt.radius = 18.5mm;
+    module ChessSet.Parts.Made.Felt kingFelt; kingFelt.radius = 19.5mm;
     let List<Solid> white = [];
     let List<Solid> black = [];
     let List<Solid> felts = [];

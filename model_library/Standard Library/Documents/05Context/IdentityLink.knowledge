@@ -1,0 +1,4 @@
+knowledge Documents.Context.IdentityLink {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record whether two names mean the same thing, as candidate, resolved or rejected, with the basis it is known on.";
+}

@@ -55,6 +55,12 @@ _EMPHASIS = re.compile(r'[*_`]+')
 _SPACE = re.compile(r'\s+')
 
 
+def split_lines(text: str) -> list[str]:
+    """The lines of a file: split at \\n, \\r\\n and \\r only. str.splitlines also splits at U+2028, U+0085 and form feeds,
+    which a heading or a paragraph may hold (DOC-096)."""
+    return re.split(r'\r\n|\r|\n', text or '')
+
+
 def normalise(text: str) -> str:
     """Text as compared by verify: no markdown emphasis marks, one space between words."""
     return _SPACE.sub(' ', _EMPHASIS.sub('', text or '')).strip()

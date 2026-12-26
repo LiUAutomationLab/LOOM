@@ -9,6 +9,7 @@ import { Check, X } from 'lucide-react';
 import { stepFor, stepText, wheelStep } from './sketch/sketchTyped.js';
 import { getValues } from './settings.js';
 import './valueBox.css';
+import { t } from './i18n/index.js';
 
 // The small up and down buttons beside a typed value (S-l): a click steps the number by 1, Shift 10, Alt 0.1, as the arrow keys do. They take
 // no focus (the press is held back), so typing goes on in the box. `onStep(direction, step)`.
@@ -18,10 +19,10 @@ export const stepBase = () => { const size = Number(getValues()['design.stepSize
 const stepWords = base => `${Number(base.toFixed(6))} (Shift ${Number((base * 10).toFixed(6))}, Alt ${Number((base / 10).toFixed(6))}, or the wheel)`;
 export function StepButtons({ onStep, label = 'value' }) {
   const base = stepBase();
-  const button = (direction, text, name) => <button type="button" tabIndex={-1} aria-label={`${name} ${label}`} title={`${name} by ${stepWords(base)}`}
+  const button = (direction, text, name) => <button type="button" tabIndex={-1} aria-label={`${name} ${label}`} title={t('{name} by {value}', { name: name, value: stepWords(base) })}
     onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onMouseDown={event => event.preventDefault()}
     onClick={event => { event.preventDefault(); onStep(direction, stepFor(event, base)); }}>{text}</button>;
-  return <span className="sk-step" role="group" aria-label={`Step ${label}`}>{button(1, '▲', 'Step up')}{button(-1, '▼', 'Step down')}<small className="vb-step-size" aria-hidden="true">±{Number(base.toFixed(6))}</small></span>;
+  return <span className="sk-step" role="group" aria-label={t('Step {label}', { label: label })}>{button(1, '▲', 'Step up')}{button(-1, '▼', 'Step down')}<small className="vb-step-size" aria-hidden="true">±{Number(base.toFixed(6))}</small></span>;
 }
 
 
@@ -29,8 +30,8 @@ export function StepButtons({ onStep, label = 'value' }) {
 export function ValueBoxActions({ acceptLabel = 'OK', onCancel }) {
   const keep = event => event.preventDefault();
   return <span className="vb-actions">
-    <button type="submit" className="vb-ok" aria-label={acceptLabel} title={`${acceptLabel} (Enter)`} onMouseDown={keep}><Check size={13} strokeWidth={2.4} /></button>
-    <button type="button" className="vb-cancel" aria-label="Cancel" title="Cancel (Esc)" onMouseDown={keep} onClick={onCancel}><X size={13} strokeWidth={2.4} /></button>
+    <button type="submit" className="vb-ok" aria-label={acceptLabel} title={t('{acceptLabel} (Enter)', { acceptLabel: acceptLabel })} onMouseDown={keep}><Check size={13} strokeWidth={2.4} /></button>
+    <button type="button" className="vb-cancel" aria-label={t('Cancel')} title={t('Cancel (Esc)')} onMouseDown={keep} onClick={onCancel}><X size={13} strokeWidth={2.4} /></button>
   </span>;
 }
 
@@ -65,7 +66,7 @@ export function ValueField({ value, onChange, label, inputRef, autoFocus = false
         if (event.defaultPrevented || !steps) return;
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); stepped(stepText(event.target.value, event.key === 'ArrowUp' ? 1 : -1, stepFor(event, stepBase()))); }
       }} />
-    {steps && <StepButtons label={label || 'the value'} onStep={(direction, amount) => stepped(stepText(value, direction, amount))} />}
+    {steps && <StepButtons label={label || t('the value')} onStep={(direction, amount) => stepped(stepText(value, direction, amount))} />}
   </span>;
 }
 

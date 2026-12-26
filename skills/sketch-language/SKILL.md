@@ -64,7 +64,7 @@ Write every coordinate and radius with its unit (`80mm`): a bare number is **met
   same point, so it has no length). A half circle round the right end of a 60 x 40 outline: `point m 0.06 0.02`, ends
   `point b 0.06 0` and `point c 0.06 0.04`, then `arc r m b c` (counter-clockwise from b, round through x = 0.08, to c).
 - `circle NAME C R` a full circle of radius R about C (a circle inside the outline is a hole)
-- `spline NAME P1 P2 ... Pn` a smooth curve through the points
+- `spline NAME P1 P2 ... Pn` a smooth curve through the points (P1 last closes it)
 - `axis NAME P Q` a construction centre line (not part of the outline)
 - rules: `horizontal L`, `vertical L`, `horizontal P Q`, `vertical P Q`, `coincident P Q`, `parallel L M`, `perpendicular L M`,
   `equal E F`, `midpoint P L` (L a line), `symmetric P Q L`, `online P E`, `fix P`, `tangent E F` (see below)
@@ -100,6 +100,23 @@ These save most of the work; each part they make has a name the rest of the sket
 - A group of shapes used more than once: `block NAME = STATEMENT; STATEMENT ...` (O is its base point), then one line a copy,
   `insert k1 NAME 20mm 10mm turn 90 fixed`. Change the block and every copy follows; `k1.ITEM` names a copy's shape.
 - Outlines that touch become one face; separate outlines in one sketch make separate regions (an extrude makes one body per region).
+
+## Curved outlines: arcs first, then one spline, never short lines
+
+Take the first that can describe the shape:
+
+1. One constant radius: `arc` or `circle`, with `dim radius NAME size`, the size a parameter.
+2. A smooth outline of a few radii (a pad, a handle, a dome): `arc`s and `line`s, `tangent` at each joint, a `dim radius` on each arc.
+   Go on until nothing is free, or a changed radius moves the rest. Example: `examples/curved_pad.mt`.
+   No sums for the meeting points: place the points **roughly** and let the rules and sizes move them, as in any CAD sketcher. For end radii r1, r2 and side
+   radius R: the end centres on the axis, `length - r1 - r2` apart; the points where the arcs meet straight above and below an end centre, at its radius;
+   each side's centre between the ends, across the axis from its arc, about `R - r1` away. Arcs run counter-clockwise: the right end from its lower point to its upper one, the top side from
+   right to left. Then the four `tangent`s and the sizes; the whole length is a size too, and the box after the extrude must show it.
+3. An oval with two axes: `ellipse`.
+4. A free shape that arcs cannot describe (a saddle, a grip): one closed `spline rim a b c d a` through few points, 8 to 16. It has no radius
+   to dimension.
+5. A list of points (`ClosedPolygonProfile`, or many `line`s): only for real flat sides and corners. Short lines along a curve leave facets
+   that show, gaps in a fillet, and no radius on the drawing.
 
 ## 3D sketch: a path through space with sizes, relations and rounded corners
 
@@ -170,6 +187,7 @@ output it works on, so at the end the model shows one finished solid.
   drawn as line, arc, line, line plus a circle: `arc r m b c` with centre m (0.06, 0.02) and ends b (0.06, 0) and c (0.06, 0.04).
 - `examples/slotted_plate.mt`: a plate with rounded corners, a slot and a hexagon hole, all from the rectangle, fillet, slot and polygon
   shorthands in one sketch.
+- `examples/curved_pad.mt`: a soft pad of four tangent arcs, each radius a parameter, its top rim rounded by one FilletEdges.
 - `examples/block_plate.mt`: a plate with the same keyhole twice, the second one turned: one `block`, two `insert` lines.
 - `examples/pocketed_plate.mt`: a 100 x 50 x 8 mm plate drawn with rules and dimensions, and a 60 x 30 mm pocket 4 mm deep cut with
   ExtrudeCut from a sketch on the plate's top face (an OffsetPlane, so the cut distance is negative).

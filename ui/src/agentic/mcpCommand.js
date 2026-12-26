@@ -11,8 +11,12 @@ export const joinCommand = command => (command || []).map(part => /\s/.test(part
 export const isUrl = text => /^https?:\/\//.test(String(text || '').trim());
 
 // What a person typed as the server row the route takes: a url, or a program and its arguments.
+const names = text => String(text || '').split(',').map(item => item.trim()).filter(Boolean);
+
 export function serverRow(form) {
   const where = String(form.where || '').trim();
-  return { label: String(form.label || '').trim() || form.id, allow: String(form.allow || '').split(',').map(item => item.trim()).filter(Boolean),
-    ...(isUrl(where) ? { url: where } : { command: splitCommand(where) }) };
+  // the names of its environment variables (a program) or headers (a url); their values are set on the card and kept outside the project (PG-027)
+  const secret = names(form.secrets);
+  return { label: String(form.label || '').trim() || form.id, allow: names(form.allow),
+    ...(isUrl(where) ? { url: where, ...(secret.length ? { headers: secret } : {}) } : { command: splitCommand(where), ...(secret.length ? { env: secret } : {}) }) };
 }

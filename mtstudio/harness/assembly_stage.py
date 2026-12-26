@@ -5,8 +5,8 @@
    A piece that no interface reaches is a question, not a silent float.
 2. **Interface features.** A bolt or pin interface makes a hole through both pieces on one axis, at the middle of the faces' contact,
    clearance size for the ISO size (ISO 273 medium); a bolt also gets an ISO 4017 bolt and an ISO 4032 nut whose length reaches through.
-   A weld interface records a fillet weld (WeldAtContact) between the two pieces; nothing is fused (decided by the user: a weldment is
-   an assembly).
+   A weld interface writes the weld joint (`weld cap to bracket;`) between the two pieces; nothing is fused (decided by the user: a
+   weldment is an assembly).
 3. **Write** the assembly's MT: each piece's class as a component, its holes cut in its own frame, then a MateSolid that puts the face
    its main relation names onto the place the resolver found. The relations are kept beside it as a comment and in the record.
 4. **Check** (`check`): the built pieces are where the solve put them (the mates did what was computed), and no two pieces overlap.
@@ -236,8 +236,7 @@ def write(name: str, found: list[dict], parts: dict, solved: dict, made: dict, s
                   f'    module Geometry.Hardware.IsoNut nut_{number};', f'    nut_{number}.size = "{bolt["size"]}";', f'    nut_{number}.axis = na_{number}.line;',
                   f'    append nut_{number}.solid to hardware;']
     for number, weld in enumerate(made['welds']):
-        lines += [f'    // weld between {weld["a"]} and {weld["b"]}: recorded, the parts stay apart', f'    module Geometry.Weldments.WeldAtContact weld_{number};',
-                  f'    weld_{number}.solidA = m_{weld["a"]}.solid;', f'    weld_{number}.solidB = m_{weld["b"]}.solid;',
+        lines += [f'    weld m_{weld["a"]} to m_{weld["b"]} as weld_{number};      // held together for good; the parts stay apart',
                   f'    for each bead in weld_{number}.beads {{ append bead to hardware; }}']
     lines += ['  }', '}', '']
     return '\n'.join(lines)

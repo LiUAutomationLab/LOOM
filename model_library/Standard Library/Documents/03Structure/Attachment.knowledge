@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Attachment {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a file carried with a document or message, named by its hash, such as a CAD file attached to a mail.";
+}

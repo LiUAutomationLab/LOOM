@@ -102,7 +102,8 @@ def mt_name(text, *, style: str = 'pascal', prefix: str = 'N', taken=None, max_l
 
     Accents are transliterated (Ø→O, é→e), other non-ASCII is dropped and every other character is a word break. Styles:
       pascal  each word's first letter upper case, the rest as written (GearBoxHousing);
-      title   Python's str.title over the words (the STEP and file import project names: "BOLT m6" → BoltM6);
+      title   Python's str.title over each word, except a word already in mixed case, which keeps it (the STEP and file import project
+              names: "BOLT m6" → BoltM6, "MountingBracket" → MountingBracket);
       snake   words lower case, joined by underscores (open_hand);
       keep    a valid name comes back unchanged; otherwise each run of other characters becomes one underscore.
     `prefix` goes in front when the result is empty, starts with a digit (or an underscore and a digit) or is reserved
@@ -122,8 +123,8 @@ def mt_name(text, *, style: str = 'pascal', prefix: str = 'N', taken=None, max_l
         words = [word for word in re.split(r'[^A-Za-z0-9]+', plain) if word]
         if style == 'pascal':
             name = ''.join(word[:1].upper() + word[1:] for word in words)
-        elif style == 'title':
-            name = ' '.join(words).title().replace(' ', '')
+        elif style == 'title':      # a word written in mixed case keeps it (MountingBracket, not Mountingbracket: audit EXC-007)
+            name = ''.join(word[:1].upper() + word[1:] if re.search(r'[a-z]', word) and re.search(r'[A-Z]', word) else word.title() for word in words)
         elif style == 'snake':
             name = '_'.join(word.lower() for word in words)
         else:

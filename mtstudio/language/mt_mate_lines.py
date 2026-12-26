@@ -174,9 +174,14 @@ def ports_of(source, classes: dict) -> dict:
     for part, cls in classes.items():
         if cls == 'Geometry.Assembly.Component':
             ports.setdefault(part, {'parts': True})
+    read = set(ports)      # a part held by a joint step: the file's output reads the joint, so what the joint reads of the part is its body
+    for part, port in HELD.findall(source):
+        if part not in read and not str(classes.get(part, 'Geometry.')).startswith('Geometry.'):
+            ports.setdefault(part, {})[port] = False
     return ports
 
 
+HELD = re.compile(r'\b\w+\.(?:solid|parent|parentRest)\s*=\s*(\w+)\.(\w+)\s*;')
 SUPPRESSED = re.compile(r'/\*@suppressed (\w+) ')      # a suppressed mate keeps its name, so the others of its part keep theirs
 
 
@@ -290,7 +295,7 @@ def _walk(node, change):
             change(node)
             return
         for key, item in node.items():
-            if key not in ('mate_line', 'binding_texts'):
+            if key not in ('mate_line', 'weld_line', 'binding_texts'):
                 _walk(item, change)
 
 

@@ -10,6 +10,7 @@
 // The overlay format (all in model metres, model axes; the scene's axes are (x, z, -y) of the model's):
 //   meshes:  [{ body, positions, normals, indices, values }]   coloured through `legend`, or drawn with `shader`: 'zebra' | 'environment'
 //   lines:   [{ points: [[x, y, z], ...], color, width }]
+//   glass:   the meshes are a see-through space around the parts (Simulation > Kinematics, swept space)
 //   markers: [{ at: [x, y, z], label, color, size }]
 //   legend:  { type: 'range', min, max, reverse, diverging } | { type: 'bands', bands: [{ upto, color }] } | { type: 'classes', classes: [{ color }] }
 //   highlight / dependents: feature names whose bodies are tinted (Feature dependents); xray: lines drawn through the part
@@ -65,6 +66,12 @@ void main() { vec3 n = normalize(vNormal); if (!gl_FrontFacing) n = -n; vec3 r =
   float s = fract(acos(clamp(dot(r, axis), -1.0, 1.0)) / 3.14159265 * stripes); float band = smoothstep(0.47, 0.5, s) - smoothstep(0.97, 1.0, s);
   gl_FragColor = vec4(vec3(mix(0.06, 0.97, band)), 1.0); }`;
 
+/** The zebra as a material for any mesh with normals: the 3D view's own Zebra style draws it on the model itself, so it follows every edit (gap 15). */
+export function zebraMaterial({ stripes = 12, axis = [0, 0, 1] } = {}) {
+  return new THREE.ShaderMaterial({ uniforms: { stripes: { value: stripes }, axis: { value: new THREE.Vector3(...toScene(axis)).normalize() } }, vertexShader: ZEBRA_VERTEX,
+    fragmentShader: ZEBRA_FRAGMENT, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+}
+
 function meshGeometry(row, legend) {
   const geometry = new THREE.BufferGeometry(), count = row.positions.length / 3;
   const positions = new Float32Array(row.positions.length), normals = new Float32Array(row.positions.length);
@@ -116,6 +123,7 @@ export function buildOverlay(overlay, { environment = null, sceneMeshes = [] } =
       const see = Boolean(overlay.ghost);   // compare: the changed material shows through the part
       material = new THREE.MeshStandardMaterial({ vertexColors: Boolean(row.values), color: row.values ? 0xffffff : 0xf08a5d, roughness: 0.7, metalness: 0, side: THREE.DoubleSide,
         transparent: see, opacity: see ? 0.72 : 1, depthTest: !see, ...front });
+      if (overlay.glass) Object.assign(material, { color: new THREE.Color(0x4c8bf5), transparent: true, opacity: 0.28, depthWrite: false });   // a swept space: the parts show through it
     }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = overlay.ghost ? 38 : 5; mesh.raycast = () => {};

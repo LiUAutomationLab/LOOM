@@ -203,6 +203,11 @@ export const PROMPTS = {
   CircleProfile: { centerPoint: 'Click the centre of the circle, on the plane.', plane: 'Click the plane or flat face the circle lies on.' },
   PointOffset: { referencePoint: 'Click the point to start from.', dx: 'How far along X, e.g. 20 mm.', dy: 'How far along Y.', dz: 'How far along Z.' },
   SplineCurve: { points: 'Click the points the curve passes through, in order.' },
+  SkinTexture: { solid: 'Click the part.', at: 'Click the skin where the middle of the patch goes.', pitch: 'From one dot or rib to the next, over the skin.', size: 'How wide each is at the skin; less than the pitch.', height: 'How far it stands out, or how deep it is cut; at most half the size.', width: 'The patch across the rows.', length: 'The patch along the rows.', patch: 'round: an oval; square: with corners.' },
+  FlexSolid: { at: 'Push: click the places on the skin to push.', distance: 'Push: how far out of the skin; negative pushes in.', reach: 'Push: how far from each place the move fades to nothing; larger is gentler.', path: 'Along: click the curve to lay the body along.', axis: 'The axis line. Along: the straight line the body is drawn along. Push: not needed.' },
+  ControlCurve: { points: 'Click the control points in order; the curve leans toward them.', weights: 'Optional: one number per point; above 1 pulls harder.', degree: '3 is usual; 5 is smoother over a long sweep.' },
+  RebuildCurve: { curve: 'Click the curve to draw again.', count: 'How many control points; 0 takes the fewest that stay close enough.', tolerance: 'How far it may stray from the old curve.' },
+  OffsetOnSurface: { curve: 'Click the curve that lies on the part.', solid: 'Click the part it lies on.', distance: 'How far, measured along the skin.', flip: 'Moves it to the other side.' },
   Polyline: { points: 'Click the points in order; each one after the first adds a straight line.' },
   ClosedPolygonProfile: { points: 'Click the corners in order, all in one plane; the last joins back to the first.' },
   PointAtEdgePlane: { at: 'Click the edge.', plane: 'Click the plane or flat face the edge passes through.', extend: 'On: the edge may run on past its ends to reach the plane.' },
@@ -252,6 +257,8 @@ export const PROMPTS = {
   // Decals
   SurfaceDecal: { at: 'Click the face to print on, where the middle of the artwork goes.', artwork: 'Type the words to print, e.g. SALE 20%, or Browse for a picture (PNG, JPEG, WebP, GIF or SVG): it is kept in the project.',
     width: 'Printed width, e.g. 40 mm.', height: 'Printed height; 0 keeps the artwork proportions.', colour: 'Text colour, e.g. #111111 (images keep their own).' },
+  PicturePlane: { artwork: 'Browse for the picture (PNG, JPEG, WebP, GIF or SVG): it is kept in the project.', view: 'The side the picture was taken from.', width: 'Real width of the whole picture.',
+    knownLength: 'Or size it by something in it: its real length here.', knownShare: 'and the part of the picture width it takes, 0 to 1.', behind: 'So that the model stands in front of it.' },
   FaceCanvas: { at: 'Click the face to lay the picture on, where its middle goes.', artwork: 'Browse for the picture (PNG, JPEG, WebP, GIF or SVG): it is kept in the project. Or type words to lay on the face as text.',
     width: 'Width of the picture on the face, e.g. 100 mm.', height: 'Height; 0 keeps the picture proportions.', opacity: '0 to 1: how strongly it is drawn, e.g. 0.5.',
     reference: 'On: a picture to model over, never printed. Off: a printed decal.' },
@@ -391,6 +398,7 @@ export const LABELS = {
   SurfaceDecal: { at: 'Place on face' },
   ReferenceSketch: { references: 'Bodies to bring in', entities: 'What each brings in' },   // TG-177
   FaceCanvas: { at: 'Place on face', artwork: 'Picture' },
+  PicturePlane: { artwork: 'Picture', view: 'Seen from', knownLength: 'Known length', knownShare: 'Its share of the width', across: 'Move right', up: 'Move up', behind: 'Move back' },
   ImportStep: { path: 'STEP file', upAxis: 'Up axis in file' },
   ImportIges: { path: 'IGES file' },
   ImportBrep: { path: 'BREP file' },

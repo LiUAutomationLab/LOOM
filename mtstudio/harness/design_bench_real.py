@@ -117,10 +117,10 @@ def _setup_frame(base: Path, mass_limit: float, deflection_limit: float | None =
 def _setup_drawing(base: Path) -> dict:
     library = _library(base)
     (library / 'User Library' / 'Task' / 'Drawings').mkdir()
-    cad = base / 'User Library' / 'CadTools'
-    shutil.copy2(cad / 'SheetMetalBracketDemo.mt', library / 'User Library' / 'Task' / 'SheetMetalBracketDemo.mt')
-    text = (cad / 'Drawings' / 'SheetMetalBracketDemoDrawing.mt').read_text(encoding='utf-8-sig')
-    text = text.replace('object CadTools.SheetMetalBracketDemo', 'object Task.SheetMetalBracketDemo').replace('size auto;', 'size A4;')
+    cad = base / 'User Library' / 'CADToolsExample'
+    shutil.copy2(cad / 'Parts' / 'Made' / 'SheetMetalBracket.mt', library / 'User Library' / 'Task' / 'SheetMetalBracket.mt')
+    text = (cad / 'Documents' / 'Drawings' / 'SheetMetalBracketDrawing.mt').read_text(encoding='utf-8-sig')
+    text = text.replace('object CADToolsExample.Parts.Made.SheetMetalBracket', 'object Task.SheetMetalBracket').replace('size auto;', 'size A4;')
     (library / 'User Library' / 'Task' / 'Drawings' / 'Sheet.mt').write_text(text, encoding='utf-8', newline='\n')
     briefs.write(library, 'Task', {'title': 'drawing', 'requirements': []})
     goal = {'improve': {'evaluator': 'drawing.layout', 'quantity': 'score', 'goal': 'lower'}, 'hold': [{'evaluator': 'drawing.redraw', 'quantity': 'missing', 'keep': 'at_most', 'tolerance': 0}]}

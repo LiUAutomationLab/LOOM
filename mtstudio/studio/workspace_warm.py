@@ -20,6 +20,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 # the variant the Studio's browser asks for: shared transport at the default display quality
 HEADERS = {'X-MT-Transport': 'shared-workspace-v1'}
@@ -66,7 +67,7 @@ def _remember_heavy(cache, relative: str) -> None:
 def _project_bytes(root: Path, relative: str) -> int:
     folder = (root / relative).parent
     total = 0
-    for path in folder.rglob('*.mt'):
+    for path in mt_files(folder):
         try:
             total += path.stat().st_size
         except OSError:
@@ -157,6 +158,8 @@ def main(argv=None):
     parser.add_argument('--once', action='store_true', help='one pass, then exit')
     args = parser.parse_args(argv)
     root = args.library_root.resolve()
+    from mtstudio.kernel import geometry_kernel
+    geometry_kernel.STEP_ROOT = root      # its builds read the library's own files, as the server's do (audit EXC-001)
     _lower_priority()
     alive = lambda: _parent_alive(args.parent)
     from mtstudio.studio.workspace_cache import cache_for, library_fingerprint

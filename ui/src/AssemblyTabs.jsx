@@ -220,7 +220,7 @@ export default function AssemblyTab({ tab, tools, parameters, busy, guarded, onN
       <span role="status" className="dialog-hint">{scrubFrame(result, frameIndex)?.label} (shown in the 3D view)</span>
       <button type="button" className="button" disabled={busy || result.failed > 0} onClick={() => guarded(() => saveStudyGif(result, studyName, scrubFrame(result, frameIndex)?.poses))}>Save GIF</button>
       <FilmButton name={studyName || result.parameter} seconds={Math.min(60, result.frames.length * 0.15)} disabled={busy || result.failed > 0} fail={message => guarded(async () => { throw new Error(message); })}
-        show={t => showPoses(scrubFrame(result, studyFrameAt(result, t))?.poses)} after={() => showPoses(scrubFrame(result, frameIndex)?.poses)} />
+        show={t => pose(scrubFrame(result, studyFrameAt(result, t))?.poses)} after={() => pose(scrubFrame(result, frameIndex)?.poses)} />
       <StudyPlot study={result} name={studyName} />
     </div>}
     {result?.frames && <><p role="status" className={result.overlaps || result.failed ? 'three-group-error' : 'dialog-hint'}>

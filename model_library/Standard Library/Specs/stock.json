@@ -1,0 +1,8 @@
+{
+ "steel": {"label": "Steel sheet (cold- and hot-rolled)", "match": "steel|s235|s355|dc01|dc04|dx51|galvan|corten|weathering", "thickness_mm": [0.5, 0.8, 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20], "sizes_mm": [[1250, 2500], [1500, 3000], [2000, 4000]], "grain": false},
+ "stainless": {"label": "Stainless sheet", "match": "stainless|inox|304|316|1\\.4301|1\\.4404", "thickness_mm": [0.5, 0.8, 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10], "sizes_mm": [[1250, 2500], [1500, 3000], [2000, 4000]], "grain": true},
+ "aluminium": {"label": "Aluminium sheet", "match": "alumin|5052|5083|5754|6061|6082|1050|7075", "thickness_mm": [0.5, 0.8, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12], "sizes_mm": [[1250, 2500], [1500, 3000], [2000, 4000]], "grain": true},
+ "copper": {"label": "Copper and brass sheet", "match": "copper|brass|bronze|cuzn", "thickness_mm": [0.5, 0.8, 1, 1.5, 2, 3, 4, 5], "sizes_mm": [[1000, 2000], [1250, 2500]], "grain": true},
+ "timber": {"label": "Planed timber: the lengths its bars are bought in, for the shopping list", "match": "oak|walnut|maple|pine|spruce|birch|beech|ash|cedar|wood|timber", "bars_mm": [2400]},
+ "remnants": {"label": "Remnants kept from earlier nests: copy to User Library/Specs/stock.json and list your own", "items": []}
+}

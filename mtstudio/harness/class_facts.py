@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 LIBRARY = Path(__file__).resolve().parents[2] / 'model_library'
 NOT_GEOMETRY = ('Geometry.Operations.AssignMaterial', 'Geometry.Operations.SetProperty')
@@ -323,7 +324,7 @@ def feeds(library: str) -> dict:
     module (`b.solid = a.solid;`). What usually comes after a class, read from real use, so it cannot drift from the library."""
     out: dict = {}
     committed = _committed(str(Path(library)))
-    for path in Path(library).rglob('*.mt'):
+    for path in mt_files(Path(library)):
         if any(part in {'old', '.test-tmp', '_StepBuild'} for part in path.parts) or (committed is not None and path.resolve() not in committed):
             continue
         try:
@@ -347,7 +348,7 @@ def feeds_by_port(library: str) -> dict:
     """{(class A, class B): {(A's output, B's input): n}}: which output goes into which input, as the library's models bind them."""
     out: dict = {}
     committed = _committed(str(Path(library)))
-    for path in Path(library).rglob('*.mt'):
+    for path in mt_files(Path(library)):
         if any(part in {'old', '.test-tmp', '_StepBuild'} for part in path.parts) or (committed is not None and path.resolve() not in committed):
             continue
         try:

@@ -5,4 +5,10 @@ knowledge Geometry.SheetMetal.Stamp {
   aliases { "stamp"; "custom punch"; "custom forming tool"; }
   works "presses your own punch solid into the base flange with a wall of one sheet thickness";
   returns "changed";
+  input at "points on the sheet where the tool is pressed; empty leaves it as drawn";
+  input insertionPoint "the point of the tool put on each at point; empty is the middle of its box";
+  input rotation "turns the tool about the sheet's normal before it is placed";
+  input stopAt "a point on the tool's stopping face, a flat face square to the sheet's normal";
+  input remove "points on flat faces of the tool to leave open, as a louver's mouth";
+  input flip "turns the tool over: it hangs from the top face and presses out of the bottom";
 }

@@ -1,8 +1,5 @@
 // Turning a MuJoCo run (mtstudio/motion/sim.py) into pictures. Each sample is [time, [[qw, qx, qy, qz, x, y, z] per body]]: the body's turn and
 // shift from where the model is drawn (every body frame starts at the model origin), so a part's pose is the same for all parts of its body.
-export const BICYCLE = 'User Library/Bicycle/Bicycle.mt';
-export const ARM = 'User Library/HumanArm/HumanArm.mt';
-export const UR10E = 'User Library/Robotics/UR10eDetailed.mt';
 
 /** The sample at `time`, the poses blended between the two around it (positions linearly, turns along the shorter way). */
 export function sampleAt(samples, time) {
@@ -53,7 +50,8 @@ export function torquePlot(run, joint, width, height, pad = 8) {
   const top = Math.max(1e-6, ...moving.map(p => Math.abs(p[1])), ...still.map(p => Math.abs(p[1]))), t1 = rows[rows.length - 1][0] || 1;
   const x = t => pad + (t / t1) * (width - 2 * pad), y = v => height / 2 - (v / top) * (height / 2 - pad);
   const line = points => points.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  return { moving: line(moving), still: line(still), top, x, y };
+  const unit = run.summary?.peaks?.find(row => row.joint === joint)?.unit || 'N m';
+  return { moving: line(moving), still: line(still), top, x, y, t1, unit };   // t1 and unit label the axes (audit SIM-027)
 }
 
 /** Playback: the run in real time, a one second hold at the end, then again. */

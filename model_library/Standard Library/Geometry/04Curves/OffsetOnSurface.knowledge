@@ -1,0 +1,11 @@
+knowledge Geometry.Curves.OffsetOnSurface {
+  input curve "a curve that lies on the skin";
+  input solid "the body whose skin it is moved over";
+  input surface "a surface to move it over, in place of a body";
+  input distance "how far, measured along the skin";
+  input flip "move it to the other side";
+  aliases { "offset curve on surface"; "offset on surface"; "parallel curve on a face"; "border line on a skin"; }
+  works "moves a curve sideways over a curved skin";
+  needs "always: solid | surface";
+  returns "new";
+}

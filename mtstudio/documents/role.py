@@ -51,9 +51,16 @@ def warm(paths) -> None:
         except OSError:
             continue
         keys.append((str(Path(path)), stat.st_mtime_ns, stat.st_size))
+    keys = [key for key in keys if key not in _looked_at]     # starting 16 threads for files all looked at already was a third of a docs list
     if len(keys) > 8:
         with ThreadPoolExecutor(16) as pool:
             list(pool.map(lambda key: _cached(*key), keys))
+    if len(_looked_at) > 8192:
+        _looked_at.clear()
+    _looked_at.update(keys)
+
+
+_looked_at: set = set()      # (path, modified, size) that warm has had looked at (a set, as lru_cache cannot be asked what it holds)
 
 
 def is_document_file(path) -> bool:

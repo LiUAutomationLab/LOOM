@@ -33,9 +33,49 @@ export function timelineOf(events, steps = [], said = '') {
   return rows;
 }
 
+/** The agent's to-do list in one line, {at, all, text}: "To-do 2 of 5: fillet the edges". text is the item it works on, else the next one;
+ *  '' once all are done. */
+export function planLine(todos = []) {
+  const kept = todos.filter(item => item.status !== 'dropped'), done = kept.filter(item => item.status === 'done').length;
+  const now = kept.find(item => item.status === 'in_progress') || kept.find(item => item.status !== 'done');
+  return { at: Math.min(done + (now ? 1 : 0), kept.length), all: kept.length, text: now ? String(now.text || '') : '' };
+}
+
+/** The Latest view: the newest finished rows and how many came before them. A call that runs is left to the status line under the list, which names it. */
+export function latestOf(rows, most = 3) {
+  const past = rows.filter(row => !(row.kind === 'tool' && row.state === 'running')), shown = past.slice(-most);
+  return { shown, earlier: past.length - shown.length };
+}
+const VIEW = 'mt-chat.build-view';
+/** 'all' or 'latest': what the build card shows while an agent works, kept from one build to the next. */
+export function buildView(store = globalThis.localStorage) { try { return store.getItem(VIEW) === 'latest' ? 'latest' : 'all'; } catch { return 'all'; } }
+export function keepBuildView(view, store = globalThis.localStorage) { try { store.setItem(VIEW, view); } catch { /* private mode: it holds for this build */ } }
+
+/** The events of the agent that leads, and of each agent that draws one part beside it (harness/product_team.py): {own, beside: Map(part -> events)}. A call's
+ *  end carries no name of its own, so it goes with its start. */
+export function byAgent(events) {
+  const own = [], beside = new Map(), whose = new Map();
+  for (const event of events || []) {
+    const part = event.by || whose.get(event.i);
+    if (!part) { own.push(event); continue; }
+    whose.set(event.i, part);
+    if (!beside.has(part)) beside.set(part, []);
+    beside.get(part).push(event);
+  }
+  return { own, beside };
+}
+
+
+/** Whether a list of steps goes on following its newest row: yes while it glides down to it, no once the person scrolls up. */
+export const staysAtEnd = ({ top, height, view }, topBefore, following) => height - top - view < 30 || (following && top >= topBefore - 1);
+
+/** Minutes since a model was last heard, or 0 while that is nothing to mention: a call that runs, a question that waits, under two minutes. */
+export const quietMinutes = ({ last, now, running = false, asking = false }) => { const minutes = Math.floor((now - last) / 60000); return running || asking || minutes < 2 ? 0 : minutes; };
+
 /** What it is doing now: {text, look}. A running call says which; between calls it thinks or writes. */
 export function nowOf(rows, message = '') {
   const last = rows[rows.length - 1];
   if (last?.kind === 'tool' && last.state === 'running') return { text: [last.label, last.target].filter(Boolean).join(': '), look: last.look };
   return { text: (message || 'Starting').replace(/[.…]*$/, ''), look: 'think' };
 }
+

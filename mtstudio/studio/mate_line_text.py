@@ -560,6 +560,9 @@ def add_line(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
     from mtstudio.studio.fixed_base import without_old_place
     sc = _sc()
     line = ' '.join(str(params.get('line') or '').split()).rstrip(' ;')
+    if line.startswith('weld ') and not set(line) & set(';{}'):
+        from mtstudio.studio.weld_line_text import add_weld
+        return add_weld(root, source, line)
     if line.split(' ', 1)[0] not in WORDS or ';' in line or '{' in line or '}' in line:
         raise ValueError('Write one mate line, such as fix lid.bottom on box.top; It starts with ' + ', '.join(WORDS[:-1]) + f' or {WORDS[-1]}')
     before, section, rows = set(lines_of(source)), sc._algorithm(source), sc._rows(source)

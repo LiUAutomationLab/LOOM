@@ -59,7 +59,7 @@ test('top-level lets get a hint after their `;`; module outputs, type mismatches
 });
 
 test('the Bicycle frame lets resolve from its parameter defaults', () => {
-  const text = fs.readFileSync(new URL('../model_library/User Library/Bicycle/Bicycle.mt', import.meta.url), 'utf8');
+  const text = fs.readFileSync(new URL('../tests/fixtures/removed_models/User Library/Bicycle/Bicycle.mt', import.meta.url), 'utf8');
   const hint = letValues(indexSource(text)).find(row => row.name === 'seatX');
   // seatX = 0 - cos(seatAngle), 73.5 deg by default
   assert.ok(Math.abs(Number(hint.text.replace('= ', '')) + Math.cos(73.5 * Math.PI / 180)) < 1e-4, hint.text);

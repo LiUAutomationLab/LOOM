@@ -19,4 +19,5 @@ knowledge Geometry.Weldments.CustomFrameMember {
   works "one member of a frame swept from your own closed profile along a line of paths";
   notFor "standard section like SHS: use FrameMember";
   input colour "display colour of the part; empty uses the default";
+  input corners "each joint's own treatment in path order (miter, butt, butt2 or none); an empty entry takes corner";
 }

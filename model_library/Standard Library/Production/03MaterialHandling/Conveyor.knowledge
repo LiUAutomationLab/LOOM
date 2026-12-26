@@ -1,0 +1,4 @@
+knowledge Production.MaterialHandling.Conveyor {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare a conveyor assembly moving parts in a plant, with length, width, belt speed and payload capacity on supports.";
+}

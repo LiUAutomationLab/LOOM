@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import InfoTip from './InfoTip.jsx';
 import { EXPORT_FORMATS, LENGTH_UNITS, STL_KINDS, currentSelection, exportRequest } from './exchangeModel.js';
 
-// Exchange > Export: one dialog for every exchange format instead of nine buttons. It fires the same mt-action the buttons did, so the
+// File > Export (and Design > Insert > Export): one dialog for every exchange format instead of nine buttons. It fires the same mt-action the buttons did, so the
 // download, its name and its warnings are handled where they always were (LibraryWorkspace); this adds the format's options.
 export default function ExportDialog({ onClose, initial = 'step' }) {
   const [format, setFormat] = useState(initial), [stlKind, setStlKind] = useState('stl'), [unit, setUnit] = useState('mm');

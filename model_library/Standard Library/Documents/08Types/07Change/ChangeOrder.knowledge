@@ -1,0 +1,4 @@
+knowledge Documents.Types.Change.ChangeOrder {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a change is approved and must take effect: it states what it applies to and from when, unlike a ChangeRequest.";
+}

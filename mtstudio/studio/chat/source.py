@@ -213,4 +213,8 @@ def source_budget(model=None, root=None, setting: str | None = None) -> int:
             return max(MIN_BUDGET_TOKENS, int(float(value)))
         except ValueError:
             pass   # an unreadable setting falls back to auto
-    return budget_for_size(model_size(model))
+    size = model_size(model)
+    if size is not None and size <= SIZE_BUDGETS[-1][0]:
+        return budget_for_size(size)
+    from mtstudio.studio.chat.context import context_tokens
+    return max(DEFAULT_BUDGET_TOKENS, context_tokens(model) // 10)   # a capable model: a tenth of the context it really runs with

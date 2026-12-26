@@ -1,0 +1,5 @@
+{
+  "skill": "l-bracket",
+  "pick": ["add an angle bracket to fix the panel to the base", "put two corner brackets under the shelf", "a mounting bracket for this plate", "fix a panel at a right angle joint with an l bracket"],
+  "skip": ["weld the corner of the frame", "design a bracket to be machined from aluminium", "turn on the brackets plugin"]
+}

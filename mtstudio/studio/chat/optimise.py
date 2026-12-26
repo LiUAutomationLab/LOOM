@@ -9,11 +9,13 @@ import math
 import re
 
 from mtstudio.optimization.mt_adapter import BASE_RESPONSES, model_parameters
-from mtstudio.optimization.study import normalise_study
+from mtstudio.optimization.study import UNITS, normalise_study
 from mtstudio.language.mt_names import mt_name
 
 DEFAULT_EVALUATIONS = 100
 MAX_EVALUATIONS = 2000
+# how a study searches (OPT-028): the Chat may pick one; 'doe' is a sampling study only (the skill: "run the DOE first")
+METHODS = {'auto': 'auto', 'doe': 'none', 'nsga2': 'nsga2', 'simplex': 'simplex', 'cmaes': 'cmaes', 'gradient': 'slsqp', 'surface': 'surrogate'}
 
 
 def _key(text):
@@ -24,8 +26,10 @@ def _identifier(label, taken):
     return mt_name(label, style='keep', prefix='x', taken=taken)
 
 
-def _split_budget(evaluations):
+def _split_budget(evaluations, method='auto'):
     total = max(12, min(int(evaluations or DEFAULT_EVALUATIONS), MAX_EVALUATIONS))
+    if method == 'none':
+        return total, 0
     samples = max(8, min(40, round(total * 0.2)))
     return samples, max(1, total - samples)
 
@@ -72,10 +76,17 @@ def propose(root, source_path, arguments):
         by_name[_key(parameter['label'])] = parameter
         by_name[_key(parameter['id'])] = parameter
     derived = [{'name': str(d.get('name', '')), 'expression': str(d.get('expression', ''))} for d in arguments.get('derived') or []]
-    response_names = [name for name, _ in BASE_RESPONSES] + [d['name'] for d in derived if d['name']]
+    checks = [row['name'] for row in info.get('checks') or []]
+    response_names = [name for name, _ in BASE_RESPONSES] + [d['name'] for d in derived if d['name']] + checks
     valid = {'parameters': [{'name': p['label'], 'unit': p['unit'], 'default': p['default'], 'minimum': p['minimum'], 'maximum': p['maximum'],
                              'whole_numbers': p['kind'] == 'int'} for p in info['parameters']],
-             'responses': [{'name': n, 'description': d} for n, d in BASE_RESPONSES]}
+             'responses': [{'name': r['name'], 'description': r['description'], 'unit': r['unit']} for r in info['responses']],
+             'checks': [{'name': r['name'], 'description': r['label'], 'unit': r['unit'], 'seconds': r['seconds']} for r in info.get('checks') or []][:40],
+             'outputs': 'out_<port> for a number the model hands out on an output port',
+             'units': [u for u in UNITS if u]}
+
+    def known(response):   # a built-in, a calculated one, a check, or a number on an output port (out_<port>, read when the model builds)
+        return response in response_names or bool(re.fullmatch(r'out_[A-Za-z0-9_]+', str(response or '')))
     problems, notes, variables, names = [], [], [], set()
 
     rows = arguments.get('variables') or []
@@ -105,28 +116,44 @@ def propose(root, source_path, arguments):
     objectives = []
     for row in arguments.get('objectives') or []:
         response = row.get('response')
-        if response not in response_names:
-            problems.append(f"'{response}' is not a response. Responses you can use: {', '.join(response_names)}.")
+        if not known(response):
+            problems.append(f"'{response}' is not a response. Responses you can use: {', '.join(response_names[:30])}, or out_<port>.")
             continue
-        objectives.append({'response': response, 'goal': row.get('goal', 'min')})
+        objective = {'response': response, 'goal': row.get('goal', 'min')}
+        if objective['goal'] == 'target':
+            objective.update({'value': row.get('value'), **({'unit': row['unit'], 'entered': row.get('value')} if row.get('unit') else {})})
+        objectives.append(objective)
     if not arguments.get('objectives'):
         problems.append('Choose at least one objective to minimise or maximise.')
     constraints = []
     for row in arguments.get('constraints') or []:
         response = row.get('response')
-        if response not in response_names:
-            problems.append(f"Constraint on '{response}': not a response. Responses you can use: {', '.join(response_names)}.")
+        if not known(response):
+            problems.append(f"Constraint on '{response}': not a response. Responses you can use: {', '.join(response_names[:30])}, or out_<port>.")
             continue
-        constraints.append({'response': response, 'op': row.get('op'), 'value': row.get('value')})
+        unit = str(row.get('unit') or '').strip()
+        if unit and unit not in UNITS:
+            problems.append(f"Constraint on '{response}': unknown unit {unit!r}. Units: {', '.join(u for u in UNITS if u)}.")
+            continue
+        constraint = {'response': response, 'op': row.get('op'), 'value': row.get('value')}
+        if unit:   # "at most 65 mm" stays 65 mm; the study works in the response's SI unit (OPT-028, OPT-029)
+            constraint.update(unit=unit, entered=row.get('value'))
+        if row.get('op') == '=':
+            constraint['tolerance'] = row.get('tolerance') or 0
+        constraints.append(constraint)
 
-    samples, budget = _split_budget(arguments.get('evaluations'))
+    method = METHODS.get(str(arguments.get('method') or 'auto'), None)
+    if method is None:
+        problems.append(f"Unknown method {arguments.get('method')!r}. Methods: {', '.join(METHODS)}.")
+        method = 'auto'
+    samples, budget = _split_budget(arguments.get('evaluations'), method)
     study = None
     if not problems:
         try:
             study = normalise_study({'name': str(arguments.get('name') or 'Chat study')[:60], 'model': source_path, 'variables': variables, 'derived': derived,
                                      'objectives': objectives, 'constraints': constraints,
                                      'doe': {'method': 'latin_hypercube', 'samples': samples, 'seed': 1},
-                                     'algorithm': {'method': 'nsga2', 'budget': budget, 'population': min(20, max(4, samples)), 'seed': 1}})
+                                     'algorithm': {'method': method, 'budget': budget, 'population': min(20, max(4, samples)), 'seed': 1}})
         except (ValueError, TypeError, KeyError) as error:
             problems.append(str(error))
     return {'ok': study is not None, 'study': study, 'problems': problems, 'notes': notes, 'valid': valid,

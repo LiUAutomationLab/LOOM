@@ -10,7 +10,7 @@ from bisect import bisect_left
 from pathlib import Path
 from typing import Any
 
-from mtstudio.language import mt_mate_lines, mt_named_sizes, mt_sketch_names
+from mtstudio.language import mt_mate_lines, mt_named_sizes, mt_sketch_names, mt_weld_lines
 from mtstudio.language.kg2_methods import _without_comments
 
 
@@ -21,10 +21,20 @@ TOKEN = re.compile(
 )
 from mtstudio.language.mt_words import PREFIXES, own_names, section_id
 from mtstudio.language.mt_lexicon import ANGLE_UNITS, LENGTH_UNITS, OLD_SECTIONS, PASSIVE_SECTIONS as _PASSIVE, SECTIONS as _SECTIONS, UNIT_ALIASES, UNITS  # noqa: F401  (re-exported)
+from mtstudio.language.path_scope import mt_files
 
 
 class DescriptorError(ValueError):
     pass
+
+
+def _instead(character: str) -> str:
+    """What stands where MT cannot read on, and what to write for it: with a column only, an agent sent the same line four times (2026-12-23)."""
+    if character == "^":
+        return ": MT has no ^ for a power: write r * r for r^2 (pow(a, b) takes plain numbers only)"
+    if character == '"':
+        return ': the text that starts here has no closing "'
+    return f": {character!r} has no meaning here"
 
 
 def reference(expression: dict) -> str:
@@ -56,7 +66,6 @@ class Parser:
             raise DescriptorError("MT source exceeds the 2 MB limit")
         if source.startswith("﻿"):    # a byte-order mark kept by a reader that did not drop it; a space keeps every offset
             source = " " + source[1:]
-        source = upgraded(source)
         self.source = _without_comments(source,preserve_width=True)
         self._newlines = None
         self.tokens: list[tuple[str, str, int]] = []
@@ -64,7 +73,7 @@ class Parser:
         while offset < len(self.source):
             match = TOKEN.match(self.source, offset)
             if not match:
-                self.fail("Unsupported MT token", offset)
+                self.fail("Unsupported MT token", offset, _instead(self.source[offset]))
             if match.lastgroup != "space":
                 self.tokens.append((match.lastgroup, match.group(), offset))
             offset = match.end()
@@ -124,12 +133,12 @@ class Parser:
             self._newlines = [match.start() for match in re.finditer('\n', self.source)]
         return bisect_left(self._newlines, offset) + 1
 
-    def fail(self, message: str, offset: int | None = None):
+    def fail(self, message: str, offset: int | None = None, more: str = ""):
         if offset is None:
             offset = self.tokens[self.index][2] if self.index < len(self.tokens) else len(self.source)
         line = self.line_at(offset)
         column = offset - self.source.rfind("\n", 0, offset)
-        raise DescriptorError(f"Line {line}: {message} (column {column})")
+        raise DescriptorError(f"Line {line}: {message} (column {column}){more}")
 
     def stopped_early(self, wanted: str = ''):
         """The text ends in the middle of something: say where it ends and what is still open (it was "list index out of range", 2026-12-13)."""
@@ -424,6 +433,8 @@ class Parser:
         kind = self.name()
         if kind in mt_mate_lines.WORDS and mt_mate_lines.starts(self, kind):      # hinge door.pin in frame.barrel;
             return mt_mate_lines.read(self, kind, start, line)
+        if mt_weld_lines.starts(self, kind):      # weld tube to plate size 4 mm;
+            return mt_weld_lines.read(self, start, line)
         if kind == 'components':
             self.fail(REMOVED_SECTIONS['components'])
         elif kind == 'let':
@@ -967,6 +978,7 @@ class Parser:
             else:
                 from mtstudio.language.mt_algorithm import finish_algorithm
                 mt_mate_lines.settle(result, self.source, self.fail)
+                mt_weld_lines.settle(result, self.source, self.fail)
                 mt_sketch_names.settle(result)
                 mt_named_sizes.settle(result, self.fail)
                 finish_algorithm(result)
@@ -1033,28 +1045,33 @@ REMOVED_SECTIONS = {
     'expressions': "The expressions section is no longer read: write its let, check and binding statements in steps { ... }",
     'primitive': "The primitive section is no longer read: write steps { operation name; arguments { ... } }",
     'compute': "compute { ... } is no longer read: write its statements in steps { ... }",
+    # the read-time rewrite of all of these (mt_upgrade) was retired on 2026-12-22: no file used them any more
+    'geometryObjects': "geometryObjects { ... } is no longer read: write its statements in steps { ... }",
+    'geometryMethods': "geometryMethods { ... } is no longer read: write its statements in steps { ... }",
 }
-_SPLIT_GEOMETRY = re.compile(r'\bgeometry(?:Objects|Methods)\s*\{')
+GEOMETRY_RETIRED = 'The geometry section is no longer read in a file (retired 2026-12-22): write its statements in steps { ... }'
 
 
-def upgraded(source: str) -> str:
-    """The source with the forms MT no longer reads rewritten into the current ones (mt_upgrade): split geometryObjects and
-    geometryMethods blocks become one geometry block; collections, components, expressions, primitive and compute become algorithm."""
-    if ('geometryObjects' in source or 'geometryMethods' in source) and _SPLIT_GEOMETRY.search(source):
-        from mtstudio.language.mt_source_document import migrate_source
-        try:
-            source = migrate_source(source)
-        except ValueError:   # malformed: the parser reports it where it is
-            pass
-    from mtstudio.language.mt_upgrade import upgrade_source
-    return upgrade_source(source)
+def refuse_file_geometry(source: str) -> None:
+    """A file's text may not have a geometry section: the object form is now only the compiler's own (the text mt_model_source writes
+    for a recipe, and the wrappers the workspace builds), never a file's."""
+    if 'geometry' not in source:
+        return
+    from mtstudio.language.mt_source_document import sections
+    try:
+        rows = sections(source)
+    except ValueError:      # an unbalanced file: the parser reports it where it is read
+        return
+    row = next((row for row in rows if row['name'] == 'geometry'), None)
+    if row:
+        raise DescriptorError(f"Line {source[:row['start']].count(chr(10)) + 1}: {GEOMETRY_RETIRED}")
 
 
 @functools.lru_cache(maxsize=1)
 def _standard_classes() -> frozenset:
     """Qualified names of the Standard Library, for `use Namespace.*;`. (A class of your own is brought in with an exact `use`.)"""
     root = Path(__file__).resolve().parents[2] / 'model_library'
-    return frozenset(qualified_name(root, path) for path in (root / 'Standard Library').rglob('*.mt'))
+    return frozenset(qualified_name(root, path) for path in mt_files((root / 'Standard Library')))
 
 
 @functools.lru_cache(maxsize=1)
@@ -1172,12 +1189,14 @@ def load_descriptor(path: Path, root: Path, stack: tuple[Path, ...] = (), *, sou
         raise DescriptorError('MT descriptor is outside the active project')
     if path in stack or len(stack) > 12:
         raise DescriptorError("Cyclic or excessively nested MT descriptor module")
-    result = parse_descriptor(path.read_text(encoding="utf-8-sig") if source_override is None else source_override)
+    text = path.read_text(encoding="utf-8-sig") if source_override is None else source_override
+    refuse_file_geometry(text)
+    result = parse_descriptor(text)
     result["source_path"] = path.relative_to(root).as_posix()
     if not result["modules"]:
         return result
     library = {}
-    for candidate in root.rglob("*.mt"):
+    for candidate in mt_files(root):
         if allowed_paths is not None and candidate.relative_to(root).as_posix() not in allowed_paths:
             continue
         if candidate.resolve().is_relative_to(root):

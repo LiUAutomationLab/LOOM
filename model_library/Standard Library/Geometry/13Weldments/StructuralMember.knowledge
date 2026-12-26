@@ -23,4 +23,5 @@ knowledge Geometry.Weldments.StructuralMember {
   works "one length of a standard section along each line in paths, centred on the line, with joined corners";
   notFor "section you drew: use CustomStructuralMember";
   input colour "display colour of the part; empty uses the default";
+  input corners "each joint's own treatment in path order (miter, butt, butt2 or none); an empty entry takes corner";
 }

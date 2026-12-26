@@ -1,4 +1,4 @@
-// "Open part in new tab" in the 3D view's right-click menu: which part file a clicked body comes from.
+// "Open in new tab" in the 3D view's right-click menu: which part file a clicked body comes from.
 // Run: node test-part-of-output.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,9 +26,9 @@ assert.equal(beam('Nose_1'), 'User Library/Beam/stepparts/Nose.mt');
 assert.equal(beam('Bracket_2'), 'User Library/Beam/stepparts/Bracket.mt');
 assert.equal(beam('Fastener_CY3 3'), 'User Library/Beam/fasteners/Fasteners.mt');   // a list output read straight from a module, clicked as item 3
 // GamingSet: each body is item n of a placed list built with `let` and `append` from the desk, chair and cabinet parts
-check('User Library/GamingSet/GamingSetup.mt', 'desk 0', 'User Library/GamingSet/GamingDesk.mt');
-check('User Library/GamingSet/GamingSetup.mt', 'chair 12', 'User Library/GamingSet/GamingChair.mt');
-check('User Library/GamingSet/GamingSetup.mt', 'cabinet 4', 'User Library/GamingSet/GamingCabinet.mt');
+check('User Library/GamingSet/GamingSetup.mt', 'desk 0', 'User Library/GamingSet/Parts/Bought/GamingDesk.mt');
+check('User Library/GamingSet/GamingSetup.mt', 'chair 12', 'User Library/GamingSet/Parts/Bought/GamingChair.mt');
+check('User Library/GamingSet/GamingSetup.mt', 'cabinet 4', 'User Library/GamingSet/Parts/Bought/GamingCabinet.mt');
 
 // a list filled item by item with append (as ChessSet was before it became an assembly): every body opened the first item's part
 const set = `MT Set {
@@ -71,15 +71,15 @@ assert.equal(partOfOutput(src, 'box', 'User Library/Proj/A.mt'), '');
 assert.equal(partOfOutput(src, 'things 1', 'Standard Library/Geometry/A.mt'), '');
 assert.equal(partOfOutput('', 'things', 'User Library/Proj/A.mt'), '');
 // the call chain, when the build gives it: the outermost file of the project other than the open model (exact inside loops)
-const chain = [{ source_path: 'Standard Library/Geometry/06Solids/RevolveProfile.mt' }, { source_path: 'User Library/ChessSet/library/Pawn.mt' },
+const chain = [{ source_path: 'Standard Library/Geometry/06Solids/RevolveProfile.mt' }, { source_path: 'User Library/ChessSet/Parts/Made/Pawn.mt' },
   { source_path: 'Standard Library/Geometry/07Operations/AssignMaterial.mt' }, { source_path: 'User Library/ChessSet/ChessSet.mt' }];
-assert.equal(partFromChain(chain, 'User Library/ChessSet/ChessSet.mt'), 'User Library/ChessSet/library/Pawn.mt');
+assert.equal(partFromChain(chain, 'User Library/ChessSet/ChessSet.mt'), 'User Library/ChessSet/Parts/Made/Pawn.mt');
 assert.equal(partFromChain(chain, 'User Library/Other/Other.mt'), '');            // another project's files are not this model's parts
 assert.equal(partFromChain(chain.slice(0, 1), 'User Library/ChessSet/ChessSet.mt'), '');
 assert.equal(partFromChain(undefined, 'User Library/ChessSet/ChessSet.mt'), '');
-// bug report 20261213-b7e1ffe6: eyes cut into the knight in the assembly; "Open part in new tab" opened the felt pad under it
+// bug report 20261213-b7e1ffe6: eyes cut into the knight in the assembly; "Open in new tab" opened the felt pad under it
 const cutKnight = `MT ChessSet { outputs { output List<Solid> white source steps.white; output List<Solid> felts source steps.felts; } steps {
-  module ChessSet.library.KnightCarved knightCarved; module ChessSet.library.Felt pieceFelt;
+  module ChessSet.Parts.Made.KnightCarved knightCarved; module ChessSet.Parts.Made.Felt pieceFelt;
   module Geometry.Solids.Sphere eye; eye.radius = 2 mm;
   module Geometry.Boolean.BooleanDifference knightEyes; knightEyes.tool = eye.solid; knightEyes.target = knightCarved.solid;
   module Geometry.Operations.AssignMaterial knightWood; knightWood.solid = knightEyes.solid;
@@ -91,9 +91,19 @@ const cutKnight = `MT ChessSet { outputs { output List<Solid> white source steps
 const chessPath = 'User Library/ChessSet/ChessSet.mt', standard = 'Standard Library/Geometry/X.mt';
 const madeBy = (...names) => [...names.map(name => ({ instance_path: `make_output.${name}`, output_port: 'solid', source_path: standard })), { instance_path: 'make_output', output_port: 'white', source_path: chessPath }];
 const body = (chain, label = 'white 0') => partOfBody({ chain, source: cutKnight, label, libraryPath: chessPath });
-assert.equal(body(madeBy('knightEyes', 'knightWood', 'each_i[0].whiteKnight', 'each_i[0].onSquare')), 'User Library/ChessSet/library/KnightCarved.mt');
-assert.equal(body([{ instance_path: 'make_output.pieceFelt', output_port: 'solid', source_path: 'User Library/ChessSet/library/Felt.mt' }, ...madeBy('each_i[0].onSquare')], 'felts 0'), 'User Library/ChessSet/library/Felt.mt');
+assert.equal(body(madeBy('knightEyes', 'knightWood', 'each_i[0].whiteKnight', 'each_i[0].onSquare')), 'User Library/ChessSet/Parts/Made/KnightCarved.mt');
+assert.equal(body([{ instance_path: 'make_output.pieceFelt', output_port: 'solid', source_path: 'User Library/ChessSet/Parts/Made/Felt.mt' }, ...madeBy('each_i[0].onSquare')], 'felts 0'), 'User Library/ChessSet/Parts/Made/Felt.mt');
 assert.equal(body(madeBy('plateCut')), '');   // made in this file: the part it was cut with is not its part
-assert.equal(partOfModule(cutKnight, 'whiteKnight', chessPath), 'User Library/ChessSet/library/KnightCarved.mt');   // Open part on the component's row
+assert.equal(partOfModule(cutKnight, 'whiteKnight', chessPath), 'User Library/ChessSet/Parts/Made/KnightCarved.mt');   // Open part on the component's row
 assert.equal(partOfModule(cutKnight, 'nothing', chessPath), '');
 console.log('partOfOutput: ok');
+
+// a question about a clicked body names the sub-assembly it comes from
+{
+  const { askedAbout } = await import('./src/partOfOutput.js');
+  const file = 'User Library/Chair/Assemblies/Backrest.mt';
+  assert.equal(askedAbout([{ label: 'lumbarKnob', file }]), 'lumbarKnob, from Backrest');
+  assert.equal(askedAbout([{ label: 'Backrest', file }]), 'Backrest');
+  assert.equal(askedAbout([{ label: 'box', file: '' }]), 'box');
+  assert.equal(askedAbout([{ label: 'a', file }, { label: 'b', file }]), '2 selected bodies (a, b), from Backrest');
+}

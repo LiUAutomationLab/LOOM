@@ -1,0 +1,4 @@
+knowledge Documents.Types.Change.ChangeRequest {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to propose a change to a product or document and give the reason, before any ChangeOrder approves it.";
+}

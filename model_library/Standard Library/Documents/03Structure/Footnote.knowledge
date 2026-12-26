@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Footnote {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a note at the foot of the page that the text cites by its name, unlike Note which explains text in place.";
+}

@@ -18,8 +18,8 @@ test('at the top of the window the menu moves down instead of being covered; at 
 
 test('Ask is the first row of both menus, and a component shows its state after its part', () => {
   const scene = read('./src/ThreeWireframe.jsx'), tree = read('./src/BrowserTree.jsx');
-  assert.ok(scene.indexOf('Ask about this part') < scene.indexOf("'Open part in new tab'"));
-  assert.ok(tree.indexOf('Ask about this part') < tree.indexOf('Activate component'));
+  assert.ok(scene.indexOf("t('Ask about this')") < scene.indexOf("t('Open in new tab')"));
+  assert.ok(tree.indexOf("t('Ask about this')") < tree.indexOf('Activate component'));
   assert.match(tree, /<small>\{note \?\?[^\n]*<\/small>\{tag && <PartState /);
 });
 

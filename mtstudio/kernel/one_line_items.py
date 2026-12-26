@@ -1,9 +1,11 @@
 """A component that stands on one line of the parts list, and the item number of every step of a model (gap audit 2026-12-13, TR-146 and TR-025).
 
 A panel with pressed-in nuts, or any unit that is bought or never taken apart, is one thing to the person who orders it. Its component is marked
-One line in parts list (studio/component_marks.py): the bodies of one copy are one line, with their summed volume and mass, and equal copies are counted.
+One line in parts list (studio/component_marks.py), and an assembly whose parts are all welded together is one without a mark (`welded`): the bodies of one copy are one line, with their summed volume and mass, and equal copies are counted.
 """
 from __future__ import annotations
+
+import re
 
 ONE_LINE = 'one_line_in_parts_list'      # on a mesh: {'path', 'name', 'file', 'copied', 'own'} of its component; in an assembly's descriptor: names
 
@@ -13,6 +15,7 @@ def marked(link, chain):
     from mtstudio.kernel.mesh_origin import COPIES, last_name
     path = str(link.get('instance_path') or '')
     outer = next((str(row.get('instance_path')) for row in chain[chain.index(link) + 1:] if COPIES.search(str(row.get('source_path') or ''))), '')
+    outer = re.sub(r'\[\d+\]', '[]', outer)      # moved body by body in a loop: the bodies of one unit stay one unit
     file = str(link.get('source_path') or '').removesuffix('.mt')
     return {'path': path, 'name': last_name(path), 'file': '' if file.startswith('Standard Library/') else file, 'copied': outer, 'own': str(chain[0].get('instance_path') or '')}
 

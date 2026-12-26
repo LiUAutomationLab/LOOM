@@ -2,6 +2,8 @@
 // planes), three axes with letters and dashed negative halves, and a ring-and-dot marker with an "O". It is built in pixel units; the
 // caller scales the whole group by the size of a pixel at the origin every frame.
 //
+// A solid in front of it hides it (the user, 2026-12-23), except while a dialog field or a sketch asks for one of its items.
+//
 // Scene axes are Y up: model X is scene x, model Y is scene -z and model Z is scene y.
 const RED = 0xe5604f, GREEN = 0x43b36f, BLUE = 0x3d86dc, AMBER = 0xe0a63a;
 const AXIS_LENGTH = 95, TILE = 44, MARKER = 44;
@@ -47,18 +49,18 @@ export function createOriginRig(THREE) {
   const group = new THREE.Group(); group.name = 'origin-rig';
   const up = new THREE.Vector3(0, 1, 0);
   const spriteFor = (texture, pixels) => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
     sprite.scale.set(pixels, pixels, 1); sprite.renderOrder = 6; return sprite;
   };
   // Axes: a solid positive half (a thin cylinder, so it can be thick), a dashed faint negative half, a handle and a letter.
   const axes = AXES.map(axis => {
-    const dir = new THREE.Vector3(...axis.dir), material = new THREE.MeshBasicMaterial({ color: axis.color, transparent: true, depthTest: false });
+    const dir = new THREE.Vector3(...axis.dir), material = new THREE.MeshBasicMaterial({ color: axis.color, transparent: true, depthWrite: false });
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8), material);
     bar.position.copy(dir).multiplyScalar(AXIS_LENGTH / 2); bar.quaternion.setFromUnitVectors(up, dir); bar.renderOrder = 4;
     const negative = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), dir.clone().multiplyScalar(-AXIS_LENGTH * 0.8)]),
-      new THREE.LineDashedMaterial({ color: axis.color, transparent: true, opacity: 0.3, dashSize: 3, gapSize: 4, depthTest: false }));
+      new THREE.LineDashedMaterial({ color: axis.color, transparent: true, opacity: 0.3, dashSize: 3, gapSize: 4, depthWrite: false }));
     negative.computeLineDistances(); negative.renderOrder = 3; negative.raycast = () => {};
-    const handle = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ color: axis.color, transparent: true, depthTest: false }));
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ color: axis.color, transparent: true, depthWrite: false }));
     handle.position.copy(dir).multiplyScalar(AXIS_LENGTH); handle.renderOrder = 5; handle.visible = false;
     const letter = spriteFor(labelTexture(THREE, axis.id, axis.color), 18); letter.position.copy(dir).multiplyScalar(AXIS_LENGTH + 15); letter.raycast = () => {};
     const unit = new THREE.Group(); unit.add(bar, negative, handle, letter); group.add(unit);
@@ -71,21 +73,26 @@ export function createOriginRig(THREE) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(tile.corners.flat(), 3)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
     const fill = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: tile.color, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
     fill.renderOrder = -1; fill.userData.sketchPlane = tile.id; fill.userData.pick = `Origin.${tile.id}`;
-    const outline = new THREE.LineLoop(geometry.clone(), new THREE.LineBasicMaterial({ color: tile.color, transparent: true, opacity: 0.45 })); outline.raycast = () => {}; outline.renderOrder = 2;
+    const edge = geometry.clone(); edge.setIndex(null);   // the four corners in turn: the fill's triangles would draw a diagonal
+    const outline = new THREE.LineLoop(edge, new THREE.LineBasicMaterial({ color: tile.color, transparent: true, opacity: 0.45, depthWrite: false })); outline.raycast = () => {}; outline.renderOrder = 2;
     const label = spriteFor(labelTexture(THREE, tile.id, tile.color), 17);
     label.position.set(...tile.centre.map(part => part * TILE)); label.raycast = () => {};
     const unit = new THREE.Group(); unit.add(fill, outline, label); group.add(unit);
     return { ...tile, unit, fill, outline, label };
   });
   const normal = markerTexture(THREE, false), pulsing = markerTexture(THREE, true);
-  const marker = spriteFor(normal, MARKER); marker.renderOrder = 7; marker.userData.pick = 'Origin.O'; group.add(marker);
+  const marker = spriteFor(normal, MARKER); marker.renderOrder = 7; marker.material.depthTest = false; marker.userData.pick = 'Origin.O'; group.add(marker);
 
   let want = null, hover = null, visible = {}, selected = null, choosing = false;   // choosing: a sketch is asking for a plane
-  // quiet: the file has bodies. The origin sits inside most parts and is drawn over them, so it is drawn faint there unless something
-  // asks for it (the user, 2026-12-11: 'too visible when a part is there')
+  // quiet: the file has bodies. The origin is drawn faint there unless something asks for it (the user, 2026-12-11: 'too visible when a part is there')
   let quiet = false;
+  // covered: a solid stands in front of the origin point. The flat ring is shown or hidden whole: tested pixel by pixel, a face through the
+  // origin would cut it in half.
+  let covered = false;
+  const over = (material, onTop) => { material.depthTest = !onTop; };   // drawn over the solids, or hidden by them
   const apply = () => {
     const planeWanted = want === 'Plane' || choosing, lineWanted = want === 'Line', pointWanted = want === 'Point';
+    const asked = !!want || choosing;   // something asks for an origin item: all of it shows through the solids
     const masterAxes = visible['graphics.axes'] !== false;
     axes.forEach(axis => {
       axis.unit.visible = masterAxes && visible[axis.setting] !== false;
@@ -96,6 +103,7 @@ export function createOriginRig(THREE) {
       axis.negative.material.opacity = hush ? 0.1 : 0.3;
       axis.letter.material.opacity = hush ? 0.35 : 1;
       axis.handle.visible = lineWanted;
+      for (const part of [axis.bar, axis.negative, axis.handle, axis.letter]) over(part.material, asked);
     });
     tiles.forEach(tile => {
       const chosen = selected === tile.id, shown = visible[tile.setting] === true || planeWanted || chosen;   // off unless asked for: a sketch, a dialog field or a click chose it
@@ -108,13 +116,13 @@ export function createOriginRig(THREE) {
       tile.outline.material.opacity = planeWanted || chosen ? 0.95 : lineWanted ? 0.2 : 0.45;
       tile.label.material.opacity = chosen ? 1 : lineWanted ? 0.3 : 0.75;
       // Audit SK-044 (2026-12-08): while a plane is asked for, the tiles are drawn over the bodies: the origin sits inside most parts, where
-      // the solid hid them and 'click a lit-up plane' showed nothing to click
-      const onTop = planeWanted;
-      if (tile.fill.material.depthTest === onTop) { tile.fill.material.depthTest = tile.outline.material.depthTest = !onTop; tile.fill.material.needsUpdate = true; }   // (the labels are always on top)
+      // the solid hid them and 'click a lit-up plane' showed nothing to click. A selected plane shows through too.
+      const onTop = planeWanted || chosen;
+      for (const part of [tile.fill, tile.outline, tile.label]) over(part.material, onTop);
       tile.fill.renderOrder = onTop ? 5 : -1; tile.outline.renderOrder = onTop ? 6 : 2;
       tile.outline.material.needsUpdate = true;
     });
-    marker.visible = visible['graphics.origin'] !== false || pointWanted;
+    marker.visible = (visible['graphics.origin'] !== false && (asked || !covered)) || pointWanted;
     marker.material.map = pointWanted ? pulsing : normal; marker.material.opacity = quiet && !want && !choosing ? 0.4 : 1; marker.material.needsUpdate = true;
   };
   apply();
@@ -123,6 +131,7 @@ export function createOriginRig(THREE) {
     planes: tiles.map(tile => tile.fill),
     setValues(values) { visible = values; apply(); },
     setQuiet(value) { if (!!value !== quiet) { quiet = !!value; apply(); } },
+    setCovered(value) { if (!!value !== covered) { covered = !!value; apply(); } },
     setWant(type) { const next = ['Plane', 'Line', 'Point'].includes(type) ? type : null; if (next !== want) { want = next; apply(); } },
     get want() { return want; },
     setChoosing(active) { if (!!active !== choosing) { choosing = !!active; apply(); } },

@@ -141,10 +141,20 @@ def method_class(catalog, class_name, type_parameters=(), index=None):
     if len(matches) != 1:
         if matches:
             raise DescriptorError(f"Unavailable or ambiguous method class {class_name}: {len(matches)} files give a class of this name")
+        if name in RETIRED: raise DescriptorError(f'{name} {RETIRED[name]}')
+        from mtstudio.language.mt_instances import current_class
+        if current_class(name) != name: raise DescriptorError(f'{name} was renamed on 2026-12-23: write {current_class(name)}')
         raise DescriptorError(f"Unavailable or ambiguous method class {class_name}{near_class(catalog, class_name)}")
     if matches[0].get('type_parameters') and not arguments and not type_parameters:
         raise DescriptorError(f'{class_name} requires explicit type arguments')
     return matches[0]
+
+
+# Classes taken out of the library, with what to write instead: said when a file still calls one.
+RETIRED = {'Collections.Maps.LegacyMap': 'was retired on 2026-12-21: write module Collections.Maps.Map<T, R> name; with name.items = ...; '
+                                         'and name.method = bind(Class, {input: item, ...}) in the steps section',
+           'Analysis.Structural.FEMAnalysis': 'was retired on 2026-12-22: use Simulation.Structural.StaticAnalysis, method "finite element"',
+           'Optimization.DOE.DOEGenerator': 'was retired on 2026-12-22: use Optimization.DOE.SamplingPlan'}
 
 
 def near_class(catalog, class_name) -> str:

@@ -7,4 +7,6 @@ knowledge Geometry.SheetMetal.SweptFlange {
   aliases { "swept flange"; "flange along curve"; "curved edge flange"; }
   works "runs the flange profile along the picked sheet edges, at least one curved";
   returns "changed";
+  input startOffset "stops the flange this far short of the path's first end";
+  input endOffset "stops the flange this far short of the path's last end";
 }

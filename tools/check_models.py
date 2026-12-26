@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-EXAMPLES = ('Table/SimpleTable.mt', 'B2SimpleTruss/B2SimpleTruss.mt', 'KernelShowcase/KernelShowcase.mt', 'ToolBox/ToolBox.mt',
+EXAMPLES = ('Table/TableAssembly.mt', 'ToolBox/ToolBox.mt',
             'PaperPlane/PaperPlane.mt', 'ChessSet/ChessSet.mt')
 
 

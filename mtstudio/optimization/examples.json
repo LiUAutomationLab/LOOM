@@ -1,7 +1,7 @@
 [
  {
   "id": "table-light",
-  "title": "Table: least material for a table at least 740 mm tall",
+  "title": "Table: least material for a table top at least 740 mm high",
   "model": "User Library/Table/TableAssembly.mt",
   "study": {
    "name": "Example: least material, 740 mm tall",
@@ -36,9 +36,11 @@
    ],
    "constraints": [
     {
-     "response": "size_z_m",
+     "response": "tableHeight",
      "op": ">=",
-     "value": 0.74
+     "value": 0.74,
+     "entered": 740,
+     "unit": "mm"
     }
    ],
    "doe": {
@@ -51,13 +53,19 @@
     "budget": 40,
     "population": 12,
     "seed": 1
-   }
+   },
+   "derived": [
+    {
+     "name": "tableHeight",
+     "expression": "legHeight + topThickness"
+    }
+   ]
   }
  },
  {
   "id": "sheet-bracket-flange",
   "title": "Sheet bracket: least metal with a flange at least 45 mm high",
-  "model": "User Library/CadTools/SheetMetalBracketDemo.mt",
+  "model": "User Library/CADToolsExample/Parts/Made/SheetMetalBracket.mt",
   "study": {
    "name": "Example: least metal, 45 mm flange",
    "variables": [

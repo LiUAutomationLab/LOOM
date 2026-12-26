@@ -2,16 +2,17 @@
 // pattern (click one to skip that instance) and the magnifier. The logic is in sketchGaps.js; SketchEditor.jsx only places these.
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { holdLoupe, loupeHoldAfter, loupeView } from './sketchGaps.js';
+import { t } from '../i18n/index.js';
 
 // One orb per instance beyond the original, in screen pixels. A click on an orb toggles it (skipped orbs are hollow with a cross).
 export function PatternOrbs({ orbs, toScreen, onToggle }) {
   if (!orbs?.length) return null;
-  return <g className="sk-orbs" aria-label="Pattern instances: click one to skip it">{orbs.map(orb => {
+  return <g className="sk-orbs" aria-label={t('Pattern instances: click one to skip it')}>{orbs.map(orb => {
     const [x, y] = toScreen(orb.at), label = `${orb.skipped ? 'Skipped' : 'Instance'} ${orb.key}`;
     return <g key={orb.key} className={`sk-orb${orb.skipped ? ' skipped' : ''}`} role="button" aria-label={label} aria-pressed={orb.skipped} data-orb={orb.key}
       onPointerDown={event => { event.stopPropagation(); event.preventDefault(); onToggle(orb.key); }} onPointerUp={event => event.stopPropagation()}>
       <circle cx={x} cy={y} r={9} />{orb.skipped && <path d={`M${x - 4} ${y - 4}L${x + 4} ${y + 4}M${x - 4} ${y + 4}L${x + 4} ${y - 4}`} />}
-      <title>{label}: click to {orb.skipped ? 'bring it back' : 'skip it'}</title></g>;
+      <title>{label}{t(': click to')} {orb.skipped ? t('bring it back') : t('skip it')}</title></g>;
   })}</g>;
 }
 
@@ -63,7 +64,7 @@ export function SketchLoupe({ host, store, size, zoom, control }) {
   });
   if (!view) return null;
   const [cx, cy] = view.centre, r = view.radius;
-  return <div className={`sk-loupe${held ? ' held' : ''}`} role="img" aria-label={`Magnifier, ${zoom} times`} style={{ left: cx - r, top: cy - r, width: 2 * r, height: 2 * r }}
+  return <div className={`sk-loupe${held ? ' held' : ''}`} role="img" aria-label={t('Magnifier, {zoom} times', { zoom: zoom })} style={{ left: cx - r, top: cy - r, width: 2 * r, height: 2 * r }}
     onPointerEnter={() => { over.current = true; }}
     onPointerLeave={() => { over.current = false; auto.current = null; if (!control?.current?.pressed && !ctrl.current) setHeld(null); }}>
     <svg className="sk-canvas sk-loupe-svg" width={2 * r} height={2 * r} viewBox={view.viewBox.join(' ')} aria-hidden="true"><g ref={body} /></svg>

@@ -10,6 +10,7 @@ from pathlib import Path
 from mtstudio.documents import library
 from mtstudio.knowledge_objects import authoring, kinds
 from mtstudio.knowledge_objects.index import Knowledge
+from mtstudio.language.path_scope import mt_files
 
 
 def _known(root: Path, params: dict) -> dict:
@@ -114,7 +115,7 @@ def move_binder_notes(root: Path, *, apply: bool = False, backup_to: Path | None
     root, rows = Path(root), []
     if (root / 'model_library').is_dir():   # the checkout, not a library: its User Library would be made beside the code
         raise ValueError(f'{root} is a checkout, not a model library: give its model_library folder')
-    for path in sorted((root / 'User Library').rglob('*.mt')):
+    for path in sorted(mt_files((root / 'User Library'))):
         relative = path.relative_to(root).as_posix()
         try:
             source = path.read_text(encoding='utf-8-sig')

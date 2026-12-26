@@ -1,0 +1,4 @@
+knowledge Documents.Types.Standards.InternationalStandard {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a standard issued by an international body such as ISO or IEC, unlike NationalStandard (SIS, DIN).";
+}

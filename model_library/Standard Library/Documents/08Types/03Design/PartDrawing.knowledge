@@ -1,0 +1,4 @@
+knowledge Documents.Types.Design.PartDrawing {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for the released drawing of one part: views, dimensions, tolerances, material and notes, unlike AssemblyDrawing.";
+}

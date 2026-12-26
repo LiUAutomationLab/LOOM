@@ -15,6 +15,7 @@ from pathlib import Path
 from mtstudio.language.mt_source_document import mask
 from mtstudio.studio.assembly_levels import (WORD, _sc, boxes, declared, is_subassembly, members_of, moved_body, outputs_in, own_text, rename_all, set_bindings,
                                              standing_list, swap, values_given, words_read)
+from mtstudio.language.path_scope import mt_files
 
 
 def _read(path: Path) -> tuple[bytes, str]:
@@ -36,7 +37,7 @@ def _write(path: Path, text: str, like: bytes) -> None:
 def users_of(root, class_name: str, own: str) -> list[str]:
     """The other files of the library that put this class in."""
     used, found = re.compile(r'\bmodule\s+' + re.escape(class_name) + r'(?:\.Variant_\w+)?\s+\w'), []
-    for file in sorted((Path(root) / 'User Library').rglob('*.mt')):
+    for file in sorted(mt_files((Path(root) / 'User Library'))):
         relative = file.relative_to(root).as_posix()
         try:
             if relative != own and class_name in (text := file.read_text(encoding='utf-8-sig')) and used.search(mask(text)):

@@ -1,0 +1,7 @@
+knowledge Robotics.Twins.LiveLink {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "the open model as the twin of a real robot: joint values from a program, ROS 2 or a UR controller";
+  aliases { "live link"; "digital twin"; "ROS 2"; "rosbridge"; "joint_states"; "RTDE"; }
+  works "Digital twin > Live link only reads: it never sends a motion; it says how old the last values are and tries again by itself when the far side stops answering; signs and offsets turn the robot joint values into the model ones";
+  notFor "a UR arm drawn on its own page: use RobotTwin";
+}

@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.CalculationProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a document of values computed step by step from others, for example a stress or bolt sizing calculation.";
+}

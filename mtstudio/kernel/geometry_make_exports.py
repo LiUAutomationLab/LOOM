@@ -12,7 +12,9 @@
     designlibrary   the User Library (classes, spec packs, drawings) and the library's own materials.json as one zip to share or back up
 
 Query options (all optional): kerf (mm, default 0.2), tool (mm diameter, 6), stepover (fraction of the tool, 0.4), stepdown (mm, 2), feed (mm/min, 800),
-plunge (mm/min, 200), minradius (mm, 0.5: a radius under it is reported).
+plunge (mm/min, 200), minradius (mm, 0.5: a radius under it is reported), spindle (rpm; 0 = from the material and the tool), maxrpm (18000),
+tabs (holding tabs on the outline, 3), tabheight (mm, 1), through (mm below the bottom, 0.3), rapid (mm/min, 5000: for the cycle time),
+post (generic, fanuc, haas, linuxcnc, grbl). camsim: the stock simulated along the program (SVG); camsetup: the setup sheet (CSV).
 """
 from __future__ import annotations
 
@@ -24,12 +26,14 @@ import math
 import zipfile
 
 FORMATS = {'radiuscheck': ('text/csv; charset=utf-8', '.csv'), '3mf': ('model/3mf', '.3mf'), 'kerfdxf': ('image/vnd.dxf', '.dxf'),
-           'camgcode': ('text/plain; charset=utf-8', '.nc'), 'materialcheck': ('text/csv; charset=utf-8', '.csv'), 'designlibrary': ('application/zip', '.zip')}
-SUFFIX = {'radiuscheck': '_radiuscheck', '3mf': '', 'kerfdxf': '_kerf', 'camgcode': '_mill', 'materialcheck': 'materials_check', 'designlibrary': 'design_library'}
+           'camgcode': ('text/plain; charset=utf-8', '.nc'), 'camsim': ('image/svg+xml', '.svg'), 'camsetup': ('text/csv; charset=utf-8', '.csv'), 'materialcheck': ('text/csv; charset=utf-8', '.csv'), 'designlibrary': ('application/zip', '.zip')}
+SUFFIX = {'radiuscheck': '_radiuscheck', '3mf': '', 'kerfdxf': '_kerf', 'camgcode': '_mill', 'camsim': '_millsim', 'camsetup': '_setup', 'materialcheck': 'materials_check', 'designlibrary': 'design_library'}
 FORMATS['designlibraryjson'] = ('application/json', '.json')
 NO_MODEL = ('materialcheck', 'designlibrary', 'designlibraryjson')
-OPTION_KEYS = ('kerf', 'tool', 'stepover', 'stepdown', 'feed', 'plunge', 'minradius')
-DEFAULTS = {'kerf': 0.2, 'tool': 6.0, 'stepover': 0.4, 'stepdown': 2.0, 'feed': 800.0, 'plunge': 200.0, 'minradius': 0.5}
+OPTION_KEYS = ('kerf', 'tool', 'stepover', 'stepdown', 'feed', 'plunge', 'minradius', 'spindle', 'maxrpm', 'tabs', 'tabheight', 'through', 'rapid')
+# spindle 0: from the material's milling speed (machining pack mill_speed) and the tool diameter; tabs: holding tabs on the outline's last pass
+DEFAULTS = {'kerf': 0.2, 'tool': 6.0, 'stepover': 0.4, 'stepdown': 2.0, 'feed': 800.0, 'plunge': 200.0, 'minradius': 0.5, 'spindle': 0.0, 'maxrpm': 18000.0,
+            'tabs': 3.0, 'tabheight': 1.0, 'through': 0.3, 'rapid': 5000.0, 'post': 'generic'}
 
 
 def options(query):
@@ -42,6 +46,8 @@ def options(query):
                 raise ValueError(f'{key} must be a number')
             if found[key] < 0 or (key in ('tool', 'stepdown', 'feed', 'plunge') and found[key] <= 0) or (key == 'stepover' and not 0 < found[key] <= 1):
                 raise ValueError(f'{key} is out of range')
+    if query and query.get('post'):
+        found['post'] = str(query['post']).strip().lower()
     return found
 
 
@@ -195,7 +201,8 @@ def export_3mf(meshes):
     from xml.sax.saxutils import escape
     from mtstudio.kernel.geometry_export import _shapes
     from mtstudio.kernel.ops.make import face_colour_map
-    pairs, skipped = _shapes(meshes)
+    from mtstudio.kernel.geometry_export import without_flats
+    pairs, skipped = _shapes(without_flats(meshes))   # a flat pattern is the same part as the folded one: a slicer must not print it too
     if not pairs:
         raise ValueError('None of the model\'s solids can be exported as exact geometry')
     colours, objects, items = [], [], []
@@ -418,54 +425,197 @@ def _section_face(shape, z):
     return max(faces, key=lambda f: _area_centre(f)[0]) if faces else None
 
 
-def cam_gcode(meshes, opts=None):
-    """2.5D milling G-code (G21, millimetres, Z 0 at each part's top, X Y from its corner). Per part: every pocket (an upward flat face below the top)
-    is cleared by offsets of its floor inward, a stepover apart, then finished along its medial axis where the tool fits; then the through holes
-    and the outline are cut on the outside of the part (offset by the tool radius), each in depth steps to the bottom."""
+POSTS = {
+    # name: (program start lines, program end lines, tool change allowed, comment style)
+    'generic': {'start': ['%', 'O0001 (LOOM)'], 'end': ['M30', '%'], 'toolchange': True, 'label': 'Generic ISO (Fanuc, Haas)'},
+    'fanuc': {'start': ['%', 'O0001 (LOOM)'], 'end': ['M30', '%'], 'toolchange': True, 'label': 'Fanuc'},
+    'haas': {'start': ['%', 'O00001 (LOOM)'], 'end': ['M30', '%'], 'toolchange': True, 'label': 'Haas'},
+    'linuxcnc': {'start': ['%'], 'end': ['M2', '%'], 'toolchange': True, 'label': 'LinuxCNC'},
+    'grbl': {'start': [], 'end': ['M2'], 'toolchange': False, 'label': 'GRBL (no tool changer)'},
+}
+
+
+def spindle_rpm(opts, material=''):
+    """Spindle speed for the tool: the `spindle` option, else the material's milling speed (machining pack `mill_speed`, m/min) over the tool's
+    circumference, kept under `maxrpm`."""
+    if opts.get('spindle'):
+        return opts['spindle']
+    from mtstudio.kernel.geometry_holes import machining
+    data = machining(material)
+    speed = float(data.get('mill_speed') or data.get('cut_speed') or 100)
+    return min(opts.get('maxrpm') or 18000.0, round(speed * 1000 / (math.pi * opts['tool']) / 10) * 10)
+
+
+def _wire_moves(wire, deflection=1e-5):
+    """The moves along a wire in metres: ('line', end) for sampled pieces and ('arc', end, centre, ccw) for circles and arcs in the XY plane, which G-code
+    writes as G2/G3. The first item is ('start', point)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepTools import BRepTools_WireExplorer
+    from OCP.GCPnts import GCPnts_QuasiUniformDeflection
+    from OCP.GeomAbs import GeomAbs_Circle
+    from OCP.TopAbs import TopAbs_REVERSED
+    moves = []
+    walk = BRepTools_WireExplorer(wire)
+    while walk.More():
+        edge = walk.Current()
+        curve = BRepAdaptor_Curve(edge)
+        reversed_ = edge.Orientation() == TopAbs_REVERSED
+        a, b = curve.FirstParameter(), curve.LastParameter()
+        start = curve.Value(b if reversed_ else a)
+        start = (start.X(), start.Y(), start.Z())
+        if not moves:
+            moves.append(('start', start))
+        if curve.GetType() == GeomAbs_Circle and abs(abs(curve.Circle().Axis().Direction().Z()) - 1) < 1e-9:
+            circle = curve.Circle()
+            end = curve.Value(a if reversed_ else b)
+            centre = circle.Location()
+            ccw = (circle.Axis().Direction().Z() > 0) != reversed_
+            sweep = b - a
+            if sweep > math.pi * 1.999:   # a whole circle: two halves, so every controller reads it
+                mid = curve.Value((a + b) / 2)
+                moves.append(('arc', (mid.X(), mid.Y(), mid.Z()), (centre.X(), centre.Y()), ccw))
+            moves.append(('arc', (end.X(), end.Y(), end.Z()), (centre.X(), centre.Y()), ccw))
+        else:
+            sampler = GCPnts_QuasiUniformDeflection(curve, deflection)
+            params = [sampler.Parameter(i) for i in range(1, sampler.NbPoints() + 1)] if sampler.IsDone() else [a, b]
+            if reversed_:
+                params.reverse()
+            for value in params[1:]:
+                p = curve.Value(value)
+                moves.append(('line', (p.X(), p.Y(), p.Z())))
+        walk.Next()
+    return moves
+
+
+def _move_length(previous, move):
+    if move[0] == 'arc':
+        cx, cy = move[2]
+        r = math.hypot(previous[0] - cx, previous[1] - cy)
+        a0, a1 = math.atan2(previous[1] - cy, previous[0] - cx), math.atan2(move[1][1] - cy, move[1][0] - cx)
+        sweep = (a1 - a0) % (2 * math.pi) if move[3] else (a0 - a1) % (2 * math.pi)
+        return r * (sweep or 2 * math.pi)
+    return math.dist(previous[:2], move[1][:2])
+
+
+def _split_line(previous, move, at):
+    """Points along a straight move at the given distances from its start."""
+    end = move[1]
+    length = math.dist(previous[:2], end[:2]) or 1.0
+    return [tuple(p + (q - p) * d / length for p, q in zip(previous, end)) for d in at]
+
+
+def cam_gcode(meshes, opts=None, report=None, layout=None, facts=None):
+    """2.5D milling G-code (G21, millimetres). The parts are laid out side by side along X, 10 mm apart, with one work zero: X Y 0 at the corner of the
+    first part, Z 0 at the top of each part. Per part: every pocket (an upward flat face below the top) is cleared by offsets of its floor inward, a stepover
+    apart, then finished along its medial axis where the tool fits; then the through holes and the outline are cut on the outside of the part (offset by
+    the tool radius), in depth steps, `through` mm below the bottom. Entries ramp down along the path instead of plunging; the last pass of the outline
+    leaves `tabs` holding tabs `tabheight` mm high. Circles and arcs are G2/G3. Sheet-metal parts and flat patterns are left out (they go to the laser:
+    Flat pattern DXF). `report` (a list) gets a line for each thing left out; `layout` (a list) gets each part's place and shape for the simulation
+    (geometry_camsim), `facts` (a dict) the spindle speed and material. The header gives the cycle time."""
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
     from mtstudio.kernel.geometry_export import _shapes
     from mtstudio.kernel.geometry_kernel import _face_normal, _unique_faces
     from mtstudio.kernel.occ_compat import bbox_limits
     from mtstudio.kernel.ops.sheet_convert import _area_centre
-    opts = opts or DEFAULTS
+    opts = {**DEFAULTS, **(opts or {})}
+    report = report if report is not None else []
+    post = POSTS.get(str(opts.get('post') or 'generic').lower())
+    if post is None:
+        raise ValueError('post must be one of: ' + ', '.join(POSTS))
     r = opts['tool'] / 2000
     step = opts['tool'] * opts['stepover'] / 1000
-    pairs, _ = _shapes(meshes)
+    sheets = [mesh for mesh in meshes if isinstance(mesh.get('sheet'), dict)]
+    for mesh in sheets:
+        report.append(f'{mesh.get("label") or mesh.get("output_port") or "a sheet part"}: sheet metal, left out (use Flat pattern DXF)')
+    pairs, _ = _shapes([mesh for mesh in meshes if not isinstance(mesh.get('sheet'), dict)])
     if not pairs:
-        raise ValueError('The model has no solids to mill')
-    out = ['%', '(LOOM 2.5D milling)', f'(tool {opts["tool"]:g} mm, stepover {opts["stepover"]:g}, stepdown {opts["stepdown"]:g} mm, feed {opts["feed"]:g}, plunge {opts["plunge"]:g})',
-           'G21 G90 G17', 'G0 Z5.000']
+        raise ValueError('The model has no solids to mill' + (': its parts are sheet metal, cut from the flat pattern (Make > Flat pattern DXF)' if sheets else ''))
+    material = next((mesh.get('material') for mesh, _ in pairs if mesh.get('material')), '')
+    rpm = spindle_rpm(opts, material)
+    if rpm <= 0:
+        raise ValueError('The spindle speed must be above 0')
+    out = [*post['start'], '(LOOM 2.5D milling, post ' + post['label'] + ')',
+           f'(tool 1: {opts["tool"]:g} mm flat end mill; stepover {opts["stepover"]:g}, stepdown {opts["stepdown"]:g} mm, feed {opts["feed"]:g}, plunge {opts["plunge"]:g} mm/min)',
+           f'(spindle {rpm:g} rpm{" for " + material if material and not opts.get("spindle") else ""}; tabs {int(opts["tabs"])} x {opts["tabheight"]:g} mm; through {opts["through"]:g} mm)',
+           '(work zero: X Y at the corner of the first part, Z at the top of each part)',
+           'G21 G90 G17 G40 G49 G80']
+    if post['toolchange']:
+        out.append('T1 M6')
+    out += [f'S{rpm:g} M3', 'G0 Z5.000']
     safe = 5.0
+    shift = 0.0
+    fmt = lambda v: f'{v:.3f}'
     for index, (mesh, shape) in enumerate(pairs):
         box = Bnd_Box()
         BRepBndLib.AddOptimal_s(shape, box, False, False)
-        x0, y0, z0, _, _, z1 = bbox_limits(box)
-        xy = lambda p: (p[0] - x0) * 1000, lambda p: (p[1] - y0) * 1000
-        out.append(f'(part {index + 1}: {_label(mesh, index)}, {(z1 - z0) * 1000:.3f} mm thick)')
+        x0, y0, z0, x1, y1, z1 = bbox_limits(box)
+        if layout is not None:
+            layout.append({'label': _label(mesh, index), 'shape': shape, 'shift': shift, 'x0': x0 * 1000, 'y0': y0 * 1000, 'z0': z0 * 1000,
+                           'x1': x1 * 1000, 'y1': y1 * 1000, 'z1': z1 * 1000})
+        X = lambda p, s=shift, x0=x0: (p[0] - x0) * 1000 + s
+        Y = lambda p, y0=y0: (p[1] - y0) * 1000
+        label = _label(mesh, index)
+        out.append(f'(part {index + 1}: {label}, {(z1 - z0) * 1000:.3f} mm thick, X from {shift:.1f})')
 
-        def depths(bottom):
-            total = (z1 - bottom) * 1000
+        def depths(bottom, extra=0.0):
+            total = (z1 - bottom) * 1000 + extra
             count = max(1, math.ceil(total / opts['stepdown'] - 1e-9))
             return [-total * (k + 1) / count for k in range(count)]
 
-        def trace(points, z_values):
-            if len(points) < 2:
+        def emit(previous, move, z=None, feed=None):
+            zz = f' Z{fmt(z)}' if z is not None else ''
+            ff = f' F{feed:g}' if feed else ''
+            if move[0] == 'arc':
+                cx, cy = move[2]
+                i, j = (cx - previous[0]) * 1000, (cy - previous[1]) * 1000
+                out.append(f'{"G3" if move[3] else "G2"} X{fmt(X(move[1]))} Y{fmt(Y(move[1]))}{zz} I{fmt(i)} J{fmt(j)}{ff}')
+            else:
+                out.append(f'G1 X{fmt(X(move[1]))} Y{fmt(Y(move[1]))}{zz}{ff}')
+
+        def trace(wire, z_values, tabs=0):
+            moves = _wire_moves(wire)
+            if len(moves) < 2:
                 return
-            first = points[0]
-            out.append(f'G0 X{xy[0](first):.3f} Y{xy[1](first):.3f}')
-            for z in z_values:
-                out.append(f'G1 Z{z:.3f} F{opts["plunge"]:g}')
-                for p in points[1:] + [points[0]]:
-                    out.append(f'G1 X{xy[0](p):.3f} Y{xy[1](p):.3f} F{opts["feed"]:g}')
+            start = moves[0][1]
+            out.append(f'G0 X{fmt(X(start))} Y{fmt(Y(start))}')
+            out.append(f'G1 Z0.000 F{opts["plunge"]:g}')
+            ends = [start] + [move[1] for move in moves[1:]]   # where each move starts: ends[i] for moves[i + 1]
+            tabbed = {}
+            if tabs:   # holding tabs on the last pass: in the middle of the longest straight moves
+                width = opts['tool'] / 1000 + 0.003
+                lines = sorted(((math.dist(ends[i][:2], move[1][:2]), i) for i, move in enumerate(moves[1:]) if move[0] == 'line' and i), reverse=True)   # not the entry ramp
+                tabbed = {i: length for length, i in lines[:tabs] if length > width + 0.001}
+                if len(tabbed) < tabs:
+                    out.append(f'(only {len(tabbed)} of {tabs} tabs: too few straight edges longer than the tab)')
+                    report.append(f'{label}: only {len(tabbed)} of {tabs} holding tabs fit on the outline')
+            for depth_index, z in enumerate(z_values):
+                last = depth_index == len(z_values) - 1
+                tab_z = z + opts['through'] + opts['tabheight']
+                for i, move in enumerate(moves[1:]):
+                    previous = ends[i]
+                    if i == 0:   # the entry: ramp down along the first move instead of plunging
+                        emit(previous, move, z, opts['plunge'])
+                    elif last and i in tabbed:
+                        length, width = tabbed[i], opts['tool'] / 1000 + 0.003
+                        a, b = _split_line(previous, move, [(length - width) / 2, (length + width) / 2])
+                        emit(previous, ('line', a), None, opts['feed'])
+                        emit(a, ('line', a), tab_z)
+                        emit(a, ('line', b), None)
+                        emit(b, ('line', b), z)
+                        emit(b, move, None)
+                    else:
+                        emit(previous, move, None, opts['feed'] if i == 1 else None)
+            emit(ends[0], moves[1], None, opts['feed'])   # the first move again at the full depth: the ramp left it sloping
             out.append(f'G0 Z{safe:.3f}')
 
         def segment(a, b, z_values):
-            out.append(f'G0 X{xy[0](a):.3f} Y{xy[1](a):.3f}')
+            out.append(f'G0 X{fmt(X(a))} Y{fmt(Y(a))}')
+            out.append(f'G1 Z0.000 F{opts["plunge"]:g}')
             for z in z_values:
-                out.append(f'G1 Z{z:.3f} F{opts["plunge"]:g}')
-                out.append(f'G1 X{xy[0](b):.3f} Y{xy[1](b):.3f} F{opts["feed"]:g}')
-                out.append(f'G1 X{xy[0](a):.3f} Y{xy[1](a):.3f}')
+                out.append(f'G1 X{fmt(X(b))} Y{fmt(Y(b))} Z{fmt(z)} F{opts["plunge"]:g}')   # ramp along the axis
+                out.append(f'G1 X{fmt(X(a))} Y{fmt(Y(a))} F{opts["feed"]:g}')
+                out.append(f'G1 X{fmt(X(b))} Y{fmt(Y(b))}')
             out.append(f'G0 Z{safe:.3f}')
         pockets = 0
         for face in _unique_faces(shape):   # pocket floors: flat faces looking up, below the top and above the bottom
@@ -482,24 +632,41 @@ def cam_gcode(meshes, opts=None):
                 if not wires:
                     break
                 for wire in wires:
-                    trace(wire_points(wire), levels)
+                    trace(wire, levels)
                 rings += 1
                 distance += step
             if not rings:
                 out.append('(the tool does not fit this pocket: its narrowest place is under the tool diameter)')
+                report.append(f'{label}: pocket {pockets} is narrower than the {opts["tool"]:g} mm tool, not cut')
                 continue
             for a, b, ra, rb in medial_axis(face):   # the centre of the pocket, where the rings leave a cusp: the medial axis wherever the tool fits
                 if min(ra, rb) >= r - 1e-9 and math.dist(a, b) > 1e-6:
                     segment(a, b, levels[-1:])
         section = _section_face(shape, z0 + 1e-6)
-        if section is None:
-            continue
-        wires = offset_wires(section, r)
-        outer = max(wires, key=wire_length) if wires else None
-        for wire in sorted(wires, key=lambda w: w is outer):   # the holes first, the outline last, so the part stays held while its holes are cut
-            out.append('(outline)' if wire is outer else '(through hole)')
-            trace(wire_points(wire), depths(z0))
-    out += ['G0 Z5.000', 'M30', '%', '']
+        if section is not None:
+            wires = offset_wires(section, r)
+            outer = max(wires, key=wire_length) if wires else None
+            holes = _face_wires(section)[1:]
+            cut_holes = [w for w in wires if w is not outer]
+            for hole in holes:   # a hole the tool does not fit in leaves no offset wire inside it: say so, it is not cut
+                points = wire_points(hole)
+                hx, hy = sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)
+                spread = max(math.dist((hx, hy), p[:2]) for p in points)
+                if not any(math.dist((hx, hy), q[:2]) <= spread for w in cut_holes for q in wire_points(w)[:1]):
+                    out.append(f'(hole at X{fmt(X((hx, hy)))} Y{fmt(Y((hx, hy)))}: narrower than the tool, not cut)')
+                    report.append(f'{label}: a hole at {fmt(X((hx, hy)))}, {fmt(Y((hx, hy)))} mm is narrower than the {opts["tool"]:g} mm tool, not cut')
+            for wire in sorted(wires, key=lambda w: w is outer):   # the holes first, the outline last, so the part stays held while its holes are cut
+                out.append('(outline)' if wire is outer else '(through hole)')
+                trace(wire, depths(z0, opts['through']), int(opts['tabs']) if wire is outer else 0)
+        shift += (x1 - x0) * 1000 + 2 * opts['tool'] + 10.0
+    out += ['G0 Z5.000', 'M5', 'M9', *post['end'], '']
+    from mtstudio.kernel.geometry_camsim import cycle_time
+    rapid = float(opts.get('rapid') or 5000.0)
+    time = cycle_time('\n'.join(out), rapid)
+    at = next(i for i, line in enumerate(out) if line.startswith('G21'))
+    out.insert(at, f'(cycle time about {time["total_s"] / 60:.1f} min: {time["cutting_s"] / 60:.1f} cutting, {time["rapid_s"] / 60:.1f} rapid at {rapid:g} mm/min)')
+    if facts is not None:
+        facts.update({'rpm': rpm, 'material': material, 'cycle_s': time['total_s']})
     return '\n'.join(out).encode('utf-8')
 
 
@@ -601,5 +768,15 @@ def export(fmt, root, meshes, name, query):
     if fmt == '3mf':
         data, skipped = export_3mf(meshes)
         return data, name + suffix, content_type, skipped
-    data = {'radiuscheck': radius_check, 'kerfdxf': kerf_dxf, 'camgcode': cam_gcode}[fmt](meshes, opts)
+    if fmt in ('camgcode', 'camsim', 'camsetup'):
+        report, layout, facts = [], [], {}
+        data = cam_gcode(meshes, opts, report, layout, facts)
+        if fmt == 'camsim':      # the stock cut along the program, checked against the parts (Production audit PRD-018)
+            from mtstudio.kernel.geometry_camsim import camsim_svg
+            data, _ = camsim_svg(data.decode('utf-8'), opts['tool'], layout, opts['rapid'])
+        elif fmt == 'camsetup':
+            from mtstudio.kernel.geometry_camsim import camsetup_csv
+            data = camsetup_csv(data.decode('utf-8'), opts, layout, facts['rpm'], facts['material'], opts['rapid'])
+        return data, name + SUFFIX[fmt] + suffix, content_type, report
+    data = {'radiuscheck': radius_check, 'kerfdxf': kerf_dxf}[fmt](meshes, opts)
     return data, name + SUFFIX[fmt] + suffix, content_type, []

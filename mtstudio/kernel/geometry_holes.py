@@ -247,6 +247,35 @@ def hole_table(meshes):
     return out.getvalue().encode('utf-8')
 
 
+def _is_sleeve(mesh, hole):
+    """Whether the hole is the bore of a round part (a threaded insert, a bush): its thin wall is the part itself, not a hole placed too near an edge."""
+    from mtstudio.kernel.geometry_kernel import shape_of
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    from OCP.gp import gp_Lin, gp_Dir, gp_Pnt
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from mtstudio.kernel.occ_compat import occ_face
+    if not hole.get('direction') or not mesh.get('build'):
+        return False
+    line = gp_Lin(gp_Pnt(*hole['position']), gp_Dir(*hole['direction']))
+    try:
+        walk, outer, corners = TopExp_Explorer(shape_of(mesh), TopAbs_FACE), 0.0, mesh['bounds']
+    except (ValueError, KeyError):
+        return False
+    while walk.More():
+        surface = BRepAdaptor_Surface(occ_face(walk.Current()))
+        walk.Next()
+        if surface.GetType() == GeomAbs_Cylinder:
+            cylinder = surface.Cylinder()
+            if cylinder.Axis().Direction().IsParallel(line.Direction(), 1e-6) and line.Distance(cylinder.Location()) < 1e-6 and cylinder.Radius() > hole['diameter'] / 2 + 1e-6:
+                outer = max(outer, cylinder.Radius())
+    if not outer:
+        return False
+    size = sorted(corners[i + 3] - corners[i] for i in range(3))      # the outside is that round and nothing wider (a flange up to half as wide again)
+    return any(abs(a - b) <= 0.02 * a and a <= 3.0 * outer for a, b in zip(size, size[1:]))
+
+
 def hole_check(meshes):
     """CSV: run, check, status, detail for every hole: edge distance, spacing between holes of a part, depth to diameter, thread engagement of a blind tapped hole, a drill that exists,
     and the allowance a reamer has to take."""
@@ -257,6 +286,8 @@ def hole_check(meshes):
             edge = h['edge']
             if edge <= wide / 2 + 1e-4:
                 rows.append([label, 'edge', 'fail', f'the {wide * 1000:g} mm hole is {edge * 1000:.1f} mm from the edge: it breaks out'])
+            elif edge < 1.5 * wide - 1e-4 and _is_sleeve(mesh, h):
+                rows.append([label, 'edge', 'ok', f'the bore of a sleeve with a {(edge - wide / 2) * 1000:.1f} mm wall'])
             elif edge < 1.5 * wide - 1e-4:
                 rows.append([label, 'edge', 'warn', f'{edge * 1000:.1f} mm from the nearest edge, under 1.5 x the {wide * 1000:g} mm diameter ({1.5 * wide * 1000:.1f} mm)'])
             else:

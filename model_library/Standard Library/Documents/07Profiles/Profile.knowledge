@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.Profile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it as the base for how a document is built and read; it is abstract, so pick NormativeProfile, DrawingProfile or ProcedureProfile.";
+}

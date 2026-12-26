@@ -61,6 +61,8 @@ def summary_for(source: str) -> str | None:
     else:
         from mtstudio.studio.assembly_mates import is_component
         rows, how = [row for row in _steps(source) if is_component(row)], 'an assembly of'
+        if any(str(row['class']).endswith('.Component') for row in rows):   # a Component step is named by its step, not by its class: "an assembly of
+            short = lambda row: words(str(row.get('bindings', {}).get('name') or row['name']).strip('"'))   # component" said nothing (2026-12-22)
     found = list(dict.fromkeys(short(row) for row in rows))
     name = words(title[1])
     return f'{name[:1].upper()}{name[1:]}: {how} {_joined(found)}.' if found else None

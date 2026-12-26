@@ -4,7 +4,7 @@ import test from 'node:test';
 import { declarationAt, indexSource, usesOfDeclarationAt } from './src/mtSymbols.js';
 
 // Table.mt has a module `top` and an output `top` (output Solid top source steps.topWood.solid): two declarations, one name.
-const table = fs.readFileSync(new URL('../model_library/User Library/Table/SimpleTable.mt', import.meta.url), 'utf8');
+const table = fs.readFileSync(new URL('../tests/fixtures/removed_models/User Library/Table/SimpleTable.mt', import.meta.url), 'utf8');
 const index = indexSource(table);
 const at = (needle, offset = 0) => { const found = table.indexOf(needle); assert.ok(found >= 0, needle); return found + offset; };
 const rename = (offset, next) => {

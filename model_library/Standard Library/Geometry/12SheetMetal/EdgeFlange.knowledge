@@ -27,4 +27,9 @@ knowledge Geometry.SheetMetal.EdgeFlange {
   input upToSolid "the body of that face; the click fills it";
   input merge "join the flange to the flat sheet it runs up to: the two become one sheet with one flat pattern";
   aliases { "edge flange"; "sheet flange"; "bend up an edge"; "flange"; }
+  input bendTable "a shop bend table (CSV or Excel in Specs/bend_tables) for this feature's bends only; empty uses the part's bend method";
+  input kFactor "this feature's own K-factor (0 to 1), where the neutral line lies; empty uses the part's bend method";
+  input reliefRatio "relief size as a ratio of the thickness (0.05 to 2), wide and past the bend as SolidWorks does; empty uses the default";
+  input lengths "each picked edge's own flange length, in the order of at";
+  input upTo "a vertex every flange runs up to: its flat part ends level with it (straight edges only)";
 }

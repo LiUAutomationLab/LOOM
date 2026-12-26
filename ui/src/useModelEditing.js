@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useKeptCallback } from './keptCallbacks.js';   // SPD-037: callbacks that hold only the newest render, not the first model
 import { api } from './model.js';
 import { built as previewBuilt } from './previewDifference.js';
 import { projectSourcePayload, expectEditReply } from './previewOutputs.js';
 import { revertSteps } from './editHistory.js';
 import { signatureOf, leanHistory } from './modelSignature.js';
 import { instanceRow } from './workspaceTransport.js';
+import { liveBuildOf } from './chat/liveBuilds.js';
 import { buildUptoFor } from './editRollback.js';   // Round 3 PF-031: a panel's preview built up to the edited feature
 // History copies. The meshes' big number lists (vertices, triangles and the like) are shared with the reply they came from: nothing changes
 // them in place, and copying them took 0.4 s at every edit of the Bicycle (P8, docs/benchmarks/FRAME_TIMES_2026-11-21.md). Everything else is still
@@ -75,7 +77,7 @@ export default function useModelEditing({
   const sourceNow = useRef(''); sourceNow.current = source;
   // a live build (chat/LiveBuildCard.jsx) is writing this file: only its own steps (group live-<run>) change the draft meanwhile; any other
   // edit (3D, Inspect, a ribbon command, Undo) is refused with the mt-live-locked event, so the agent's steps never land on a changed draft
-  const liveLocked = (text, group) => window.mtLiveBuild?.path === librarySourcePath && !String(group || '').startsWith('live-') && text !== sourceNow.current;
+  const liveLocked = (text, group) => Boolean(liveBuildOf(librarySourcePath)) && !String(group || '').startsWith('live-') && text !== sourceNow.current;
   const refuseLive = () => window.dispatchEvent(new CustomEvent('mt-live-locked', { detail: { path: librarySourcePath } }));
   const [error, setError] = useState(''),
     [pending, setPending] = useState(false);
@@ -106,7 +108,7 @@ export default function useModelEditing({
   // `own`: the step is the edit that set the group (its build came back), so it takes the group and the OK mark. A step recorded for a model
   // seen from outside (the observation below) must not take them: it did, when the view changed while an OK was being built, and the OK's
   // own step then came without its mark, so a panel's revert could undo it (hand build item 48)
-  const record = useCallback((model, text, own = true) => {
+  const record = useKeptCallback((model, text, own = true) => {
     const entry = {
       ...clone(model),
       source: text,
@@ -185,7 +187,7 @@ export default function useModelEditing({
       if (request.current === token) request.current++;
     };
   }, [scopeKey, signature, architecture, enabled, record, Boolean(libraryDocument)]);
-  const editSource = useCallback((text, options) => {
+  const editSource = useKeptCallback((text, options) => {
     if (liveLocked(text, options?.group)) { refuseLive(); return false; }
     editGroup.current = options?.group || null;   // edits sharing a group become one undo step
     editFinal.current = Boolean(options?.group && options?.final);
@@ -197,7 +199,7 @@ export default function useModelEditing({
     setError('');
     setDraftVersion(value => value + 1);
   }, []);
-  const acceptSaved = useCallback(result => {
+  const acceptSaved = useKeptCallback(result => {
     request.current++;
     dirty.current = false;
     accepted.current = result.source;
@@ -216,7 +218,7 @@ export default function useModelEditing({
     current.current.onSourceWorkspace?.(result);
     setModelEpoch(value => value + 1);
   }, []);
-  const acceptDraft = useCallback(result => {
+  const acceptDraft = useKeptCallback(result => {
     request.current++;
     dirty.current = false;
     accepted.current = result.source;
@@ -275,7 +277,7 @@ export default function useModelEditing({
       if (request.current === token) request.current++;
     };
   }, [draftVersion, scopeKey, enabled, record, Boolean(libraryDocument)]);
-  const restore = useCallback(direction => {
+  const restore = useKeptCallback(direction => {
     if (dirty.current) {
       request.current++;
       dirty.current = false;
@@ -336,15 +338,15 @@ export default function useModelEditing({
       .finally(()=>{if(request.current===restoreToken)setPending(false);});
   }, []);
   // A panel taking back its own live preview: only that preview, never a confirmed edit or someone else's (editHistory.js, item 36)
-  const revertGroup = useCallback(group => {
+  const revertGroup = useKeptCallback(group => {
     const top = history.current[cursor.current];
     for (const step of revertSteps({ pending: dirty.current ? { group: editGroup.current, final: editFinal.current } : null, top: top ? { group: top.group, final: top.final } : null }, group)) {
       restore(-1);
       if (step === 'cancel') { editGroup.current = null; editFinal.current = false; }
     }
   }, [restore]);
-  const undo = useCallback(() => { if (window.mtLiveBuild?.path === librarySourcePath) { refuseLive(); return; } restore(-1); }, [restore, librarySourcePath]),   // eslint-disable-line react-hooks/exhaustive-deps
-    redo = useCallback(() => { if (window.mtLiveBuild?.path === librarySourcePath) { refuseLive(); return; } restore(1); }, [restore, librarySourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const undo = useKeptCallback(() => { if (Boolean(liveBuildOf(librarySourcePath))) { refuseLive(); return; } restore(-1); }, [restore, librarySourcePath]),   // eslint-disable-line react-hooks/exhaustive-deps
+    redo = useKeptCallback(() => { if (Boolean(liveBuildOf(librarySourcePath))) { refuseLive(); return; } restore(1); }, [restore, librarySourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const handler = event => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) || event.target.isContentEditable) return;

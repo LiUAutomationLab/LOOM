@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Timer, X } from 'lucide-react';
 import { outlineOf } from './mtNavigation.js';
 import { formatMs, moduleCosts } from './mtEfficiency.js';
+import { t } from './i18n/index.js';
+import { reveal } from './reveal.js';
 
 // The Code view's outline: sections, comment-heading groups and declarations; click one to go there. The entry the caret
 // is in is marked and kept in view. Groups of a long section start closed so the outline stays short.
@@ -27,7 +29,7 @@ export default function MtOutline({ text, index, timings = null, caret = 0, onJu
     visit(outline);
     return best;
   }, [outline, caret]);
-  useEffect(() => { list.current?.querySelector('.mt-outline-current')?.scrollIntoView({ block: 'nearest' }); }, [current]);
+  useEffect(() => { reveal(list.current?.querySelector('.mt-outline-current'), { block: 'nearest' }); }, [current]);
 
   const isOpen = (entry, fallback) => open.has(`${entry.kind}:${entry.line}`) ? open.get(`${entry.kind}:${entry.line}`) : fallback;
   const toggle = (entry, fallback) => setOpen(previous => new Map(previous).set(`${entry.kind}:${entry.line}`, !isOpen(entry, fallback)));
@@ -47,7 +49,7 @@ export default function MtOutline({ text, index, timings = null, caret = 0, onJu
     const here = entry === current || (entry.original && entry.original === current);
     return <li key={`${entry.kind}:${entry.from}`}>
       <div className={`mt-outline-row mt-outline-${entry.kind}${entry.strong ? ' strong' : ''}${here ? ' mt-outline-current' : ''}`} style={{ paddingLeft: 6 + depth * 12 }}>
-        {entry.children ? <button type="button" className="mt-outline-twist" aria-label={expanded ? 'Collapse' : 'Expand'} aria-expanded={expanded} onClick={() => toggle(entry, fallback)} disabled={!entry.children.length}><ChevronRight size={12} className={expanded ? 'open' : ''} /></button> : <span className="mt-outline-twist" />}
+        {entry.children ? <button type="button" className="mt-outline-twist" aria-label={expanded ? t('Collapse') : t('Expand')} aria-expanded={expanded} onClick={() => toggle(entry, fallback)} disabled={!entry.children.length}><ChevronRight size={12} className={expanded ? 'open' : ''} /></button> : <span className="mt-outline-twist" />}
         <button type="button" className="mt-outline-name" title={`Line ${entry.line + 1}`} onClick={() => onJump?.(entry.from)}>
           {!entry.children && <span className={`mt-outline-kind ${entry.kind}`}>{KIND_LABEL[entry.kind]}</span>}
           <span className="mt-outline-label">{entry.name}</span>
@@ -59,11 +61,11 @@ export default function MtOutline({ text, index, timings = null, caret = 0, onJu
     </li>;
   };
 
-  return <aside className="mt-outline" aria-label="Outline">
-    <div className="mt-outline-head"><strong>Outline</strong>
-      <input type="search" value={filter} placeholder="Filter" aria-label="Filter the outline" onChange={event => setFilter(event.target.value)} />
-      {slowest.length > 0 && <button type="button" className="icon-button" title="Slowest first: modules by build time" aria-pressed={bySpeed} onClick={() => setBySpeed(!bySpeed)}><Timer size={14} /></button>}
-      <button type="button" className="icon-button" title="Close the outline" onClick={onClose}><X size={14} /></button></div>
+  return <aside className="mt-outline" aria-label={t('Outline')}>
+    <div className="mt-outline-head"><strong>{t('Outline')}</strong>
+      <input type="search" value={filter} placeholder={t('Filter')} aria-label={t('Filter the outline')} onChange={event => setFilter(event.target.value)} />
+      {slowest.length > 0 && <button type="button" className="icon-button" title={t('Slowest first: modules by build time')} aria-pressed={bySpeed} onClick={() => setBySpeed(!bySpeed)}><Timer size={14} /></button>}
+      <button type="button" className="icon-button" title={t('Close the outline')} onClick={onClose}><X size={14} /></button></div>
     {bySpeed && slowest.length > 0
       ? <ul className="mt-outline-list mt-outline-costs" ref={list}>{slowest.filter(row => matches({ name: row.symbol.name, detail: row.symbol.className })).map(row =>
         <li key={row.symbol.from}><button type="button" className={`mt-outline-cost${row.slow ? ' slow' : ''}`} title={`${row.symbol.name}: ${formatMs(row.ms)}, ${Math.round(row.share * 100)}% of the ${formatMs(row.total)} build. Line ${row.symbol.line + 1}`} onClick={() => onJump?.(row.symbol.from)}>

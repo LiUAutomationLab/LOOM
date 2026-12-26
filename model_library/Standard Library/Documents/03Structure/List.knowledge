@@ -1,0 +1,4 @@
+knowledge Documents.Structure.List {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a list in a document, either ordered like steps or ranked items, or a set where order does not matter.";
+}

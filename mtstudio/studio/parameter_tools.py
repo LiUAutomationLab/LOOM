@@ -12,6 +12,7 @@ from pathlib import Path
 
 from mtstudio.kernel import tolerances
 from mtstudio.language.mt_source_document import mask
+from mtstudio.language.path_scope import mt_files
 
 NOT_A_NAME = {'true', 'false', 'none', 'pi', 'tau', 'e', 'if', 'then', 'else', 'and', 'or', 'not', 'inputs', 'configuration', 'algorithm'}
 BARE = re.compile(r'(?<![\w.])([A-Za-z_]\w*)(?![\w.]|\s*\()')
@@ -177,7 +178,7 @@ def _other_files(root: Path, source_path: str, source: str, name: str) -> list[s
         return []
     found, uses = [], re.compile(r'\bmodule\s+(?:[\w]+\.)*' + re.escape(declared[1]) + r'(?:<[^>]*>)?\s+([A-Za-z_]\w*)')
     here = (Path(root) / source_path).resolve() if source_path else None
-    for file in folder.rglob('*.mt'):
+    for file in mt_files(folder):
         if '.mt-held' in file.parts or here and file.resolve() == here:
             continue
         try:

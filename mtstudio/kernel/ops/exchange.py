@@ -18,7 +18,7 @@ KERNEL_OPS = {
     'insertMesh': ({'path': 'String', 'unit': 'String', 'upAxis': 'String', 'origin': 'String'}, {'surface': 'Surface'}, _routing('path', 'unit', 'upAxis', 'origin'),
                    _call(M, 'op_insert_mesh'),
                    'Reads a mesh (STL, OBJ, glTF / GLB) from the model library and shows its triangles as a surface'),
-    'convertMesh': ({'mesh': 'Surface', 'merge': 'Boolean', 'angle': 'Angle', 'tolerance': 'Length'}, {'solid': 'Solid'}, _routing('mesh', 'merge', 'angle', 'tolerance'), _call(M, 'op_convert_mesh'),
+    'convertMesh': ({'mesh': 'Surface', 'merge': 'Boolean', 'angle': 'Angle', 'tolerance': 'Length', 'bodies': 'String'}, {'solid': 'Solid'}, _routing('mesh', 'merge', 'angle', 'tolerance', 'bodies'), _call(M, 'op_convert_mesh'),
                     'A watertight mesh as a solid: one face per triangle sewn closed, triangles in one plane merged into one face'),
     'insertPointCloud': ({'path': 'String', 'unit': 'String', 'tolerance': 'Length', 'maxPoints': 'Integer', 'filter': 'String', 'origin': 'String',
                           'pointSize': 'Real', 'colourBy': 'String', 'pointColour': 'String', 'highColour': 'String', 'heightMin': 'Length', 'heightMax': 'Length'},

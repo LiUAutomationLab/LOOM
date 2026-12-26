@@ -42,10 +42,9 @@ lines and the centre line), revolved; an M12 thread on the journal. Volume 19083
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun any with `/check <id>`.
 
 - `model.builds`: one body, no warnings. A profile that crosses its axis fails here: keep it on one side.
-- `geometry.mass`: the volume is the sum over the steps of pi r^2 x length, minus the bore (pi r^2 x its length), minus a chamfer's
-  small ring; the worked example's comment shows the sum.
+- `geometry.mass` before and after each step: a bore or groove takes off about its own material; a chamfer only a little.
 - `part.shape`: the longest box side is the overall length, the other two the largest diameter.
 - `model.tree_style`: 0 issues (one revolve, not stacked cylinders).

@@ -8,18 +8,31 @@ fraction of that. Kept apart from Open CASCADE, so using it loads nothing.
 from __future__ import annotations
 
 _store = None
+_shared: dict = {}      # folder -> the store MT_SOLID_STORE_DIR names
 
 
 def store():
     """The process-wide solid store; while a project holds its results (language/held_results.py) it is read through to, and written
-    into, the project's own tier as well."""
+    into, the project's own tier as well. MT_SOLID_STORE_DIR names a folder whose store is used instead, on even where the test suite turns
+    the disk caches off (MT_WORKSPACE_CACHE=0): the tests that open the whole library share one, filled by the first process that builds
+    each solid, where each process built every solid again (38 and 30 min files; speed audit SPD-041)."""
     global _store
-    if _store is None:
-        from mtstudio.disk_cache import DiskCache, content_version
-        _store = DiskCache('solids', content_version('kernel'), limit_mb=768)
+    import os
+    shared = os.environ.get('MT_SOLID_STORE_DIR')
+    if shared:
+        base = _shared.get(shared)
+        if base is None:
+            from pathlib import Path
+            from mtstudio.disk_cache import DiskCache, content_version
+            base = _shared[shared] = DiskCache('solids', content_version('kernel'), limit_mb=2048, base=Path(shared), force=True)
+    else:
+        if _store is None:
+            from mtstudio.disk_cache import DiskCache, content_version
+            _store = DiskCache('solids', content_version('kernel'), limit_mb=768)
+        base = _store
     from mtstudio.language import held_results
     held = held_results.solids()
-    return _store if held is None else _Tiered(_store, held)
+    return base if held is None else _Tiered(base, held)
 
 
 NOT_HELD = ('facts|', 'contact|')      # a solid's facts are inside the held call results; the rest is cheap to find again

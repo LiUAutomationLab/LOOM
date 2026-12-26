@@ -57,7 +57,21 @@ def library_files(root: Path) -> list[tuple[str, int, int]]:
     from mtstudio.language.path_scope import stat_walk
     root = str(root)
     start = len(root) + (0 if root.endswith(('/', os.sep)) else 1)
-    return [(path[start:].replace(os.sep, '/'), stat.st_size, stat.st_mtime_ns) for path, stat in stat_walk(root, hidden_folders=False)]
+    rows = ((path[start:].replace(os.sep, '/'), stat) for path, stat in stat_walk(root, hidden_folders=False))
+    return [(relative, stat.st_size, stat.st_mtime_ns) for relative, stat in rows if not _run_state(relative)]
+
+
+_RUN_SUFFIXES = ('.tmp', '.activity.jsonl', '.told.jsonl', '.cancel')
+_RUN_FOLDERS = ('/harness/runs/', '/harness/live/', '/harness/missions/', '/harness/automations-')
+
+
+def _run_state(relative: str) -> bool:
+    """A file the Studio writes as it runs, that no model reads: the automations clock (User Library/.automations-clock.json, written
+    every few minutes), the agents' run records, temporary files. Counted in the stamp, each write made every saved reply look out of date,
+    so a model whose build spanned a clock tick was built again on every reopen (a bicycle 4.5 s instead of 0.1 s; speed audit SPD-009).
+    The same files studio_versions.EXCLUDE keeps out of a project's history, and any file whose name starts with a dot."""
+    name = relative.rsplit('/', 1)[-1]
+    return name.startswith('.') or name.endswith(_RUN_SUFFIXES) or any(folder in '/' + relative for folder in _RUN_FOLDERS)
 
 
 def _digest(rows) -> str:

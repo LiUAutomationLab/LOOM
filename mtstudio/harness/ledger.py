@@ -39,7 +39,12 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
+SHARED = ':standards'   # the ledger of the shared Standards: reviews of a standard are seen from every project (DOC-095)
+
+
 def path_of(root, project) -> Path:
+    if project == SHARED:
+        return Path(root) / 'Standards' / '.evidence' / 'evidence.jsonl'
     return briefs.project_folder(Path(root), project).joinpath(*FILE)
 
 

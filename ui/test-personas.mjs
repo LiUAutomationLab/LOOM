@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_PERSONA, PERSONAS, PERSONA_IDS, browserVoiceFor, greetingFor, kokoroVoiceFor, personaOf, phononVoiceFor } from './src/help/personas.js';
+import { DEFAULT_PERSONA, PERSONAS, PERSONA_IDS, browserVoiceFor, greetingFor, personaOf, voiceFor } from './src/help/personas.js';
 import { BY_ID, clean, defaultValues } from './src/settings.js';
-import { KOKORO_VOICES, voiceChoices } from './src/help/kokoroVoices.js';
+import { PHONON_VOICES, voiceChoices } from './src/help/phononVoices.js';
 
 test('Oscar is the default helper, and the colleagues are Aref, Mehdi and Hamideh', () => {
   assert.equal(DEFAULT_PERSONA, 'oscar');
@@ -25,11 +25,11 @@ test('every helper has a name, a face and a voice of their own', () => {
     assert.ok(person.name && person.full.startsWith(person.name), person.id);
     assert.ok(['curlcap', 'curlytop', 'short', 'long'].includes(person.look.hair), `${person.id} hair`);
     assert.ok(['big', 'trim', 'full', 'none'].includes(person.look.beard), `${person.id} beard`);
-    assert.match(person.voice, /^[abefhijpz][fm]_[a-z]+$/, `${person.id} is a Kokoro voice name`);
+    assert.match(person.voice, /^[A-Z][a-z]+$/, `${person.id} has a Phonon voice name`);
     voices.add(person.voice);
   }
   assert.equal(voices.size, 4, 'no two helpers share a voice');
-  assert.equal(PERSONAS.oscar.voice, 'bm_george', 'Oscar keeps the voice chosen for him');
+  assert.equal(PERSONAS.oscar.voice, 'Edwin', 'Oscar: calm and thorough, so efficient and firm');
 });
 
 test('each helper wears a shirt colour of their own', () => {
@@ -38,31 +38,34 @@ test('each helper wears a shirt colour of their own', () => {
   assert.equal(new Set(colours).size, 4);
 });
 
-test('Hamideh has a woman voice (Kokoro: second letter f) and the men have men voices (m)', () => {
-  assert.equal(PERSONAS.hamideh.voice[1], 'f');
-  assert.equal(PERSONAS.hamideh.gender, 'female');
-  for (const id of ['oscar', 'aref', 'mehdi']) { assert.equal(PERSONAS[id].voice[1], 'm', id); assert.equal(PERSONAS[id].gender, 'male', id); }
+test('each helper has a Phonon voice of their own, in the voice list', () => {
+  const names = new Set(PHONON_VOICES.map(voice => voice.name));
+  for (const person of Object.values(PERSONAS)) assert.ok(names.has(person.voice), person.id);
+  assert.equal(new Set(PERSONA_IDS.map(id => PERSONAS[id].voice)).size, 4);
+  assert.equal(PHONON_VOICES.length, 42);
 });
 
-test('a voice typed in Settings wins over the helper own voice; empty means their own', () => {
-  assert.equal(kokoroVoiceFor(PERSONAS.hamideh, ''), 'af_heart');
-  assert.equal(kokoroVoiceFor('aref', undefined), 'am_eric');
-  assert.equal(kokoroVoiceFor(PERSONAS.hamideh, ' bf_emma '), 'bf_emma');
-  assert.equal(kokoroVoiceFor(null, ''), 'bm_george');   // nobody chosen: Oscar
-  assert.equal(defaultValues()['assistant.voiceKokoro'], '');
-  assert.equal(kokoroVoiceFor('aref', '', 'am_puck'), 'am_puck');           // picked for this helper
-  assert.equal(kokoroVoiceFor('aref', 'bf_emma', 'am_puck'), 'bf_emma');    // one voice for all wins
+test('one voice typed for all wins, then the one picked for the helper, then their own', () => {
+  assert.equal(voiceFor(PERSONAS.hamideh, ''), 'Tilly');
+  assert.equal(voiceFor('aref', undefined), 'Easton');
+  assert.equal(voiceFor(null, ''), 'Edwin');   // nobody chosen: Oscar
+  assert.equal(voiceFor('aref', '', 'Toby'), 'Toby');           // picked for this helper
+  assert.equal(voiceFor('aref', ' Maeve ', 'Toby'), 'Maeve');   // one voice for all wins
+  assert.equal(voiceFor('aref', 'default', 'Toby'), 'Toby');    // "default" was the old setting's value: it counts as empty
+  assert.equal(voiceFor('aref', '', 'am_puck'), 'Easton');      // a Kokoro voice picked before is not sent to Phonon
+  assert.equal(defaultValues()['assistant.voiceName'], '');
+  assert.equal(defaultValues()['assistant.voiceEngine'], 'phonon');
 });
 
-test('each helper can have another voice of the installed model, the newer ones first', () => {
-  assert.equal(KOKORO_VOICES.length, 28);
+test('each helper can pick any voice of the list: their own first, the storybook voices last', () => {
   for (const person of Object.values(PERSONAS)) {
     const options = voiceChoices(person), row = BY_ID.get(`assistant.voiceOf.${person.id}`);
     assert.deepEqual(row.options.map(item => item.value), options.map(item => item.value));
     assert.equal(row.default, '');
-    assert.match(options[0].label, /their own$/);
-    assert.ok(options.slice(1).every(item => item.value[1] === person.voice[1] && item.value !== person.voice), person.id);
-    assert.match(options[1].label, /, newer$/);
+    assert.match(options[0].label, new RegExp(`^${person.voice} .*their own$`));
+    assert.equal(options.length, PHONON_VOICES.length);
+    assert.ok(!options.slice(1).some(item => item.value === person.voice));
+    assert.equal(options.at(-1).value, PHONON_VOICES.filter(voice => voice.character).at(-1).name);
   }
 });
 
@@ -91,17 +94,3 @@ test('the browser voice is a matching one when the browser has it, else none (th
   assert.ok(PERSONAS.hamideh.pitch > 1 && PERSONAS.mehdi.pitch < 1);
 });
 
-test('inside Phonon each helper has their own voice; a typed name is used for everyone', () => {
-  const listed = ['default', 'Zoey', 'Easton', 'Freya', 'Mina', 'Jonas'];
-  assert.equal(phononVoiceFor('oscar', 'default', listed), 'default');
-  assert.equal(phononVoiceFor('aref', 'default', listed), 'Easton');
-  assert.equal(phononVoiceFor('hamideh', 'default', listed), 'Zoey');
-  assert.equal(phononVoiceFor('hamideh', '', ['default', 'freya']), 'freya');        // the model's own spelling
-  assert.equal(phononVoiceFor('mehdi', 'default', listed), 'Mina', 'Mehdi gets one that no other helper uses');
-  assert.equal(phononVoiceFor('mehdi', 'default', ['default', 'Zoey', 'Easton']), 'default');   // nothing else to give him
-  assert.equal(phononVoiceFor('aref', 'default', []), 'Easton', 'the list could not be asked: the documented name is sent');
-  assert.equal(phononVoiceFor('hamideh', 'default', ['default', 'Easton']), 'default', 'a voice the model does not have is not sent');
-  assert.equal(phononVoiceFor('hamideh', 'Zoey ', listed), 'Zoey');
-  assert.equal(phononVoiceFor('hamideh', 'Ravi', listed), 'Ravi', 'a typed name wins for every helper');
-  assert.equal(new Set(PERSONA_IDS.map(id => phononVoiceFor(id, 'default', listed))).size, 4);
-});

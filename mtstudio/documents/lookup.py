@@ -43,15 +43,16 @@ def _column(table: dict, name: str) -> int:
 def _condition(table: dict, index: int, value) -> dict:
     """A condition value as a typed value or text: numbers take the column's unit, strings may carry their own."""
     column_unit = (table.get('column_units') or [None] * (index + 1))[index]
+    difference = {'difference': True} if tables.is_difference((table.get('column_names') or [None] * (index + 1))[index]) else {}   # dT: 10 °C is 10 K
     if isinstance(value, bool):
         raise LookupError_('A condition is a text or a number.')
     if isinstance(value, (int, float)):
-        return {'kind': 'quantity', 'value': float(value), 'unit': units.label(column_unit) if column_unit else ''}
+        return {'kind': 'quantity', 'value': float(value), 'unit': units.label(column_unit) if column_unit else '', **difference}
     if isinstance(value, dict) and 'value' in value:
-        return {'kind': 'quantity', 'value': float(value['value']), 'unit': units.label(value['unit']) if value.get('unit') else (units.label(column_unit) if column_unit else '')}
+        return {'kind': 'quantity', 'value': float(value['value']), 'unit': units.label(value['unit']) if value.get('unit') else (units.label(column_unit) if column_unit else ''), **difference}
     text = str(value).strip()
     typed = tables.parse_value(text, column_unit)
-    return typed if typed and typed['kind'] == 'quantity' else {'kind': 'text', 'text': text}
+    return {**typed, **difference} if typed and typed['kind'] == 'quantity' else {'kind': 'text', 'text': text}
 
 
 def _equal(a: float, b: float) -> bool:
@@ -61,6 +62,8 @@ def _equal(a: float, b: float) -> bool:
 def _fits(cell: dict, wanted: dict) -> bool:
     """Does one cell satisfy one condition?"""
     typed = cell.get('typed')
+    if typed and typed.get('kind') == 'formula':   # its value is worked out from the variables, so there is nothing to compare a condition with
+        raise LookupError_('That column holds formulas: it is worked out from the variables, not a condition. Give the variables and ask for the column instead.')
     if wanted['kind'] == 'text' or not typed:
         text = wanted.get('text') if wanted['kind'] == 'text' else tables.show(wanted)
         return links.id_key(cell.get('text', '')) == links.id_key(text or '')
@@ -147,7 +150,7 @@ def lookup(index: links.Index, ref: str, where: dict | None = None, column: str 
     table = index.unit_of(doc['path'], found['unit']['anchor'])
     if not table.get('rows'):
         raise LookupError_(f'Table {table["anchor"]} has no rows.')
-    back = languages.reverse(doc['parsed'].get('languages'))   # a document in more than one language: names given in another language mean the written ones
+    back = languages.reverse(doc['parsed'].get('languages'), doc['parsed'])   # a document in more than one language: names given in another language mean the written ones
     if back:
         where = {back.get(key, key): (back.get(value, value) if isinstance(value, str) else value) for key, value in (where or {}).items()}
         column = back.get(column, column) if column else column

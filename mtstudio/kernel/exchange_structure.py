@@ -8,6 +8,9 @@ The levels are read from each body's own call chain (mesh_origin). For an assemb
 
 A body the model makes itself stands in its level under its own name; the bodies of one list output stand in a group of the output's name. A part file
 that gives several bodies is a group of them. A model that is one body is one part, with no group around it.
+
+A screw, nut or washer of the library is one product under its part number ("ISO 4762 M8x25"), placed once for each one in the model; each copy has the name of
+its output (as a Toolbox part has in SolidWorks: the part is the standard item, the component in the tree is this one of them).
 """
 from __future__ import annotations
 
@@ -107,12 +110,52 @@ class _Reader:
             # the same body of one part again: a copy of the part (a pattern, or a part two modules place), so it is the next one
             own = (tuple((link.get('instance_path'), link.get('output_port')) for link in chain[:index + 1]), opposite, body)
             turn = self.copies[own] = self.copies.get(own, 0) + 1
-            named = (mesh.get('properties') or {}).get('Name') if standard else ''
-            out.append(((chain[index].get('instance_path'), opposite, turn), last_name(chain[index].get('instance_path')),
+            props = mesh.get('properties') or {}
+            named = (props.get('Name') or props.get('Part number')) if standard else ''
+            copy, label = last_name(chain[index].get('instance_path')), str(mesh.get('label') or '')
+            if standard and not out and label and '[' not in label:      # placed by the model itself: what the model calls it, not the step that made it
+                copy = label
+            out.append(((chain[index].get('instance_path'), opposite, turn), copy,
                         named or path.rsplit('/', 1)[-1].removesuffix('.mt'), not level, place, opposite))
             if not level:
                 break
         return out
+
+
+def _hardware(mesh):
+    """(4x4 place, what it is) of a body that is a library screw, nut or washer, however it was moved; None for any other body or one that was cut or mirrored."""
+    from mtstudio.kernel.geometry_kernel import _canonical, _trsf_of
+    from mtstudio.kernel.sketch import plane_basis
+    spec, place = mesh.get('build'), numpy.eye(4)
+    while isinstance(spec, dict) and spec.get('op') == 'transform':
+        trsf = _trsf_of(spec)
+        if trsf.IsNegative() or abs(trsf.ScaleFactor() - 1.0) > 1e-9:
+            return None
+        place, spec = place @ matrix_of(trsf), spec.get('base')
+    if not isinstance(spec, dict) or spec.get('op') != 'fastener':
+        return None
+    own = numpy.eye(4)
+    own[:3, :3] = numpy.array(plane_basis(list(spec['axis'])), dtype=float).T
+    own[:3, 3] = spec['origin']
+    return place @ own, _canonical({key: value for key, value in spec.items() if key not in ('origin', 'axis')})
+
+
+def _hardware_once(shapes):
+    """The bodies, with each screw, nut and washer equal to an earlier one given that one's shape at its own place, so the file holds it once."""
+    from OCP.TopLoc import TopLoc_Location
+    first, out = {}, []
+    for mesh, shape in shapes:
+        found = _hardware(mesh)
+        if found:
+            place, what = found
+            key = (what, _dress(mesh))
+            if key in first:
+                known, at = first[key]
+                shape = known.Moved(TopLoc_Location(trsf_of(place @ _inverse(at))))
+            else:
+                first[key] = (shape, place)
+        out.append((mesh, shape))
+    return out
 
 
 class _Copy:
@@ -131,7 +174,7 @@ def product_tree(shapes, title, root=None) -> Product:
     """The model's products. `shapes`: [(mesh, shape)]; `root`: the library, to read which files are assemblies (without it every body is the model's own)."""
     reader, top = _Reader(root), _Copy('', title, False)
     port_of = lambda mesh: str(mesh.get('output_port') or 'parts').split('[')[0]
-    rows = [(mesh, shape, reader.levels(mesh)) for mesh, shape in shapes]
+    rows = [(mesh, shape, reader.levels(mesh)) for mesh, shape in _hardware_once(shapes)]
     own = Counter(port_of(mesh) for mesh, _, levels in rows if not levels)
     for mesh, shape, levels in rows:
         here = top
@@ -169,6 +212,10 @@ def _leaf(product):
 _DRESS = ('material', 'color', 'density', 'face_colours', 'properties', 'note', 'summary', 'layer', 'attributes')
 
 
+def _dress(mesh):
+    return json.dumps({key: mesh.get(key) for key in _DRESS if mesh.get(key)}, sort_keys=True, default=str)
+
+
 def _part(mesh, shape, name, at, made, names, group):
     """(the part's product, its 4x4 place in the model): the body in the coordinates of `at` (where its part stands), or in its own for a body of the model."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -186,7 +233,7 @@ def _part(mesh, shape, name, at, made, names, group):
     from mtstudio.kernel.geometry_face_marks import moved as moved_marks
     marks = moved_marks(mesh['face_marks'], trsf_of(_inverse(at))) if mesh.get('face_marks') else []      # on the part's own place, so copies stay one product
     key = (name, hash(plain), number, tuple((row['text'], *(round(c, 7) + 0.0 for c in row['point'])) for row in marks), tuple(numpy.round(inside, 8).ravel() + 0.0),
-           json.dumps({key: mesh.get(key) for key in _DRESS if mesh.get(key)}, sort_keys=True, default=str))
+           _dress(mesh))
     if key not in made:
         body = plain if _is(inside) else BRepBuilderAPI_Transform(plain, trsf_of(inside), True).Shape()
         if body is plain and made.setdefault(('written', hash(plain), number), key) != key:      # one body, dressed or named two ways: two products
@@ -229,7 +276,8 @@ def _product(copy, at, made, names):
             product, place = _part(mesh, shape, label, None, made, names, str(mesh.get('output_port') or 'parts').split('[')[0] or 'parts')
             add(label, product, place)
         elif child.part and len(child.bodies) == 1:
-            place = child.place()
+            hardware = _hardware(child.bodies[0][0])
+            place = hardware[0] if hardware else child.place()
             product, _ = _part(*child.bodies[0], child.title, place, made, names, child.title)
             add(child.name, product, place)
         else:
@@ -254,6 +302,30 @@ def _level(copy, at, made, names):
         built.name = copy.title if not any(other[0] == 'level' and other[1] == copy.title for other in made) else _free(copy.title, names)
         made[key] = built
     return made[key]
+
+
+def product_ids(tree, *, material_in_name=True) -> dict:
+    """{product name as written: (its STEP id, its description)} for the parts that have a part number. An id stands for one product, so parts that share a
+    number (a left and a right hand under one number) have their name behind it."""
+    parts, seen, stack = [], set(), [tree]
+    while stack:
+        product = stack.pop()
+        if id(product) in seen:
+            continue
+        seen.add(id(product))
+        if product.is_part:
+            parts.append(product)
+        stack += [child for _, child, _ in product.children]
+    props = {id(part): part.mesh.get('properties') or {} for part in parts}
+    shared = Counter(str(row['Part number']).casefold() for row in props.values() if row.get('Part number'))
+    found = {}
+    for part in parts:
+        row, material = props[id(part)], part.mesh.get('material')
+        number = str(row.get('Part number') or '')
+        if number:
+            name = part.name + (f' [{material}]' if material and material_in_name else '')
+            found[name] = (number if shared[number.casefold()] == 1 else f'{number} ({part.name})', str(row.get('Description') or ''))
+    return found
 
 
 def write_tree(main, tree, *, pmi=True, material_in_name=True):

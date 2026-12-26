@@ -8,4 +8,5 @@ knowledge Geometry.SheetMetal.ConvertToSheet {
   aliases { "convert to sheet metal"; "convert to sheet"; "insert bends"; "make sheet metal"; }
   works "makes a solid of one thickness into a sheet-metal part with bend radius and K-factor";
   returns "changed";
+  input thickness "the thickness the part should have: within 2 % of what it measures takes this exact value, else it is refused";
 }

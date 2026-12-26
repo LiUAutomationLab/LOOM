@@ -14,6 +14,7 @@ def _call(module, function, *extra):
 
 
 C, E, F = 'geometry_surface_create', 'geometry_surface_edit', 'geometry_point_fit'
+CP = 'geometry_control_patch'
 
 KERNEL_OPS = {
     'revolveSurface': ({'profile': 'Curve', 'axis': 'Line', 'angle': 'Angle', 'extent': 'String', 'angle2': 'Angle'}, {'surface': 'Surface'},
@@ -72,6 +73,15 @@ KERNEL_OPS = {
                     'GeomAPI_PointsToBSplineSurface: a surface through every point of a grid, rows of `columns` points'),
     'pointCloudSurface': ({'points': 'List<Point>', 'tolerance': 'Length'}, {'surface': 'Surface'}, _routing('points', 'tolerance'), _call(F, 'op_point_cloud_surface'),
                           'GeomPlate: a smooth surface pulled through scattered measured points'),
+    'controlPointSurface': ({'points': 'List<Point>', 'columns': 'Integer', 'degreeU': 'Integer', 'degreeV': 'Integer'}, {'surface': 'Surface'},
+                            _routing('points', 'columns', 'degreeU', 'degreeV'), _call(CP, 'op_control_patch'),
+                            'A B-spline surface drawn by its grid of control points, at a chosen degree each way, on clamped even knots'),
+    'rebuildSurface': ({'surface': 'Surface', 'pointsU': 'Integer', 'pointsV': 'Integer', 'degreeU': 'Integer', 'degreeV': 'Integer'}, {'surface': 'Surface', 'deviation': 'Length'},
+                       _routing('surface', 'pointsU', 'pointsV', 'degreeU', 'degreeV'), _call(CP, 'op_rebuild_surface'),
+                       'A surface rebuilt as a B-spline of a chosen degree and number of control points (least squares), with the largest deviation'),
+    'mergeSurfaces': ({'first': 'Surface', 'second': 'Surface', 'degree': 'Integer', 'points': 'Integer', 'tolerance': 'Length'}, {'surface': 'Surface', 'deviation': 'Length'},
+                      _routing('first', 'second', 'degree', 'points', 'tolerance'), _call(CP, 'op_merge_surfaces'),
+                      'Two surfaces that meet along an edge made into one B-spline surface (least squares), with the largest deviation'),
 }
 
 BUILDERS = {'p2_stitch': lambda s: __import__('mtstudio.kernel.geometry_surface_edit', fromlist=['x']).make_stitch(s)}

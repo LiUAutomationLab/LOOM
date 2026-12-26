@@ -56,12 +56,12 @@ test('a suppressed module is left out', () => {
 // ChessSet as an assembly: templates go into Components written once inside loops; the board is a grounded Component of a list
 const chessSource = `MT ChessSet {
   steps {
-    module ChessSet.library.Board boardBody;
+    module ChessSet.Parts.Made.Board boardBody;
     module Geometry.Operations.AssignMaterial boardWood; boardWood.solid = boardBody.solid;
     let List<Solid> boardParts = [boardWood.solid];
     module Geometry.Assembly.Component board; board.solids = boardParts; board.grounded = true;
-    module ChessSet.library.Pawn pawn;
-    module ChessSet.library.Felt pawnFelt;
+    module ChessSet.Parts.Made.Pawn pawn;
+    module ChessSet.Parts.Made.Felt pawnFelt;
     module Geometry.Operations.AssignMaterial whitePawnWood; whitePawnWood.solid = pawn.solid;
     for each i in range(8) {
       module Geometry.Points.PointXYZ whitePawnSquare;
@@ -72,11 +72,11 @@ const chessSource = `MT ChessSet {
 }`;
 const lineOf = name => chessSource.split('\n').findIndex(text => new RegExp(String.raw`module \S+ ${name};`).test(text)) + 1;
 const chess = [
-  { name: 'boardBody', class: 'ChessSet.library.Board', bindings: {} },
+  { name: 'boardBody', class: 'ChessSet.Parts.Made.Board', bindings: {} },
   { name: 'boardWood', class: 'Geometry.Operations.AssignMaterial', bindings: { solid: 'boardBody.solid' } },
   { name: 'board', class: 'Geometry.Assembly.Component', bindings: { solids: 'boardParts', grounded: 'true' } },
-  { name: 'pawn', class: 'ChessSet.library.Pawn', bindings: {} },
-  { name: 'pawnFelt', class: 'ChessSet.library.Felt', bindings: {} },
+  { name: 'pawn', class: 'ChessSet.Parts.Made.Pawn', bindings: {} },
+  { name: 'pawnFelt', class: 'ChessSet.Parts.Made.Felt', bindings: {} },
   { name: 'whitePawnWood', class: 'Geometry.Operations.AssignMaterial', bindings: { solid: 'pawn.solid' } },
   { name: 'whitePawnSquare', class: 'Geometry.Points.PointXYZ', bindings: {} },
   { name: 'whitePawn', class: 'Geometry.Assembly.Component', bindings: { solids: '[whitePawnWood.solid, pawnFelt.solid]', at: 'whitePawnSquare.point' } },
@@ -110,7 +110,7 @@ test('the server record becomes the Browser rows: holds, loop counts, mates with
   const record = { components: [{ name: 'board', class: 'Geometry.Assembly.Component', state: 'fixed', count: 1, holds: ['Board'] },
     { name: 'whitePawn', class: 'Geometry.Assembly.Component', state: 'mated', count: 8, holds: ['Felt', 'Pawn'] }, { name: 'gone', class: 'X.Y', state: 'free', count: 1, holds: [] }],
     mates: [{ name: 'whitePawnOnSquare', part: 'whitePawn', parent: 'board', count: 8, target: 'typed', leaves: 'none' }],
-    parts_list: [{ part: 'Pawn', class: 'ChessSet.library.Pawn', count: 16 }], findings: [{ kind: 'typed target', item: 'whitePawnOnSquare' }] };
+    parts_list: [{ part: 'Pawn', class: 'ChessSet.Parts.Made.Pawn', count: 16 }], findings: [{ kind: 'typed target', item: 'whitePawnOnSquare' }] };
   const modules = [{ name: 'board' }, { name: 'whitePawn' }, { name: 'whitePawnOnSquare' }];
   const rows = fromRecord(record, modules);
   assert.deepEqual(rows.components.map(row => [row.module.name, row.state, row.note]), [['board', 'fixed', 'Board'], ['whitePawn', 'mated', 'Felt + Pawn ×8']]);
@@ -122,11 +122,11 @@ test('the server record becomes the Browser rows: holds, loop counts, mates with
 test('a part made from another part\'s output is a component too: the cola of the bottle (2026-12-13)', () => {
   const solid = [{ name: 'solid', type: 'Solid' }];
   const bottle = [
-    { name: 'glass', class: 'Bottle.library.Glass', part: true, bindings: {}, outputs: [...solid, { name: 'inside', type: 'Solid' }] },
-    { name: 'cola', class: 'Bottle.library.Cola', part: false, bindings: { inside: 'glass.inside', fillHeight: 'inputs.fillHeight' }, outputs: solid },
-    { name: 'seal', class: 'Bottle.library.Seal', part: true, bindings: {}, outputs: solid },
+    { name: 'glass', class: 'Bottle.Parts.Made.Glass', part: true, bindings: {}, outputs: [...solid, { name: 'inside', type: 'Solid' }] },
+    { name: 'cola', class: 'Bottle.Parts.Made.Cola', part: false, bindings: { inside: 'glass.inside', fillHeight: 'inputs.fillHeight' }, outputs: solid },
+    { name: 'seal', class: 'Bottle.Parts.Made.Seal', part: true, bindings: {}, outputs: solid },
     { name: 'sealOnLip', class: 'Geometry.Joints.RigidJoint', bindings: { solid: 'seal.solid', parent: 'glass.solid' } },
-    { name: 'notch', class: 'Bottle.library.Notch', part: false, bindings: { from: 'glass.inside' }, outputs: solid },
+    { name: 'notch', class: 'Bottle.Parts.Made.Notch', part: false, bindings: { from: 'glass.inside' }, outputs: solid },
     { name: 'cut', class: 'Geometry.Operations.BooleanDifference', bindings: { target: 'glass.solid', tool: 'notch.solid' } },
   ];
   const tree = assemblyTree(bottle, '');

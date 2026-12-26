@@ -1,0 +1,4 @@
+knowledge Documents.Views.Projection {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to describe what a consumer receives from a document and what was left out.";
+}

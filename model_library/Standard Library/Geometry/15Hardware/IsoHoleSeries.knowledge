@@ -27,4 +27,6 @@ knowledge Geometry.Hardware.IsoHoleSeries {
   works "the same standard hole at every point of at, into the face nearest each point";
   returns "changed";
   effects "volume down";
+  input nearSink "width of a 90 degree countersink at the top of the hole; 0 for none";
+  input farSink "width of a 90 degree countersink where a through hole comes out; 0 for none";
 }

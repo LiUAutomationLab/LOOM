@@ -1,0 +1,4 @@
+knowledge Documents.Types.Production.WorkInstruction {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to tell a shop-floor worker how to do one production step: parts, tools, ordered actions, checks and warnings.";
+}

@@ -38,3 +38,10 @@ assert.equal(made[0].source_path, 'User Library/Demo/TrolleyAssembly.mt');
 assert.match(made[0].source, /^MT TrolleyAssembly \{[\s\S]*role Assembly;/);
 assert.match(onwardTask('a trolley', made[0].source_path, 'assembly'), /^a trolley\n\n\(LOOM opened TrolleyAssembly\.mt for this: a new, empty assembly file\./);
 console.log('chat live handoff, a new file by kind: ok');
+
+// 2026-12-24: what the person pointed at goes along to the file the build moves to, and to a typed /live
+leaveHandoff({ path: 'b.mt', task: 'a cap for this face', pointed: 'These are in a.mt' }, 1000);
+assert.equal(takeHandoff('b.mt', 1001).pointed, 'These are in a.mt');
+const { openCodeMessage } = await import('./src/chat/openCodeChoice.js');
+assert.equal(openCodeMessage('thicker', { note: 'a table' }), 'thicker\n\na table');
+console.log('chat live handoff, what was pointed at: ok');

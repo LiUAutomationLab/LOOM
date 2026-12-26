@@ -98,6 +98,9 @@ def _draft(context: ToolContext, title: str, happened: str, expected: str = '', 
     wanted = (('what the tool should give', expected),) if kind == 'tool' else (('what was expected', expected), ('the steps that bring it back', steps))
     missing = [name for name, there in wanted if not there]
     draft = {'kind': kind, 'title': title, 'happened': happened, 'expected': expected, 'steps': steps, 'same_as': same_as, 'missing': missing}
+    about = context.state.get('draft')
+    if getattr(about, 'source_path', ''):      # the file the agent worked on: the window may show another one when the person saves it
+        draft['file'] = about.source_path
     if kind == 'bug' and context.state.get('failed_calls'):
         draft['tool_errors'] = context.state['failed_calls'][-3:]   # the agent's own failed calls: the window never saw them
     context.state['bug_report'] = draft

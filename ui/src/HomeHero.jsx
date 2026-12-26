@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Check, ChevronDown, CircleDot, FileCode2, Pause, PenLine, Play, SkipBack, SlidersHorizontal } from 'lucide-react';
 import Logo from './Logo.jsx';
+import { t } from './i18n/index.js';
 import HeroFilm from './HeroFilm.jsx';
 import PackFilm from './PackFilm.jsx';
 import { away } from './stillness.js';
@@ -101,16 +102,16 @@ function FilmPicker({ entries, current, choice, onPick }) {
   const name = current.path ? current.path.split('/').pop() : `${(current.title || 'Model').replace(/\s/g, '')}.mt`;   // the model's own file name
   const mark = on => <span className="hw-pick-check">{on && <Check size={12} />}</span>;
   return <span className="hw-picker" ref={root} onClick={event => event.stopPropagation()}>
-    <button type="button" className="hw-tab hw-tab-button" aria-haspopup="menu" aria-expanded={open} title="Choose a film" onClick={() => setOpen(value => !value)}>{name}<ChevronDown size={11} /></button>
-    {open && <div className="hw-pick-menu" role="menu" aria-label="Films">
+    <button type="button" className="hw-tab hw-tab-button" aria-haspopup="menu" aria-expanded={open} title={t('Choose a film')} onClick={() => setOpen(value => !value)}>{name}<ChevronDown size={11} /></button>
+    {open && <div className="hw-pick-menu" role="menu" aria-label={t('Films')}>
       {entries.filter(entry => !entry.plate).map(entry => <React.Fragment key={entry.id}>
         <button type="button" role="menuitemradio" aria-checked={choice?.id === entry.id && !Number.isInteger(choice.chapter)} onClick={() => pick({ id: entry.id })}>
-          {mark(choice?.id === entry.id && !Number.isInteger(choice.chapter))}<span>{entry.title}{entry.chapters ? ': all three' : ''}</span><small>{entry.kind === 'pack' ? `${Math.round(PACK_SECONDS)} s` : entry.film ? `${Math.round(FILM_SECONDS)} s` : 'pictures'}</small></button>
+          {mark(choice?.id === entry.id && !Number.isInteger(choice.chapter))}<span>{entry.title}{entry.chapters ? t(': all three') : ''}</span><small>{entry.kind === 'pack' ? `${Math.round(PACK_SECONDS)} s` : entry.film ? `${Math.round(FILM_SECONDS)} s` : 'pictures'}</small></button>
         {(entry.chapters || []).map((chapter, index) => <button type="button" key={chapter} role="menuitemradio" className="hw-pick-sub" aria-checked={choice?.id === entry.id && choice.chapter === index}
           onClick={() => pick({ id: entry.id, chapter: index })}>{mark(choice?.id === entry.id && choice.chapter === index)}<span>{chapter}</span><small>{Math.round(CHAPTERS[index].to - CHAPTERS[index].from)} s</small></button>)}
       </React.Fragment>)}
       <span className="hw-pick-rule" />
-      <button type="button" role="menuitemradio" aria-checked={!choice} onClick={() => pick(null)}>{mark(!choice)}<span>Play all, one after another</span></button>
+      <button type="button" role="menuitemradio" aria-checked={!choice} onClick={() => pick(null)}>{mark(!choice)}<span>{t('Play all, one after another')}</span></button>
     </div>}
   </span>;
 }
@@ -126,7 +127,7 @@ function Showcase({ entry, time }) {
     <div className="hw-frames" style={{ transform: `scale(${1 + 0.025 * time / length})` }}>
       {entry.frames.map((frame, i) => <img key={frame.src} src={frame.src} alt="" className={i === picture ? 'on' : ''} draggable="false" />)}
     </div>
-    <div className="hero-caption" key={`${step}-${picture >= step}`}>{picture >= step ? entry.frames[step].label : `Writing ${entry.frames[step].label}…`}</div>
+    <div className="hero-caption" key={`${step}-${picture >= step}`}>{picture >= step ? entry.frames[step].label : t('Writing {label}…', { label: entry.frames[step].label })}</div>
   </div>;
 }
 
@@ -211,41 +212,41 @@ export default function HomeHero({ onNewFile }) {
     ...STEPS.slice(0, 3).map((step, index) => ({ text: step.code, shown: scene.activeIndex >= index, hot: scene.activeIndex === index })),
   ];
   const typed = showcase ? live.lines.slice(-VISIBLE_LINES) : [];
-  return <section className={`home-hero ${ready ? 'ready' : ''}`} ref={host} aria-label="LOOM">
+  return <section className={`home-hero ${ready ? 'ready' : ''}`} ref={host} aria-label={t('LOOM')}>
     <div className="hero-copy">
-      <h1>Give your AI agent <span>a CAD workshop.</span></h1>
-      <p>Say what you need in the Chat and an agent builds it, with your own local LLM if you like. Every step is a line you can read and change.</p>
+      <h1>{t('Give your AI agent')} <span>{t('a CAD workshop.')}</span></h1>
+      <p>{t('Say what you need in the Chat and an agent builds it, with your own local LLM if you like. Every step is a line you can read and change.')}</p>
       <div className="hero-actions">
-        <button type="button" className="hero-button primary" onClick={onNewFile} title="Make a new file; the Chat opens beside it">Build a part with the Chat</button>
+        <button type="button" className="hero-button primary" onClick={onNewFile} title={t('Make a new file; the Chat opens beside it')}>{t('Build a part with the Chat')}</button>
       </div>
     </div>
     <div className="hero-stage">
       {isFilm ? <div className="hero-window hero-window-film">
-        <div className="hw-bar"><Logo size={14} /><b>LOOM</b><FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} />
+        <div className="hw-bar"><Logo size={14} /><b>{t('LOOM')}</b><FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} />
           <span className="hw-lens" aria-hidden="true">{['Nodes', '3D', 'Code', 'Graph', 'Split'].map(name => <i key={name} className={name === '3D' ? 'on' : ''}>{name}</i>)}</span></div>
         {current.kind === 'pack' ? <PackFilm film={films[current.id]} time={time} paused={!playing} onToggle={() => setPlaying(value => !value)} />
           : <HeroFilm film={films[current.id]} time={time} paused={!playing} onToggle={() => setPlaying(value => !value)} />}
         {current.kind === 'pack' ? <div className="hw-history hw-chapters">
-          <span className="hw-history-label">History</span>
-          <button type="button" className="hw-transport" aria-label="Restart the film" onClick={() => seek(rangeOf(current, choice)[0])}><SkipBack size={12} /></button>
-          <button type="button" className="hw-transport" aria-label={playing ? 'Pause the film' : 'Play the film'} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={12} /> : <Play size={12} />}</button>
+          <span className="hw-history-label">{t('History')}</span>
+          <button type="button" className="hw-transport" aria-label={t('Restart the film')} onClick={() => seek(rangeOf(current, choice)[0])}><SkipBack size={12} /></button>
+          <button type="button" className="hw-transport" aria-label={playing ? t('Pause the film') : t('Play the film')} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={12} /> : <Play size={12} />}</button>
           <div className="hw-chapter-row">{CHAPTERS.map((chapter, index) => { const now = chapterAt(time) === index, fill = clamp01((time - chapter.from) / (chapter.to - chapter.from));
-            return <button type="button" key={chapter.name} className={`hw-chapter${now ? ' now' : ''}`} aria-label={`Jump to: ${chapter.name}`} aria-current={now ? 'step' : undefined}
+            return <button type="button" key={chapter.name} className={`hw-chapter${now ? ' now' : ''}`} aria-label={t('Jump to: {name}', { name: chapter.name })} aria-current={now ? 'step' : undefined}
               onClick={() => (choice?.id === current.id && Number.isInteger(choice.chapter) ? pickFilm({ id: current.id, chapter: index }) : seek(chapter.from + 0.05))}>
               <span className="hw-chapter-bar"><i style={{ width: `${fill * 100}%` }} /></span><small>{chapter.name}</small></button>; })}</div>
         </div> : <div className="hw-history" style={{ '--steps': current.frames.length }}>
-          <span className="hw-history-label">History</span>
-          <button type="button" className="hw-transport" aria-label="Restart the film" onClick={() => seek(0)}><SkipBack size={12} /></button>
-          <button type="button" className="hw-transport" aria-label={playing ? 'Pause the film' : 'Play the film'} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={12} /> : <Play size={12} />}</button>
+          <span className="hw-history-label">{t('History')}</span>
+          <button type="button" className="hw-transport" aria-label={t('Restart the film')} onClick={() => seek(0)}><SkipBack size={12} /></button>
+          <button type="button" className="hw-transport" aria-label={playing ? t('Pause the film') : t('Play the film')} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={12} /> : <Play size={12} />}</button>
           <div className="hw-steps hw-steps-many">
             <span className="hw-rail"><i style={{ width: `${Math.min(100, time / FILM_SECONDS * 100)}%` }} /></span>
             {current.frames.map((frame, index) => { const stage = films[current.id] ? filmCode(films[current.id], time).active : -1, reached = time >= assembleStart(index, current.frames.length);
-              return <button type="button" key={frame.label + index} title={frame.label} aria-label={`Jump to: ${frame.label}`} className={`hw-step hw-dot hw-mini ${reached ? 'done' : ''} ${stage === index ? 'now' : ''}`}
+              return <button type="button" key={frame.label + index} title={frame.label} aria-label={t('Jump to: {label}', { label: frame.label })} className={`hw-step hw-dot hw-mini ${reached ? 'done' : ''} ${stage === index ? 'now' : ''}`}
                 style={{ left: `${(index + 0.5) / current.frames.length * 100}%` }} onClick={() => seek(assembleStart(index, current.frames.length) + 0.1)} />; })}
           </div>
         </div>}
-      </div> : <div className="hero-window" role="img" aria-label={`An animated preview: the MT code of ${current.title} is typed out step by step and the model appears as each step lands.`}>
-        <div className="hw-bar"><Logo size={14} /><b>LOOM</b>{entries.some(row => !row.plate) ? <FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} /> : <span className="hw-tab">{current.title}.mt</span>}</div>
+      </div> : <div className="hero-window" role="img" aria-label={t('An animated preview: the MT code of {title} is typed out step by step and the model appears as each step lands.', { title: current.title })}>
+        <div className="hw-bar"><Logo size={14} /><b>{t('LOOM')}</b>{entries.some(row => !row.plate) ? <FilmPicker entries={entries} current={current} choice={choice} onPick={pickFilm} /> : <span className="hw-tab">{current.title}.mt</span>}</div>
         {!showcase && <div className="hw-ribbon">{STEPS.map((step, index) => { const Icon = ICONS[step.id]; return <span key={step.id} className={`hw-tool ${scene.activeIndex === index ? 'on' : ''}`}><Icon size={14} /><small>{step.label}</small></span>; })}</div>}
         <div className="hw-body">
           <aside className={`hw-code ${showcase ? 'typed' : ''}`} aria-hidden="true">
@@ -261,14 +262,14 @@ export default function HomeHero({ onNewFile }) {
           </div>}
         </div>
         <div className="hw-history" style={{ '--steps': count }}>
-          <span className="hw-history-label">History</span>
-          <button type="button" className="hw-transport" aria-label="Restart the preview" onClick={() => seek(0)}><SkipBack size={12} /></button>
-          <button type="button" className="hw-transport" aria-label={playing ? 'Pause the preview' : 'Play the preview'} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={12} /> : <Play size={12} />}</button>
+          <span className="hw-history-label">{t('History')}</span>
+          <button type="button" className="hw-transport" aria-label={t('Restart the preview')} onClick={() => seek(0)}><SkipBack size={12} /></button>
+          <button type="button" className="hw-transport" aria-label={playing ? t('Pause the preview') : t('Play the preview')} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={12} /> : <Play size={12} />}</button>
           <div className="hw-steps">
             <span className="hw-rail"><i style={{ width: `${fill * 100}%` }} /></span>
-            {showcase ? current.frames.map((frame, index) => <button type="button" key={frame.src} title={frame.label} aria-label={`Jump to: ${frame.label}`}
+            {showcase ? current.frames.map((frame, index) => <button type="button" key={frame.src} title={frame.label} aria-label={t('Jump to: {label}', { label: frame.label })}
               className={`hw-step hw-dot ${frameIndex >= index ? 'done' : ''} ${frameIndex === index ? 'now' : ''}`} style={{ left: `${(index + 0.5) / count * 100}%` }} onClick={() => seek(index * FRAME_SECONDS + 0.02)}>{index + 1}</button>)
-              : STEPS.map((step, index) => { const Icon = ICONS[step.id]; return <button type="button" key={step.id} title={step.caption} aria-label={`Jump to: ${step.caption}`}
+              : STEPS.map((step, index) => { const Icon = ICONS[step.id]; return <button type="button" key={step.id} title={step.caption} aria-label={t('Jump to: {caption}', { caption: step.caption })}
                 className={`hw-step ${scene.activeIndex >= index ? 'done' : ''} ${scene.activeIndex === index ? 'now' : ''}`} style={{ left: `${(index + 0.5) / count * 100}%` }} onClick={() => seek(step.from + 0.02)}><Icon size={13} /></button>; })}
           </div>
         </div>

@@ -64,7 +64,7 @@ MT HingedLidBox {
     module Geometry.Joints.JointPosition open;
     open.name = "Open"; open.values = ["opening = 110 deg"];
     module Geometry.Joints.ContactSet noPassThrough;
-    noPassThrough.solid = box.solid; noPassThrough.solids = [lid.solid];
+    noPassThrough.solids = [box.solid, lid.solid];
 
     let List<Solid> parts = [noPassThrough.solid, lid.solid];
   }

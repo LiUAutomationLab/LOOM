@@ -1,0 +1,4 @@
+knowledge Documents.Types.Design.EngineeringBOM {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to list a product's parts as engineering defines them, for example the items of a released assembly.";
+}

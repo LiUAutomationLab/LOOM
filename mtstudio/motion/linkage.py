@@ -158,7 +158,7 @@ class Linkage:
         for step, row in self.trace:
             module = self.modules.get(step)
             mate = next((item for item in self.record['mates'] if item['name'] == step), None)
-            if module is None or mate is None:
+            if module is None or mate is None or mate['target'] == 'weld':      # a weld moves nothing
                 continue
             try:
                 self._read(step, module, mate, row)
@@ -166,7 +166,7 @@ class Linkage:
                 for part, body in enumerate(self.bodies):
                     if body['name'] in mate['parts'] and (step in body['key'][1] or len(self._copies(body['name'])) == 1):
                         self.unknown[part] = step
-        stays = set(self.record['base']) | set(self.record['said_fixed']) | {row['name'] for row in self.record['components'] if row['state'] in ('fixed', 'in hole', 'in context', 'on layout')}
+        stays = set(self.record['base']) | set(self.record['said_fixed']) | {row['name'] for row in self.record['components'] if row['state'] in ('fixed', 'welded', 'in hole', 'in context', 'on layout')}
         moved = {relation['a'] for relation in self.relations} | set(self.unknown)
         for part, body in enumerate(self.bodies):
             if body.get('between'):

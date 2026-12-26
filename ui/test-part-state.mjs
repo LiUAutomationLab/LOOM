@@ -18,7 +18,7 @@ test('each state has a mark of its own: an anchor, a dot, a ring with the DOF', 
   assert.equal(partMark('mated', { dof: null, most: 2, text: 'x' }).text, '≤2');
   assert.equal(partMark('mated').text, '≤6');        // never a dot ("cannot move") for what is not known
   const icons = Object.keys(PART_STATE_TIPS).map(state => partMark(state).icon).filter(Boolean);
-  assert.equal(new Set(icons).size, 6);
+  assert.equal(new Set(icons).size, 7);
   const tree = readFileSync(new URL('./src/BrowserTree.jsx', import.meta.url), 'utf8');
   for (const icon of icons) assert.match(tree, new RegExp(`STATE_ICONS = \\{[^}]*\\b${icon}\\b`));
 });

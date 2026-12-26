@@ -18,9 +18,9 @@ import math
 import re
 from pathlib import Path
 
-KINDS = ('measure', 'section', 'mass', 'draft', 'thickness', 'accessibility', 'components', 'curvature', 'min-radius', 'zebra', 'environment',
-         'isocurves', 'comb', 'continuity', 'contact', 'compare', 'self-intersection', 'proximity', 'geometry', 'repair', 'design', 'dependents', 'versions', 'bodies',
-         'sheet-check', 'sheet-flat', 'interference', 'near-clash', 'hole-alignment', 'by-value', 'print-check', 'symmetry', 'stack', 'watched', 'quality', 'tolerance-status', 'size-scheme')
+KINDS = ('checklist', 'review-notes', 'properties', 'measure', 'section', 'mass', 'draft', 'thickness', 'accessibility', 'components', 'curvature', 'min-radius', 'zebra', 'environment',
+         'isocurves', 'comb', 'control-points', 'continuity', 'contact', 'compare', 'self-intersection', 'proximity', 'geometry', 'repair', 'design', 'dependents', 'versions', 'bodies',
+         'sheet-check', 'sheet-flat', 'interference', 'near-clash', 'hole-alignment', 'by-value', 'print-check', 'symmetry', 'stack', 'watched', 'quality', 'tolerance-status', 'size-scheme', 'fitting')
 SOURCE_ONLY = ('design', 'dependents', 'versions')
 
 
@@ -456,7 +456,9 @@ def _thickness(bodies, options):
         rows = [{'body': label, 'min_thickness_m': r['min_thickness_m'], 'max_thickness_m': r['max_thickness_m'], 'at_m': r['at_m'],
                  **({'points_under_minimum': r['under_minimum']} if minimum else {})} for label, r in results]
         thinnest = min((r['min_thickness_m'] for _, r in results if r['min_thickness_m'] is not None), default=None)
-        return [['Thinnest wall', thinnest, 'm']] + ([['Minimum wall', minimum, 'm']] if minimum else []), rows, list(rows[0].keys()) if rows else []
+        unmeasured = [label for label, r in results if r['min_thickness_m'] is None]      # audit REV-011: a body too small to sample is named, not dropped
+        return ([['Thinnest wall', thinnest, 'm']] + ([['Minimum wall', minimum, 'm']] if minimum else [])
+                + ([['Not measured (too small to sample)', ', '.join(unmeasured[:6]) + (f' and {len(unmeasured) - 6} more' if len(unmeasured) > 6 else ''), '']] if unmeasured else [])), rows, list(rows[0].keys()) if rows else []
     return _per_body(bodies, lambda shape, *_: thickness_analysis(shape, minimum), 'Wall thickness', summarise)
 
 
@@ -516,6 +518,30 @@ def _shaded(bodies, options, shader):
             'stripes': max(4, min(int(_float(options.get('stripes'), 12)), 60)), 'direction': _vector(options.get('direction'), (0, 0, 1))}}
 
 
+def _control_points(bodies, options, everything=None):
+    """The control points of the faces (picked faces, or every face): the net drawn on the part, and per face its kind, degree, points and spans (gap 15)."""
+    from mtstudio.kernel.geometry_surface_quality import control_nets
+    bodies = _picked(bodies, everything or bodies, options, 'face')
+    lines, markers, rows, budget = [], [], [], 20000
+    for _, label, _, shape in bodies:
+        for row in control_nets(shape):
+            rows.append({'body': label, 'face': row['face'], 'surface': row['kind'], 'degree': '' if row['degree'] is None else f'{row["degree"][0]} x {row["degree"][1]}',
+                         'control_points': '' if row['poles'] is None else f'{row["poles"][0]} x {row["poles"][1]}', 'spans': '' if row['spans'] is None else f'{row["spans"][0]} x {row["spans"][1]}'})
+            net = row['net']
+            if not net or budget <= 0:
+                continue
+            lines.extend({'points': run, 'color': '#2f7fbf'} for run in net)
+            lines.extend({'points': [run[j] for run in net], 'color': '#d9453b'} for j in range(len(net[0])))
+            markers.extend({'at': point, 'color': '#202830', 'size': 0.45} for run in net for point in run)
+            budget -= sum(len(run) for run in net)
+    free = [row for row in rows if row['degree']]
+    return {'title': 'Control points', 'summary': [['Faces', len(rows), ''], ['Faces with control points', len(free), ''],
+                                                    ['Most control points on a face', max((int(row['control_points'].split(' x ')[0]) * int(row['control_points'].split(' x ')[1]) for row in free), default=0), '']],
+            'rows': rows, 'columns': ['body', 'face', 'surface', 'degree', 'control_points', 'spans'],
+            'overlay': {'lines': lines, 'markers': markers, 'legend': {'type': 'classes', 'classes': [{'label': 'Rows along u', 'color': '#2f7fbf'}, {'label': 'Rows along v', 'color': '#d9453b'}]}},
+            **({'warnings': ['Drawn for the first faces only: the nets hold too many points to draw at once. Pick faces to see theirs.']} if budget <= 0 else {})}
+
+
 def _isocurves(bodies, options, everything=None):
     from mtstudio.kernel.geometry_surface_quality import isocurves
     bodies = _picked(bodies, everything or bodies, options, 'face')
@@ -529,9 +555,20 @@ def _isocurves(bodies, options, everything=None):
             'overlay': {'lines': lines, 'legend': {'type': 'classes', 'classes': [{'label': 'Constant u', 'color': '#2f7fbf'}, {'label': 'Constant v', 'color': '#d9453b'}]}}}
 
 
+SECTION_NORMALS = {'XY': (0.0, 0.0, 1.0), 'YZ': (1.0, 0.0, 0.0), 'XZ': (0.0, 1.0, 0.0)}
+
+
 def _comb(bodies, options, everything=None):
-    from mtstudio.kernel.geometry_surface_quality import curvature_combs
-    bodies = _picked(bodies, everything or bodies, options, 'edge')
+    """Combs on the bodies' curved edges (or the picked ones), or with `section` XY, YZ or XZ on the outline that plane cuts, `offset` metres from the origin (gap 15)."""
+    from mtstudio.kernel.geometry_surface_quality import curvature_combs, smooth_section
+    plane = str(options.get('section') or '').upper()
+    if plane and plane not in SECTION_NORMALS:
+        raise ValueError('section is XY, YZ or XZ')
+    bodies = _picked(bodies, everything or bodies, options, 'edge') if not plane else bodies
+    if plane:
+        normal = SECTION_NORMALS[plane]
+        origin = [c * _float(options.get('offset'), 0.0) for c in normal]
+        bodies = [(key, label, mesh, smooth_section(shape, origin, normal)) for key, label, mesh, shape in bodies]
     scale = _float(options.get('scale'), 0.0) or None
     lines, rows = [], []
     for _, label, _, shape in bodies:
@@ -617,7 +654,12 @@ def _compare(root, path, bodies, options):
         return compound
 
     if against == 'bodies':
-        first, second = _bodies_named(bodies, options.get('a')), _bodies_named(bodies, options.get('b'))
+        a, b = options.get('a'), options.get('b')
+        if not str(a or '').strip() and not str(b or '').strip():      # audit REV-013: nothing chosen yet: the first two bodies, said in the answer
+            if len(bodies) < 2:
+                raise ValueError('This model has one body: compare it with a version (Against: a version) or another model')
+            a, b = bodies[0][1], bodies[1][1]
+        first, second = _bodies_named(bodies, a), _bodies_named(bodies, b)
         before, after, names = fuse(first), fuse(second), (first[0][1], second[0][1])
     else:
         source = None
@@ -692,9 +734,12 @@ def _proximity(bodies, options):
     distance = max(_float(options.get('distance'), 0.001), 1e-9)
     report = proximity([(label, shape) for _, label, _, shape in bodies], distance)
     lines = [{'points': row['points_m'], 'color': '#d9453b', 'width': 2} for row in report['close']]
-    return {'title': 'Proximity', 'summary': [['Closer than', distance, 'm'], ['Pairs found', len(report['close']), ''],
-                                              ['Smallest gap', report['close'][0]['gap_m'] if report['close'] else None, 'm']],
-            'rows': [{'a': row['a'], 'b': row['b'], 'gap_m': row['gap_m']} for row in report['close']], 'columns': ['a', 'b', 'gap_m'], 'overlay': {'lines': lines}}
+    state = lambda name: sum(1 for row in report['close'] if row.get('state') == name)
+    apart = [row['gap_m'] for row in report['close'] if row.get('state', 'close') == 'close']
+    # audit REV-005: overlapping and touching pairs are named as such, and the smallest gap is the smallest real gap
+    return {'title': 'Proximity', 'summary': [['Closer than', distance, 'm'], ['Pairs found', len(report['close']), ''], ['Of those, overlapping (see Interference)', state('overlapping'), ''],
+                                              ['Of those, touching', state('touching'), ''], ['Smallest gap between parts apart', min(apart) if apart else None, 'm']],
+            'rows': [{'a': row['a'], 'b': row['b'], 'state': row.get('state', 'close'), 'gap_m': row['gap_m']} for row in report['close']], 'columns': ['a', 'b', 'state', 'gap_m'], 'overlay': {'lines': lines}}
 
 
 CLASH_CLASSES = [{'label': 'Open', 'color': '#d9453b'}, {'label': 'Accepted', 'color': '#8a949e'}]
@@ -713,8 +758,15 @@ def _interference(root, path, bodies, options):
     except ValueError as error:      # a damaged list must not hide a clash: every one is open, and the panel says why
         damaged = str(error)
     exclude = [pair for pair in options.get('exclude') or [] if isinstance(pair, (list, tuple)) and len(pair) == 2]
+    set_a, set_b = ({str(name) for name in options.get(key) or []} for key in ('setA', 'setB'))
+    if options.get('sets') and (set_a or set_b):      # audit REV-022: only pairs with one part in set A and the other in set B (B empty: every other part)
+        if not set_a:
+            raise ValueError('Choose the parts of set A')
+        labels = [label for _, label, _, _ in bodies]
+        across = lambda a, b: (a in set_a and (b in set_b if set_b else b not in set_a)) or (b in set_a and (a in set_b if set_b else a not in set_a))
+        exclude += [[a, b] for i, a in enumerate(labels) for b in labels[i + 1:] if not across(a, b)]
     marked = mark_parts([mesh for _, _, mesh, _ in bodies], root)      # AS-124: every part against every other, inside a sub-assembly too
-    found = interference([(mesh, shape) for mesh, (_, _, _, shape) in zip(marked, bodies)], ignore_same_group=False if options.get('same_group') else None, clearance=max(_float(options.get('clearance'), 0.0), 0.0),
+    found = interference([(mesh, shape) for mesh, (_, _, _, shape) in zip(marked, bodies)], ignore_same_group=False if options.get('same_group') else None, clearance=max(_float(options.get('clearance'), 0.0), 1e-6 if options.get('touching') else 0.0),
                          time_budget=min(max(_float(options.get('budget_seconds'), 30.0), 1.0), 600.0), exclude=exclude, keep_shapes=True)
     rows, meshes, markers, lines = [], [], [], []
     near = found.get('too_close', [])
@@ -762,7 +814,11 @@ def _interference(root, path, bodies, options):
                *([['Not checked: reference parts', found['reference_parts_left_out'], '']] if found['reference_parts_left_out'] else [])]
     if touching:
         summary.append(['Touching, not counted', touching, ''])
-    return {'title': 'Interference', 'summary': summary, 'rows': rows, 'columns': ['no', 'a', 'b', 'problem', 'state'], 'can_accept': bool(project) and not damaged, 'truncated': found['truncated'],
+    # audit REV-004: what was and was not looked at, so the panel says "no overlaps" only when every pair was checked
+    coverage = {'bodies': len(bodies), 'pairs_checked': found['pairs_checked'], 'candidate_pairs': found['candidate_pairs'], 'same_group_left_out': found['same_group_pairs_left_out'],
+                'reference_left_out': found['reference_parts_left_out'], 'clearance_m': max(_float(options.get('clearance'), 0.0), 0.0), 'truncated': bool(found['truncated']),
+                'sets': bool(options.get('sets') and (set_a or set_b))}
+    return {'title': 'Interference', 'summary': summary, 'rows': rows, 'columns': ['no', 'a', 'b', 'problem', 'state'], 'can_accept': bool(project) and not damaged, 'truncated': found['truncated'], 'coverage': coverage,
             'quiet': [] if found['truncated'] or exclude or options.get('bodies') else quiet, 'notes': [damaged + ' Nothing counts as accepted until it is mended (Agentic > Brief > Rules).'] if damaged else [],
             'overlay': {'meshes': meshes, 'markers': markers, 'lines': lines, 'ghost': True, 'xray': True, 'legend': {'type': 'classes', 'classes': CLASH_CLASSES if rows else []}}}
 
@@ -888,12 +944,20 @@ def _design(root, path, options):
     by_class = {}
     for row in graph:
         by_class[row['class']] = by_class.get(row['class'], 0) + 1
-    rows = [{'feature': row['name'], 'class': row['class'], 'uses': ', '.join(row['uses']), 'used_by': ', '.join(row['used_by'])} for row in graph]
+    from mtstudio.language import step_times
+    took = step_times.known(path)      # audit REV-026: what each step took when it was last built in this Studio (SolidWorks' Performance Evaluation)
+    rows = [{'feature': row['name'], 'class': row['class'], 'uses': ', '.join(row['uses']), 'used_by': ', '.join(row['used_by']), **({'build_ms': took.get(row['name'])} if took else {})} for row in graph]
     roots = [row['name'] for row in graph if not row['uses']]
     leaves = [row['name'] for row in graph if not row['used_by'] and row['kind'] == 'module']
     summary = [['Features', len(graph), ''], ['Classes used', len(by_class), ''], ['Start from nothing', ', '.join(roots[:12]), ''],
                ['Used by nothing (results)', ', '.join(leaves[:12]), '']]
     warnings, skipped = [], []
+    if took:
+        slow = sorted(((ms, name) for name, ms in took.items() if ms is not None), reverse=True)[:3]
+        summary.append(['Slowest steps', ', '.join(f'{name} {ms:.0f} ms' for ms, name in slow) or 'none timed', ''])
+        summary.append(['Build time of the steps', round(sum(ms for ms, _ in sorted(((ms, n) for n, ms in took.items() if ms is not None))) / 1000, 2), 's'])
+    else:
+        summary.append(['Step times', 'not known yet: build the model in this Studio first', ''])
     if options.get('sketchCounts'):
         summary.extend([['2D sketches', by_class.get('Sketch', 0), ''], ['3D sketches', by_class.get('Sketch3D', 0), '']])
     if options.get('timeline'):
@@ -911,7 +975,7 @@ def _design(root, path, options):
             whole = mass_properties_full(named)['assembly']
             summary.extend([['Volume', whole['volume_m3'], 'm3'], ['Surface area', whole['area_m2'], 'm2']])
     return {'title': 'Inspect design', 'summary': summary, 'warnings': warnings, 'skipped': skipped,
-            'rows': rows, 'columns': ['feature', 'class', 'uses', 'used_by'], 'digest': digest(source) or '', 'classes': by_class, 'overlay': {}}
+            'rows': rows, 'columns': ['feature', 'class', 'uses', 'used_by', *(['build_ms'] if took else [])], 'digest': digest(source) or '', 'classes': by_class, 'overlay': {}}
 
 
 def _dependents(root, path, options):
@@ -941,11 +1005,18 @@ def _versions(root, path, options):
 
 
 # ---------------------------------------------------------------- the front door
-def _sheet_check(meshes):
-    """Sheet check on the folded parts (audit SM-015, 2026-12-08: it was only a CSV): failing bends drawn as red lines, failing holes as markers."""
+def _sheet_check(meshes, options=None):
+    """Sheet check on the folded parts (audit SM-015, 2026-12-08: it was only a CSV): failing bends drawn as red lines, failing holes as markers.
+    A bent plate drawn as a plain solid is asked about (`ask`), and checked once a person has said yes (options.as_sheet: the names of the parts)."""
     from mtstudio.kernel.geometry_sheet import sheet_check_overlay
-    report = sheet_check_overlay(meshes)
-    return {'title': 'Sheet check', 'summary': [['Sheet-metal parts', report['parts'], ''], ['Warnings', report['warnings'], '']],
+    from mtstudio.studio.fitting_checks import as_sheet
+    yes = (options or {}).get('as_sheet') or ()
+    parts, ask, why = as_sheet(meshes, yes if yes is True else {str(name) for name in yes})
+    asked = {**({'ask': ask} if ask else {}), **({'note': why} if why else {})}
+    if not parts:      # audit REV-012: a model with no sheet part gets a plain empty answer, not a failure
+        return {'title': 'Sheet check', 'summary': [['Sheet-metal parts', 0, '']], 'rows': [], 'columns': [], 'overlay': {}, **({} if ask else {'note': 'The model has no sheet-metal parts.'}), **asked}
+    report = sheet_check_overlay(parts)
+    return {'title': 'Sheet check', 'summary': [['Sheet-metal parts', report['parts'], ''], ['Warnings', report['warnings'], '']], **asked,
             'rows': report['rows'], 'columns': ['part', 'check', 'status', 'detail'], 'overlay': {'lines': report['lines'], 'markers': report['markers']}}
 
 
@@ -954,7 +1025,17 @@ def run_analysis(root, path, kind, options=None, source=None):
     options = options or {}
     if kind not in KINDS:
         raise ValueError('Analysis must be one of: ' + ', '.join(KINDS))
-    if kind == 'design':
+    if kind in ('checklist', 'review-notes'):      # audit REV-020/021/023: the checks that apply, in one go; notes pinned to the model
+        from mtstudio.studio import review_checklist
+        result = review_checklist.run_checklist(root, path, options, source) if kind == 'checklist' else review_checklist.change_notes(root, path, options)
+    elif kind == 'properties':      # audit REV-007: the Properties dialog's report, of the draft on screen when there is one (it read the saved file)
+        from mtstudio.kernel.geometry_analysis import analyze_model
+        from mtstudio.kernel.geometry_export import evaluated_meshes
+        meshes, warnings = evaluated_meshes(Path(root), path) if source is None else evaluated_meshes(Path(root), path, source)
+        result = analyze_model(Path(root), path, meshes=meshes, time_budget=1.0)
+        result['warnings'] = [*warnings, *result.get('warnings', [])]
+        result['measured'] = 'draft' if source is not None else 'saved'
+    elif kind == 'design':
         result = _design(root, path, options)
     elif kind == 'dependents':
         result = _dependents(root, path, options)
@@ -972,16 +1053,20 @@ def run_analysis(root, path, kind, options=None, source=None):
         everything, skipped = _bodies(meshes, None)
         bodies = everything if not options.get('bodies') else _bodies(meshes, options.get('bodies'))[0]
         handlers = {'measure': _measure, 'section': _section, 'mass': _mass, 'draft': _draft, 'thickness': _thickness, 'components': _components,
-                    'curvature': _curvature, 'min-radius': _min_radius, 'isocurves': _isocurves, 'comb': _comb, 'continuity': _continuity,
+                    'curvature': _curvature, 'min-radius': _min_radius, 'isocurves': _isocurves, 'comb': _comb, 'control-points': _control_points, 'continuity': _continuity,
                     'contact': _contact, 'hole-alignment': _hole_alignment, 'self-intersection': _self_intersection, 'proximity': _proximity, 'geometry': _geometry, 'repair': _repair}
         if kind == 'sheet-check':      # reads the parts' sheet records, not their solids
-            result = _sheet_check(meshes)
+            result = _sheet_check(meshes, options)
+        elif kind == 'fitting':      # which checks fit this model, for the Checks tab: a single solid is read for bends
+            from mtstudio.studio import fitting_checks
+            text = source if source is not None else (Path(root) / path).read_text(encoding='utf-8-sig')
+            result = {'title': 'Checks that fit', **fitting_checks.look_closer(fitting_checks.fitting(meshes, text), meshes)}
         elif kind == 'sheet-flat':      # the flat view beside the 3D, with its bend list (audit SM-012)
             from mtstudio.kernel.geometry_sheet_flatview import flat_view
             result = flat_view(meshes)
         elif kind == 'bodies':      # only the list of solids, for the panel's body choices
             result = {'title': 'Bodies', 'summary': [['Bodies', len(everything), '']]}
-        elif kind in ('min-radius', 'isocurves', 'comb', 'continuity'):      # picked faces or edges come from any body
+        elif kind in ('min-radius', 'isocurves', 'comb', 'control-points', 'continuity'):      # picked faces or edges come from any body
             result = handlers[kind](bodies, options, everything)
         elif kind in handlers:
             result = handlers[kind](everything if kind == 'measure' else bodies, options)
@@ -1007,6 +1092,8 @@ def run_analysis(root, path, kind, options=None, source=None):
             result = _shaded(bodies, options, kind)
         else:
             result = _compare(root, path, everything, options)
+        if kind in ('interference', 'hole-alignment') and len(everything) < 2:      # an empty result of one part is no good news: say why
+            result['cannot'] = result['note'] = 'Needs two or more parts: this model has one.'
         result['warnings'], result['skipped'] = warnings, skipped
         result['bodies'] = [{'id': body, 'label': label} for body, label, _, _ in everything]
         from mtstudio.kernel.frames import frame_named, frames_of      # audit PF-038: the numbers in a named coordinate system

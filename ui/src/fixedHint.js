@@ -2,7 +2,7 @@
 // descriptor's `fixed` list, far from the part. The word is shown, dim, at the end of the line the part starts on; it is not in the file.
 import { Decoration, ViewPlugin } from '@codemirror/view';
 import { fixedParts } from './assemblyTree.js';
-import { HintWidget } from './mtValues.js';
+import { HintWidget } from './mtValuesView.js';
 
 // [{ name, at: the end of the line the part starts on }]: `index` is the editor's symbol index (instances by name, each with its `from`)
 export function fixedLines(text, index) {

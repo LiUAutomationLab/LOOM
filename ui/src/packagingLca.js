@@ -6,6 +6,10 @@
 // kg CO2e per kg of material (cradle to gate, typical literature values, rounded).
 export const MATERIAL_FACTORS = [
   { id: 'pet', label: 'PET plastic', match: /pet\b|polyethylene terephthalate/i, factor: 2.2 },
+  { id: 'petg', label: 'PETG plastic', match: /petg/i, factor: 3.0 },
+  { id: 'pc', label: 'Polycarbonate (PC)', match: /polycarbonate|\bpc\b/i, factor: 5.0 },
+  { id: 'nylon', label: 'Nylon (PA)', match: /nylon|polyamide|\bpa\s?\d/i, factor: 7.0 },
+  { id: 'composite', label: 'Fibre composite', match: /fibre|fiber|gfrp|cfrp|composite/i, factor: 8.0 },
   { id: 'hdpe', label: 'HDPE / PE plastic', match: /hdpe|\bpe\b|polyethylene/i, factor: 1.9 },
   { id: 'pp', label: 'Polypropylene (PP)', match: /\bpp\b|polypropylene/i, factor: 1.9 },
   { id: 'abs', label: 'ABS plastic', match: /abs/i, factor: 3.8 },
@@ -28,7 +32,8 @@ export const FOOD_FACTOR = 2.5;   // kg CO2e per kg of food wasted, a mixed-groc
 
 // The factor row for a model material name: stainless before steel, ABS before PP, so the more specific name wins.
 export function factorFor(name) {
-  const order = ['stainless', 'abs', 'pet', 'hdpe', 'pp', 'glass', 'steel', 'aluminium', 'paper', 'wood', 'other'];
+  // composites before glass (Glass Fibre Epoxy is not glass), PETG before PET, nylon and PC before the rest (audit PRD-033)
+  const order = ['composite', 'stainless', 'abs', 'petg', 'pet', 'pc', 'nylon', 'hdpe', 'pp', 'glass', 'steel', 'aluminium', 'paper', 'wood', 'other'];
   for (const id of order) { const row = MATERIAL_FACTORS.find(item => item.id === id); if (row.match.test(String(name || ''))) return row; }
   return MATERIAL_FACTORS[MATERIAL_FACTORS.length - 1];
 }
@@ -39,7 +44,7 @@ const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
 export function packagingLca(input) {
   const parts = (input.parts || []).map(part => ({ ...part, co2e: num(part.massKg) * num(part.factor) }));
   const container = parts.reduce((sum, part) => sum + part.co2e, 0);
-  const reuses = Math.max(1, Math.round(num(input.reuses)));
+  const reuses = Math.max(1, Math.round(num(input.reuses)));   // the dialog refuses fewer than 1 before it gets here (LcaView)
   const trip = num(input.tripKm) * num(input.tripFactor), singleTrip = num(input.singleTripKm) * num(input.tripFactor);
   const foodReusable = num(input.wasteReusableKg) * FOOD_FACTOR, foodSingle = num(input.wasteSingleKg) * FOOD_FACTOR;
   const single = num(input.singleMassG) / 1000 * num(input.singleFactor);

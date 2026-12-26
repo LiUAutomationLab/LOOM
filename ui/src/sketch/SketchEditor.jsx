@@ -1,4 +1,4 @@
-import { noteOpenWork } from '../openWork.js'; import { lastGoodShape } from './solveOnce.js'; import { liveReadout } from './sketchTyped.js';
+import { DiscardAsk, OutlineAsk, useSketchDraft } from './SketchConfirms.jsx'; import { finishQuestion, openedWords, outlineOf, outlineTitle, outlineWord, profileReaders } from './outlineCheck.js'; import { noteOpenWork } from '../openWork.js'; import { lastGoodShape } from './solveOnce.js'; import { liveReadout } from './sketchTyped.js';
 import { editPattern } from './sketchPatternItem.js';
 import { filledRows, textAt } from './sketchText.js'; import { editShape } from './sketchShapeEdit.js'; import { alongEquations, equationOf } from './sketchEquation.js'; import { filletPlace } from './sketchCurveFillet.js';
 import { SketchMoveHandles } from './SketchMoveHandles.jsx';
@@ -82,7 +82,7 @@ import { readSizes, sizesToKeep, withSizeNames, writeSizes } from './sketchSizes
 import { bracketDimension as drawBracket, gapDimension as drawGap } from './sketchDimDraw.js';
 
 import { removeRule, writeItem, placedTarget, atOfAnchor, dimBase, PLACED_KINDS, placedLabelSpots, jointOf, profileEdges, centredGroups } from './sketchModel.js';
-import { EDGE_PX, SNAP_PX, promptAvoidBoxes, obliquePair, nextPairKind, pairMeasure, constraintFromSelection, edgeBeatsPoint, roundBeatsPoint, sizePoint, fitView, overlayInsets, selectionSpots, rememberView, placementKind, quadrantSnap, ellipseQuadrantSnap, autoLevel, angleSnap, lengthSnap, parallelSnap, tangentAtEnd, tangentArcFrom, arcPoints, nearestEdgeOf, nearestPointOf, refitAfterDimension, placeLabels, clearOfCovers, underCover, alignsPointer, pointToLineKind, toggleSelection, wheelFactor, promptSpot, overEdge } from './sketchInput.js';
+import { EDGE_PX, SNAP_PX, promptAvoidBoxes, obliquePair, nextPairKind, pairMeasure, constraintFromSelection, edgeBeatsPoint, roundBeatsPoint, sizePoint, fitView, clearInsets, selectionSpots, rememberView, placementKind, quadrantSnap, ellipseQuadrantSnap, autoLevel, angleSnap, lengthSnap, parallelSnap, tangentAtEnd, tangentArcFrom, arcPoints, nearestEdgeOf, nearestPointOf, refitAfterDimension, placeLabels, clearOfCovers, underCover, alignsPointer, pointToLineKind, toggleSelection, wheelFactor, promptSpot, overEdge } from './sketchInput.js';
 
 // Sketch mode: a flat drawing surface laid over the 3D view, looking straight at the sketch plane. The ribbon's Sketch tab drives it through
 // `mt-sketch-command`; every change goes to the same solver the model uses (POST /api/sketch/solve), so what you see is what MT will build.
@@ -119,7 +119,7 @@ const CONSTRAINT_TOOLS = ['horizontal', 'vertical', 'coincident', 'midpoint', 'p
 const sketchKey = model => JSON.stringify([writeSketch(model), model.dims, model.angles, model.counts || [], model.words || []]);
 const pathOf = rows => rows.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join('');
 
-export default function SketchEditor({ session, modelSource, sourcePath, parameters: docParameters = [], meshes = [], onFinish, onCancel, checkpointRef, saveRef, savedAs }) {
+export default function SketchEditor({ session, modelSource, sourcePath, parameters: docParameters = [], meshes = [], onFinish, onCancel, checkpointRef, saveRef, savedAs, onDraft }) {
   sketchRenders.editor++;
   const start = useMemo(() => {
     if (session.checkpoint?.model) return session.checkpoint.model;
@@ -135,6 +135,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const namedKey = [...(model.dims || []), ...(model.angles || []), ...(model.counts || [])].filter(text => splitName(text).name).join('\n');
   const parameters = useMemo(() => sketchParameters(docParameters, model), [docParameters, namedKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const opened = useRef(null), [confirmCancel, setConfirmCancel] = useState(false);
+  const outlineWas = useRef(session.checkpoint?.outline || null), [outlineAsk, setOutlineAsk] = useState(null), savedNow = useRef(null); savedNow.current = savedAs;      // outlineCheck.js: how the outline was when the sketch was opened, and what Finish asks
   if (opened.current === null) opened.current = session.checkpoint?.opened || sketchKey(start);
   // where the pointer is and what it snapped to: a store, not state, so a pointer move re-renders only the PointerLayers that draw it (P3)
   const [cursorStore] = useState(pointerStore), setCursor = cursorStore.set;
@@ -270,11 +271,14 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       } else if (id === sequence.current && !queued.current) {   // a newer model is waiting for its turn: this answer is already out of date
         if (result.solved) lastShape.current.put(applySolved(current, result.points, result.radii, result.ellipses, result));
         setSolved(old => result.partial && old ? { ...old, ...result } : result);
+        if (!outlineWas.current && !moving) outlineWas.current = outlineOf(result);
         setProblem(result.solved ? '' : `${CONFLICT} ${result.failed.slice(0, 3).map(text => readableStatement(current, text, writeItem, parameters)).join('; ')}`);      // in words, not MT statements with #n (audit SK-016)
         setModel(present => {
           const named = result.partial ? present : namedRegions(present, result);      // the names round a region are the editor's own: not a change of the sketch (SK-101)
           if (named !== present && opened.current === sketchKey(present)) opened.current = sketchKey(named);
-          return applySolved(named, result.points, result.radii, result.ellipses, result);
+          const solvedNow = applySolved(named, result.points, result.radii, result.ellipses, result);
+          if (!moving && opened.current === sketchKey(named)) opened.current = sketchKey(solvedNow);      // the solver's last digits are not a change made by the person
+          return solvedNow;
         });
         // an automatic Horizontal/Vertical rule (line tool) that only repeats what the dimensions already fix comes out again (item 21). Every such rule waits here until an answer that includes it comes back: quick clicks overtake the solver, and an answer overtaken by a newer
         // one is skipped above, so keeping only the last line's rule lost the others and left the sketch Over-defined.
@@ -313,11 +317,12 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
       if (session.checkpoint.spacing) setSpacing(session.checkpoint.spacing);
     }
     if (!checkpointRef) return;
-    checkpointRef.current = () => ({ model: live.current.model, history: history.current, future: future.current, holds: typedHolds.current, opened: opened.current, spacing: spacingNow.current });
+    checkpointRef.current = () => ({ model: live.current.model, history: history.current, future: future.current, holds: typedHolds.current, opened: opened.current, spacing: spacingNow.current, outline: outlineWas.current });
     // Another tab, or the Code view, takes this editor off the screen: the session keeps the sketch as it is now, with its undo, and the editor that comes back starts from it. It came back as it was first opened, and Finish then wrote that. After Finish or Cancel the session is gone.
     return () => { if (checkpointRef.current) session.checkpoint = checkpointRef.current(); checkpointRef.current = null; };
   }, []);
   useEffect(() => { noteOpenWork(sourcePath, '2d', sketchKey(model) === opened.current ? '' : session.name || savedAs ? `The sketch ${session.name || savedAs}` : 'The new sketch'); }, [model, sourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const draftNow = useSketchDraft(onDraft && checkpointRef ? () => onDraft(sketchKey(live.current.model) === opened.current ? null : checkpointRef.current?.()) : null, [model, savedAs]);
   const drawAsConstruction = useRef(false);      // SK-017: set each render, read by commit (made once)
   const afterCommit = useRef(null);      // a typed value's dimension: added to the model of the click that finishes the shape (finishTyped sets it; the click's own commit runs it)
   const commit = useCallback((made, typed = null) => {
@@ -363,18 +368,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     }
   }, [size, view, start, underlayBounds]);
   // What floats over the drawing right now (the Browser panel beside it, the Finish bar, the status chip, the view toolbar), for Fit and zooms: positioned elements that overlap the drawing and are not part of it. Read from the page when asked, since panels open, close and move.
-  const clearOf = () => {
-    const element = host.current; if (!element) return null;
-    const box = element.getBoundingClientRect(), rects = [];
-    for (const node of document.body.querySelectorAll('*')) {
-      if (node.contains(element) || node.closest('svg')) continue;
-      const r = node.getBoundingClientRect();
-      if (r.width < 24 || r.height < 16 || r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) continue;
-      const style = getComputedStyle(node);
-      if ((style.position === 'absolute' || style.position === 'fixed' || style.position === 'sticky') && style.visibility !== 'hidden' && Number(style.opacity) > 0.05) rects.push(r);
-    }
-    return overlayInsets(box, rects);
-  };
+  const clearOf = () => clearInsets(host.current);
   const v = view || { scale: 2000, ox: size.w / 2, oy: size.h / 2 };
   const toScreen = useCallback(([a, b]) => [v.ox + a * v.scale, v.oy - b * v.scale], [v]);
   const toWorld = useCallback((x, y) => [(x - v.ox) / v.scale, (v.oy - y) / v.scale], [v]);
@@ -946,6 +940,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     const state = live.current;
     if (state.model.editing) return { problem: `Block ${state.model.editing.name} is open. Press Done first.` };      // SK-114
     if (!state.solved?.solved) return { problem: state.solved ? 'Fix the conflicting relations first.' : 'The sketch is still being solved.' };
+    if ((session.name || savedNow.current) && opened.current === sketchKey(state.model) && !(auto && state.solved.suggest?.length)) return { unchanged: true, saved: () => {} };      // nothing to write
     const linkedOnly = state.model.items.length && state.model.items.every(item => item.linkedStatement);
     if (!state.solved.closed && !state.solved.path_ok && !linkedOnly) return { problem: state.solved.profile_message || 'The sketch has no closed profile yet.' };
     const drawn = pointsOf(state.model).map(point => [point.u, point.v]), spots = drawn.length ? drawn : [[0, 0]];   // the sketch's reach on its plane, for framing the view afterwards
@@ -953,18 +948,23 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     const out = auto && state.solved.suggest?.length ? applySuggestions(state.model, state.solved.suggest) : state.model;     // Finish with AutoConstrain (P3)
     const { references: held, ...lists } = listsOf(out, session), { entities, references, ...others } = usedReferences(writeLinked(out.items), held, lists);
     const sized = withSizeNames(null, out, sizeParameters.current, sizesNamed.current), put = writeSizes({ entities, dims: sized.dims, angles: sized.angles || [], counts: sized.counts, words: sized.words }, new Set(sized.keepSizes || []));
-    return { ...put, ...(put.sizes.length || session.sizes?.length ? { renamed: sized.renamed || {} } : { sizes: undefined }), bounds, references, others, saved: () => { opened.current = sketchKey(out); if (sketchKey(live.current.model) === opened.current) noteOpenWork(sourcePath, '2d', ''); } };
+    return { ...put, ...(put.sizes.length || session.sizes?.length ? { renamed: sized.renamed || {} } : { sizes: undefined }), bounds, references, others, saved: () => { outlineWas.current = outlineOf(live.current.solved) || outlineWas.current; opened.current = sketchKey(out); if (sketchKey(live.current.model) === opened.current) noteOpenWork(sourcePath, '2d', ''); draftNow.current?.(); } };
   }, [session]);
-  const finish = useCallback(async () => {
+  const readersNow = useRef(null); readersNow.current = () => profileReaders(modelSource, session.name || savedAs);
+  const outlineQuestion = () => finishQuestion(live.current.solved, outlineWas.current, readersNow.current());
+  const finish = useCallback(async anyway => {
     if (live.current.model.editing) { blocksNow.current.done(); return; }      // an open block is finished first (SK-114)
     const out = written(paletteNow.current.autoFinish);
     if (out.problem) { setProblem(out.problem); return; }
-    setBusy(true); setProblem('');
+    if (out.unchanged) { await onFinish(null); return; }
+    const question = anyway === true ? null : outlineQuestion();      // said before it is written; the person decides
+    if (question) { setOutlineAsk(question); return; }
+    setOutlineAsk(null); setBusy(true); setProblem('');
     try { await onFinish(out.entities, out.dims, out.angles, out.bounds, out.references, out.counts, out.others, out.sizes && { sizes: out.sizes, renamed: out.renamed }); } catch (failure) { setProblem(failure.message); setBusy(false); }
   }, [onFinish, written]);
   useEffect(() => {     // Ctrl+S with the sketch open saves it too (as SolidWorks does): a reload had lost a sketch not yet finished (sketch pass 7)
     if (!saveRef) return undefined;
-    saveRef.current = () => written(false);
+    saveRef.current = () => { const question = outlineQuestion(); if (!question?.open) return written(false); setProblem(`Not saved yet: ${question.lines[0]} Press Finish to go on with it.`); return { problem: question.lines[0] }; };      // Save asks nothing, so it does not write what Finish asks about
     return () => { saveRef.current = null; };
   }, [saveRef, written]);
   live.current = { ...live.current, model, solved, selection, draft, view };
@@ -1114,11 +1114,11 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   useEffect(() => { window.dispatchEvent(new CustomEvent('mt-sketch-state', { detail: { active: true, tool } })); }, [tool]);
   useEffect(() => () => window.dispatchEvent(new CustomEvent('mt-sketch-state', { detail: { active: false } })), []);
   useEffect(() => {
-    const key = sketchKeyHandler({ menuNow, setMenu, prompt, setPrompt, setProblem, confirmCancel, setConfirmCancel, orbitNow, setOrbit, live, promptBox, tool, typedIntoNothing, typed, setTyped, variants, draft, shownRef, cursorStore, finish, undo, redo, command, previousSelection, setSelection, setInferred, selection, zoomArea, marquee, setBox, lastEscape, finishSpline, setDraft, askDimension, promptClosed, recentTools, setTool, toggleTangentArc, previousView, fit, zoomToSelection, commit });   // sketchKeyHandler.js (audit SK-046)
+    const key = sketchKeyHandler({ menuNow, setMenu, prompt, setPrompt, setProblem, confirmCancel: confirmCancel || Boolean(outlineAsk), setConfirmCancel: open => { setOutlineAsk(null); setConfirmCancel(open); }, orbitNow, setOrbit, live, promptBox, tool, typedIntoNothing, typed, setTyped, variants, draft, shownRef, cursorStore, finish, undo, redo, command, previousSelection, setSelection, setInferred, selection, zoomArea, marquee, setBox, lastEscape, finishSpline, setDraft, askDimension, promptClosed, recentTools, setTool, toggleTangentArc, previousView, fit, zoomToSelection, commit });   // sketchKeyHandler.js (audit SK-046)
     const lost = () => { live.current.space = false; };   // Space let go in another window (Alt+Tab) never reaches us
     window.addEventListener('keydown', key, true); window.addEventListener('keyup', key, true); window.addEventListener('blur', lost);
     return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', key, true); window.removeEventListener('blur', lost); };
-  }, [draft, tool, prompt, typed, selection, undo, redo, finishSpline, finish, fit, zoomToSelection, previousView, toggleTangentArc, commit, command, setTool, confirmCancel]);
+  }, [draft, tool, prompt, typed, selection, undo, redo, finishSpline, finish, fit, zoomToSelection, previousView, toggleTangentArc, commit, command, setTool, confirmCancel, outlineAsk]);
 
   // ---- dimension prompt
   useEffect(() => {      // a doubled dimension opened to edit shows the whole width it was typed as, and keeps holding half of what is typed
@@ -1679,7 +1679,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
   const heldNow = Object.keys(typedHolds.current || {}).filter(name => pointAt(model, name)).length;      // typed Across/Up keep a point in place for this session only: the count says so
   const { text: status, tone: statusTone } = sketchState({ solved, empty: !model.items.length, redundantText: solved?.solved && redundant.length ? readableStatement(model, redundant[0], writeItem, parameters) : '', held: heldNow });
   const areasOffered = areaOffer(solved), [joinedKept, setJoinedKept] = useState(false);      // audit SK-102, SK-103
-  const openNow = solved?.crosses?.length ? 'crosses itself' : openPart(solved, open, openLabel), dangling = useMemo(() => danglingCount(relationRows(model, constraintRows(model, writeItem), solved, parameters)), [model, solved, parameters]), picks = filterBadge(palette);
+  const openNow = outlineWord(solved) || (solved?.solved && outlineWas.current && openedWords(solved, outlineWas.current, readersNow.current()) ? 'the outline is open' : '') || openPart(solved, open, openLabel), dangling = useMemo(() => danglingCount(relationRows(model, constraintRows(model, writeItem), solved, parameters)), [model, solved, parameters]), picks = filterBadge(palette);
   useEffect(() => { window.dispatchEvent(new CustomEvent('mt-sketch-stats', { detail: sketchCounts(model, solved, { edgesOf, pointsOf }) })); }, [model, solved]);      // audit SK-079: the status bar counts the sketch
   useEffect(() => () => window.dispatchEvent(new CustomEvent('mt-sketch-stats', { detail: null })), []);
   useEffect(() => { const paint = () => applyCursorTokens(host.current); paint(); window.addEventListener('mt-theme-change', paint); return () => window.removeEventListener('mt-theme-change', paint); }, []);      // SK-047: the pointer marks in the theme's colours
@@ -1847,7 +1847,7 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
           onPointerDown={event => { if (event.button !== 0) return; event.stopPropagation(); commit(toggleArea(live.current.model, area)); }}><title>{area.statement >= 0 ? 'Click to leave this area out' : 'Click to use this area'}</title></path>)}
         {palette.freedom && Object.entries(solved?.free_ways || {}).map(([name, way]) => { const at = solved.points[name], reach = 20 / v.scale; return at && <path key={`free:${name}`} className="sk-free-way" pointerEvents="none"
           d={(way.length ? [way] : [[1, 0], [0, 1]]).map(([u, w]) => freeArrow(at, u, w, reach)).join('')} />; })}
-        {(solved?.crosses || []).map((row, index) => <circle key={`cross:${index}`} cx={row.at[0]} cy={row.at[1]} r={7 / v.scale} className="sk-cross-mark" pointerEvents="none" />)}
+        {[...(solved?.crosses || []), ...(solved?.twice || [])].map((row, index) => <circle key={`cross:${index}`} cx={row.at[0]} cy={row.at[1]} r={7 / v.scale} className="sk-cross-mark" pointerEvents="none" />)}
         {palette.slice && <path d={sliced} className="sk-slice" />}
         {silhouette && !palette.slice && <path d={silhouette} className="sk-silhouette" />}
         {underlay && !palette.slice && <path d={underlay} className="sk-underlay" />}
@@ -1913,13 +1913,10 @@ export default function SketchEditor({ session, modelSource, sourcePath, paramet
     </svg>
     {loupe && <SketchLoupe host={host} store={cursorStore} size={size} zoom={loupeZ} control={loupeControl} />}
     {overGeo && <div className="sk-chip sk-palette-note" role="status" style={{ top: 58 }}>Select over geometry: a box can start on a shape (Shift+T)</div>}
-    <SketchStatusChip session={session} title={solved?.crosses?.length ? `The outline crosses itself where ${solved.crosses[0].edges.join(' meets ')}: no solid can be made of it. Move a point, or cut the lines there.` : [mechanismNote(model, solved), open && solved.profile_message].filter(Boolean).join('. ') || undefined} status={status} statusTone={statusTone} openNow={openNow} dangling={dangling} picks={picks} />
+    <SketchStatusChip session={session} title={outlineTitle(solved) || [mechanismNote(model, solved), open && solved.profile_message].filter(Boolean).join('. ') || undefined} status={status} statusTone={statusTone} openNow={openNow} dangling={dangling} picks={picks} />
     <SketchCorner busy={busy} onCancel={requestCancel} onFinish={finish} />
-    {confirmCancel && <div className="sk-confirm" role="alertdialog" aria-label="Discard the sketch?">
-      <strong>Discard this sketch?</strong>
-      <span>{session.name || savedAs ? 'Your changes since it was last saved are lost.' : 'What you drew is lost.'}</span>
-      <div><button type="button" className="sk-pill" autoFocus onClick={() => setConfirmCancel(false)}>Keep editing</button><button type="button" className="sk-pill danger" onClick={() => { setConfirmCancel(false); onCancel(); }}>Discard</button></div>
-    </div>}
+    {outlineAsk && <OutlineAsk ask={outlineAsk} onBack={() => setOutlineAsk(null)} onFinish={() => finish(true)} />}
+    {confirmCancel && <DiscardAsk saved={Boolean(session.name || savedAs)} onKeep={() => setConfirmCancel(false)} onDiscard={() => { setConfirmCancel(false); onCancel(); }} />}
     {showsPanel(tool, VARIANTS) && <SketchToolPanel tool={tool} choices={VARIANTS[tool]} polygonModes={POLYGON_MODES} variants={variants} palette={palette} setPalette={setPalette}
       onVariant={(key, id) => { setVariants(old => ({ ...old, [key]: id })); setDraft(null); }} />}{/* SK-017: docked at the left, short labels, the long text as tooltips */}
     {ask && <AskBox key={JSON.stringify(ask.fields.map(field => field.key)) + ask.x} ask={ask} onChange={ask.preview} onCancel={() => { setAsk(null); setAskValues(null); }} onDone={answers => { const made = ask.finish(live.current.model, ask.orbs ? { ...answers, skip: skipped } : answers); if (made?.error) { setProblem(made.error); return; } setAsk(null); setAskValues(null); toolResult(made); }}      // refused: the box stays, with what was typed

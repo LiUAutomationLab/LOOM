@@ -1,0 +1,31 @@
+{
+  "skill": "curved-product",
+  "tasks": [
+    {
+      "id": "oval-grip",
+      "prompt": "The outside of a hand grip as one smooth closed solid, 120 mm long. Its sections are ovals, width x height: 35.2 x 27.2 mm at one end, 44 x 34 mm in the thick part 54 mm from that end, 32 x 25.5 mm at the other end.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          120599.4,
+          4.0
+        ]
+      },
+      "why": "measured on the form of examples/grip_half.mt; the skin between the sections may be drawn a little fuller or leaner"
+    },
+    {
+      "id": "oval-grip-half-shell",
+      "prompt": "The upper half of a hand grip, 120 mm long, as a 2 mm wall open at the flat bottom. Its outside is one smooth form through ovals, width x height: 35.2 x 27.2 mm at one end, 44 x 34 mm in the thick part 54 mm from that end, 32 x 25.5 mm at the other end; the bottom is the middle plane of the ovals. The ends are closed.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          13952.6,
+          5.0
+        ]
+      },
+      "why": "measured on examples/grip_half.mt"
+    }
+  ]
+}

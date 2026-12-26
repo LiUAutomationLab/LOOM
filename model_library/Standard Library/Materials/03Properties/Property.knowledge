@@ -1,0 +1,4 @@
+knowledge Materials.Properties.Property {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record one material property value with its unit, temperature and source, such as yield strength 355 MPa at 20 degrees.";
+}

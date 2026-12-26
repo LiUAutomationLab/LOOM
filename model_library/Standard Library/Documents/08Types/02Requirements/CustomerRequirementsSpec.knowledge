@@ -1,0 +1,4 @@
+knowledge Documents.Types.Requirements.CustomerRequirementsSpec {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to state what the customer requires of the product, before deriving a SystemRequirementsSpec from it.";
+}

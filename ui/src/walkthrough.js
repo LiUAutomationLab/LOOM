@@ -8,7 +8,7 @@ export const STEPS = [
   { id: 'sketch', title: 'Draw a sketch', hint: 'Sketch > New sketch, pick a plane, draw a closed shape and press Finish.', tutorial: 't7' },
   { id: 'feature', title: 'Make it solid', hint: 'Select the sketch and use Extrude (E). Every feature is one line of MT.', tutorial: 't7' },
   { id: 'code', title: 'Read the line it wrote', hint: 'Switch to Code or Split and click a feature: the statement that made it is selected.', tutorial: 't7' },
-  { id: 'save', title: 'Save your model', hint: 'Ctrl+S. Each save also keeps a version of the project.', tutorial: null },
+  { id: 'save', title: 'Save your model', hint: 'Ctrl+S. Once its history is started (Agentic > Versions), each save also keeps a version of the project.', tutorial: null },
 ];
 
 const KEY = 'mt-walkthrough.v1';

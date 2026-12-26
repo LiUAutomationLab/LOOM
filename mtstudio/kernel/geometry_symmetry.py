@@ -14,7 +14,11 @@ import math
 TOLERANCE = 1e-5      # metres
 SAMPLES = 500         # mirrored points a plane is judged on
 FIRST = 60            # looked at first: a plane where too few of them agree is dropped without measuring the rest
-NEARLY = 0.7          # the share of points that must agree for a plane to be called nearly symmetric
+NEARLY = 0.7          # the share of points that must agree for a plane to be looked at further (and listed as tried)
+NEARLY_AGREE = 0.9    # audit REV-003: "nearly symmetric" needs this share to agree ...
+NEARLY_SIZE = 0.1     # ... and the part that differs no larger than this share of the model's size; else the plane is "not symmetric"
+EXACT_SECONDS = 20.0  # audit REV-001: time for the exact check (the solid minus its mirror) of the planes found
+EXACT_BODIES = 60     # more bodies than this: the planes are judged on the sampled points only, and the answer says so
 CONFIRM = 80          # points checked on the exact shape, per plane
 
 
@@ -59,7 +63,7 @@ def _unit(vector):
     return [c * sign + 0.0 for c in v]
 
 
-def _directions(shapes, total, limit=14):
+def _directions(shapes, total, limit=24):
     """The plane normals to try, each once: model axes, principal axes, then the normals of the largest flat faces."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.GeomAbs import GeomAbs_Plane
@@ -67,8 +71,18 @@ def _directions(shapes, total, limit=14):
     from mtstudio.kernel.geometry_surface_quality import faces
     found = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
     principal = total.PrincipalProperties()
-    for axis in (principal.FirstAxisOfInertia(), principal.SecondAxisOfInertia(), principal.ThirdAxisOfInertia()):
-        found.append(_unit([axis.X(), axis.Y(), axis.Z()]))
+    axes = [_unit([axis.X(), axis.Y(), axis.Z()]) for axis in (principal.FirstAxisOfInertia(), principal.SecondAxisOfInertia(), principal.ThirdAxisOfInertia())]
+    found += axes
+    # Diagonals (audit REV-002): a square, a hexagon or a cube has equal principal moments, so its principal axes are any two in that plane and its
+    # diagonal planes were never tried. The bisectors of the model axes are always tried, and those of principal axes whose moments are equal.
+    root = math.sqrt(0.5)
+    found += [[root, root, 0.0], [root, -root, 0.0], [root, 0.0, root], [root, 0.0, -root], [0.0, root, root], [0.0, root, -root]]
+    moments = principal.Moments()
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        a, b = moments[i], moments[j]
+        if abs(a - b) <= 1e-6 * max(abs(a), abs(b), 1e-300):
+            for sign in (1, -1):
+                found.append(_unit([(x + sign * y) * root for x, y in zip(axes[i], axes[j])]))
     flat = []
     for shape in shapes[:200]:
         for face in faces(shape)[:400]:
@@ -180,7 +194,85 @@ def symmetry(named, tolerance=TOLERANCE, samples=SAMPLES):
                    for other in kept):
             kept.append(row)
     planes = kept
-    return {'centre_m': [float(c) for c in centre], 'planes': planes}
+    exact = _confirm(named, planes, tolerance)
+    for row in planes:
+        row['level'] = 'symmetric' if row['symmetric'] else ('nearly' if row['agree'] >= NEARLY_AGREE and row['deviation_m'] <= NEARLY_SIZE * reach else 'not')
+    order = {'symmetric': 0, 'nearly': 1, 'not': 2}
+    planes.sort(key=lambda row: (order[row['level']], -row['agree'], row['deviation_m']))
+    return {'centre_m': [float(c) for c in centre], 'planes': planes, 'exact': exact}
+
+
+def _volume(shape):
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape, props)
+    return props
+
+
+def _confirm(named, planes, tolerance, seconds=EXACT_SECONDS):
+    """Audit REV-001: points sampled on the surface can all miss a small feature (a 6 mm hole of a bracket had no mirror and the plane was called
+    symmetric). Each plane the samples call symmetric or nearly is checked on the exact shape: every body minus the mirror of all of them. A plane is
+    symmetric only when nothing is left over (under a skin `tolerance` thick, a tenth of it). Returns 'all', 'some' (time ran out) or 'none' (too many
+    bodies), and marks each plane with `exact` and `differ_m3`."""
+    import time
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.Bnd import Bnd_Box
+    from OCP.GProp import GProp_GProps
+    from OCP.BRepGProp import BRepGProp
+    from mtstudio.kernel.occ_compat import list_of_shape as TopTools_ListOfShape
+    from OCP.TopoDS import TopoDS_Compound
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf
+    if len(named) > EXACT_BODIES:
+        for row in planes:
+            row['exact'] = False
+        return 'none'
+    compound, builder = TopoDS_Compound(), BRep_Builder()
+    builder.MakeCompound(compound)
+    for _, shape in named:
+        builder.Add(compound, shape)
+    area = GProp_GProps()
+    BRepGProp.SurfaceProperties_s(compound, area)
+    limit = max(area.Mass() * tolerance * 0.1, 1e-13)
+    started, done = time.monotonic(), 'all'
+    for row in planes:
+        if row['agree'] < NEARLY_AGREE or time.monotonic() - started > seconds:
+            row['exact'] = False
+            done = 'some' if row['agree'] >= NEARLY_AGREE else done
+            continue
+        mirror = gp_Trsf()
+        mirror.SetMirror(gp_Ax2(gp_Pnt(*row['point_m']), gp_Dir(*row['normal'])))
+        tools = TopTools_ListOfShape()      # the mirrored bodies as separate tools: one compound of touching solids made OCC cut nothing away
+        for _, shape in named:
+            tools.Append(BRepBuilderAPI_Transform(shape, mirror, True).Shape())
+        left, names, box, total = [], [], Bnd_Box(), GProp_GProps()
+        for name, shape in named:
+            arguments = TopTools_ListOfShape()
+            arguments.Append(shape)
+            cut = BRepAlgoAPI_Cut()
+            cut.SetArguments(arguments)
+            cut.SetTools(tools)
+            cut.SetFuzzyValue(max(tolerance * 0.1, 1e-7))
+            cut.Build()
+            if not cut.IsDone():
+                continue
+            props = _volume(cut.Shape())
+            if props.Mass() > limit:
+                names.append(name)
+                total.Add(props)
+                BRepBndLib.Add_s(cut.Shape(), box)
+        row['exact'], row['differ_m3'] = True, float(total.Mass())
+        if names:
+            low, high = box.CornerMin(), box.CornerMax()
+            size = max(high.X() - low.X(), high.Y() - low.Y(), high.Z() - low.Z())
+            whole = sum(_volume(shape).Mass() for _, shape in named) or 1.0
+            middle = total.CentreOfMass()
+            row.update(symmetric=False, agree=min(row['agree'], max(0.0, 1.0 - total.Mass() / whole)), deviation_m=max(row['deviation_m'], float(size)),
+                       at_m=[middle.X(), middle.Y(), middle.Z()], differs=list(dict.fromkeys([*names, *row['differs']])))
+    return done
 
 
 def _exact(point, shape, fallback):

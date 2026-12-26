@@ -1,4 +1,5 @@
 knowledge Geometry.Operations.GeometricTolerance {
+  useWhen "Use it to put a GD&T frame such as flatness, position or runout on faces of a part, for the model and drawing; shape unchanged.";
   input solid "the part";
   input at "a click on each face the tolerance is for; the round face for a hole or a pin";
   input characteristic "what is held: flatness, position, runout and the rest";

@@ -77,9 +77,9 @@ test('shortcuts: Ctrl+K anywhere, plain keys only outside text fields, no clashe
   assert.equal(new Set(SHORTCUTS.map(row => row.keys)).size, SHORTCUTS.length);
 });
 
-test('the CadTools demos are offered as start-screen samples', () => {
+test('the CADToolsExample stand and two of its parts are offered as start-screen samples', () => {
   const source = readFileSync(new URL('./src/StartScreen.jsx', import.meta.url), 'utf8');
-  for (const name of ['ShellTrayDemo', 'SheetMetalBracketDemo', 'WeldedFrameDemo']) assert.ok(source.includes(`User Library/CadTools/${name}.mt`), name);
+  for (const name of ['CADToolsExample', 'Parts/Made/SheetMetalBracket', 'Parts/Made/WeldedStand']) assert.ok(source.includes(`User Library/CADToolsExample/${name}.mt`), name);
 });
 
 import { bodiesLabel, browserSections } from './src/browserTree.js';
@@ -262,6 +262,10 @@ test('joint drive: only parameters read by a mate module get a slider, with a ra
   assert.equal(driveInfo({ name: 'size', type: 'Length', default: '1 m', users: ['block'] }, modules), null);
   assert.equal(driveInfo({ name: 'x', type: 'Real', default: 'a + b', users: ['mated'] }, modules), null);   // an expression is not a number to drag
   assert.equal(driveInfo({ name: 'x', type: 'Real', default: '1', users: [] }, modules), null);
+  // a plain rotation is a hinge when a parameter drives its angle, as Motion reads it: a robot arm drawn that way had no joint to drive (audit ROB-001)
+  const arm = [{ name: 'link_1', class: 'Geometry.Operations.RotateSolid' }, { name: 'block', class: 'Geometry.Solids.Box' }];
+  assert.deepEqual(driveInfo({ name: 'q1', type: 'Angle', default: '30 deg', users: ['link_1'] }, arm).joints, ['link_1']);
+  assert.equal(driveInfo({ name: 'pivotHeight', type: 'Length', default: '0.2 m', users: ['link_1'] }, arm), null, 'a length that only places the rotation is not a joint');
   // a typed joint's stops narrow the slider (converted to the parameter's unit); no stops leave the usual span
   const stops = [{ name: 'hinge', class: 'Geometry.Joints.RevoluteJoint', bindings: { angle: 'inputs.swing', angleMin: '0 deg', angleMax: '1.5707963 rad' } },
     { name: 'drawer', class: 'Geometry.Joints.SliderJoint', bindings: { offset: 'pull', offsetMin: '0 mm', offsetMax: '10 cm' } },
@@ -292,12 +296,12 @@ test('command map: keys are unique single letters; unknown classes and empty pan
   const catalog = [entry('Geometry.Solids.Box'), entry('Geometry.Operations.FilletEdges')];
   const ribbon = buildRibbon(catalog);
   // Reference (geometry) holds only library classes since Audit X-003 (its 3D sketch is the Sketch tab's), so with none of them in the catalog it drops
-  assert.deepEqual(ribbon.map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'manage', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_document', 'doc_requirements', 'drawing', 'doc_presentations', 'explore', 'exchange', 'learn', 'sim_statics', 'sim_flight', 'sim_motion', 'sim_forming', 'prod_decals', 'prod_packaging', 'robo_joints', 'robo_twin', 'robo_camera', 'ag_agents', 'ag_trial', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'light_scene', 'opt_study', 'opt_run', 'opt_results']);   // tabs of unknown classes drop; action-only panels stay
+  assert.deepEqual(ribbon.map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'an_check', 'an_surface', 'model_check', 'manage', 'whatif', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_all', 'doc_standards', 'drawing', 'doc_reports', 'doc_changes', 'doc_messages', 'doc_manuals', 'doc_presentations', 'learn', 'sim_statics', 'an_thermal', 'sim_kinematics', 'sim_motion', 'prod_build', 'prod_prepare', 'prod_cut', 'prod_machine', 'prod_print', 'prod_decals', 'prod_packaging', 'robo_robot', 'robo_kin', 'robo_manip', 'robo_program', 'robo_nav', 'robo_control', 'robo_sense', 'robo_twin', 'robo_learn', 'ag_agents', 'ag_trial', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'opt_study', 'opt_run', 'opt_results']);   // tabs of unknown classes drop; action-only panels stay
   assert.deepEqual(ribbon[1].panels.map(p => p.label), ['Make', 'Change', 'Check', 'Set up']);   // Arrange and Reference are empty without their classes in the catalog, so they drop; Check and Set up hold actions (Measure, Parameters, Study)
   assert.deepEqual(ribbon[1].panels[1].commands.map(c => c.label), ['Fillet']);
   assert.equal(ribbon[1].panels[1].commands[0].entry.class, 'Geometry.Operations.FilletEdges');
   assert.deepEqual(commandKeys(catalog), { b: 'insert:Geometry.Solids.Box', f: 'insert:Geometry.Operations.FilletEdges', k: 'sketch:new', p: 'parameters' });
-  assert.deepEqual(buildRibbon([]).map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'manage', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_document', 'doc_requirements', 'drawing', 'doc_presentations', 'explore', 'exchange', 'learn', 'sim_statics', 'sim_flight', 'sim_motion', 'sim_forming', 'prod_decals', 'prod_packaging', 'robo_joints', 'robo_twin', 'robo_camera', 'ag_agents', 'ag_trial', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'light_scene', 'opt_study', 'opt_run', 'opt_results']);   // without a catalog only the action commands remain
+  assert.deepEqual(buildRibbon([]).map(t => t.id), ['sketch', 'model', 'assemble', 'insert', 'drawing_check', 'inspect', 'an_check', 'an_surface', 'model_check', 'manage', 'whatif', 'view', 'threads', 'drilling', 'sheetmetal', 'weldments', 'pipes', 'cables', 'plastic', 'make', 'doc_all', 'doc_standards', 'drawing', 'doc_reports', 'doc_changes', 'doc_messages', 'doc_manuals', 'doc_presentations', 'learn', 'sim_statics', 'an_thermal', 'sim_kinematics', 'sim_motion', 'prod_build', 'prod_prepare', 'prod_cut', 'prod_machine', 'prod_print', 'prod_decals', 'prod_packaging', 'robo_robot', 'robo_kin', 'robo_manip', 'robo_program', 'robo_nav', 'robo_control', 'robo_sense', 'robo_twin', 'robo_learn', 'ag_agents', 'ag_trial', 'ag_assist', 'ag_brief', 'ag_versions', 'ag_diagrams', 'ag_feedback', 'ag_act', 'opt_study', 'opt_run', 'opt_results']);   // without a catalog only the action commands remain
 });
 
 test('command map: context tabs follow the modules on screen; every mapped class has an icon', async () => {
@@ -331,7 +335,7 @@ test('workspaces cover every ribbon tab once, and unknown tabs show everywhere',
   for (const tab of ALL_TABS) assert.ok(workspaceOf(tab.id), `${tab.id} belongs to a workspace`);
   const tabs = [{ id: 'model' }, { id: 'inspect' }, { id: 'newcontext' }];
   assert.deepEqual(workspaceTabs('design', tabs).map(t => t.id), ['model', 'newcontext']);
-  assert.deepEqual(workspaceTabs('review', tabs).map(t => t.id), ['inspect', 'newcontext']);
+  assert.deepEqual(workspaceTabs('analysis', tabs).map(t => t.id), ['inspect', 'newcontext']);
 });
 
 test('an input with fixed values is a drop-down: declared string choices (quoted as MT) and Boolean', () => {
@@ -349,14 +353,27 @@ test('a generated model file is recognised from its descriptor, comments ignored
   assert.match(generatedNotice('tools/models/gen_bicycle.py'), /next run of that script/);
 });
 
-test('a workspace shows its tabs in its own order, so Review opens on Inspect and not on an empty drawing page', () => {
+test('a workspace shows its tabs in its own order, so Review opens on Model check and not on an empty drawing page', () => {
   for (const space of WORKSPACES) assert.deepEqual(workspaceTabs(space.id, ALL_TABS).map(tab => tab.id).filter(id => space.tabs.includes(id)), space.tabs, space.id);
-  assert.equal(workspaceTabs('review', ALL_TABS)[0].id, 'inspect');
+  assert.equal(workspaceTabs('review', ALL_TABS)[0].id, 'model_check');
+  assert.equal(workspaceTabs('analysis', ALL_TABS)[0].id, 'inspect');
+  const order = WORKSPACES.map(space => space.id);
+  assert.deepEqual(order.slice(order.indexOf('design'), order.indexOf('design') + 4), ['design', 'analysis', 'review', 'simulation']);
 });
 
 test('every other Review tab leaves the drawing page, and tells the next ribbon which tab it is on', () => {
   const app = readFileSync(new URL('./src/App.jsx', import.meta.url), 'utf8'), ribbon = readFileSync(new URL('./src/Ribbon.jsx', import.meta.url), 'utf8');
   assert.match(app, /REVIEW_TABS = WORKSPACES\.find\(item => item\.id === 'review'\)\.tabs\.filter\(id => id !== 'drawing_check'\)/);
   assert.match(app, /window\.mtRibbonNext = next;/);
-  assert.match(ribbon, /useState\(\(\) => initialTab \|\| \(!home && window\.mtRibbonNext\) \|\| 'sketch'\)/);
+  assert.match(ribbon, /useState\(\(\) => initialTab \|\| askedTab\(home, window\.mtRibbonNext, WORKSPACES\) \|\| 'sketch'\)/);
+});
+
+test('a page with a ribbon of its own opens on the tab its button was on, if that tab is one of its own (audit ROB-006)', async () => {
+  const { askedTab } = await import('./src/ribbonTabs.js');
+  assert.equal(askedTab(undefined, 'robo_twin', WORKSPACES), 'robo_twin');   // a model's ribbon takes any tab
+  assert.equal(askedTab('robotics', 'robo_twin', WORKSPACES), 'robo_twin');   // UR monitor opened from Digital twin stays on it
+  assert.equal(askedTab('robotics', 'robo_sense', WORKSPACES), 'robo_sense');   // Camera opened from Sensing
+  assert.equal(askedTab('robotics', 'sketch', WORKSPACES), null);   // not a Robotics tab: the page opens on its first
+  assert.equal(askedTab('review', 'robo_twin', WORKSPACES), null);
+  assert.equal(askedTab('robotics', null, WORKSPACES), null);
 });

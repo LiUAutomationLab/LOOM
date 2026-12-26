@@ -70,7 +70,7 @@ MT ToolBox {
   }
   steps {
     // ---- the box: base (grounded: nothing moves it), four trays on their link arms, two lids with the handle halves and the hasp, eight arms, four feet
-    module ToolBox.library.CantileverToolBox box;
+    module ToolBox.Assemblies.CantileverToolBox box;
     box.openFraction = inputs.openFraction;
     box.lidAngle = inputs.lidAngle;
 
@@ -89,7 +89,7 @@ MT ToolBox {
 
     // ---- base bin: the big tools lie on its floor
     // claw hammer along the middle, head to the right, claw pointing to the front
-    module ToolBox.library.ClawHammer hammer;
+    module ToolBox.Parts.Made.ClawHammer hammer;
     module Geometry.Points.PointXYZ hammerInBasePlace;
     hammerInBasePlace.x = 150 mm; hammerInBasePlace.y = 158 mm; hammerInBasePlace.z = floorBase;
     module Geometry.Joints.JointOrigin hammerInBaseSeat;
@@ -101,7 +101,7 @@ MT ToolBox {
     let Solid hammerShaft = hammerInBase.solids[1];
     let Solid hammerGrip = hammerInBase.solids[2];
     // adjustable wrench along the front
-    module ToolBox.library.AdjustableWrench wrench;
+    module ToolBox.Parts.Made.AdjustableWrench wrench;
     module Geometry.Points.PointXYZ wrenchInBasePlace;
     wrenchInBasePlace.x = 30 mm; wrenchInBasePlace.y = 50 mm; wrenchInBasePlace.z = floorBase;
     module Geometry.Joints.JointOrigin wrenchInBaseSeat;
@@ -113,7 +113,7 @@ MT ToolBox {
     let Solid wrenchJaw = wrenchInBase.solids[1];
     let Solid wrenchWorm = wrenchInBase.solids[2];
     // combination spanner between them
-    module ToolBox.library.CombinationSpanner spannerTool;
+    module ToolBox.Parts.Made.CombinationSpanner spannerTool;
     module Geometry.Points.PointXYZ spannerInBasePlace;
     spannerInBasePlace.x = 38 mm; spannerInBasePlace.y = 112 mm; spannerInBasePlace.z = floorBase;
     module Geometry.Joints.JointOrigin spannerInBaseSeat;
@@ -123,7 +123,7 @@ MT ToolBox {
     spannerInBase.fromPoint = toolOrigin.point; spannerInBase.toPoint = spannerInBaseSeat.point;
     let Solid spanner = spannerInBase.solids[0];
     // junior hacksaw in the front right corner, its handle in front of the hammer head
-    module ToolBox.library.JuniorHacksaw saw;
+    module ToolBox.Parts.Made.JuniorHacksaw saw;
     module Geometry.Points.PointXYZ sawInBasePlace;
     sawInBasePlace.x = 262 mm; sawInBasePlace.y = 45 mm; sawInBasePlace.z = floorBase;
     module Geometry.Joints.JointOrigin sawInBaseSeat;
@@ -137,7 +137,7 @@ MT ToolBox {
 
     // ---- lower front tray: two long compartments
     // flat and cross-head screwdrivers side by side, head to tail
-    module ToolBox.library.Screwdriver screwdriver;
+    module ToolBox.Parts.Made.Screwdriver screwdriver;
     module Geometry.Points.PointXYZ screwdriverInLowerTrayFrontPlace;
     screwdriverInLowerTrayFrontPlace.x = 8 mm; screwdriverInLowerTrayFrontPlace.y = 103 mm - lowerOut; screwdriverInLowerTrayFrontPlace.z = floorLower;
     module Geometry.Joints.JointOrigin screwdriverInLowerTrayFrontSeat;
@@ -147,7 +147,7 @@ MT ToolBox {
     screwdriverInLowerTrayFront.fromPoint = toolOrigin.point; screwdriverInLowerTrayFront.toPoint = screwdriverInLowerTrayFrontSeat.point;
     let Solid screwdriverHandle = screwdriverInLowerTrayFront.solids[0];
     let Solid screwdriverShaft = screwdriverInLowerTrayFront.solids[1];
-    module ToolBox.library.PhillipsScrewdriver phillips;
+    module ToolBox.Parts.Made.PhillipsScrewdriver phillips;
     module Geometry.Points.PointXYZ phillipsInLowerTrayFrontPlace;
     phillipsInLowerTrayFrontPlace.x = 252 mm; phillipsInLowerTrayFrontPlace.y = 66 mm - lowerOut; phillipsInLowerTrayFrontPlace.z = floorLower;
     module Geometry.Joints.JointOrigin phillipsInLowerTrayFrontSeat;
@@ -158,7 +158,7 @@ MT ToolBox {
     let Solid phillipsHandle = phillipsInLowerTrayFront.solids[0];
     let Solid phillipsShaft = phillipsInLowerTrayFront.solids[1];
     // wood chisel
-    module ToolBox.library.WoodChisel chisel;
+    module ToolBox.Parts.Made.WoodChisel chisel;
     module Geometry.Points.PointXYZ chiselInLowerTrayFrontPlace;
     chiselInLowerTrayFrontPlace.x = 268 mm; chiselInLowerTrayFrontPlace.y = 100 mm - lowerOut; chiselInLowerTrayFrontPlace.z = floorLower + gap;
     module Geometry.Joints.JointOrigin chiselInLowerTrayFrontSeat;
@@ -171,7 +171,7 @@ MT ToolBox {
     let Solid chiselBlade = chiselInLowerTrayFront.solids[2];
 
     // ---- lower back tray: the spirit level in the long compartment, the tape measure (turned a quarter turn) in the short one
-    module ToolBox.library.SpiritLevel level;
+    module ToolBox.Parts.Made.SpiritLevel level;
     module Geometry.Points.PointXYZ levelInLowerTrayBackPlace;
     levelInLowerTrayBackPlace.x = 8 mm; levelInLowerTrayBackPlace.y = 131 mm + lowerOut; levelInLowerTrayBackPlace.z = floorLower + gap;
     module Geometry.Joints.JointOrigin levelInLowerTrayBackSeat;
@@ -185,7 +185,7 @@ MT ToolBox {
     let Solid levelVialLevel = levelInLowerTrayBack.solids[3];
     let Solid levelVialPlumb = levelInLowerTrayBack.solids[4];
     let Solid levelVialAngle = levelInLowerTrayBack.solids[5];
-    module ToolBox.library.TapeMeasure tape;
+    module ToolBox.Parts.Made.TapeMeasure tape;
     module Geometry.Points.PointXYZ tapeInLowerTrayBackPlace;
     tapeInLowerTrayBackPlace.x = 486 mm; tapeInLowerTrayBackPlace.y = 131 mm + lowerOut; tapeInLowerTrayBackPlace.z = floorLower + gap;
     module Geometry.Joints.JointOrigin tapeInLowerTrayBackSeat;
@@ -199,7 +199,7 @@ MT ToolBox {
     let Solid tapeLabel = tapeInLowerTrayBack.solids[3];
 
     // ---- upper front tray: ratchet, sockets, hex keys
-    module ToolBox.library.Ratchet ratchetTool;
+    module ToolBox.Parts.Made.Ratchet ratchetTool;
     module Geometry.Points.PointXYZ ratchetInUpperTrayFrontPlace;
     ratchetInUpperTrayFrontPlace.x = 23 mm; ratchetInUpperTrayFrontPlace.y = 70 mm - upperOut; ratchetInUpperTrayFrontPlace.z = floorUpper + gap;
     module Geometry.Joints.JointOrigin ratchetInUpperTrayFrontSeat;
@@ -210,7 +210,7 @@ MT ToolBox {
     let Solid ratchetBody = ratchetInUpperTrayFront.solids[0];
     let Solid ratchetRing = ratchetInUpperTrayFront.solids[1];
     let Solid ratchetGrip = ratchetInUpperTrayFront.solids[2];
-    module ToolBox.library.SocketRow socketRow;
+    module ToolBox.Parts.Made.SocketRow socketRow;
     module Geometry.Points.PointXYZ socketsInUpperTrayFrontPlace;
     socketsInUpperTrayFrontPlace.x = 256.5 mm; socketsInUpperTrayFrontPlace.y = 64 mm - upperOut; socketsInUpperTrayFrontPlace.z = floorUpper + gap;
     module Geometry.Joints.JointOrigin socketsInUpperTrayFrontSeat;
@@ -218,7 +218,7 @@ MT ToolBox {
     module Geometry.Joints.RigidJoint socketsInUpperTrayFront;
     socketsInUpperTrayFront.solids = socketRow.sockets; socketsInUpperTrayFront.parent = socketsInUpperTrayFrontSeat.solid;
     socketsInUpperTrayFront.fromPoint = toolOrigin.point; socketsInUpperTrayFront.toPoint = socketsInUpperTrayFrontSeat.point;
-    module ToolBox.library.HexKeySet keySet;
+    module ToolBox.Parts.Made.HexKeySet keySet;
     module Geometry.Points.PointXYZ hexKeysInUpperTrayFrontPlace;
     hexKeysInUpperTrayFrontPlace.x = 452 mm; hexKeysInUpperTrayFrontPlace.y = 10 mm - upperOut; hexKeysInUpperTrayFrontPlace.z = floorUpper + gap;
     module Geometry.Joints.JointOrigin hexKeysInUpperTrayFrontSeat;
@@ -228,7 +228,7 @@ MT ToolBox {
     hexKeysInUpperTrayFront.fromPoint = toolOrigin.point; hexKeysInUpperTrayFront.toPoint = hexKeysInUpperTrayFrontSeat.point; hexKeysInUpperTrayFront.angle = 90 deg;
 
     // ---- upper back tray: bolts, nuts, washers and screws in the four small bins; utility knife and pliers in the long compartment
-    module ToolBox.library.FastenerAssortment fasteners;
+    module ToolBox.Parts.Fasteners.FastenerAssortment fasteners;
     module Geometry.Points.PointXYZ boltsInUpperTrayBackPlace;
     boltsInUpperTrayBackPlace.x = 3 mm; boltsInUpperTrayBackPlace.y = 129.5 mm + upperOut; boltsInUpperTrayBackPlace.z = floorUpper + gap;
     module Geometry.Joints.JointOrigin boltsInUpperTrayBackSeat;
@@ -257,7 +257,7 @@ MT ToolBox {
     module Geometry.Joints.RigidJoint screwsInUpperTrayBack;
     screwsInUpperTrayBack.solids = fasteners.screws; screwsInUpperTrayBack.parent = screwsInUpperTrayBackSeat.solid;
     screwsInUpperTrayBack.fromPoint = toolOrigin.point; screwsInUpperTrayBack.toPoint = screwsInUpperTrayBackSeat.point;
-    module ToolBox.library.UtilityKnife knife;
+    module ToolBox.Parts.Made.UtilityKnife knife;
     module Geometry.Points.PointXYZ knifeInUpperTrayBackPlace;
     knifeInUpperTrayBackPlace.x = 232 mm; knifeInUpperTrayBackPlace.y = 135 mm + upperOut; knifeInUpperTrayBackPlace.z = floorUpper + gap;
     module Geometry.Joints.JointOrigin knifeInUpperTrayBackSeat;
@@ -270,7 +270,7 @@ MT ToolBox {
     let Solid knifeSlide = knifeInUpperTrayBack.solids[2];
     let Solid knifeScrew = knifeInUpperTrayBack.solids[3];
     // the pliers rest on the rivet head and the grips, 1 mm below their own z = 0
-    module ToolBox.library.CombinationPliers pliers;
+    module ToolBox.Parts.Made.CombinationPliers pliers;
     module Geometry.Points.PointXYZ pliersInUpperTrayBackPlace;
     pliersInUpperTrayBackPlace.x = 360 mm; pliersInUpperTrayBackPlace.y = 215 mm + upperOut; pliersInUpperTrayBackPlace.z = floorUpper + 1 mm + gap;
     module Geometry.Joints.JointOrigin pliersInUpperTrayBackSeat;

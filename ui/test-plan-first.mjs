@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 
 // 2026-12-09: Plan first (Qwen Code gaps row 15). A checkbox where a design-agent run is started (Proposals) makes the run write its plan and
 // stop in "planned" before any edit. The run card shows the plan as editable text with Build it (the same run carries on with the edited plan)
 // and Discard. Off by default; the runs show the "Plan ready" state.
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const proposals = read('./src/agentic/ProposalsTab.jsx'), words = read('./src/agentic/runLists.js'), css = read('./src/agentic/proposals.css');
 
 test('Proposals has a Plan first checkbox, off by default, sent with the start and one variant only', () => {

@@ -1,1 +1,1 @@
-"""Simulation > Motion: rigid-body motion of an assembly with MuJoCo. `discover` finds the joints, `sim` builds and steps the MuJoCo model."""
+"""Simulation > Dynamics: rigid-body motion of an assembly with MuJoCo (and kinematics.py: Simulation > Kinematics, without it). `discover` finds the joints, `sim` builds and steps the MuJoCo model."""

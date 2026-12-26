@@ -30,6 +30,13 @@ def _touch(meshes, shapes, i, j):
     return measure.IsDone() and measure.Value() <= REACH
 
 
+def _closed_seam(mesh):
+    """Whether the bead's seam (weld_seam, kept by the weld that laid it) comes back to its start."""
+    import math
+    runs = mesh.get('weld_seam') or []
+    return len(runs) == 1 and len(runs[0]) > 2 and math.dist(runs[0][0], runs[0][-1]) < 1e-5
+
+
 def _closed_bead(shape):
     """Whether one bead runs round and back to its start: its two end faces are the same place, or it has none."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
@@ -123,7 +130,7 @@ def welds_of(meshes):
         properties = first['properties']
         runs = _bead_runs(properties) if properties.get('Weld runs') else None      # a split bead is one solid of several runs: each run is its own line
         said = str(properties.get('All around') or '').strip().lower() in ('yes', 'true', 'on', '1')
-        round_ = said or len(ring) > 1 or (not properties.get('Weld type') and not runs and ring[0] in shapes and _closed_bead(shapes[ring[0]]))
+        round_ = said or len(ring) > 1 or (not properties.get('Weld type') and not runs and (_closed_seam(first) or ring[0] in shapes and _closed_bead(shapes[ring[0]])))
         total = sum(sum(_bead_runs(meshes[index]['properties'])) for index in ring)
         weighed = [filler_mass(meshes[index]['properties'], meshes[index]['density']) if meshes[index]['properties'].get('Weld look') == 'simple' else meshes[index]['volume'] * meshes[index]['density']
                    for index in ring if meshes[index].get('density') and meshes[index].get('volume')]

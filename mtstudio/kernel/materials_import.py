@@ -25,6 +25,7 @@ FIELD_RULES = [
     ('ultimate_mpa', ['tensile', 'strength'], _STRESS_MPA, 'mpa'),
     ('poisson', ['poisson'], {'': 1}, ''),
     ('conductivity_w_mk', ['thermal', 'conductivity'], {'w/m.k': 1, 'w/m/k': 1, 'w/mk': 1, 'btu.ft/hr.ft2.f': 1.7307}, 'w/m.k'),
+    ('specific_heat_j_kgk', ['specific', 'heat'], {'j/kg.c': 1, 'j/kg.k': 1, 'j/kgk': 1, 'kj/kg.k': 1000, 'btu/lb.f': 4186.8}, 'j/kg.c'),
     ('cte_um_mk', ['expansion'], {'ustrain/c': 1, 'um/m.c': 1, 'um/m.k': 1, '1e-6/k': 1, 'ustrain/k': 1, 'strain/c': 1e6}, 'ustrain/c'),
     ('max_temp_c', ['max', 'service', 'temperature'], {'c': 1, 'k': 1, 'f': 1}, 'c'),
     ('cost_usd_kg', ['price'], {'usd/kg': 1, 'eur/kg': 1, 'gbp/kg': 1, 'usd/tonne': 0.001, 'eur/tonne': 0.001, 'usd/lb': 2.20462, '': 1}, 'usd/kg'),

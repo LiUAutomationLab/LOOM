@@ -1,0 +1,4 @@
+knowledge Systems.Elements.SystemElement {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare a part of a system that does one or more functions, whether a product, a person or software.";
+}

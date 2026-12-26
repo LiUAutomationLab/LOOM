@@ -1,0 +1,46 @@
+/* Analysis > Strength > Frame check: the fold player's card (forming.css) with the case, Ready to run?, the verdict and the hand checks. */
+.frame-check { width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 230px); display: flex; flex-direction: column; }
+.frame-check .fold-body { min-height: 0; overflow-y: auto; grid-auto-rows: max-content; }
+.frame-check section { display: grid; gap: 7px; }
+.frame-check select, .frame-check input[type="number"], .frame-save input { font: inherit; color: var(--sc-text); background: var(--sc-panel); border: 1px solid var(--sc-border); border-radius: 6px; padding: 3px 6px; }
+.frame-tools { display: flex; gap: 6px; }
+.frame-tools button, .frame-save button, .frame-run { font: inherit; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--sc-border); border-radius: 6px; background: var(--sc-panel); color: var(--sc-text); cursor: pointer; }
+.frame-tools button[aria-pressed="true"] { border-color: var(--sc-accent); background: color-mix(in srgb, var(--sc-accent) 18%, var(--sc-panel)); }
+.frame-tools button:disabled, .frame-save button:disabled, .frame-run:disabled { opacity: .5; cursor: default; }
+.frame-run { justify-content: center; border-color: color-mix(in srgb, var(--sc-accent) 55%, var(--sc-border)); background: color-mix(in srgb, var(--sc-accent) 16%, var(--sc-panel)); font-weight: 600; }
+.frame-force { display: flex; align-items: end; gap: 6px; color: var(--sc-dim); font-size: 11.5px; }
+.frame-force label { width: 64px; }
+.frame-picks { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 11.5px; }
+.frame-picks li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.frame-picks button { border: 0; background: none; color: var(--sc-dim); cursor: pointer; display: grid; place-items: center; }
+.frame-save { display: flex; gap: 6px; }
+.frame-save input { flex: 1; min-width: 0; }
+.frame-ready ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 11.5px; }
+.frame-ready li { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.frame-ready li.ok svg { color: #3a9d5d; }
+.frame-ready li.bad svg { color: #d64534; }
+.frame-ready li small { flex-basis: 100%; padding-left: 18px; }
+.frame-verdict { margin: 0; padding: 6px 8px; border-radius: 6px; font-weight: 600; font-size: 12px; }
+.frame-verdict.ok { background: color-mix(in srgb, #3a9d5d 18%, var(--sc-panel)); }
+.frame-verdict.close { background: color-mix(in srgb, #e8b030 22%, var(--sc-panel)); }
+.frame-verdict.bad { background: color-mix(in srgb, #d64534 20%, var(--sc-panel)); }
+.frame-show { display: grid; gap: 3px; }
+.frame-check .fold-body .frame-show label { display: flex; align-items: center; gap: 6px; color: var(--sc-text); }
+.frame-show input { width: auto; margin: 0; }
+.frame-legend { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 11px; color: var(--sc-dim); }
+.frame-legend span:nth-child(3) { text-align: center; }
+.frame-legend span:nth-child(4) { text-align: right; }
+.frame-ramp { grid-column: 1 / -1; height: 8px; border-radius: 4px; }
+.frame-legend i { display: inline-block; width: 12px; height: 4px; margin-right: 4px; vertical-align: middle; border-radius: 2px; }
+.frame-hand table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.frame-hand td { padding: 3px 4px; border-top: 1px solid var(--sc-border); vertical-align: top; }
+.frame-check details summary { cursor: pointer; color: var(--sc-dim); font-size: 11.5px; }
+.frame-check .fold-body label.frame-inline { display: flex; align-items: center; gap: 7px; }
+.frame-check label.frame-inline input { width: auto; margin: 0; }
+.frame-check .motion-warning { margin: 4px 0; padding: 4px 8px; border-left: 3px solid var(--sc-warn, #d97706); background: color-mix(in srgb, #d97706 12%, transparent); font-size: 12px; }
+.large-curve { margin: 6px 0; }
+.large-curve svg { width: 100%; height: auto; display: block; }
+.large-curve line { stroke: currentColor; opacity: .35; }
+.large-curve line.yield { stroke-dasharray: 2 3; }
+.large-curve polyline { fill: none; stroke: currentColor; stroke-width: 1.6; }
+.large-curve polyline.off { stroke-dasharray: 5 4; opacity: .7; }

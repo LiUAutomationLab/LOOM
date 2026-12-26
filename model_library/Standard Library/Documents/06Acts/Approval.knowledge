@@ -1,0 +1,4 @@
+knowledge Documents.Acts.Approval {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a document or change is accepted by an authority, for example an engineering change approved by the design board.";
+}

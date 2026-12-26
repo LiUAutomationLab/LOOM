@@ -24,6 +24,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
+from mtstudio.studio.project_places import KNOWN
 
 SCRIPTS = ('tools/models/',)   # where a generator may live: a descriptor cannot point the Studio at any other file
 RUN_SECONDS = 300
@@ -155,7 +157,7 @@ def chat_client(root: Path):
 
 
 def _junction(link: Path, target: Path) -> None:
-    """The library's Standard Library inside the scratch copy, for a script that builds what it writes (gen_ur10e_detailed)."""
+    """The library's Standard Library inside the scratch copy, for a script that builds what it writes."""
     try:
         os.symlink(target, link, target_is_directory=True)
     except OSError:
@@ -179,13 +181,14 @@ def scratch_run(root: Path, script_name: str, script_text: str) -> dict:
         for project in source.iterdir():   # the project folders a script writes into (it may only make the files)
             if project.is_dir():
                 (library / 'User Library' / project.name).mkdir(exist_ok=True)
-                if (project / 'library').is_dir():
-                    (library / 'User Library' / project.name / 'library').mkdir(exist_ok=True)
+                for place in KNOWN:
+                    if (project / place).is_dir():
+                        (library / 'User Library' / project.name / place).mkdir(parents=True, exist_ok=True)
         environment = {key: value for key, value in os.environ.items() if not key.endswith('_OUT')}   # CHESS_OUT, BIKE_OUT: write where the copy says
         environment['PYTHONPATH'] = os.pathsep.join([str(repo), str(repo / 'tools'), environment.get('PYTHONPATH', '')])
         done = subprocess.run([sys.executable, str(target)], cwd=str(folder), env=environment, capture_output=True, text=True, timeout=RUN_SECONDS)
         written = {}
-        for path in (library / 'User Library').rglob('*.mt'):
+        for path in mt_files((library / 'User Library')):
             written[path.relative_to(library).as_posix()] = path.read_text(encoding='utf-8-sig')
         return {'ok': done.returncode == 0, 'written': written, 'output': (done.stdout + done.stderr)[-1500:]}
     except subprocess.TimeoutExpired:

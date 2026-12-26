@@ -86,9 +86,56 @@ def polygon_face(coordinates):
     return face
 
 
-def closed_polygon(points):
+def rounded_polygon(coordinates, radius, pieces=8):
+    """(segments, samples, normal) of a planar polygon with every corner rounded by a true arc of `radius`: the exact outline as a sketch gives
+    it (kernel.sketch), counter-clockwise seen from the normal. The samples take `pieces` straight pieces for each arc. A corner on a
+    straight run stays as it is."""
+    _, normal, _ = fitted_plane(coordinates)      # the polygon runs counter-clockwise seen from it
+    corners, count = [], len(coordinates)
+    for i, p in enumerate(coordinates):
+        before, after = ([q[k] - p[k] for k in range(3)] for q in (coordinates[i - 1], coordinates[(i + 1) % count]))
+        a, b = math.hypot(*before), math.hypot(*after)
+        before, after = [c / a for c in before], [c / b for c in after]
+        turn = math.pi - 2 * math.atan2(math.dist(before, after), math.hypot(*(x + y for x, y in zip(before, after))))
+        if turn < 1e-6:
+            corners.append((0.0, [p], p, None))
+            continue
+        cut, middle = radius * math.tan(turn / 2), [x + y for x, y in zip(before, after)]
+        size = math.hypot(*middle)
+        centre = [p[k] + middle[k] / size * radius / math.cos(turn / 2) for k in range(3)]
+        start, end = ([p[k] + way[k] * cut for k in range(3)] for way in (before, after))
+        first = [(start[k] - centre[k]) / radius for k in range(3)]
+        along = [-before[k] for k in range(3)]       # the way the outline runs where the arc starts
+        def at(angle, centre=centre, first=first, along=along):
+            return [centre[k] + radius * (first[k] * math.cos(angle) + along[k] * math.sin(angle)) for k in range(3)]
+        corners.append((cut, [start, *(at(turn * n / pieces) for n in range(1, pieces)), end], p, at(turn / 2)))
+    segments, samples = [], []
+    for i, (cut, arc, p, middle) in enumerate(corners):
+        next_cut, next_arc, q, _ = corners[(i + 1) % count]
+        side = math.dist(p, q)
+        if cut + next_cut > side + TOLERANCE:
+            raise ValueError(f'Corner radius {radius * 1000:.4g} mm is too large: the side between points {i + 1} and {(i + 1) % count + 1} is {side * 1000:.4g} mm '
+                             f'and its two rounded corners need {(cut + next_cut) * 1000:.4g} mm')
+        if middle:
+            segments.append({'kind': 'arc', 'a': list(arc[0]), 'm': middle, 'b': list(arc[-1])})
+        if side - cut - next_cut > TOLERANCE:
+            segments.append({'kind': 'line', 'a': list(arc[-1]), 'b': list(next_arc[0])})
+        samples += [list(c) for c in arc if not samples or math.dist(samples[-1], c) > TOLERANCE]
+    if math.dist(samples[0], samples[-1]) <= TOLERANCE:
+        samples.pop()
+    return segments, samples, list(normal)
+
+
+def closed_polygon(points, corner_radius=0.0, pieces=8):
     backend()
-    polygon_face(polygon_coordinates(points))
+    coordinates = polygon_coordinates(points)
+    polygon_face(coordinates)
+    if corner_radius > TOLERANCE:
+        segments, samples, normal = rounded_polygon(flattened(coordinates), corner_radius, int(pieces))
+        from mtstudio.kernel.geometry_kernel import _sketch_face
+        _sketch_face([segments], normal)       # refused here, in its own words, when the rounded outline is not a face
+        return {'points': [{'coordinates': p} for p in samples], 'closed': True, 'representation': 'rounded polygon', 'loops': [segments], 'normal': normal,
+                'samples': [samples + samples[:1]]}
     return {'points': copy.deepcopy(points), 'closed': True, 'representation': 'planar polygon'}
 
 

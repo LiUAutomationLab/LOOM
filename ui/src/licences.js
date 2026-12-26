@@ -31,10 +31,18 @@ export const PARTS = [
   ]],
   ['Optional', 'Only there when setup added them.', [
     ['PyMuPDF', 'AGPL-3.0 or commercial', 'PDF drawings. Whoever passes LOOM on together with it must follow the AGPL', ['pymupdf']],
-    ['MuJoCo', 'Apache-2.0', 'Simulation > Motion', ['mujoco']],
+    ['MuJoCo', 'Apache-2.0', 'Simulation > Dynamics', ['mujoco']],
     ['SciPy, Shapely', 'BSD-3-Clause', 'comparing bodies', ['scipy', 'shapely']],
     ['Manifold', 'Apache-2.0', 'mesh tools', ['manifold3d']],
-    ['Kokoro', 'MIT; its voice model Apache-2.0', "the helper's voice. It brings in Phonemizer and eSpeak NG, which are GPL-3.0", ['kokoro-onnx', 'phonemizer', 'espeakng-loader']],
+    ['ezdxf', 'MIT', 'DXF files for cutting', ['ezdxf']],
+    ['Phonon (ptts)', 'Apache-2.0; its English model Apache-2.0', "the helper's voice", ['ptts']],
+  ]],
+  // PG-032: programs LOOM starts or tells people to install; it runs them as separate programs and links none of them
+  ['Outside programs it can use', 'Separate programs you install yourself; LOOM starts them and reads what they write, and links none of them.', [
+    ['LibreDWG', 'GPL-3.0', 'DWG import, run as its own program (dwgread)', ['libredwg']],
+    ['Claude Agent (ACP adapter)', 'its own licence; Anthropic terms for the model', 'Claude Agent in the Chat (npm install -g @agentclientprotocol/claude-agent-acp)', ['@agentclientprotocol/claude-agent-acp']],
+    ['OpenCode', 'MIT', 'OpenCode in the Chat (from opencode.ai)', ['opencode']],
+    ['LangChain Anthropic', 'MIT', 'the Claude models in the Chat (pip install langchain-anthropic)', ['langchain-anthropic']],
   ]],
 ];
 

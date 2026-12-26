@@ -9,6 +9,8 @@ Every value a model cites from the older table (a `doc.bind` receipt, `value ...
 """
 from __future__ import annotations
 
+import re
+
 import json
 
 from mtstudio.documents import links, lookup, table_card, tables
@@ -38,7 +40,7 @@ def _resolve(index: links.Index, ref: str):
 def _cells(table: dict) -> tuple[list[str], dict]:
     """(the output column names, key -> {column name -> cell}), a key being the members the cell sits at (and the condition, when two lines state one cell)."""
     inputs, outputs = table_card._signature(table)
-    k = len(inputs)
+    k = len(inputs) - len((table.get('signature') or {}).get('variables') or [])   # variables ("Load [%]") are given in a question, they are not columns of a row
     names = table.get('column_names') or table.get('columns') or []
     out_names = [names[i] for i in range(k, len(names))]
     cells: dict = {}
@@ -46,12 +48,18 @@ def _cells(table: dict) -> tuple[list[str], dict]:
         key = tuple((c.get('text') or '').strip() for c in row['cells'][:k])
         for condition in row.get('applies') or []:
             key += (f'when {condition["text"]}',)
+        if key in cells:   # two rows with the same members: the second is its own row, not a replacement of the first
+            n = 2
+            while key + (f'#{n}',) in cells:
+                n += 1
+            key += (f'#{n}',)
         cells[key] = {'row': row, 'values': {out_names[j]: row['cells'][k + j] for j in range(len(out_names))}}
     return out_names, cells
 
 
 def _path(key: tuple) -> str:
-    return '.'.join(table_card._w(part) if not part.startswith('when ') else f' ({part})' for part in key).replace('. (', ' (')
+    shown = (f' ({part})' if part.startswith('when ') else f' (row {part[1:]} of these)' if re.fullmatch(r'#\d+', part) else table_card._w(part) for part in key)
+    return '.'.join(shown).replace('. (', ' (')
 
 
 def diff(index: links.Index, ref_a: str, ref_b: str | None = None) -> dict:

@@ -109,7 +109,7 @@ def bom_table(meshes, groups, limit=34):
         if part:
             label = part + (f' - {description}' if description else '')
         else:                            # a part named with SetProperty Name and no part number is listed by its name alone
-            label = description or f"{key[1] or key[0] or 'part'}"
+            label = description or _words(key[0] or 'part')      # else by the output it is, never by the step it was made with ('boolean difference')
         mass = row['volume'] * row['quantity'] * (row['density'] or 0.0)
         rows.append((str(number), str(row['quantity']), _fit(label, 44), _fit(key[4] or '-', 15), f'{mass:.3g}' if mass else ''))
     unknown = sum(row['quantity'] for _, row in groups if not row['density'])

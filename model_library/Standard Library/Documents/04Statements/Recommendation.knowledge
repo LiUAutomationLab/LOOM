@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Recommendation {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a statement that advises what should be so but does not bind, unlike Requirement which must be met.";
+}

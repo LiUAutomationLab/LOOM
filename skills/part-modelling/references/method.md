@@ -34,7 +34,7 @@ Not `box1`, `union3`, `plate0..plate4`. The last module is the part.
 ## Worked examples
 
 - `examples/l_bracket.mt`: one L section on the side plane extruded once, one hole feature, six driving parameters. 3 features.
-  Volume = 80*40*10 + 80*10*50 - pi*5^2*10 = 71214.6 mm3.
+  `geometry.mass` reads 71214.6 mm3; the hole step takes off a little under 800 mm3, about one 10 mm hole through 10 mm.
 - `examples/pad_eye.mt`: a plate with four countersunk M4 holes and a welded U bar. Plate from one sketch (rectangle + 4 fillets),
   one HoleWizard hole mirrored across YZ then XZ, a BentTube bar on 4 points, one union: 7 features and 10 parameters, where a
   primitives-and-booleans build of the same part takes 37 steps and 10 tree_style issues. Volume 2964.3 mm3.

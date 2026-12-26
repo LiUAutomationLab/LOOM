@@ -23,9 +23,9 @@ export const RESEARCH = [
     title: 'Dieless sheet folding',
     source: 'Kheirandish, Jonsson and Tarkian, Production Engineering 20:37 (2026)',
     study: 'Folds a flat sheet with two rotating cones and a crease wheel, with no die. A random forest is trained on simulated runs and predicts how the sheet folds from the cone speeds, in milliseconds instead of a full simulation.',
-    inApp: 'The DielessFolding model, a playback of the fold, and the sampling, training and accuracy steps of the study. The simulator inside the app is a simple hinge model standing in for the finite-element runs, so the workflow is real but the numbers are not the paper\'s.',
-    tab: 'sim_forming',
-    model: 'User Library/DielessFolding/DielessFolding.mt',
+    inApp: 'The sampling, training and accuracy steps of the study. The simulator inside the app is a simple hinge model standing in for the finite-element runs, so the workflow is real but the numbers are not the paper\'s. Turn Forming on with the + after the tabs of Production.',
+    tab: 'prod_cut',
+    model: null,
   },
   {
     id: 'packaging',
@@ -77,14 +77,14 @@ export const GROUP_RESEARCH = [
     title: 'Lighting',
     people: 'Veronica Lopez',
     source: 'Linköping University',
-    study: 'Research on lighting and how light is designed and judged, close to the questions the Lighting workspace lets students explore on their own models.',
+    study: 'Research on lighting and how light is designed and judged, close to the questions the light tools (Review > View > Light, and Render) let students explore on their own models.',
     doi: null,
   },
 ];
 
 export const NEXT = 'The buttons marked Planned in the ribbon (stress and flow, reuse cycles, wind and turns for the flight) are where work in progress is expected to land.';
 
-/** "Simulation > Forming": the workspace and tab a research item lives in, read from the ribbon itself. */
+/** "Production > Cut": the workspace and tab a research item lives in, read from the ribbon itself. */
 export function whereIs(tabId) {
   const tab = COMMAND_TABS.find(item => item.id === tabId), space = WORKSPACES.find(item => item.id === workspaceOf(tabId));
   return tab && space ? `${space.label} > ${tab.label}` : '';

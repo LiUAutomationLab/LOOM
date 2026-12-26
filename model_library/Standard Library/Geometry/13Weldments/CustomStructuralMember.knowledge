@@ -18,4 +18,5 @@ knowledge Geometry.Weldments.CustomStructuralMember {
   works "sweeps your own closed profile along every line in paths, joining the corners";
   notFor "standard section like SHS: use StructuralMember";
   input colour "display colour of the part; empty uses the default";
+  input corners "each joint's own treatment in path order (miter, butt, butt2 or none); an empty entry takes corner";
 }

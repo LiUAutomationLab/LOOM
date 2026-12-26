@@ -21,5 +21,5 @@ The routed geometry of a cable or harness stays in `Geometry/18Cables`; these cl
 
 - `01Interfaces` holds the contracts. Classes depend on interfaces, never on each other's internals, and other categories use this one only through its interfaces.
 - A new subfolder or class is added beside the others; existing classes are not edited to make room.
-- The classes here are base classes. A more specific class is added as its own file when a need appears and names the class it specialises in its header: `MT NonlinearStaticAnalysis extends Analysis.Structural.StaticAnalysis {` (for Declarations and Interfaces; the catalogue checks it).
+- The classes here are base classes. A more specific class is added as its own file when a need appears and names the class it specialises in its header: `MT NonlinearStaticAnalysis extends Simulation.Structural.StaticAnalysis {` (for Declarations and Interfaces; the catalogue checks it).
 - These are declarations: they say what a thing is and what it connects to. They are not built or run, and a workspace that runs one saves its work as an instance (LIBRARY_ROOTS.md section 3.6, step 4).

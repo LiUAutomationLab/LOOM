@@ -13,6 +13,7 @@ from mtstudio.language.kg1_contract import validate_component_geometry
 from mtstudio.studio.studio_library import library_source
 from mtstudio.studio import load_progress
 from mtstudio.studio.component_marks import mark as mark_components
+from mtstudio.studio.fitting_checks import fitting as fitting_checks
 from mtstudio.studio.spool_marks import mark as mark_spools
 from mtstudio.language.mt_source_document import geometry_program, sections
 
@@ -167,47 +168,6 @@ def _bind_defaults(recipe, geometry, method, parameters):
         else:
             continue
         instance.setdefault('values', {})[port['name']] = expression
-
-def _legacy_geometry(source, entry, catalog):
-    """Lower only explicitly typed, connected legacy geometry modules."""
-    block = geometry_program(source) or ''
-    modules = re.findall('\\bmodule\\s+([A-Za-z_]\\w*(?:\\.[A-Za-z_]\\w*)*)\\s+([A-Za-z_]\\w*)\\s*;', block)
-    root = Path(catalog['source_root'])
-    methods = {qualified_name(root, root / item['source_path']): item for item in catalog['methods'] if item.get('selectable') and item.get('method_signature')}
-    if not modules or any((name not in methods for name, _ in modules)):
-        return None
-    objects, declarations, outputs = ([], [], {})
-    for class_name, alias in modules:
-        method = methods[class_name]
-        if not method['kg1_types']:
-            return None
-        objects.append(f"object {method['kg1_types'][0]} {alias} {{ origin Derived; }}")
-        declarations.append(f'geometry.{alias} = module {class_name} {{}};')
-        outputs[alias] = method['method_signature']['output']['name']
-    configuration = _block(_without_comments(source), 'configuration') or ''
-    descriptor = parse_descriptor(f"MT {entry['name']} {{ parameters {{ {configuration} }} geometry {{ {' '.join(objects + declarations)} }} }}")
-    ids = {item['target'].removeprefix('geometryObjects.'): item['method'] for item in descriptor['realizations']}
-    bindings = _block(block, 'bindings') or ''
-    for statement in bindings.split(';'):
-        if not statement.strip():
-            continue
-        target, separator, expression = statement.partition('=')
-        path = target.strip().split('.')
-        if not separator or path[0] not in ids:
-            return None
-        class_name = next((name for name, alias in modules if alias == path[0]))
-        signature = methods[class_name]['method_signature']
-        port = path[-1]
-        if port not in {item['name'] for item in signature['geometry_inputs'] + signature['value_inputs']}:
-            return None
-        parsed = parse_descriptor(f'MT Binding {{ geometry {{ object GeometricAssembly placeholder {{}} {ids[path[0]]}.{port} = {expression}; }} }}')['method_bindings'][0]
-        value = parsed['expression']
-        if value.get('kind') == 'ref' and value['path'][0] in outputs:
-            if value['path'][1:] != [outputs[value['path'][0]]]:
-                return None
-            value['path'] = ['geometryObjects', value['path'][0]]
-        descriptor['method_bindings'].append(parsed)
-    return compile_descriptor(descriptor, catalog)
 
 def _check_defaults(parameters, source=''):
     """Reject a numeric default that is not a valid value of its type (the errors a workspace reports)."""
@@ -375,6 +335,24 @@ def _mated_on(trace):
     return found
 
 
+def _said_by_the_fillet(found, trace):
+    """The warning of a fillet whose edges do not meet (kernel/loose_corners.py) goes with its solid through every module that paints it, names
+    its material or puts it in a list, and each of them said it again: only the fillet's own line stays (the deepest module, the first of those), with the part it is in."""
+    from mtstudio.kernel.loose_corners import SAID
+    maker, part = {}, {}
+    for entry in trace:
+        path = str(entry.get('instance_path') or '')
+        part[path] = str((entry.get('declared_at') or {}).get('source_path') or '').rsplit('/', 1)[-1].removesuffix('.mt')
+        for value in (entry.get('outputs') or {}).values():
+            for item in value if isinstance(value, list) else [value]:
+                for text in (item.get('warnings') or []) if isinstance(item, dict) else []:
+                    if isinstance(text, str) and SAID in text and (text not in maker or path.count('.') > maker[text].count('.')):
+                        maker[text] = path
+    own = {f"{path.rsplit('.', 1)[-1]}: {text}": part[path] for text, path in maker.items()}
+    named = lambda row: row.replace(': the ', f' in {own[row]}: the ', 1) if own[row] else row      # "f2024: Fillet in ArmrestPadRight: the rounded ..."
+    return [row if SAID not in row else named(row) for row in found if SAID not in row or row in own]
+
+
 def output_warnings(wireframe):
     """The warnings modules put in their outputs while building (a sketch's profile says it is over-defined), as `module: text`,
     the form the Browser and the code view mark a module by. They were only inside the trace, so a finished over-defined sketch
@@ -407,6 +385,7 @@ def output_warnings(wireframe):
             row = f"{path.rsplit('.', 1)[-1]}: {text}"
             if row in found and any(other.startswith(path + '.') for other in paths) and not any(row == f"{other.rsplit('.', 1)[-1]}: {text}" for other in paths if other != path):
                 found.remove(row)
+    found = _said_by_the_fillet(found, trace)
     for row in (wireframe or {}).get('mate_warnings') or []:      # mates a later mate or move undid (audit AS-002, geometry_mate_check)
         if row not in found:
             found.append(row)
@@ -624,11 +603,6 @@ def _library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sour
                 if _module_timings(exc):
                     model['module_timings'] = _module_timings(exc)
                     model['module_reused'] = _module_reused(exc)
-    else:
-        try:
-            model = _legacy_geometry(source, entry, catalog)
-        except (DescriptorError, ValueError) as exc:
-            problem = str(exc)
     load_progress.stage('prepare')
     definition_only = model is None
     if definition_only and not problem:
@@ -672,7 +646,7 @@ def _library_workspace(root: Path, relative: str, catalog_revision_id=0, *, sour
     apply_default_material(model.get('wireframe'), properties.get('material'), root)
     mark_components(model.get('wireframe'), root, source)      # Reference only, Not in parts list (AS-016, AS-155)
     mark_spools(model.get('wireframe'))      # the spool each piece of pipe is made in (TR-114)
-    return {**model, **document, 'document_properties': properties, 'catalog': catalog, 'definition_only': definition_only, 'source_backed': True, 'compilation_error': problem if native or definition_only else '', 'warnings': model.get('warnings', []) + ([problem] if problem else []), 'architecture': model.get('architecture') or _preview_architecture(entry, model['geometry']['component_id'])}
+    return {**model, **document, 'fitting_checks': fitting_checks((model.get('wireframe') or {}).get('meshes'), source), 'document_properties': properties, 'catalog': catalog, 'definition_only': definition_only, 'source_backed': True, 'compilation_error': problem if native or definition_only else '', 'warnings': model.get('warnings', []) + ([problem] if problem else []), 'architecture': model.get('architecture') or _preview_architecture(entry, model['geometry']['component_id'])}
 
 def unread_workspace(root: Path, relative: str, problem: str, catalog_revision_id=0) -> dict:
     """The workspace of a saved file whose text cannot be read as a model (a missing brace, a misspelt class, an empty file): its text, what
@@ -733,7 +707,8 @@ def _own_provenance(wireframe):
 
 def evaluate_library_workspace(root, payload):
     from mtstudio.language import mt_cancel
-    build = mt_cancel.begin(str(payload.get('source_path') or ''))
+    # an optimisation run builds under its own key: Cancel on "Updating the model" does not stop the run's design, nor shows it as the model updating (OPT-053)
+    build = mt_cancel.begin(str(payload.get('build_key') or payload.get('source_path') or ''))
     try:
         result = _evaluate_library_workspace(root, payload)
         if build[0].cancelled.is_set():

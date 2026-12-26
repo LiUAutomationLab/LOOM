@@ -72,22 +72,22 @@ test('a file that keeps its declarations apart from their values: the module lin
 // a leg of TableAssembly.mt, as /api/library/evaluate gives its call chain (innermost first)
 const legChain = [
   { source_path: 'Standard Library/Geometry/06Solids/Cylinder.mt', instance_path: 'make_output.legPart.column', output_port: 'solid' },
-  { source_path: 'User Library/Table/library/TableLeg.mt', instance_path: 'make_output.legPart', output_port: 'solid' },
+  { source_path: 'User Library/Table/Parts/Made/TableLeg.mt', instance_path: 'make_output.legPart', output_port: 'solid' },
   { source_path: 'Standard Library/Geometry/14Joints/RigidJoint.mt', instance_path: 'make_output.leg1Under', output_port: 'solid' },
   { source_path: 'User Library/Table/TableAssembly.mt', instance_path: 'make_output', output_port: 'leg1' },
 ];
 
 test('a body made inside a part of an assembly names the part file, its step, and the module bringing it in', () => {
-  assert.deepEqual(partStepOf(legChain, 'User Library/Table/TableAssembly.mt'), { path: 'User Library/Table/library/TableLeg.mt', module: 'column', via: 'legPart' });
+  assert.deepEqual(partStepOf(legChain, 'User Library/Table/TableAssembly.mt'), { path: 'User Library/Table/Parts/Made/TableLeg.mt', module: 'column', via: 'legPart' });
   // the top passes through two steps of its part: the one nearest the part's output is named
   const top = [
     { source_path: 'Standard Library/Geometry/06Solids/PlanarQuadPlate.mt', instance_path: 'make_output.topPart.plate', output_port: 'solid' },
     { source_path: 'Standard Library/Geometry/07Operations/AssignMaterial.mt', instance_path: 'make_output.topPart.oak', output_port: 'solid' },
-    { source_path: 'User Library/Table/library/OakTableTop.mt', instance_path: 'make_output.topPart', output_port: 'solid' },
+    { source_path: 'User Library/Table/Parts/Made/OakTableTop.mt', instance_path: 'make_output.topPart', output_port: 'solid' },
     { source_path: 'Standard Library/Geometry/14Joints/RigidJoint.mt', instance_path: 'make_output.topOnLegs', output_port: 'solid' },
     { source_path: 'User Library/Table/TableAssembly.mt', instance_path: 'make_output', output_port: 'top' },
   ];
-  assert.deepEqual(partStepOf(top, 'User Library/Table/TableAssembly.mt'), { path: 'User Library/Table/library/OakTableTop.mt', module: 'oak', via: 'topPart' });
+  assert.deepEqual(partStepOf(top, 'User Library/Table/TableAssembly.mt'), { path: 'User Library/Table/Parts/Made/OakTableTop.mt', module: 'oak', via: 'topPart' });
 });
 
 test('a body of the open file\'s own steps, or of another file, has no part step', () => {

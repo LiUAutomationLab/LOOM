@@ -81,6 +81,11 @@ def cite(root: Path, relative: str, page, quote: str, *, kind: str = 'paragraph'
         checked = adapter.verify({'kind': kind, 'text': quote}, Raw(state['file'], (Path(root).resolve() / state['path']).read_bytes()))
         if checked is False:
             raise ValueError(f'That line does not occur in {state["file"]}: check the spelling, or cite a shorter piece.')
-        lines = source.split('\n')
-        lines.insert(_document_block(lines), f'    {kind} {mt(quote)} at page {number};')
-        return library.write_source(root, relative, '\n'.join(lines), expected_hash=expected_hash) | {'machine_checked': checked is True}
+        close = parse_document(source)['spans'].get('document_close')   # the parser's place, however the file is indented (R2-P42)
+        if close is None:
+            raise ValueError('The document has no document section to add to.')
+        line_start = source.rfind('\n', 0, close) + 1
+        indent = source[line_start:close] if not source[line_start:close].strip() else '  '
+        line = f'{indent}  {kind} {mt(quote)} at page {number};\n'
+        changed = source[:line_start] + line + source[line_start:] if not source[line_start:close].strip() else source[:close] + '\n' + line + source[close:]
+        return library.write_source(root, relative, changed, expected_hash=expected_hash) | {'machine_checked': checked is True}

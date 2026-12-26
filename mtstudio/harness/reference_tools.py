@@ -253,9 +253,13 @@ def _sources(context, sizes, conflicts=None):
             raise ToolError(f"{row['name']}: you have not opened that page in this run.",
                             hint='page: the address of a page you read with web_open' + (f' ({"; ".join(pages[:4])})' if pages else '') + '. A size from memory is an assumption.')
     conflicts = [' '.join(str(item).split())[:300] for item in (conflicts or []) if str(item).strip()]
+    earlier = context.state.get('size_sources') or {}      # a later call adds to the list, and a size named again takes its new value: each call
+    new = {row['name'] for row in rows}                    # replaced the whole list, so 14 calls of one size each kept only the last (tic-tac-toe, 2026-12-22)
+    rows = [row for row in earlier.get('sizes', []) if row['name'] not in new] + rows
+    conflicts = list(dict.fromkeys([*earlier.get('conflicts', []), *conflicts]))
     context.state['size_sources'] = {'sizes': rows, 'conflicts': conflicts}
     confirm = [row for row in rows if row['source'] not in SETTLED]
-    return result({'recorded': len(rows), 'written_dimensions': sum(row['source'] == 'dimension' for row in rows),
+    return result({'recorded': len(rows), **({'note': 'Next time give every size in this one call: each call costs a step.'} if len(new) == 1 and earlier.get('sizes') else {}), 'written_dimensions': sum(row['source'] == 'dimension' for row in rows),
                    'to_confirm': [f"{row['name']} = {row['value']} ({row['source']}: {row['why']})" for row in confirm] + [f'conflict: {item}' for item in conflicts],
                    'next': ('Build with these sizes. The ones to confirm are shown to the person with your proposal; '
                             'if one would change the part a lot and you can ask (the Chat), ask before building.') if confirm or conflicts else 'Every size has its source: build.'},
@@ -321,11 +325,12 @@ def register_all() -> None:
                   'view shows: tangent, aligned, the same size), note (the sheet\'s words), person (they said it), standard (a project document or a library part), '
                   'page (the address of a web page you opened) or assumption (your choice), and every conflict you see between the '
                   'sheet\'s notes and its dimensions. Never take a size from the volume: it only checks. What is not a written dimension goes to the person '
-                  'with your proposal.',
+                  'with your proposal. Give all the sizes in one call (a later call adds to them).',
                   (Param('sizes', 'array', 'Each "name = value | source: why", such as "rack depth = 16 mm | view: top view, sides tangent to the Ø16 bosses"'),
                    Param('conflicts', 'array', 'Conflicts you see, such as "the sheet says symmetric, but detail A puts the last tooth 18 from the boss edge" (optional)', False, default=[])),
                   _sources, access='propose', returns='{recorded, written_dimensions, to_confirm, next}',
-                  example='part_sources(sizes=["hole centres = 164 mm | dimension", "rack depth = 16 mm | view: sides tangent to the Ø16 bosses"])'))
+                  example='part_sources(sizes=["hole centres = 164 mm | dimension", "rack depth = 16 mm | view: sides tangent to the Ø16 bosses", '
+                          '"plate thickness = 8 mm | person: they said 8", "corner radius = 5 mm | assumption: soft corners"])'))
 
 
 register_all()

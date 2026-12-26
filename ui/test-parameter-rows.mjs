@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { anyTolerance, limitsOf, tableSummary, typedValue, valueBeside } from './src/parameterRows.js';
 import { parametersCsv, parametersJson } from './src/p6/configTools.js';
+import { plainSource, readSource } from './testSource.mjs';
 
 const mm = { units: 'mm', decimals: 2 };
 test('an equation says what it is worth, a plain number does not repeat itself', () => {
@@ -31,14 +32,14 @@ test('a tolerance and a note go out and can come back', () => {
   assert.equal(JSON.parse(parametersJson(rows))[0].tolerance, 'H7');
 });
 test('the window renames, reads a table and shows the limits', () => {
-  const dialog = readFileSync(new URL('./src/ParametersDialog.jsx', import.meta.url), 'utf8'), table = readFileSync(new URL('./src/ParameterTable.jsx', import.meta.url), 'utf8');
+  const dialog = readSource(new URL('./src/ParametersDialog.jsx', import.meta.url), 'utf8'), table = readSource(new URL('./src/ParameterTable.jsx', import.meta.url), 'utf8');
   for (const command of ['parameter.rename', 'parameter.tolerance', 'parameter.note', 'parameter.table_changes', 'parameter.read_table']) assert.ok(table.includes(`'${command}'`), command);
   assert.ok(dialog.includes("'parameter.build_at'") && dialog.includes('!previewing.lookOnly'));
 });
 
 test('the answer of Check a fit goes when what it was asked with changes, and the window says when the parameters are not read yet', async () => {
   const { readFile } = await import('node:fs/promises');
-  const table = await readFile(new URL('./src/ParameterTable.jsx', import.meta.url), 'utf8'), dialog = await readFile(new URL('./src/ParametersDialog.jsx', import.meta.url), 'utf8');
+  const table = await readFile(new URL('./src/ParameterTable.jsx', import.meta.url), 'utf8'), dialog = plainSource(await readFile(new URL('./src/ParametersDialog.jsx', import.meta.url), 'utf8'));
   assert.match(table, /ticket\.current \+= 1; setSaid\(null\)/);
   assert.match(table, /mine === ticket\.current\) setSaid/);
   assert.match(dialog, /tools\.modulesFor !== tools\.path \? 'Reading the parameters…'/);

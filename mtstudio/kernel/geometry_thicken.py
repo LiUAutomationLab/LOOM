@@ -53,6 +53,14 @@ def op_thicken_surface(raw):
     if any(along):      # a fixed direction instead of the normal: the surface is moved straight that way (a skin thickened downwards, not along its slope)
         from mtstudio.kernel.geometry_extrude_surface import unit
         spec['along'] = unit(along)
+    if raw.get('at') or raw.get('thicknesses'):
+        from mtstudio.kernel.geometry_kernel import _point
+        places, values = raw.get('at') or [], raw.get('thicknesses') or []
+        if len(places) != len(values):
+            raise ValueError(f'A thickness that changes needs one value for each place: {len(places)} in at, {len(values)} in thicknesses')
+        if spec.get('along'):
+            raise ValueError('A thickness that changes is measured square to the skin: leave dx, dy and dz at 0')
+        spec['at'], spec['values'] = [list(_point(p, 'at')) for p in places], [_num(v, 'thicknesses', positive=True) for v in values]
     for other in raw.get('more') or []:      # more surfaces thickened alike and joined into one solid
         spec = {'op': 'boolean', 'kind': 'union', 'a': spec, 'b': {**spec_of_thicken(spec), 'surface': surface_recipe(other)}}
     return native_solid(spec)
@@ -87,12 +95,25 @@ def make_thicken(s):
     from mtstudio.kernel.geometry_kernel import _single_solid
     face = recipe_face(s['surface'])
     t, side = s['thickness'], s['side']
+    if s.get('at'):
+        from mtstudio.kernel.geometry_thick_varying import thick_varying
+        try:
+            return _single_solid(thick_varying(face, s['at'], s['values'], side), 'Thicken')
+        except ValueError as error:
+            raise ValueError(f'The surface could not be thickened: {error}') from None
     if s.get('along'):
         return _single_solid(_prism(face, s['along'], t, side), 'Thicken')
     if s['surface']['kind'] == 'extrude':      # thickened in its own section: exact however tightly the skin bends (an offset of the whole surface can fold)
         from mtstudio.kernel.geometry_extrude_surface import thick_extrusion
         r = s['surface']
         return _single_solid(thick_extrusion([list(p) for p in r['points']], r['direction'], r['length'], t, side), 'Thicken')
+    from mtstudio.kernel.geometry_wall import has_sharp_edge, offset_skin, thick_skin
+    if has_sharp_edge(face):      # Open CASCADE thickens a smooth skin only, and may stop the whole program on one with a corner
+        try:
+            skin = offset_skin(face, -t / 2) if side == 'both' else face
+            return _single_solid(thick_skin(skin, -t if side == 'reverse' else t), 'Thicken')
+        except ValueError as error:
+            raise ValueError(f'The surface could not be thickened: {error}') from None
     if side == 'both':       # half the thickness each way: move the surface back by half, then thicken the other way by all of it
         back = BRepOffsetAPI_MakeOffsetShape()
         back.PerformByJoin(face, -t / 2, 1e-7, BRepOffset_Skin, False, False, GeomAbs_Arc)

@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, FileImage, Hammer, ScanText, Upload } from 'lucide-react';
 import InfoTip from '../InfoTip.jsx';
+import NumberInput from '../NumberInput.jsx';
 import { api } from '../model.js';
 import { getSetting } from '../settings.js';
+import usePolling from '../usePolling.js';
 
 // From a drawing: attach a drawing, a hand sketch or a photo; the agent model reads it into a part spec that the harness checks
 // (outlines, views against each other, a stated volume); a person fixes what is misread and accepts it; an agent then builds the
@@ -42,11 +44,7 @@ export default function SpecPanel({ project, sourcePath, inProject, agentReady, 
   // the attachments and note belong to the previous project: reading them into this one would mix two parts
   useEffect(() => { setData(null); setEdits({}); setAttachments([]); setNote(''); load(); }, [load]);
   const reading = data?.status?.status === 'reading';
-  useEffect(() => {   // poll while the drawing is being read
-    if (!reading) return undefined;
-    const timer = window.setInterval(load, 2000);
-    return () => window.clearInterval(timer);
-  }, [reading, load]);
+  usePolling(load, 2000, { enabled: reading });   // poll while the drawing is being read, and the page is shown (SPD-024)
   useEffect(() => {   // the images the spec was read from are still attached when the page opens again
     const known = data?.status?.attachments?.length ? data.status.attachments : data?.spec?.sources || [];
     if (known.length && !attachments.length) setAttachments(known);
@@ -139,7 +137,7 @@ export default function SpecPanel({ project, sourcePath, inProject, agentReady, 
       {(spec.dimensions || []).length > 0 && <table className="sp-table"><thead><tr><th>Dimension <InfoTip about="the dimensions">Changing a dimension here records what the drawing says; a wrong feature outline is fixed by reading again with a note, or in harness/spec.json.</InfoTip></th><th>View</th><th>Value (mm)</th><th>Sure?</th></tr></thead>
         <tbody>{spec.dimensions.map(row => { const edit = edits[row.id] || {}; return <tr key={row.id} className={(edit.confidence || row.confidence) === 'unsure' ? 'sp-unsure' : ''}>
           <td>{row.name || row.id}</td><td>{row.view}</td>
-          <td><input type="number" step="any" value={edit.value ?? row.value} onChange={event => setEdits(current => ({ ...current, [row.id]: { ...current[row.id], value: Number(event.target.value) } }))} aria-label={`${row.name || row.id} value`} /></td>
+          <td><NumberInput step="any" value={edit.value ?? row.value} onNumber={value => setEdits(current => ({ ...current, [row.id]: { ...current[row.id], value } }))} aria-label={`${row.name || row.id} value`} /></td>
           <td><input type="checkbox" checked={(edit.confidence || row.confidence) === 'sure'} onChange={event => setEdits(current => ({ ...current, [row.id]: { ...current[row.id], confidence: event.target.checked ? 'sure' : 'unsure' } }))} aria-label={`${row.name || row.id} is sure`} /></td></tr>; })}</tbody></table>}
       {(spec.notes || []).length > 0 && <ul className="ag-muted">{spec.notes.map(text => <li key={text}>Note: {text}</li>)}</ul>}
       {(spec.assumptions || []).length > 0 && <ul className="ag-muted">{spec.assumptions.map(text => <li key={text}>Assumed: {text}</li>)}</ul>}

@@ -10,8 +10,9 @@ import { arcReadoutText } from './src/sketch/sketchDimKinds.js';
 import { sketchChecks } from './src/sketch/sketchChecks.js';
 import { nextPairKind, obliquePair, pairMeasure, promptAvoidBoxes, promptSpot } from './src/sketch/sketchInput.js';
 import { lengthText } from './src/moduleCommands.js';
+import { readSource } from './testSource.mjs';
 
-const source = file => readFileSync(new URL(file, import.meta.url), 'utf8');
+const source = file => readSource(new URL(file, import.meta.url), 'utf8');
 const editor = source('./src/sketch/SketchEditor.jsx'), panels = source('./src/sketch/SketchPanels.jsx'), box = source('./src/ValueBox.jsx');
 const view3d = source('./src/ThreeWireframe.jsx'), props = source('./src/sketch/SketchProperties.jsx');
 const INCH = { units: 'in', decimals: 3 }, MM2 = { units: 'mm', decimals: 2 };

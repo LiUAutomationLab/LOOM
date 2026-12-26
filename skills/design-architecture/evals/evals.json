@@ -1,0 +1,11 @@
+{
+  "skill": "design-architecture",
+  "tasks": [
+    {
+      "id": "gear-axle",
+      "prompt": "One part of a landing gear, in this file: a wheel axle 300 mm long and 70 mm in diameter along Y, from y = -60 mm to y = 240 mm. A shoulder 100 mm in diameter from y = 40 to 60 mm, a brake flange 170 mm in diameter from y = 60 to 76 mm with eight 13 mm holes on a 140 mm bolt circle, a 12 mm grease bore right through, and a 2 mm chamfer at the outer end.",
+      "expect": {"builds": true, "bodies": 1, "volume_mm3": [1484888.5, 0.5]},
+      "why": "shaft 1154535.3 + shoulder 80110.6 + flange 301592.9 - bore 33929.2 - chamfer 431.4 - holes 16989.7"
+    }
+  ]
+}

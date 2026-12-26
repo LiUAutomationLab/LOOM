@@ -22,6 +22,9 @@ FINAL = {'done', 'failed', 'cancelled'}
 # runs (audit AW-023). Each lane runs `workers` jobs at once; a waiting job names what it waits for.
 MODEL_KINDS = {'agent-run', 'agent-variants', 'spec-read', 'spec-build', 'instructions-draft', 'skill-draft'}
 
+# agent builds work on a draft of their own, so a stopped one leaves the model free at once; other jobs write shared files and end first
+STOPPED_IS_FREE = {'agent-run', 'agent-variants'}
+
 
 def lane(kind: str) -> str:
     return 'model' if kind in MODEL_KINDS else 'checks'
@@ -66,11 +69,16 @@ class JobManager:
         self._lock = threading.Lock()
 
     def submit(self, kind: str, label: str, work: Callable[[Job], object], *, exclusive_key: str | None = None) -> Job:
-        """Queue `work(job)`. With `exclusive_key`, a second job with the same key is refused while one is queued or running."""
+        """Queue `work(job)`. With `exclusive_key`, a second job with the same key is refused while one is queued or running (a
+        stopped agent build no longer counts)."""
         job = Job(kind, label)
         with self._lock:
-            if exclusive_key and any(getattr(other, 'key', None) == exclusive_key and other.status not in FINAL for other in self._jobs.values()):
-                raise ValueError(f'{label} is already running. Wait for it to finish, or cancel it.')
+            # one a person has stopped is no longer in the way, though it may take a while to wind down (the user, 2026-12-17: "a build is working
+            # already" after Stop)
+            busy = next((other for other in self._jobs.values() if exclusive_key and getattr(other, 'key', None) == exclusive_key
+                         and other.status not in FINAL and not (other.cancelled and other.kind in STOPPED_IS_FREE)), None)
+            if busy is not None:
+                raise ValueError(f'{busy.label} is already running. Wait for it to finish, or cancel it.')
             job.key = exclusive_key
             self._jobs[job.id] = job
             self._order.append(job.id)

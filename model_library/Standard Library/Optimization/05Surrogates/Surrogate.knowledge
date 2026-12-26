@@ -1,0 +1,4 @@
+knowledge Optimization.Surrogates.Surrogate {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to fit a fast model, such as radial basis or Gaussian process, to study runs so it stands in for a slow evaluator.";
+}

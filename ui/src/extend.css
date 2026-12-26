@@ -84,6 +84,10 @@
 .gesture-pad-reset { position: absolute; right: 8px; bottom: 6px; font-size: 11px; }
 .gesture-pad-line { margin: 0; font-size: 12px; font-weight: 600; }
 
+/* an Untitled draft: what is it? (BlankFileBar.jsx); above the bar of a file's own layout */
+.file-layout-bar.blank-file-bar { z-index: 14; bottom: 82px; flex-wrap: wrap; max-width: calc(100vw - 24px); }
+@media (min-width: 1100px) { .file-layout-bar.blank-file-bar { left: calc(50% - 170px); } }   /* clear of the side panel */
+.blank-file-bar .button { display: inline-flex; align-items: center; gap: 5px; }
 .file-layout-bar { position: fixed; left: 50%; bottom: 38px; transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
   background: var(--sc-bar); border: 1px solid var(--sc-rule); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / .18); font-size: 12.5px; }
 .layout-file-line { margin: 10px 0 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--c6b7a7f); }

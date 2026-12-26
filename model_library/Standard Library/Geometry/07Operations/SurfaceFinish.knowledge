@@ -1,4 +1,5 @@
 knowledge Geometry.Operations.SurfaceFinish {
+  useWhen "Use it to state the surface finish required on chosen faces, such as Ra 0.8 on a bearing seat, shown on model and drawing.";
   input solid "the part";
   input at "a click on each face that has this finish";
   input roughness "Ra, Rz or an N grade with its value";

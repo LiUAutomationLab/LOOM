@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './model.js';
+import { t } from './i18n/index.js';
 
 export default function BuildProgress({ path }) {
   const [state, setState] = useState(null), [asked, setAsked] = useState(false);
@@ -32,6 +33,6 @@ export default function BuildProgress({ path }) {
   return <span className="build-progress">
     {state?.running && state.total > 0 && <span className="build-progress-count">{` ${Math.min(state.done + 1, state.total)} of ${state.total}`}{state.seconds >= 2 ? ` · ${Math.round(state.seconds)} s` : ''}</span>}
     {state?.operations?.length > 0 && <span>{state.operations.join(' + ')}</span>}
-    {state?.running && <button type="button" className="build-progress-cancel" disabled={asked} onClick={cancel} title="Stop this build">{asked ? 'Stopping…' : 'Cancel'}</button>}
+    {state?.running && <button type="button" className="build-progress-cancel" disabled={asked} onClick={cancel} title={t('Stop this build')}>{asked ? t('Stopping…') : t('Cancel')}</button>}
   </span>;
 }

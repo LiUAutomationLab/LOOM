@@ -5,24 +5,39 @@ import numpy as np
 
 
 def objective_vector(study, responses):
-    """Objectives as a minimisation vector (max goals are negated). NaN if a response is missing."""
+    """Objectives as a minimisation vector (max goals are negated, a target goal is the distance to its value). NaN if a response is missing."""
     values = []
     for objective in study['objectives']:
         v = responses.get(objective['response'])
         v = math.nan if v is None else float(v)
-        values.append(-v if objective['goal'] == 'max' else v)
+        if objective['goal'] == 'target':
+            values.append(abs(v - objective['value']))
+        else:
+            values.append(-v if objective['goal'] == 'max' else v)
     return values
 
 
+def broken_by(constraint, value):
+    """How far one limit is broken, in the response's own unit (0 when it holds)."""
+    if constraint['op'] == '<=':
+        return max(0.0, value - constraint['value'])
+    if constraint['op'] == '>=':
+        return max(0.0, constraint['value'] - value)
+    return max(0.0, abs(value - constraint['value']) - constraint.get('tolerance', 0.0))
+
+
 def violation(study, responses):
-    """Total amount by which constraints are broken (0 means feasible)."""
+    """How badly the limits are broken, 0 when every one holds. Each amount is a share of its own limit before they are added, so a limit
+    in kg and one in m3 count alike: 0.02 % over on mass is not worse than three times the volume limit (OPT-012)."""
     total = 0.0
     for c in study['constraints']:
         v = responses.get(c['response'])
         if v is None or not math.isfinite(float(v)):
             return math.inf
-        v = float(v)
-        total += max(0.0, v - c['value']) if c['op'] == '<=' else max(0.0, c['value'] - v)
+        amount = broken_by(c, float(v))
+        if amount > 0:
+            scale = abs(c['value']) or c.get('tolerance') or 1.0
+            total += amount / scale
     return total
 
 

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { api } from './model.js';
 import { broughtBefore, inPlace, isNeighbour, placeNotes, READS, referenceOf, setInPlace, toLink, useInPlace } from './inPlace.js';
 import { inSmallWindow } from './dialogEscape.js';
+import { t } from './i18n/index.js';
 
 const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 const ask = (place, command, params) => api('/api/library/command', { method: 'POST', body: JSON.stringify({ command, params: { name: place.name, ...params }, source: place.source, source_path: place.assembly }) });
@@ -98,23 +99,23 @@ export default function InPlaceBar({ tools, dirty, onNotice = () => {} }) {
   }, [picking, here]);
 
   if (!here && refused.length) return createPortal(<div className="in-place-bar" role="alert">
-    <div><strong>{refused.length === 1 ? 'One place is' : `${refused.length} places are`} kept as a fixed copy</strong>{refused.map(row => <p key={row.input} className="dialog-hint">{row.why}</p>)}</div>
-    <button type="button" className="button" onClick={() => setRefused([])}>Close</button></div>, document.body);
-  if (!here) return busy || error ? createPortal(<div className="in-place-bar" role="status"><div>{busy || error}</div>{!busy && <button type="button" className="button" onClick={() => setError('')}>Close</button>}</div>, document.body) : null;
+    <div><strong>{refused.length === 1 ? t('One place is') : t('{length} places are', { length: refused.length })} {t('kept as a fixed copy')}</strong>{refused.map(row => <p key={row.input} className="dialog-hint">{row.why}</p>)}</div>
+    <button type="button" className="button" onClick={() => setRefused([])}>{t('Close')}</button></div>, document.body);
+  if (!here) return busy || error ? createPortal(<div className="in-place-bar" role="status"><div>{busy || error}</div>{!busy && <button type="button" className="button" onClick={() => setError('')}>{t('Close')}</button>}</div>, document.body) : null;
   const waiting = toLink(place, tools.source), notes = placeNotes(place), targets = (place.targets || []).filter(row => !waiting.some(item => item.picked.target === row.target));
-  return createPortal(<div className="in-place-bar" role="region" aria-label={`Editing ${place.name} in its place`}>
+  return createPortal(<div className="in-place-bar" role="region" aria-label={t('Editing {name} in its place', { name: place.name })}>
     <div>
       <strong>{place.name}</strong> <span className="dialog-hint">in {place.assembly.split('/').pop().replace(/\.mt$/, '')}</span>
       {notes.map(text => <p key={text} className="dialog-hint">{text}</p>)}
-      {picking && <p className="dialog-hint" role="status">Click an edge, a corner or a face of a faded part. Esc stops.</p>}
-      {waiting.length > 0 && <p className="dialog-hint" title={waiting.map(row => row.picked.words).join('\n')}>Linked on Finish: {waiting.map(row => row.input).join(', ')}</p>}
+      {picking && <p className="dialog-hint" role="status">{t('Click an edge, a corner or a face of a faded part. Esc stops.')}</p>}
+      {waiting.length > 0 && <p className="dialog-hint" title={waiting.map(row => row.picked.words).join('\n')}>{t('Linked on Finish:')} {waiting.map(row => row.input).join(', ')}</p>}
       {busy && <p className="dialog-hint" role="status">{busy}</p>}
       {error && <p role="alert" className="three-group-error">{error}</p>}
     </div>
-    <button type="button" className={`button ${picking ? 'primary' : ''}`} aria-pressed={picking} disabled={Boolean(busy)} title="An edge, corner or face of another part as a curve, point or plane of this one. It follows the other part." onClick={() => { setError(''); setPicking(!picking); }}>Bring in</button>
-    {targets.length > 0 && <select aria-label="Bring in from the layout" value="" disabled={Boolean(busy)} onChange={event => fire('mt-bring-in', { pick: { target: event.target.value } })}>
-      <option value="">Layout…</option>{targets.map(row => <option key={row.target} value={row.target}>{row.target} ({row.kind})</option>)}</select>}
-    <button type="button" className="button primary" disabled={Boolean(busy)} title="Save the part and go back to the assembly" onClick={() => fire('mt-in-place-finish')}>Finish part</button>
+    <button type="button" className={`button ${picking ? 'primary' : ''}`} aria-pressed={picking} disabled={Boolean(busy)} title={t('An edge, corner or face of another part as a curve, point or plane of this one. It follows the other part.')} onClick={() => { setError(''); setPicking(!picking); }}>{t('Bring in')}</button>
+    {targets.length > 0 && <select aria-label={t('Bring in from the layout')} value="" disabled={Boolean(busy)} onChange={event => fire('mt-bring-in', { pick: { target: event.target.value } })}>
+      <option value="">{t('Layout…')}</option>{targets.map(row => <option key={row.target} value={row.target}>{row.target} ({row.kind})</option>)}</select>}
+    <button type="button" className="button primary" disabled={Boolean(busy)} title={t('Save the part and go back to the assembly')} onClick={() => fire('mt-in-place-finish')}>{t('Finish part')}</button>
   </div>, document.body);
 }
 

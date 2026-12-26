@@ -1,0 +1,10 @@
+knowledge Geometry.Curves.TwoViewCurve {
+  input first "the curve as one view shows it, drawn on a plane";
+  input second "the same curve as another view shows it, drawn on a second plane";
+  input firstPlane "the plane of the first drawing; needed when it is a straight line";
+  input secondPlane "the plane of the second drawing; needed when it is a straight line";
+  aliases { "two view curve"; "curve from two views"; "projected curve"; "combined curve"; "curve from side and top"; }
+  works "the space curve that two drawings show from two sides";
+  notFor "a curve laid on a body: use ProjectCurveToSurface";
+  returns "new";
+}

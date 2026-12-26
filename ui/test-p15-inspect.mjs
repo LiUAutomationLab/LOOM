@@ -16,7 +16,7 @@ assert.deepEqual(requestOptions('isocurves', DEFAULT_OPTIONS.isocurves, []), { c
 const pick = { body: 'b1', point: [0.01, 0, 0], snap: 0.001 };
 assert.deepEqual(requestOptions('isocurves', DEFAULT_OPTIONS.isocurves, [pick]).picks, [{ body: 'b1', point: [0.01, 0, 0], kind: 'face' }]);
 assert.equal(requestOptions('continuity', DEFAULT_OPTIONS.continuity, [pick]).picks[0].kind, 'edge');
-assert.deepEqual(Object.keys(PICK_KINDS).sort(), ['comb', 'continuity', 'isocurves', 'min-radius', 'section']);
+assert.deepEqual(Object.keys(PICK_KINDS).sort(), ['comb', 'continuity', 'control-points', 'isocurves', 'min-radius', 'section']);
 let picks = togglePick([], pick, 'comb');
 picks = togglePick(picks, { body: 'b1', point: [0.05, 0, 0], snap: 0.001 }, 'comb');
 assert.equal(picks.length, 2, 'a second click adds a comb');
@@ -50,8 +50,9 @@ console.log('p15 inspect options ok');
 
 // Audit AS-007 (2026-12-08): the clearance is typed in the document's unit and sent in metres.
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 {
-  const panel = readFileSync(new URL('./src/AnalysisPanel.jsx', import.meta.url), 'utf8');
+  const panel = readSource(new URL('./src/AnalysisPanel.jsx', import.meta.url), 'utf8');
   assert.match(panel, /`Clearance \(\$\{units\}\)`/);
   assert.match(panel, /clearance_mm: value \* scale/);
 }

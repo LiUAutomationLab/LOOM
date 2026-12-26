@@ -21,14 +21,14 @@ MT GamingSetup {
   steps {
     // The three models, each built where it was designed: the desk with its front edge on y = 0 and its left end on x = 0,
     // the chair (facing +X) with its base centred on the origin, the drawer unit (front facing -Y) with a corner on the origin.
-    module GamingSet.GamingDesk desk;
+    module GamingSet.Parts.Bought.GamingDesk desk;
     desk.deskLength = inputs.deskLength;
     desk.deskHeight = inputs.deskHeight;
     desk.topColour = inputs.deskTopColour;
-    module GamingSet.GamingChair chair;
+    module GamingSet.Parts.Bought.GamingChair chair;
     chair.seatHeight = inputs.chairSeatHeight;
     chair.accentColour = inputs.accentColour;
-    module GamingSet.GamingCabinet cabinet;
+    module GamingSet.Parts.Bought.GamingCabinet cabinet;
     cabinet.frontColour = inputs.accentColour;
 
     // The bodies of each model, to place as one: the desk's one by one, the chair's and the drawer unit's by group.

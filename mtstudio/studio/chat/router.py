@@ -25,7 +25,7 @@ def command(model: str, choices=ROUTES) -> list[str]:
     out = [exe, 'run', model, '--ask', ASK]
     for label, words in choices.items():
         out += ['--choice', f'{label}={words}']
-    return out + ['--format', 'json', '--keepalive', '30m']
+    return out + ['--format', 'json', '--keepalive', '5m']   # a few minutes, not half an hour of GPU memory a queued job may need (CH-014)
 
 
 def parse(text: str, choices=ROUTES) -> tuple[str, dict]:

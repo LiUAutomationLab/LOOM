@@ -17,7 +17,7 @@ on the next. Build it so the tree says exactly that.
 1. **Choose the base part**: the one the product is built on (a frame, a board, a housing). Draw it where it stays and wrap it in
    `Geometry.Assembly.Component` (`solids`, `name`, `grounded = true`).
 2. **Each other part at its own origin**, the face it mates by at the origin, its axis along Z. In a project: one file per part in
-   `library/`, brought in with `module Project.library.Leg leg;`. In one file: build the body, then a Component with a `name` (the
+   its folder for parts, brought in by its class (`module Project.Parts.Made.Leg leg;`, or `Project.library.Leg` in a project that has a `library` folder). In one file: build the body, then a Component with a `name` (the
    name is what the parts list and the balloons show). Never draw a part where it will sit.
 3. **Parts give frames**: the part others sit on gives a `Geometry.Joints.JointOrigin` per place, worked out from the same
    parameters as its feature, so the frames follow the feature.
@@ -47,7 +47,7 @@ Detail (how the Browser reads components, what not to do, the FoldingScooter, Ro
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun them with `/mates` and `/clash`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun them with `/mates` and `/clash`.
 - `assembly.mates`: 0 issues, one base, the counts you expect (its `parts` note: fixed, mated, in context, in hole).
 - `geometry.interference`: 0 overlaps. `model.builds`: no warnings.
 - Change the base part's main size and see the others follow.

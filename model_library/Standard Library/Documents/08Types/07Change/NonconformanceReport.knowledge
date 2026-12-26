@@ -1,0 +1,4 @@
+knowledge Documents.Types.Change.NonconformanceReport {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record that a part or product does not meet its requirement, such as an out-of-tolerance hole.";
+}

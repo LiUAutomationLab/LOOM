@@ -1,0 +1,7 @@
+knowledge Robotics.Navigation.OccupancyMap {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "the floor map of a hall, cell or room for a mobile robot, made straight from the model";
+  aliases { "occupancy grid"; "floor map"; "costmap"; "map"; "Nav2 map"; }
+  works "Navigation > Floor map cuts every part and the station scene by a band of heights; the inside of a solid is taken too, so it is the plan from the drawing, not what a 2D lidar would see; Nav2 files writes it as PGM and YAML";
+  notFor "a route across the map: use MobileRoute";
+}

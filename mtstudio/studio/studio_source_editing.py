@@ -11,64 +11,13 @@ from datetime import datetime
 from pathlib import Path
 
 from mtstudio.language.kg2_methods import compile_catalog
-from mtstudio.language.mt_model_source import model_source
-from mtstudio.language.mt_source_document import content_hash, mask, patch_parameters, read_source, replace_section, sections, statements, identity_block, migrate_source, require_local_frame
+from mtstudio.language.mt_source_document import content_hash, mask, patch_parameters, read_source, replace_section, sections, statements, identity_block, require_local_frame
 from mtstudio.studio.studio_library import source_path
 from mtstudio.studio.studio_library_workspace import library_workspace
 from mtstudio.studio.studio_model_editing import source_map
 from mtstudio.language.mt_diagram_annotations import patch_diagram, workspace_positions
 
 SOURCE_LOCK = threading.RLock()
-
-
-def _has_comment(source: str) -> bool:
-    index = 0
-    while index < len(source):
-        if source[index] == '"':
-            index += 1
-            while index < len(source) and source[index] != '"':
-                index += 2 if source[index] == '\\' else 1
-        elif source.startswith(('//', '/*'), index):
-            return True
-        index += 1
-    return False
-
-
-def _check_geometry_rewrite(source: str) -> None:
-    preserved = ('operation ', 'output ', 'interface ', 'require ', 'expose ')
-    object_fields = {'owner', 'label', 'origin', 'state', 'frame', 'profileFrame', 'sourceId', 'members', 'anchorPoint', 'profileScale', 'method'}
-    frame_fields = {'parent', 'translation', 'rotation', 'scale'}
-    assigned_fields = {'coordinates', 'samples', 'xSize', 'ySize', 'depth', 'direction', 'profileScale', 'anchorPoint',
-                       'representation', 'plane', 'closure', 'profile', 'startPoint', 'endPoint'}
-    for row in sections(source):
-        if row['name'] not in {'geometry', 'geometryObjects', 'geometryMethods'}:
-            continue
-        if _has_comment(row['body']):
-            raise ValueError('Node edits cannot safely rewrite MT geometry containing comments. Edit the MT source directly.')
-        for statement in statements(row['body']):
-            clean = mask(statement).strip()
-            if not clean or clean.startswith(preserved):
-                continue
-            if re.fullmatch(r'conventions\s*\{\s*lengthUnit\s+m;\s*angleUnit\s+rad;\s*handedness\s+Right;\s*\}', clean):
-                continue
-            declaration = re.match(r'(object\s+\w+\s+[\w.]+|frame\s+CoordinateFrame\s+\w+)\s*\{', clean)
-            if declaration:
-                allowed = object_fields if clean.startswith('object ') else frame_fields
-                body = clean[declaration.end():clean.rfind('}')]
-                fields = statements(body)
-                if all((mask(field).strip().split(None, 1) or [''])[0] in allowed for field in fields) and all(
-                    not mask(field).strip().startswith('method ') or re.fullmatch(r'method\s+[\w.]+\s*\{(?:\s*\w+\s*=\s*[^;{}]+;)*\s*\}\s*;', mask(field).strip())
-                    for field in fields):
-                    continue
-            if clean.startswith('relationships {') and not re.search(r'\brelation\s+(?!ReferenceFor\b|BoundaryOf\b|MirrorSymmetry\b)', clean):
-                continue
-            if re.fullmatch(r'module\s+[\w.]+\s+\w+\s*\{[\s\S]*\}\s*;', clean):
-                continue
-            if re.match(r'(?:geometry|geometryObjects)\.[\w.]+\s*=\s*module\b', clean):
-                continue
-            if re.match(r'(?:geometry|geometryObjects)\.[\w.]+\.(' + '|'.join(assigned_fields) + r')\s*=', clean):
-                continue
-            raise ValueError('Node edits cannot safely rewrite this MT geometry declaration. Edit the MT source directly.')
 
 
 def _recipe_structure(recipe: dict) -> dict:
@@ -364,15 +313,7 @@ def _build_authored_workspace(root: Path, relative: str, source: str | None = No
         if base is None: continue
         fields = statement['bindings']
         result['collection_calls'].append({'symbol': statement['id'],
-            'component': 'LegacyMap' if base['operation'] == 'collectionMap' else 'Count',
-            'item_type': expression_source(fields['itemType']), 'items': expression_source(fields['items']),
-            'method': expression_source(fields['method']) if 'method' in fields else '',
-            'bindings': {k: expression_source(v) for k, v in fields.get('bindings', {}).get('fields', {}).items()}})
-    if not result['definition_only'] and not result.get('body_graph'):
-        try:
-            _check_geometry_rewrite(result['source'])
-        except ValueError as error:
-            result['node_edit_error'] = str(error)
+            'component': 'Count', 'item_type': expression_source(fields['itemType']), 'items': expression_source(fields['items'])})
     return result
 
 
@@ -391,35 +332,8 @@ def project_source(root: Path, payload: dict) -> dict:
     source = patch_parameters(source, payload['geometry'].get('parameters', []))
     recipe = payload.get('recipe')
     if recipe and _recipe_structure(recipe) != _recipe_structure(current['recipe']):
-        if any(row['name'] in {'components','expressions','algorithm','primitive'} for row in sections(source)):
-            raise ValueError('Edit canonical MT component bindings or configuration in the source editor; a recipe rewrite cannot replace these sections')
-        geometry_body = next((row['body'] for row in sections(source) if row['name'] in {'geometry', 'geometryObjects'}), '')
-        has_objects = bool(re.search(r'\bobject\s+\w+\s+[\w.]+\s*\{', geometry_body))
-        has_direct_modules = bool(re.search(r'\bmodule\s+[\w.]+\s+\w+\s*\{', geometry_body))
-        native = has_objects or has_direct_modules
-        if native:
-            _check_geometry_rewrite(source)
-            generated = model_source(current['architecture'], payload['geometry'], recipe, payload.get('catalog') or current['catalog'], root,
-                                     direct_modules=has_direct_modules and not has_objects)
-            old_bodies = [row['body'] for row in sections(source) if row['name'] in {'geometry', 'geometryObjects', 'geometryMethods'}]
-            opaque = [statement for old in old_bodies for statement in statements(old)
-                      if mask(statement).strip().startswith(('operation ', 'output ', 'interface ', 'require ', 'expose '))]
-            body = next(row['body'] for row in sections(generated) if row['name'] == 'geometry')
-            source = replace_section(migrate_source(source), 'geometry', body + '\n' + ''.join(opaque))
-        else:
-            # Primitive declarations keep their operation and interface contracts.
-            values = next(iter(recipe.get('methods', [])), {}).get('values', {})
-            old_values = next(iter(current['recipe'].get('methods', [])), {}).get('values', {})
-            argument = next((statement for row in sections(source) if row['name'] in {'geometry', 'geometryMethods'}
-                             for statement in statements(row['body']) if mask(statement).strip().startswith('arguments ')), None)
-            if argument:
-                changed = argument
-                for port, expression in values.items():
-                    if expression == old_values.get(port): continue
-                    for parameter in payload['geometry'].get('parameters', []):
-                        expression = re.sub(r'\b' + re.escape(parameter['id']) + r'\b', 'parameters.' + parameter.get('source_symbol', parameter['label']), str(expression))
-                    changed = re.sub(r'(\b' + re.escape(port) + r'\s*=\s*)[^;]+;', lambda match: match[1] + str(expression) + ';', changed)
-                source = source.replace(argument, changed, 1)
+        # the recipe rewrite wrote a geometry section; files have only steps now (2026-12-22)
+        raise ValueError('Edit the steps in the Code view or on the canvas; a recipe rewrite cannot replace them')
     if current['entry'].get('source_binding', {}).get('componentId') and recipe:
         annotation = next((row['body'] for row in sections(source) if row['name'] == 'annotation'), '')
         preserved = ''.join(statement for statement in statements(annotation) if not mask(statement).strip().startswith('identities '))

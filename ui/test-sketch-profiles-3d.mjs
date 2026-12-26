@@ -94,3 +94,19 @@ test('a sketch plane is said in words: which plane, and how it sits', () => {
   assert.deepEqual(describePlane('up.plane', modules, planes), { name: 'up', text: '20 mm from webPlane, square to +X' });
   assert.deepEqual(describePlane('Origin.XZ', modules, planes), { name: 'XZ plane', text: 'the front plane (XZ) through the origin' });
 });
+
+test('a sketch a feature reads through a list, a loop or a named value is used; one only put in a list is not', async () => {
+  const { sketchUsed } = await import('./src/sketchProfiles.js');
+  const source = `module Geometry.Sketches.Sketch one; module Geometry.Sketches.Sketch two; module Geometry.Sketches.Sketch loose; module Geometry.Sketches.Sketch noted; module Geometry.Sketches.Sketch based;
+    let List<ClosedProfile> outlines = [one.profile];   // noted.profile is not used here
+    let List<ClosedProfile> rings = []; append two.profile to rings;
+    let List<ClosedProfile> never = [loose.profile];
+    let Plane ground = based.plane;
+    for each i in range(1) { module Geometry.Solids.ExtrudeClosedProfile housing; housing.profile = outlines[i]; housing.plane = ground; }
+    for each ring in rings { module Geometry.Solids.ExtrudeClosedProfile disc; disc.profile = ring; }`;
+  const used = name => sketchUsed(name, [], source);
+  assert.deepEqual(['one', 'two', 'loose', 'noted', 'based'].map(used), [true, true, false, false, false]);
+  assert.equal(displayOf('one', [], {}, source).shown, false);
+  assert.equal(displayOf('one', [], { shown: true }, source).shown, true, 'Show in the Browser still shows it');
+  assert.equal(displayOf('loose', [], {}, source).shown, true);
+});

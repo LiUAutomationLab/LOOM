@@ -1,0 +1,4 @@
+knowledge Collections.Lists.CountItems {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to get the number of items in a typed list, for example how many stations a loft has, without changing the list.";
+}

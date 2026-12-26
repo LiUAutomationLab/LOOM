@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 
 // 2026-12-09: automations became workflows a person writes (or a plugin brings), and Plugins and MCP / Outside agents got pages in the
 // Agentic workspace. The pages reuse the Preferences components (no second copy of their logic), and an automation's commands only propose.
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const workspace = read('./src/agentic/AgenticWorkspace.jsx'), page = read('./src/agentic/AutomationsPage.jsx'), commands = read('./src/commandMap.js');
 const prefs = read('./src/PreferencesDialog.jsx'), plugins = read('./src/PluginsSettings.jsx'), proposals = read('./src/agentic/ProposalsTab.jsx');
 
@@ -18,7 +19,8 @@ test('the pages reuse the Preferences components, which stay in Preferences', ()
   assert.match(workspace, /import PluginsSettings from '\.\.\/PluginsSettings\.jsx';/);
   assert.match(workspace, /import OutsideAgentsSettings from '\.\.\/OutsideAgentsSettings\.jsx';/);
   assert.match(workspace, /active\.id === 'plugins' \? <div[^>]*><PluginsSettings onError=\{reportError\} command=\{pageCommand\} \/>/);
-  assert.match(workspace, /active\.id === 'mcp' \? <div[^>]*><OutsideAgentsSettings onError=\{reportError\} \/>/);
+  assert.match(workspace, /active\.id === 'mcp' \? <OutsidePage /);   // in three tabs since PG-031
+  assert.match(workspace, /<OutsideAgentsSettings onError=\{onError\} part=\{tab\} \/>/);
   assert.doesNotMatch(workspace, /\/api\/plugins|\/api\/mcp\/settings/);   // no copy of their logic here
   assert.match(prefs, /<PluginsSettings onError=\{setError\} \/>/);
   assert.match(prefs, /<OutsideAgentsSettings onError=\{setError\} \/>/);

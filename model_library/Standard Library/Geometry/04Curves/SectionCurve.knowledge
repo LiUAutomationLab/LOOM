@@ -4,5 +4,7 @@ knowledge Geometry.Curves.SectionCurve {
   input plane "the plane that cuts the solid; it must cut it";
   aliases { "section curve"; "plane section curve"; "cut line"; }
   works "gives the exact line a plane cuts on the skin of a solid";
+  input surface "the surface to read, in place of solid";
+  needs "always: solid | surface";
   returns "new";
 }

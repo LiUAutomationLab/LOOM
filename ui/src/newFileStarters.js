@@ -26,6 +26,14 @@ export const STARTERS = [
     "source": "MT NewModel {\n  // What this file is: planes and sketches that other parts stand on.\n  descriptor { role Part; usage Template; skeleton true; }\n\n  // What the skeleton is and what it is for, as the library shows it.\n  about { summary \"A new skeleton: one layout sketch. Other parts are placed on its points and lines, or read them.\"; }\n\n  // What an assembly and its parts can use. To add a plane, an axis,\n  // a point or a sketch, right-click it and choose Use in other parts.\n  outputs {\n    output Plane layout source steps.layout.plane;\n  }\n\n  // Sizes you can change, such as: parameter Length width default 60 mm;\n  parameters { }\n\n  // The planes and the sketches, from top to bottom.\n  steps {\n    module Geometry.Planes.StandardPlane base;\n      base.orientation = \"XY\";\n    module Geometry.Sketches.Sketch layout;\n      layout.plane = base.plane;\n      layout.entities = [\"point origin 0 0 fixed\"];\n  }\n}"
   },
   {
+    "id": "blank",
+    "label": "Blank",
+    "hint": "One point, and nothing said yet: what New and the plus button open.",
+    "where": "blank",
+    "icon": "Box",
+    "source": "MT NewModel {\n  // What this file is: not said yet (a part, an assembly ...).\n  descriptor { usage Template; }\n\n  // What it is and what it is for, as the library shows it.\n  about { summary \"A blank file: one point at the origin. Say what it is, or just start building.\"; }\n\n  // What this file gives to others; \"source\" is the step that makes it.\n  outputs {\n    output Point origin source steps.origin.point;\n  }\n\n  // Sizes you can change, such as: parameter Length width default 60 mm;\n  parameters { }\n\n  // How it is built, from top to bottom.\n  steps {\n    module Geometry.Points.PointXYZ origin;\n      origin.x = 0 m;\n      origin.y = 0 m;\n      origin.z = 0 m;\n  }\n}"
+  },
+  {
     "id": "document",
     "label": "Document",
     "hint": "A specification with a section, a paragraph and a typed table.",

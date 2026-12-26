@@ -7,6 +7,7 @@ instructions and remembered facts in the chat database (studio/chat/memory.py) s
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import tempfile
 import threading
@@ -65,13 +66,23 @@ def read(root, project) -> dict:
     path = path_of(root, project)
     text = _text(path) if path.is_file() else None
     return {'project': project, 'path': '/'.join(FILE_PATH), 'exists': text is not None, 'text': text or '', 'template': TEMPLATE,
-            'limit': MAX_PROMPT, 'cut': len((text or '').strip()) > MAX_PROMPT}
+            'limit': MAX_PROMPT, 'cut': len((text or '').strip()) > MAX_PROMPT, 'hash': text_hash(text)}
 
 
-def write(root, project, text) -> dict:
-    """Save the file as one atomic write (a person's route only). Returns what read() would, plus the version Versions recorded."""
+def text_hash(text) -> str:
+    """What the page read, so a save can tell whether someone else wrote the file since (PG-034). '' when there is no file."""
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16] if text is not None else ''
+
+
+def write(root, project, text, base=None) -> dict:
+    """Save the file as one atomic write (a person's route only). Returns what read() would, plus the version Versions recorded.
+    With `base` (the hash the page read), a file someone changed since is refused instead of overwritten (PG-034)."""
     if not isinstance(text, str):
         raise ValueError('PROJECT.md must be text.')
+    if base is not None:
+        path = path_of(root, project)
+        if text_hash(_text(path) if path.is_file() else None) != str(base):
+            raise ValueError('PROJECT.md changed since you opened it (another window or Studio saved it). Copy your text, reload the page, and add it again.')
     if len(text) > MAX_FILE:
         raise ValueError(f'PROJECT.md can be at most {MAX_FILE} characters; assistants read only the first {MAX_PROMPT}.')
     path = path_of(root, project)

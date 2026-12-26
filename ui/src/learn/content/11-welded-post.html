@@ -17,7 +17,7 @@
 <li id="project"><div>
   <h3><span class="tag build">Build</span>A post on a plate</h3>
   <p><button type="button" data-act="new-project">New project…</button></p>
-  <p>Name the project <code>WeldTutorial</code>. In <b class="ui">New MT file</b> set <strong>Filename</strong> to <code>WeldedPost.mt</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
+  <p>Name the project <code>WeldTutorial</code>. In <b class="ui">New MT file</b> set <strong>Name</strong> to <code>WeldedPost</code> and create it. Open the file, select everything in the code panel (Ctrl+A) and paste this over it:</p>
 <!--file:WeldedPost1.mt-->
   <p>Save with Ctrl+S. There are two solids: the <code>plate</code>, 120 × 120 × 6 mm with a volume of 86 400 mm³, and the <code>post</code>, a 40 × 40 × 3 mm square tube standing on it from 6 mm up to 200 mm. Its volume is 86 136 mm³: a tube's section is 444 mm² and it is 194 mm long.</p>
   <p><span class="tag look">Look</span>The post's line starts at <code>foot</code>, on the top face of the plate (<code>z</code> is the plate thickness), so the post rests on the plate and the two touch.</p>
@@ -27,14 +27,14 @@
   <h3><span class="tag build">Build</span>Weld it all round</h3>
   <p>Replace the file with the finished one. It adds a <code>weldSize</code> parameter and a <code>WeldAtContact</code>:</p>
 <!--file:WeldedPost.mt-->
-  <p>The contact between the post's end and the plate is a square ring, so the weld is four straight beads, one on each side of the post. Each is a triangle of 3 mm legs and 40 mm long, 180 mm³ (the model shows <code>welds 0</code> to <code>welds 3</code>).</p>
+  <p>The contact between the post's end and the plate is a square ring, so the weld is four straight beads, one on each side of the post. Each is a triangle of 3 mm legs along a 40 mm side, and runs a little past it so that two beads meet in a clean corner: 189 mm³ (the model shows <code>welds 0</code> to <code>welds 3</code>).</p>
 </div></li>
 
 <li id="paper"><div>
   <h3><span class="tag build">Build</span>The cut list, the cut plan and the weld table</h3>
   <p>In the <b class="ui">Design</b> workspace open the <b class="ui">Weldments</b> tab. In <b class="ui">Output</b> press <b class="ui">Cut list</b>. The CSV has one row:</p>
 <pre><code>2,SHS 40 x 40 x 3,194,0 / 0,Steel,1,194,0.6762,0.6762</code></pre>
-  <p>One piece of SHS 40 × 40 × 3, cut 194 mm long with square ends (<code>0 / 0</code> degrees), weighing 0.6762 kg. <b class="ui">Cut plan</b> puts it in a 6 000 mm bar: <code>SHS 40 x 40 x 3,6000,1,194,194,5803</code>, an offcut of 5 803 mm after the saw kerf. <b class="ui">Weld table</b> adds up the welds: <code>1,3,160,MAG,Steel,1,160,0.005652</code>, one weld with a 3 mm leg that goes all round the post: its four beads of 40 mm make a run of 160 mm.</p>
+  <p>One piece of SHS 40 × 40 × 3, cut 194 mm long with square ends (<code>0 / 0</code> degrees), weighing 0.6762 kg. <b class="ui">Cut plan</b> puts it in a 6 000 mm bar: <code>SHS 40 x 40 x 3,6000,1,194,194,5803</code>, an offcut of 5 803 mm after the saw kerf. <b class="ui">Weld table</b> adds up the welds: <code>1,3,160,MAG,Steel,1,160,0.005935</code>, one weld with a 3 mm leg that goes all round the post: its four beads of 40 mm make a run of 160 mm.</p>
 </div></li>
 
 <li id="check"><div>
@@ -50,7 +50,7 @@ plate x post 0,capacity,ok,"the beads touching both can carry about 48.9 kN in s
 
 <li id="change"><div>
   <h3><span class="tag build">Build</span>Change the weld and the plate</h3>
-  <p>Set <code>weldSize</code> to 5 mm in the Inspect panel and save. Press <b class="ui">Weld check</b>: every bead fails, <em>a 5 mm leg on post 0, which is only 3 mm thick: the weld is bigger than the metal it holds</em>. The weld table's mass goes from 0.005652 to 0.0157 kg: a bigger leg is a lot more weld metal.</p>
+  <p>Set <code>weldSize</code> to 5 mm in the Inspect panel and save. Press <b class="ui">Weld check</b>: every bead fails, <em>a 5 mm leg on post 0, which is only 3 mm thick: the weld is bigger than the metal it holds</em>. The weld table's mass goes from 0.005935 to 0.01701 kg: a bigger leg is a lot more weld metal.</p>
   <p>Put the weld back to 3 mm and set <code>plateThickness</code> to 14 mm. The check now warns: <em>a 3 mm leg is under the 6 mm usually asked for plate, 14 mm thick</em>. A thick plate asks for a bigger weld, but the thin post cannot carry one, which is why such a joint is usually made another way (a bevel, or a thicker section). Put the plate back to 6 mm.</p>
 </div></li>
 </ol>

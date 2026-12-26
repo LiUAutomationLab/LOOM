@@ -11,7 +11,7 @@ const mm = text => restateLength(text, 'mm');
 const BASE_INPUTS = ['profile', 'plane', 'thickness', 'bendRadius', 'kFactor', 'rule', 'bendMethod', 'bendValue', 'bendTable'];
 const FLANGE_INPUTS = ['sheet', 'at', 'length', 'angle', 'bendRadius'];
 const HEM_INPUTS = ['sheet', 'at', 'length', 'gap', 'style'];
-const TRAY = readFileSync(new URL('../model_library/User Library/CadTools/SheetMetalTrayDemo.mt', import.meta.url), 'utf8');
+const TRAY = readFileSync(new URL('../tests/fixtures/removed_models/User Library/CadTools/SheetMetalTrayDemo.mt', import.meta.url), 'utf8');
 const withRuleSource = rule => `MT P { steps {
     module Geometry.SheetMetal.BaseFlange baseFlange;
     baseFlange.profile = sketch_1.profile;

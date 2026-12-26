@@ -1,0 +1,4 @@
+knowledge Documents.Types.Analysis.DesignFMEA {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a worksheet records how a design can fail, the effects, and what prevents or detects each failure.";
+}

@@ -15,4 +15,8 @@ knowledge Geometry.Sketches.Sketch {
   input angles "angles the statements refer to as @0, @1 ...; they can follow model parameters";
   input sizes "named sizes the statements use by name, [width = 80 mm, corner = 6 mm]: lengths, angles and whole numbers";
   aliases { "outline"; "2D drawing"; "profile drawing"; "smooth outline with a spline"; "draw lines arcs and splines"; }
+  input origin "a point dropped square onto the plane that becomes the sketch's origin; empty keeps the plane's";
+  input horizontal "a line the sketch's horizontal (u axis) runs along; empty keeps the plane's";
+  input held "a locked sketch's plane and linked edges as they were when it was locked, written by the Studio";
+  input counts "whole numbers the statements refer to as %0, %1 ... (a pattern's count); they can follow model parameters";
 }

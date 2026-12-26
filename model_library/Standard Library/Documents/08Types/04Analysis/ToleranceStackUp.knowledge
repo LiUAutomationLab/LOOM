@@ -1,0 +1,4 @@
+knowledge Documents.Types.Analysis.ToleranceStackUp {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when calculating how part tolerances add up to a fit or gap in an assembly, unlike a general DesignCalculation.";
+}

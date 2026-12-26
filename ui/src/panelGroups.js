@@ -62,6 +62,7 @@ export const PANEL_GROUPS = [
   { id: 'sheet-rule', title: 'Sheet rules', rows: ['rule', 'bendMethod', 'bendValue'], classes: ['BaseFlange'] },                // TG-182
   { id: 'flange-rule', title: 'Sheet rules', rows: ['rule', 'kFactor'], classes: ['SheetMetalFlange'] },                          // TG-184: a sheet part's rules, folded
   { id: 'boundary-more', title: 'Shape the patch', rows: ['through', 'continuities', 'crown', 'join'], classes: ['BoundarySurface'] },   // TG-248
+  { id: 'net-more', title: 'Each edge on its own', rows: ['continuities'], classes: ['NetSurface'] },
   // Tool guide batch I (2026-12-09), constructionInputs.js: what a click or a sketch replaces waits folded, so the panel asks for the click.
   // TG-237/238 Scale: one factor; a factor per axis is ticked on (unticked, the class's 1 applies)
   { id: 'non-uniform', title: 'Non-uniform', rows: ['factorX', 'factorY', 'factorZ'], optional: true, classes: ['ScaleSolid', 'ScaleSolids'] },

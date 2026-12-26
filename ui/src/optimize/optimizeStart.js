@@ -6,6 +6,7 @@ const words = query => String(query || '').toLowerCase().split(/\s+/).filter(Boo
 const matches = (model, query) => { const hay = `${model.name} ${model.project} ${model.path}`.toLowerCase(); return words(query).every(word => hay.includes(word)); };
 
 // Three models to offer under the search: the ones you opened last (that have parameters), then others, never the open one.
+import { t } from '../i18n/index.js';
 export function recentModels({ models = [], recent = [], openPath = '', limit = 3 }) {
   const byPath = new Map(models.filter(model => !model.part).map(model => [model.path, model]));
   const picked = [];
@@ -21,7 +22,7 @@ export function recentModels({ models = [], recent = [], openPath = '', limit = 
   return picked;
 }
 
-// Every model folded by project: a project holds its models and, folded again, the parts in its library folder.
+// Every model folded by project: a project holds its models and, folded again, the parts in its folders.
 export function projectGroups(models = [], query = '') {
   const groups = new Map();
   for (const model of models.filter(row => matches(row, query))) {
@@ -37,19 +38,19 @@ export function timeAgo(when, now = Date.now()) {
   const at = typeof when === 'number' ? (when < 1e12 ? when * 1000 : when) : Date.parse(when);
   if (!Number.isFinite(at)) return '';
   const minutes = Math.max(0, Math.round((now - at) / 60000));
-  if (minutes < 2) return 'just now';
-  if (minutes < 60) return `${minutes} minutes ago`;
+  if (minutes < 2) return t('just now');
+  if (minutes < 60) return t('{n} minutes ago', { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  if (hours < 24) return t(hours === 1 ? '{n} hour ago' : '{n} hours ago', { n: hours });
   const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? '' : 's'} ago`;
+  return t(days === 1 ? '{n} day ago' : '{n} days ago', { n: days });
 }
 
 // What the "Continue a study" row says about a study.
 export function studyNote(study, now = Date.now()) {
-  if (!study.runs) return 'set up, not run yet';
+  if (!study.runs) return t('set up, not run yet');
   const ago = timeAgo(study.when, now);
-  return `${study.designs} design${study.designs === 1 ? '' : 's'}${study.state === 'running' ? ', running' : ''}${ago ? ` · ${ago}` : ''}`;
+  return `${t(study.designs === 1 ? '{n} design' : '{n} designs', { n: study.designs })}${study.state === 'running' ? t(', running') : ''}${ago ? ` · ${ago}` : ''}`;
 }
 
 export const fileName = path => String(path || '').split('/').pop();

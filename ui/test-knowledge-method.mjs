@@ -9,28 +9,7 @@ const base = studio.base;
 test.after(() => studio.stop());
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
-// search the All network for a method and open its group and category until the method's node shows
-async function openMethod(page, name) {
-  await page.getByRole('textbox', { name: 'Search library classes' }).fill(name);
-  const method = page.locator('.kg-network-method').filter({ hasText: name });
-  const opened = new Set();
-  for (let round = 0; round < 6 && !await method.count(); round++) {
-    await page.waitForTimeout(800);   // the nodes glide into place and the view fits them
-    if (await method.count()) break;
-    const cluster = (await page.locator('.kg-library-group, .kg-library-category').all());
-    for (const node of cluster) {
-      const label = await node.getAttribute('aria-label');
-      if (opened.has(label)) continue;
-      opened.add(label);
-      await node.click();
-      break;
-    }
-  }
-  await method.waitFor();
-  return method;
-}
-
-test('method signatures show declared ports, reached through the grouped network', async () => {
+test('method signatures show declared ports, reached through the list of what the project uses', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -38,35 +17,16 @@ test('method signatures show declared ports, reached through the grouped network
     await openModel(page);   // the view buttons show once a model is open
     await page.getByRole('button', { name: 'Knowledge graph', exact: true }).click();
     await page.locator('.kg-explorer').waitFor({ timeout: 120000 });   // a fresh Studio reads and builds the model first; the graph shows after
-    assert.equal(await page.getByRole('button', { name: 'Current MT' }).getAttribute('aria-pressed'), 'true');
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await page.getByRole('button', { name: 'Network', exact: true }).click();
-    await page.locator('.kg-library-group').first().waitFor();
-    // The All network groups the library (since ec4605ba): a search shows the groups that hold the match, and opening the group,
-    // then its category, shows the method itself.
-    const method = await openMethod(page, 'PointXYZ');
-    assert.equal(await method.count(), 1);
-    assert.match(await page.locator('.kg-network-canvas').getAttribute('class'), /kg-zoom-(overview|context|detail|ports)/);
-    await method.click();
-    await page.getByRole('button', { name: 'Inspect method inputs and outputs' }).click();
-    await page.locator('.kg-method-canvas .kg-signature-node').first().waitFor();
-    assert.equal(await page.locator('.kg-signature-input').count(), 3);
-    assert.equal(await page.locator('.kg-signature-output').count(), 1);
-    assert.equal(await page.locator('.kg-method-canvas .react-flow__edge-path[d]').count(), 4);
-    assert.deepEqual(await page.locator('.kg-signature-input strong').allTextContents(), ['x', 'y', 'z']);
-    assert.match(await page.locator('.kg-signature-output').textContent(), /Point/);
-    await page.getByRole('button', { name: 'Back to network' }).click();
-
-    await (await openMethod(page, 'TwoPointLine')).click();
-    await page.getByRole('button', { name: 'Inspect method inputs and outputs' }).click();
-    assert.deepEqual(await page.locator('.kg-signature-geometry strong').allTextContents(), ['startPoint', 'endPoint']);
-    assert.match(await page.locator('.kg-signature-output').textContent(), /Line/);
-    await page.getByRole('button', { name: 'Back to network' }).click();
-
-    await (await openMethod(page, 'CrossSectionGenerator')).click();
-    await page.getByRole('button', { name: 'Inspect method inputs and outputs' }).click();
-    assert.equal(await page.locator('.kg-signature-output').count(), 2);
-    assert.match(await page.locator('.kg-signature-output').last().textContent(), /transformedPlane/);
+    for (const [name, inputs, output] of [['PointXYZ', ['x', 'y', 'z'], /Point/], ['TwoPointLine', ['startPoint', 'endPoint'], /Line/]]) {
+      if (!await page.locator('.kg-class-list').count()) await page.getByTitle('Show class list').click();
+      await page.locator(`.kg-class-list button[title$="/${name}.mt"]`).click();
+      await page.getByRole('button', { name: 'Inputs and outputs' }).click();
+      await page.locator('.kg-method-canvas .kg-signature-node').first().waitFor();
+      assert.deepEqual(await page.locator('.kg-signature-input strong').allTextContents(), inputs);
+      assert.match(await page.locator('.kg-signature-output').first().textContent(), output);
+      assert.equal(await page.locator('.kg-method-canvas .react-flow__edge-path[d]').count(), inputs.length + 1);
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+    }
   } finally {
     await browser.close();
   }

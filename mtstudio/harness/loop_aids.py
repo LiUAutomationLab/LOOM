@@ -17,6 +17,7 @@ import re
 STATUSES = ('pending', 'in_progress', 'done', 'dropped')
 MAX_ITEMS = 30
 SQUEEZE_AT = 0.7            # share of the model's context at which a run's conversation is squeezed
+ANSWER_ROOM = 4096          # tokens kept free for the model's answer
 KEEP_TAIL = 8               # newest messages always kept word for word
 DEFAULT_CONTEXT = 32_768    # tokens assumed for a client that is not Ollama and does not say
 OLLAMA_DEFAULT = 4096       # Ollama's own num_ctx when nothing sets one
@@ -147,14 +148,20 @@ def _tail_start(messages: list[dict], keep: int) -> int:
     return start
 
 
-def squeeze(messages: list[dict], limit: int, *, todos: list[dict] | None = None, outline: str = '') -> dict | None:
-    """Squeeze `messages` in place when they pass SQUEEZE_AT of `limit` tokens. Returns what was done ({'before', 'after', 'stage'}) or None.
+def room_for(limit: int, beside: int = 0) -> int:
+    """The tokens a conversation may take before it is squeezed: SQUEEZE_AT of the context, with ANSWER_ROOM left for the answer, less what goes
+    beside it in every request (the tool list). Never under a quarter of the context, or a run with a long tool list would be squeezed every turn."""
+    return int(max(min(SQUEEZE_AT * limit, limit - ANSWER_ROOM) - beside, 0.25 * limit) if beside else SQUEEZE_AT * limit)
+
+
+def squeeze(messages: list[dict], limit: int, *, beside: int = 0, todos: list[dict] | None = None, outline: str = '') -> dict | None:
+    """Squeeze `messages` in place when they pass room_for(limit, beside) tokens; `beside` is the tool list's share. Returns what was done ({'before', 'after', 'stage'}) or None.
 
     Stage 1: tool results older than the newest KEEP_TAIL messages become their short facts, and older pictures go. Stage 2 (still too big):
     the messages between the task and the newest turns become one note naming each call and its result in a line. The system message and
     the task (messages 0 and 1) stay whole; the to-do list and the draft's outline are put back after them."""
     before = tokens(messages)
-    if len(messages) <= 2 + KEEP_TAIL or before <= SQUEEZE_AT * limit:
+    if len(messages) <= 2 + KEEP_TAIL or before <= room_for(limit, beside):
         return None
     start = _tail_start(messages, KEEP_TAIL)
     for row in messages[2:start]:
@@ -165,7 +172,7 @@ def squeeze(messages: list[dict], limit: int, *, todos: list[dict] | None = None
         if row.get('role') == 'assistant' and len(str(row.get('content') or '')) > 400:
             row['content'] = str(row['content'])[:400] + ' ...'
     stage = 1
-    if tokens(messages) > SQUEEZE_AT * limit * 0.8:   # facts alone were not enough: fold the middle into one note
+    if tokens(messages) > room_for(limit, beside) * 0.8:   # facts alone were not enough: fold the middle into one note
         lines, pending = [], {}
         for row in messages[2:start]:
             if row.get('role') == 'assistant':

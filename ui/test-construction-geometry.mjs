@@ -85,3 +85,15 @@ test('an unused plane is drawn once, has no output row of its own, and its step\
   assert.deepEqual(withConstruction(wire, rows, { ...nothingChosen, hidden: ['plane_a'] }).curves.map(row => row.id), ['out.plane_b']);
   assert.deepEqual(withConstruction(wire, rows, { ...nothingChosen, explicit: true }).curves, [], 'the Planes switch of the toolbar takes both');
 });
+
+test('a picture to model over is drawn whatever kinds are hidden, until its own eye hides it; no plane square is drawn for it', async () => {
+  const { shownPictures } = await import('./src/constructionGeometry.js');
+  const picture = { origin: [0, 0.06, 0], normal: [0, -1, 0], u: [1, 0, 0], width: 0.2, height: 0, source: 'text:FRONT', opacity: 0.5 };
+  const rows = constructionItems([{ instance_path: 'make_output.front', outputs: { plane: { origin: picture.origin, normal: picture.normal, picture }, width: 0.2 } }],
+    [{ name: 'front', class: 'Geometry.Decals.PicturePlane', bindings: {} }, { name: 'sk', class: 'Geometry.Sketches.Sketch', bindings: { plane: 'front.plane' } }]);
+  assert.deepEqual(rows.map(row => [row.kind, row.planes.length]), [['pictures', 0]]);
+  const hideAll = { hide_construction: ['sketches', 'profiles', 'curves', 'lines', 'planes', 'points'], explicit: true };
+  assert.deepEqual(shownPictures(rows, hideAll).map(row => [row.id, row.width]), [['picture:front:0', 0.2]]);
+  assert.deepEqual(shownPictures(rows, { hidden: ['front'] }), []);
+  assert.equal(withConstruction({ curves: [], points: [] }, rows, {}).curves.length, 0);
+});

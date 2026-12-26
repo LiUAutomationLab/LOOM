@@ -21,14 +21,40 @@ from mtstudio.language.mt_source_document import content_hash, read_source, mask
 from mtstudio.language.path_scope import contained_files
 from mtstudio.studio.studio_database import database_path
 from mtstudio.studio.studio_library import library_projects, source_path
+from mtstudio.language.path_scope import CACHE_FOLDERS, mt_files
 
 INDEX_VERSION = 'mt-knowledge-v22-revision-per-class'
 COMPACT_FREE_BYTES = 256 * 1024 * 1024   # free pages past this, and past half the file, are given back to the disk after a sync
-SEED_PROJECTS = {'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves'}
+SEED_PROJECTS = {'Table'}   # on for the Chat from the start: the project the first steps use
 DEMONSTRATION_PROJECTS = {'SaddleRoof'}
 EXECUTABLE = {'pointXYZ', 'pointOffset', 'lineEndpoint', 'lineBetweenPoints',
               'angleNormalLine', 'planeThroughPointNormal', 'groupGeometry',
               'scaleLength', 'mtCompute'}
+
+
+_FILE_HASHES: dict = {}     # path text -> (modified ns, size, content_hash of its text)
+_FILE_HASHES_KEPT = 20000
+SETTLED_NS = 2_000_000_000  # a file saved within this long may be saved again with the same time and size: its hash is not kept
+
+
+def file_hash(path) -> str:
+    """content_hash(read_source(path)), kept by the file's modified time and size: each Chat question hashed every library file's text
+    twice (graph and source_set_hash; 1 s of a 2.5 s request; speed audit SPD-014)."""
+    import os
+    key = os.fspath(path)
+    try:
+        stat = os.stat(key)
+    except OSError:
+        return content_hash(read_source(path))
+    kept = _FILE_HASHES.get(key)
+    if kept is not None and kept[0] == stat.st_mtime_ns and kept[1] == stat.st_size:
+        return kept[2]
+    digest = content_hash(read_source(path))
+    if time.time_ns() - stat.st_mtime_ns > SETTLED_NS:
+        if len(_FILE_HASHES) >= _FILE_HASHES_KEPT:
+            _FILE_HASHES.clear()
+        _FILE_HASHES[key] = (stat.st_mtime_ns, stat.st_size, digest)
+    return digest
 
 
 def identity(*parts):
@@ -97,16 +123,24 @@ class KnowledgeIndex:
     @contextmanager
     def db(self, user=False, timeout=30):
         self.storage.mkdir(parents=True, exist_ok=True)
-        con = sqlite3.connect(self.user_db if user else self.standard_db, timeout=timeout)
+        path = self.user_db if user else self.standard_db
+        fresh_file = not Path(path).is_file()
+        con = sqlite3.connect(path, timeout=timeout)
         con.row_factory = sqlite3.Row
         con.execute('PRAGMA foreign_keys=ON')
         try:
-            con.executescript(SCHEMA)
-            if user:
+            ready = getattr(self, '_schema_ready', None)
+            if ready is None:
+                ready = self._schema_ready = set()
+            if fresh_file or str(path) not in ready:   # the schema once per file and process, not on every read (speed audit SPD-016)
+                con.executescript(SCHEMA)
+                ready.add(str(path))
+            if user and (fresh_file or 'project:' + str(path) not in ready):
                 con.execute('''CREATE TABLE IF NOT EXISTS project (
                     project_id TEXT PRIMARY KEY, display_name TEXT NOT NULL,
                     root_path TEXT NOT NULL, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
                     origin TEXT NOT NULL, registered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+                ready.add('project:' + str(path))
             yield con
             con.commit()
         except Exception:
@@ -128,7 +162,14 @@ class KnowledgeIndex:
 
     def initialize(self, timeout=30):
         """Persist the initial exclusion list, then opt in subsequently added folders. `timeout`: how long to wait for another writer (a
-        scan in this process or another) before giving up with sqlite3.OperationalError 'database is locked'."""
+        scan in this process or another) before giving up with sqlite3.OperationalError 'database is locked'.
+        Every chat read calls this; when the project folders are the ones it last settled, there is nothing to write, so it returns at once
+        without the lock a running scan holds (speed audit SPD-016)."""
+        from mtstudio.studio.studio_library import library_projects
+        user_library = self.root / 'User Library'
+        folders = (tuple(library_projects(self.root)), (user_library / 'old').is_dir() and tuple(sorted(p.name for p in (user_library / 'old').iterdir())))
+        if getattr(self, '_initialized_for', None) == folders and Path(self.user_db).is_file():
+            return
         with _held(self.lock, timeout), self.db(True, timeout) as con:
             for row in con.execute('SELECT project_id FROM project').fetchall():
                 name=row['project_id']
@@ -150,6 +191,7 @@ class KnowledgeIndex:
                     con.execute('UPDATE project SET enabled=1,origin=? WHERE project_id=?',
                                 ('demonstration' if demonstration else 'benchmark', name))
             con.execute('PRAGMA user_version=1')
+        self._initialized_for = folders
 
     def set_project_enabled(self, name, enabled, timeout=30):
         """The person turns the assistant on or off for a project: a project in the library when the index was first built stayed out
@@ -208,9 +250,10 @@ class KnowledgeIndex:
             return set(held[1])
         folders = [self.root / 'Standard Library', self.root / row['root_path']]
         # a folder that is itself a link, or really lives outside the library, contributes nothing; each file must really live inside its folder
-        found = {p.relative_to(self.root).as_posix() for folder in folders
+        from mtstudio.language.path_scope import contained_relatives
+        found = {relative for folder in folders
                  if not folder.is_symlink() and folder.resolve().is_relative_to(self.root)
-                 for p in contained_files(folder)}
+                 for relative in contained_relatives(folder.resolve(), self.root)}
         kept[project] = (now, frozenset(found))
         return found
 
@@ -280,7 +323,8 @@ class KnowledgeIndex:
         """Every MT file of the Standard and User Library by name, time and size: stat only, about 20 ms for 1,200 files."""
         rows = []
         for top in ('Standard Library', 'User Library'):
-            for folder, _, files in os.walk(self.root / top):
+            for folder, subfolders, files in os.walk(self.root / top):
+                subfolders[:] = [name for name in subfolders if name not in CACHE_FOLDERS]   # held results: thousands of files, no .mt (SPD-017)
                 rows.extend((folder, name, *(lambda st: (st.st_mtime_ns, st.st_size))(os.stat(os.path.join(folder, name))))
                             for name in files if name.endswith('.mt'))
         return hash(tuple(sorted(rows)))
@@ -305,7 +349,7 @@ class KnowledgeIndex:
             definitions = {}
             for scope, folder in groups:
                 if folder.is_symlink() or not folder.resolve().is_relative_to(self.root):continue
-                for path in sorted(folder.rglob('*.mt')):
+                for path in sorted(mt_files(folder)):
                     if path.is_symlink() or not path.resolve().is_relative_to(folder.resolve()) or is_document_file(path): continue
                     definitions[(scope, qualified_name(self.root, path))] = (path, content_hash(read_source(path)))
             counts, pruned = {}, 0
@@ -329,7 +373,17 @@ class KnowledgeIndex:
                         con.execute('''INSERT INTO mt_class(project_id,class_id,qualified_name,display_name,domain,source_path,active)
                             VALUES(?,?,?,?,?,?,1) ON CONFLICT(project_id,class_id) DO UPDATE SET active=1,source_path=excluded.source_path''',
                             (scope, class_id, name, path.stem, name.split('.')[0], rel))
-                        if not con.execute('SELECT 1 FROM mt_revision WHERE project_id=? AND revision_id=?', (scope, revision_id)).fetchone():
+                        kept = con.execute('SELECT index_status FROM mt_revision WHERE project_id=? AND revision_id=?', (scope, revision_id)).fetchone()
+                        retried = self.__dict__.setdefault('_retried', set())
+                        if kept is not None and kept[0] != 'Complete' and (scope, revision_id) not in retried:
+                            # read again once per start: a class can fail on what is outside its text (a kernel contract it calls, changed in
+                            # Python), and its revision stood Partial for good after the contract was put right (FlexSolid, SubDSolid, 2026-12-19)
+                            retried.add((scope, revision_id))
+                            con.execute('UPDATE mt_class SET current_revision_id=NULL WHERE project_id=? AND current_revision_id=?', (scope, revision_id))
+                            for table in ('mt_binding', 'mt_element', 'mt_revision'):
+                                con.execute(f'DELETE FROM {table} WHERE project_id=? AND revision_id=?', (scope, revision_id))
+                            kept = None
+                        if kept is None:
                             source = read_source(path)
                             if content_hash(source) != source_hash: raise ValueError('Library changed during indexing; retry')
                             self._index_revision(con, scope, class_id, revision_id, rel, source, scoped_definitions, source_set_hash)
@@ -542,7 +596,7 @@ class KnowledgeIndex:
                 definitions = {}
                 for path in sorted(allowed):
                     p=self.root/path;s='standard' if path.startswith('Standard Library/') else project
-                    definitions[(s,qualified_name(self.root,p))]=(p,content_hash(source_override if path==relative else read_source(p)))
+                    definitions[(s,qualified_name(self.root,p))]=(p,content_hash(source_override) if path==relative else file_hash(p))
                 definitions = self.definition_dependencies(definitions, {relative: source_override})
                 source_set_hash=identity(*sorted(s+':'+n+':'+v[1] for (s,n),v in definitions.items()))
                 # a draft's own calls are in its unsaved text, not on disk: it names the whole library (one draft per class is kept)
@@ -593,7 +647,7 @@ class KnowledgeIndex:
         for definition_scope, folder in folders:
             if not folder.is_dir() or folder.is_symlink() or not folder.resolve().is_relative_to(self.root):
                 continue
-            for candidate in folder.rglob('*.mt'):
+            for candidate in mt_files(folder):
                 if candidate.is_symlink() or not candidate.resolve().is_relative_to(folder.resolve()):
                     continue
                 definitions[(definition_scope, qualified_name(self.root, candidate))] = (candidate, content_hash(read_source(candidate)))
@@ -685,7 +739,7 @@ class KnowledgeIndex:
             if hit is not None and hit[0] == stamp:
                 return hit[1]
         files = {}
-        for path in self.root.rglob('*.mt'):
+        for path in mt_files(self.root):
             if path.is_symlink() or not path.resolve().is_relative_to(self.root) or is_document_file(path):
                 continue
             parts = path.relative_to(self.root).parts
@@ -721,8 +775,8 @@ class KnowledgeIndex:
         values=[]
         for path in self.allowed_paths(project):
             p=self.root/path;scope='standard' if path.startswith('Standard Library/') else project
-            source=source_override if path==relative and source_override is not None else read_source(p)
-            values.append(scope+':'+qualified_name(self.root,p)+':'+content_hash(source))
+            digest=content_hash(source_override) if path==relative and source_override is not None else file_hash(p)
+            values.append(scope+':'+qualified_name(self.root,p)+':'+digest)
         return identity(*sorted(values))
 
     def producers(self, project, output_type):
@@ -761,6 +815,7 @@ def _library_stamp(root):
     items = []
     for scope in ('Standard Library', 'User Library'):
         for folder, _directories, names in os.walk(Path(root) / scope):
+            _directories[:] = [name for name in _directories if name not in CACHE_FOLDERS]
             for name in names:
                 if name.endswith('.mt'):
                     full = os.path.join(folder, name)

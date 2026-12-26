@@ -57,5 +57,5 @@ one is open: say which, if you cannot fix it.
 
 `examples/guide_block.mt`: a T-shaped block 70 wide, 40 deep and 40 high with a groove along its bottom and a 12 mm hole down through
 the stem, shown hidden in the front view. The comments at its top show the reading (which view gives which sizes, the origin, the depth
-direction) and the volume worked by hand: 1700 mm2 x 40 - pi x 6^2 x 35 = 64041.6 mm3, which the built model matches. The whole front
+direction) and a volume check: `geometry.mass` before and after the hole falls by about the hole's material, and the whole matches the outline's area times its depth. The whole front
 view is one outline (the groove is a notch in it), extruded once; the hole is a circle on XY cut through all.

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from mtstudio.documents.adapters.base import Adapter, Outline, Raw
+from mtstudio.documents.adapters.base import Adapter, Outline, Raw, split_lines
 from mtstudio.documents.adapters.markdown import guess_id
 
 
@@ -25,7 +25,7 @@ class TextAdapter(Adapter):
         container = self.describe(raw)
         notes = [f"The document id {container['id']!r} was guessed from the file name; change it in Write if it is wrong."] if container.pop('id_guessed') else []
         blocks, buffer, start = [], [], 1
-        for number, line in enumerate(raw.text().splitlines(), 1):
+        for number, line in enumerate(split_lines(raw.text()), 1):
             if line.strip():
                 if not buffer:
                     start = number

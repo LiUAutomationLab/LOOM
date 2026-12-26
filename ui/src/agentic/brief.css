@@ -45,3 +45,7 @@
 .br-tools + .br-tools { margin-top: 6px; }
 .br-case { width: 100%; max-width: 640px; padding: 6px 8px; border: 1px solid var(--sc-border); border-radius: 6px; background: var(--tc-field, var(--sc-panel)); color: var(--sc-text); font: 11.5px/1.45 ui-monospace, Consolas, monospace; resize: vertical; margin-top: 6px; }
 .br-link-button { background: none; border: 0; }
+
+/* Web data sources and asserted values (PG-019) */
+.br-source-form { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: end; margin: 6px 0; }
+.br-source-form label { display: flex; flex-direction: column; font-size: 12px; }

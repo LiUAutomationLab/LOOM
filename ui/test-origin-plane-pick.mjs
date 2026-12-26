@@ -50,3 +50,28 @@ test('SK-044 live check: while choosing, a click and the hover on a lit tile tak
   assert.ok(click > 0 && click < view.indexOf('if (!bodyClick && entityClick(event))'), 'the tile check comes before face/edge and body picks');
   assert.match(view, /if \(choosingPlane\) \{ const tile = planeAt\(event\); setHoverPlane\(tile\); if \(tile\) return; \}/);
 });
+
+test('solids hide the origin, except while something asks for an origin item (the user, 2026-12-23)', () => {
+  const rig = createOriginRig(THREE);
+  rig.setValues({}); rig.setQuiet(true);
+  const marker = rig.group.children.find(item => item.userData.pick === 'Origin.O');
+  const arms = []; rig.group.traverse(item => { if (item.material && item !== marker) arms.push(item.material); });
+  const hidden = () => arms.every(material => material.depthTest === true);
+  assert.ok(hidden(), 'the arms, letters and tiles are tested against the solids');
+  assert.equal(marker.visible, true);
+  rig.setCovered(true);
+  assert.equal(marker.visible, false, 'a solid in front of the origin hides the ring');
+  for (const ask of [() => rig.setWant('Point'), () => rig.setWant('Line'), () => rig.setWant('Plane'), () => { rig.setWant(null); rig.setChoosing(true); }]) {
+    ask();
+    assert.equal(marker.visible, true, 'asked for: the ring shows through');
+    assert.equal(rig.group.children[0].children[0].material.depthTest, false, 'asked for: the X axis shows through');
+  }
+  rig.setChoosing(false);
+  assert.ok(hidden()); assert.equal(marker.visible, false);
+  rig.setSelected('XY');
+  assert.equal(rig.planes[0].material.depthTest, false, 'a selected plane shows through');
+  assert.equal(rig.planes[1].material.depthTest, true);
+  rig.setSelected(null);
+  assert.ok(hidden());
+  rig.dispose();
+});

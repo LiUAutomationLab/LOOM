@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { markMenuItems } from './src/sketch/sketchDimKinds.js';
 import { readSketch } from './src/sketch/sketchModel.js';
+import { readSource } from './testSource.mjs';
 
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 
 test('the old words are gone from the sketch UI strings', () => {
   const old = {

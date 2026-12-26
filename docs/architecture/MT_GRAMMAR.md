@@ -38,7 +38,7 @@ section       = descriptor | about | outputs | parameters | engineering | steps
 ```
 
 `use Geometry.Fasteners.*;` lets a module statement name a Standard Library class by its short name.
-`extends` is for Declarations and Interfaces (`MT FlightPerformance extends Analysis.Fluids.FlowAnalysis {`); `mt_declarations` checks it.
+`extends` is for Declarations and Interfaces (`MT FlightPerformance extends Simulation.Fluids.FlowAnalysis {`); `mt_declarations` checks it.
 
 ## Sections
 

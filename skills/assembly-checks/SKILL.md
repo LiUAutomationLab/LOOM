@@ -48,7 +48,7 @@ In order: `assembly.mates` (how it is held: a base, every part mated, in context
 | coplanar pair | a part drawn twice, or a thin part inside a face | remove the copy; set the thin part on the face, not in it |
 | holes: 0.5 mm off, "move the second part's hole by (...)" | the two parts place their holes from different numbers | one parameter or one frame for both holes; not a nudge of one number |
 | fasteners: overlaps, no clearance hole | screw placed without a hole | a hole feature at the screw; FastenerInHole |
-| weld: unwelded joint | members touch, no bead | WeldAtContact on that pair (or say it is bolted) |
+| weld: unwelded joint | members touch, no bead | `weld a to b size 4 mm;` between two parts, WeldAtContact between bodies of one part (or say it is bolted) |
 | stability: tips, low tip angle | centre of mass high or outside the footprint | wider base, heavier parts lower |
 | sweep: new overlap at a value | parts collide while moving | move the axis, add clearance, or stop the joint before it |
 
@@ -70,7 +70,7 @@ frames, `wallSeat` and `gussetSeat`, worked out from the same parameters (`wallF
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun any with `/check <id>`.
 
 - `assembly.mates`: 0 issues (text only: run it after every mate you add).
 - `model.builds` with 0 warnings; `geometry.interference` 0 (or only overlaps a person allowed).

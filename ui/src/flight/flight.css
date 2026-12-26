@@ -1,5 +1,5 @@
 /* The Flight panel: the fold player's card (forming.css) with a side-view plot and a few facts. */
-.flight-player { width: min(310px, calc(100vw - 32px)); max-height: calc(100vh - 230px); display: flex; flex-direction: column; }
+.flight-player { width: min(310px, calc(100vw - 32px)); max-height: calc(100vh - 330px); display: flex; flex-direction: column; }
 .flight-player .fold-body { min-height: 0; overflow-y: auto; grid-auto-rows: max-content; }
 .flight-plot { display: block; width: 100%; height: auto; aspect-ratio: 276 / 96; box-sizing: border-box; border: 1px solid var(--sc-border); border-radius: 8px; background: color-mix(in srgb, var(--sc-text) 3%, var(--sc-panel)); }
 .flight-plot .ground { stroke: var(--sc-rule); stroke-width: 1; }
@@ -13,3 +13,9 @@
 .flight-verdict b { color: var(--sc-text); }
 .flight-error { margin: 0; font-size: 12px; line-height: 1.4; }
 .fold-body label.flight-check { display: flex; align-items: center; gap: 7px; }
+
+/* Audit SIM-022: the balance numbers the solver sends, shown rather than hidden in a tip */
+.flight-player .flight-balance { margin: 4px 0; font-size: 12px; }
+/* Audit SIM-027: the plots say their scale */
+.flight-plot .axis { stroke: var(--sc-rule); stroke-width: 1; }
+.flight-plot .tick { fill: var(--sc-dim); font: 8px ui-monospace, Consolas, monospace; }

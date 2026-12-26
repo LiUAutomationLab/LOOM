@@ -1,0 +1,10 @@
+knowledge Geometry.Surfaces.ControlPointSurface {
+  source "written with the class by Claude, 2026-12-18; not reviewed by a person";
+  input points "the control points, row by row";
+  input columns "number of control points in each row";
+  input degreeU "degree down the rows, 1 to 7 (3 is usual)";
+  input degreeV "degree along a row, 1 to 7 (3 is usual)";
+  aliases { "control point surface"; "CV surface"; "class-A patch"; "NURBS patch"; "B-spline patch"; "surface by control points"; }
+  works "a B-spline surface whose control points are the grid given, on clamped even knots: the surface is pulled toward the points, not through them";
+  returns "new";
+}

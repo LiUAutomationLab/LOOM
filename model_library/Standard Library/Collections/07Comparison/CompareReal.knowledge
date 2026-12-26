@@ -1,5 +1,6 @@
 knowledge Collections.Comparison.CompareReal {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to compare two plain numbers and get less, equal and greater flags, unlike CompareInteger or CompareLength which take whole numbers or lengths.";
   input left "the first number in the comparison";
   input right "the second number, compared against left";
   aliases { "compare numbers"; "real comparison"; "which number is bigger"; }

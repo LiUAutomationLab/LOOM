@@ -210,6 +210,31 @@ def delete(root: Path, report_id) -> dict:
 
 # Sharing ---------------------------------------------------------------------------------------------------------------
 
+def notify(root: Path, notice: dict) -> str:
+    """Send a short notice (an automation's, PG-030) where reports go: POSTed to the webhook, or written as a .json in the shared folder.
+    Returns where it went; ValueError when no destination is set or it cannot be reached."""
+    destination = load_config(root)['destination']
+    if destination['kind'] == 'webhook':
+        request = urllib.request.Request(_webhook_target(destination['target']), data=json.dumps(notice).encode('utf-8'), method='POST',
+                                         headers={'Content-Type': 'application/json', 'User-Agent': 'MT-Studio-notice'})
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                if response.status >= 300:
+                    raise ValueError(f'The webhook answered {response.status}.')
+        except urllib.error.HTTPError as error:
+            raise ValueError(f'The webhook answered {error.code}.') from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise ValueError('Could not reach the webhook. Check the address and your network.') from None
+        return 'the Feedback webhook'
+    if destination['kind'] == 'folder':
+        target = _folder_target(destination['target']) / 'notices'
+        target.mkdir(parents=True, exist_ok=True)
+        name = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{re.sub(r'[^a-z0-9]+', '-', str(notice.get('automation') or 'notice').lower())[:40]}.json"
+        (target / name).write_text(json.dumps(notice, indent=1, ensure_ascii=False), encoding='utf-8')
+        return 'the Feedback folder'
+    raise ValueError('Set where notices go first: Agentic > Feedback, a webhook or a shared folder.')
+
+
 def load_config(root: Path) -> dict:
     path = folder(root) / 'config.json'
     try:
@@ -272,15 +297,26 @@ def bundle(root: Path, ids=None) -> dict:
     return {'format': BUNDLE_FORMAT, 'exported': _now(), 'count': len(reports), 'reports': reports}
 
 
-def share(root: Path, ids=None) -> dict:
-    """Send reports to the configured destination and note where each one went."""
+def shared_here(report: dict, destination: dict) -> bool:
+    """Whether a report already went to this destination (its kind and target)."""
+    return any(isinstance(row, dict) and row.get('kind') == destination['kind'] and row.get('target', destination.get('target')) == destination.get('target')
+               for row in report.get('shared') or [])
+
+
+def share(root: Path, ids=None, again: bool = False) -> dict:
+    """Send reports to the configured destination and note where each one went. Only the ones not sent there yet, unless `again`
+    (a webhook or a shared folder got every listed report twice: PG-015)."""
     settings = load_config(root)
     destination = settings['destination']
     if destination['kind'] == 'none':
         raise ValueError('Choose where reports go first: a folder that syncs, or a webhook.')
     package = bundle(root, ids)
+    skipped = 0
+    if not again:
+        kept = [report for report in package['reports'] if not shared_here(report, destination)]
+        skipped, package['reports'] = len(package['reports']) - len(kept), kept
     if not package['reports']:
-        return {'sent': 0, 'destination': destination}
+        return {'sent': 0, 'skipped': skipped, 'destination': destination}
     if destination['kind'] == 'folder':
         target = _folder_target(destination['target'])
         for report in package['reports']:
@@ -299,11 +335,11 @@ def share(root: Path, ids=None) -> dict:
             raise ValueError(f'The webhook answered {error.code}.') from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise ValueError('Could not reach the webhook. Check the address and your network.') from None
-    stamp = {'kind': destination['kind'], 'at': _now()}
+    stamp = {'kind': destination['kind'], 'target': destination.get('target'), 'at': _now()}
     for report in package['reports']:
         report.setdefault('shared', []).append(stamp)
         _write(root, report)
-    return {'sent': len(package['reports']), 'destination': destination}
+    return {'sent': len(package['reports']), 'skipped': skipped, 'destination': destination}
 
 
 def _imported(saved: dict) -> dict:
@@ -324,20 +360,40 @@ def import_bundle(root: Path, package) -> dict:
     """The receiving side: merge a bundle (or a single report) into this computer's reports, skipping ones already here."""
     if isinstance(package, dict) and package.get('format') == BUNDLE_FORMAT and 'reports' in package:
         reports = package['reports']
+        if not isinstance(reports, list):   # null or a string is not a list of reports (PG-010)
+            raise ValueError('That feedback file has no list of reports.')
     elif isinstance(package, dict) and package.get('format') == BUNDLE_FORMAT and 'id' in package:
         reports = [package]
     else:
         raise ValueError('That is not a LOOM feedback file.')
-    added = 0
+    added = updated = 0
     for report in reports[:5000]:
         if not isinstance(report, dict) or not ID.fullmatch(str(report.get('id', ''))) or report.get('kind') not in KINDS:
             continue
         if (folder(root) / 'reports' / f"{report['id']}.json").is_file():
+            if _take_newer(root, report):   # resolved on the other computer: its status and resolution come here too (PG-017)
+                updated += 1
             continue
         report = _imported(report)
         _write(root, report)
         added += 1
-    return {'added': added, 'skipped': len(reports) - added}
+    return {'added': added, 'updated': updated, 'skipped': len(reports) - added - updated}
+
+
+def _take_newer(root: Path, incoming: dict) -> bool:
+    """Take the status and resolution of an incoming copy that was updated later than the one here and says something else."""
+    try:
+        here = read(root, incoming['id'])
+    except (OSError, ValueError):
+        return False
+    theirs, ours = str(incoming.get('updated') or ''), str(here.get('updated') or here.get('created') or '')
+    status = incoming.get('status') if incoming.get('status') in STATUSES else here.get('status')
+    resolution = _clip(incoming.get('resolution')) if isinstance(incoming.get('resolution'), str) else here.get('resolution', '')
+    if not theirs or theirs <= ours or (status, resolution) == (here.get('status'), here.get('resolution', '')):
+        return False
+    here.update(status=status, resolution=resolution, updated=theirs)
+    _write(root, here)
+    return True
 
 
 def collect_inbox(root: Path) -> dict:
@@ -345,14 +401,14 @@ def collect_inbox(root: Path) -> dict:
     inbox = load_config(root)['inbox']
     if not inbox:
         raise ValueError('Set the inbox folder first: the shared folder students\' reports arrive in.')
-    added = skipped = 0
+    added = skipped = updated = 0
     for path in sorted(_folder_target(inbox).glob('*.json')):
         try:
             result = import_bundle(root, json.loads(path.read_text(encoding='utf-8')))
         except (OSError, ValueError):
             continue
-        added += result['added']; skipped += result['skipped']
-    return {'added': added, 'skipped': skipped}
+        added += result['added']; skipped += result['skipped']; updated += result.get('updated', 0)
+    return {'added': added, 'updated': updated, 'skipped': skipped}
 
 
 # Signals and the digest -------------------------------------------------------------------------------------------------
@@ -381,8 +437,10 @@ def record_signals(root: Path, events) -> dict:
     return {'signals': len(table)}
 
 
-def digest(root: Path) -> dict:
-    """The improver's view: reports and signals grouped by problem, ranked by how often people meet them."""
+def digest(root: Path, write: bool = False) -> dict:
+    """The improver's view: reports and signals grouped by problem, ranked by how often people meet them. Open reports count five times,
+    resolved and won't-fix ones once (they are history, not work); DIGEST.md is written only when asked (`write`), never by a page that
+    reads it (LD-004)."""
     groups = {}
     for path in (folder(root) / 'reports').glob('*.json'):
         try:
@@ -393,6 +451,7 @@ def digest(root: Path) -> dict:
         group = groups.setdefault(key, {'key': key, 'kind': report.get('kind'), 'title': report.get('title'), 'reports': [], 'seen': 0, 'open': 0, 'where': {}})
         group['reports'].append(report['id'])
         group['open'] += report.get('status') == 'open'
+        group['closed'] = group.get('closed', 0) + (report.get('status') != 'open')
         where = _context(report).get('workspace') or '-'
         group['where'][where] = group['where'].get(where, 0) + 1
     try:
@@ -405,15 +464,17 @@ def digest(root: Path) -> dict:
             match['seen'] += row['count']
         else:
             groups[key] = {'key': key, 'kind': row['kind'], 'title': row['example'], 'reports': [], 'seen': row['count'], 'open': 0, 'where': row.get('where', {})}
-    ranked = sorted(groups.values(), key=lambda group: (-(len(group['reports']) * 5 + group['seen']), group['title'] or ''))
+    weight = lambda group: group['open'] * 5 + group.get('closed', 0) + group['seen']
+    ranked = sorted(groups.values(), key=lambda group: (-weight(group), group['title'] or ''))
     for group in ranked:
-        group['score'] = len(group['reports']) * 5 + group['seen']
-    lines = [f'# LOOM feedback digest', '', f'Written {_now()}. Ranked by reports (x5) plus times seen in the app.', '']
+        group['score'] = weight(group)
+    lines = [f'# LOOM feedback digest', '', f'Written {_now()}. Ranked by open reports (x5), closed ones (x1) and times seen in the app.', '']
     for title, rows in (('Problems', [g for g in ranked if g['kind'] not in {'gap', 'idea', 'tool'}]), ('Missing tools', [g for g in ranked if g['kind'] == 'tool']), ('Unanswered help questions', [g for g in ranked if g['kind'] == 'gap']),
                         ('Ideas', [g for g in ranked if g['kind'] == 'idea'])):
         lines += [f'## {title}', '']
         lines += [f"{index}. **{row['title']}**: {len(row['reports'])} report(s), seen {row['seen']} time(s), {row['open']} open; "
                   f"where: {', '.join(f'{k} {v}' for k, v in row['where'].items()) or '-'}" for index, row in enumerate(rows[:30], 1)] or ['None yet.']
         lines.append('')
-    (folder(root) / 'DIGEST.md').write_text('\n'.join(lines), encoding='utf-8')
-    return {'groups': ranked[:100], 'markdown': '\n'.join(lines), 'written': time.time()}
+    if write:
+        (folder(root) / 'DIGEST.md').write_text('\n'.join(lines), encoding='utf-8')
+    return {'groups': ranked[:100], 'markdown': '\n'.join(lines), 'written': time.time() if write else None}

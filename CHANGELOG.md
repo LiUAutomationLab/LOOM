@@ -2,6 +2,15 @@
 
 Versions are numbered 0.x while the MT language may still change. The version that the About window shows is the one in `ui/package.json`.
 
+## Unreleased
+
+- **Mark a place and change only that**: click a spot or draw on it in the 3D view, and the Chat agent changes only the part you mean.
+- **The agent knows what you are looking at**: the open file, what is selected, and what is hidden or cut away.
+- **Checks that fit the open model**: Analysis lists them, and one that cannot run says why.
+- **Sketches**: a wrong or open outline is named with the reason, and an unfinished sketch survives a reload.
+- **New example models**: a road bike built from its real parts, and a controller stand. The dieless folding model is out of the Library.
+- **The interface in Swedish**, next to English.
+
 ## 0.4.2
 
 - **Very large models no longer freeze the page after a few changes**: the page kept old versions of the whole model. The gas turbine can now be opened up and turned twice at 1.5 GB in the page (it froze at 4 GB), and a road bike takes 0.5 GB after four changes (it was 2.1 GB).

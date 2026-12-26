@@ -17,8 +17,9 @@ Two runs:
   the parts collide with each other, each by its convex hull: a part a motor runs into another stops there, the motor stalls, and the
   answer says which parts touched from when, how far each joint got and the most each motor gave.
 
-In drop the collisions are with the floor only; in motors between parts (a joint's own parent and child are not checked against each
-other, as MuJoCo does). Joints have no friction beyond the damping. These are rigid bodies: nothing bends.
+In drop and motors the parts also collide with each other (a joint's own parent and child are not checked against each other, as MuJoCo
+does). In drop, two parts whose convex hulls already overlap at the start (a pin in its hole, a part nested in another) are not checked
+against each other, as their hulls would push them apart; the answer names them (audit SIM-018). Joints have no friction beyond the damping. These are rigid bodies: nothing bends.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ import math
 
 import numpy as np
 
-GRAVITY = 9.81
+GRAVITY = 9.80665   # standard gravity, the same in every simulation (audit SIM-025)
 DEFAULT_DENSITY = 1000.0      # kg/m3 for a part without a material
 DAMPING = 0.02                # N m s / rad on every free joint in a drop
 STEP = 0.001                  # s
@@ -37,6 +38,7 @@ MOTORS = {'duration': 2.0, 'contact': True}
 MOTOR_GAIN = 1.0              # velocity servo gain before it is set from what the joint carries (MOTOR_RESPONSE)
 MOTOR_RESPONSE = 0.02         # s: each motor's servo gain is the inertia (or mass) its joint carries over this, so it reaches its speed in about
                               # this time without overshoot, whatever the part weighs; force = gain (speed wanted - speed), within the motor's limit
+LIMITS = {'duration': (0.1, 30.0, 'a time in s'), 'height': (0.0, 1.0, 'a height in m'), 'damping': (0.0, 1e4, 'a damping in N m s/rad')}   # audit SIM-014: what a run may ask for
 MOTOR_LIMIT = 10.0            # N m (or N) when a motor gives no limit
 STALL_SHARE = 0.1             # a motor turning slower than this share of its speed over the last STALL_TIME is stalled
 STALL_TIME = 0.2              # s
@@ -146,12 +148,12 @@ def _add_geoms(spec, body, meshes, keys, collide, mode='drop'):
             m.maxhullvert = 64
             geom.type = mujoco.mjtGeom.mjGEOM_MESH
             geom.meshname = name
-        geom.contype, geom.conaffinity = ((1, 1) if mode == 'motors' else (1, 0)) if collide else (0, 0)   # motors: part on part
+        geom.contype, geom.conaffinity = (1, 1) if collide else (0, 0)   # part on part, and on the floor in drop (audit SIM-018)
         geom.mass = 0.0
 
 
-def build(meshes, found, mode='drop', floor_z=None, damping=DAMPING, contact=True, drives=()):
-    """A compiled MuJoCo model of the assembly and how its bodies map back: (model, info)."""
+def build(meshes, found, mode='drop', floor_z=None, damping=DAMPING, contact=True, drives=(), exclude=(), loops=()):
+    """A compiled MuJoCo model of the assembly and how its bodies map back: (model, info). loops: the joints that close a ring, [{name, bodies: [joint or None, joint], pos, axis}]."""
     import mujoco
     spec = mujoco.MjSpec()
     spec.compiler.inertiafromgeom = mujoco.mjtInertiaFromGeom.mjINERTIAFROMGEOM_FALSE
@@ -247,7 +249,18 @@ def build(meshes, found, mode='drop', floor_z=None, damping=DAMPING, contact=Tru
         limit = float(drive.get('limit') or MOTOR_LIMIT)
         act.forcerange = [-limit, limit]
         act.forcelimited = mujoco.mjtLimited.mjLIMITED_TRUE
+    for a, b in exclude:   # pairs of bodies not checked against each other (their hulls overlap at the start)
+        pair = spec.add_exclude()
+        pair.bodyname1, pair.bodyname2 = a, b
+    for loop in loops:      # the last hinge of a ring (loops.py): its two parts meet at one point; the other joints of the ring keep the direction
+        eq = spec.add_equality()
+        eq.type, eq.objtype = mujoco.mjtEq.mjEQ_CONNECT, mujoco.mjtObj.mjOBJ_BODY
+        eq.name = f"ring {loop['name']}"
+        first, second = loop['bodies'] if loop['bodies'][0] is not None else reversed(loop['bodies'])      # every body frame is the model's own as drawn, so the point is the same in both
+        eq.name1, eq.name2 = first, second or 'world'
+        eq.data[:3] = list(loop['pos'])
     model = spec.compile()
+    info['loops'] = [{**loop, 'eq': model.equality(f"ring {loop['name']}").id, 'turned': loop['bodies'][0] is None} for loop in loops]
     info['free'] = free_joint is not None
     return model, info
 
@@ -276,14 +289,63 @@ def _tilt_deg(quat):
     return math.degrees(math.acos(max(-1.0, min(1.0, up[2]))))
 
 
-def drop(meshes, found, options=None):
+def checked(defaults: dict, options) -> dict:
+    """The run options with the defaults filled in, each a finite number inside LIMITS (audit SIM-014). A wrong one is refused with what it may be."""
+    if options is not None and not isinstance(options, dict):
+        raise ValueError('options is an object such as {"duration": 3}')
+    out = dict(defaults)
+    for key, value in (options or {}).items():
+        if key not in defaults:
+            raise ValueError(f'A run has no option {key!r}; its options are: {", ".join(defaults)}.')
+        if key in LIMITS:
+            low, high, unit = LIMITS[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low <= value <= high:
+                raise ValueError(f'{key} is {unit} from {low:g} to {high:g} (got {value!r}).')
+            value = float(value)
+        out[key] = value
+    return out
+
+
+def check_drive(drive: dict) -> dict:
+    """A motor's speed and torque limit, as finite numbers (audit SIM-014, SIM-016)."""
+    out = dict(drive)
+    for key, low, high in (('speed', -100.0, 100.0), ('limit', 0.0, 1e6)):
+        if key in out and out[key] is not None:
+            value = out[key]
+            number = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+            inside = number and ((low < value <= high) if key == 'limit' else (low <= value <= high))
+            if not inside:
+                raise ValueError(f'A motor {key} is a number from {low:g} to {high:g} (got {value!r}).')
+            out[key] = float(value)
+    return out
+
+
+def _weighed_as_water(count: int) -> list:
+    """The note for parts with no material (audit SIM-019)."""
+    if not count:
+        return []
+    return [f'{count} part{"s have" if count != 1 else " has"} no material and {"were" if count != 1 else "was"} weighed as water (1000 kg/m3): give them a material for true loads.']
+
+
+def _stopped(stop, step):
+    """Stop asked (the Stop button, audit SIM-015): checked every 200 steps."""
+    if stop is not None and step % 200 == 0 and stop.is_set():
+        raise InterruptedError('Stopped')
+
+
+def drop(meshes, found, options=None, stop=None):
     import mujoco
-    o = {**DROP, **(options or {})}
+    o = checked(DROP, options)
     lowest = min(m['bounds'][2] for m in meshes.values() if m.get('bounds'))
     floor_z = lowest - o['height']
     model, info = build(meshes, found, 'drop', floor_z, o['damping'])
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
+    nested = _overlapping(model, data)
+    if nested:   # parts that already overlap would be pushed apart by their hulls: leave those pairs out and say so
+        model, info = build(meshes, found, 'drop', floor_z, o['damping'], exclude=nested)
+        data = mujoco.MjData(model)
+        mujoco.mj_forward(model, data)
     names = [b['name'] for b in info['bodies'] if not b.get('fixed')]
     root = model.body(names[0]).id
     samples, path, still_since, settled = [], [], None, None
@@ -291,6 +353,7 @@ def drop(meshes, found, options=None):
     steps = int(o['duration'] / STEP)
     peak_force, weight = 0.0, max(info['mass_kg'], 1e-9) * GRAVITY
     for step in range(steps + 1):
+        _stopped(stop, step)
         if step % every == 0:
             t = step * STEP
             samples.append([round(t, 4), _poses(model, data, names)])
@@ -320,18 +383,48 @@ def drop(meshes, found, options=None):
             'joints': info['joints'], 'riders': info['riders'], 'samples': samples, 'path': path,
             'summary': {'verdict': verdict, 'why': why, 'tilt_deg': round(tilt, 2), 'settled_s': settled, 'com_drop_m': round(drop_m, 4),
                         'peak_floor_force_n': round(peak_force, 2), 'peak_force_per_weight': round(peak_force / weight, 2),
-                        'mass_kg': round(info['mass_kg'], 4), 'parts_without_material': info['defaulted']}}
+                        'mass_kg': round(info['mass_kg'], 4), 'parts_without_material': info['defaulted'],
+                        'notes': _weighed_as_water(info['defaulted']) + _nested_note(nested)}}
+
+
+def _overlapping(model, data, depth=1e-4) -> list:
+    """Pairs of bodies (by name) whose collision shapes overlap by more than `depth` at the start; the floor is not one of them."""
+    import mujoco
+    pairs = set()
+    for c in range(data.ncon):
+        contact = data.contact[c]
+        if contact.dist >= -depth:
+            continue
+        a, b = (int(model.geom_bodyid[g]) for g in (contact.geom1, contact.geom2))
+        if a == 0 or b == 0 or a == b:   # the floor (world) or one body
+            continue
+        pairs.add(tuple(sorted((mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, a), mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b)))))
+    return sorted(pairs)
+
+
+def _nested_note(pairs) -> list:
+    if not pairs:
+        return []
+    shown = '; '.join(f'{a} and {b}' for a, b in pairs[:6]) + (f' and {len(pairs) - 6} more' if len(pairs) > 6 else '')
+    return [f'Parts collide with each other by their convex hulls. These pairs already overlap at the start and are not checked against each other: {shown}.']
 
 
 def _profile(t, duration):
-    """Smooth 0 -> 1 -> 0 over the run (a cosine ramp out and back), with its rate and acceleration, so the drive starts and ends at rest."""
-    w = 2 * math.pi / duration
-    return (1 - math.cos(w * t)) / 2, w * math.sin(w * t) / 2, w * w * math.cos(w * t) / 2
+    """0 -> 1 -> 0 over the run, with its rate and acceleration: a minimum-jerk move out in the first half and back in the second
+    (s = 10u^3 - 15u^4 + 6u^5), so speed and acceleration are zero at the start, the turn and the end (audit SIM-013: the cosine it replaces
+    jumped in acceleration, which showed as made-up torque at rest)."""
+    half = duration / 2
+    sign, u = (1.0, t / half) if t <= half else (-1.0, (t - half) / half)
+    u = min(max(u, 0.0), 1.0)
+    s = 10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5
+    ds = (30 * u ** 2 - 60 * u ** 3 + 30 * u ** 4) / half
+    dds = (60 * u - 180 * u ** 2 + 120 * u ** 3) / half ** 2
+    return (s, ds, dds) if sign > 0 else (1 - s, -ds, -dds)
 
 
-def sweep(meshes, found, joint_name, options=None):
+def sweep(meshes, found, joint_name, options=None, stop=None):
     import mujoco
-    o = {**SWEEP, **(options or {})}
+    o = checked(SWEEP, options)
     model, info = build(meshes, found, 'sweep')
     names = [b['name'] for b in info['bodies'] if not b.get('fixed')]
     jmap = {j['parameter']: j for j in found['joints']}
@@ -352,9 +445,10 @@ def sweep(meshes, found, joint_name, options=None):
     every = max(1, round(1 / (FPS * STEP)))
     steps = int(o['duration'] / STEP)
     samples, torque_rows = [], []
-    peaks, holds = {name: [0.0, 0.0] for name in dof}, {name: [0.0, 0.0] for name in dof}
+    peaks, holds, inertia = {name: [0.0, 0.0] for name in dof}, {name: [0.0, 0.0] for name in dof}, {name: 0.0 for name in dof}
     # out to one end, then to the other, then back: q(t) = end * s for the first half, start * s for the second (s rises and falls)
     for step in range(0, steps + 1, every):
+        _stopped(stop, 0)   # each sweep sample is two inverse solves: look every time
         t = step * STEP
         half = o['duration'] / 2
         target, phase = (end, t) if t <= half else (start, t - half)
@@ -379,6 +473,7 @@ def sweep(meshes, found, joint_name, options=None):
                 peaks[name] = [row[name], q]
             if abs(still[name]) > abs(holds[name][0]):
                 holds[name] = [still[name], q]
+            inertia[name] = max(inertia[name], abs(row[name] - still[name]))   # what the motion itself adds, apart from holding against gravity
         samples.append([round(t, 4), _poses(model, data, names)])
         torque_rows.append([round(t, 4), round(q, 6), row, still])
     unit = 'deg' if j['type'] == 'hinge' else 'm'
@@ -388,24 +483,32 @@ def sweep(meshes, found, joint_name, options=None):
         kind = next(x for x in info['joints'] if x['parameter'] == name)['type']
         hold, hold_at = holds[name]
         per_joint.append({'joint': name, 'unit': 'N m' if kind == 'revolute' else 'N', 'peak': round(abs(tau), 4), 'at': round(show(at), 3),
-                          'hold': round(abs(hold), 4), 'hold_at': round(show(hold_at), 3)})
+                          'hold': round(abs(hold), 4), 'hold_at': round(show(hold_at), 3), 'inertia': round(inertia[name], 4)})
     mine = next(r for r in per_joint if r['joint'] == joint_name)
     why = (f"Driving {joint_name} from {show(start):.1f} to {show(end):.1f} {unit} and back in {o['duration']:.1f} s. "
-           f"It needs up to {mine['peak']:.2f} {mine['unit']} while moving and {mine['hold']:.2f} {mine['unit']} held still.")
+           f"It needs up to {mine['peak']:.2f} {mine['unit']} while moving: {mine['hold']:.2f} {mine['unit']} to hold it against gravity "
+           f"and up to {mine['inertia']:.2f} {mine['unit']} more to speed it up and slow it down.")
     return {'mode': 'sweep', 'options': o, 'driven': joint_name, 'range': [round(show(start), 3), round(show(end), 3)], 'unit': unit,
             'bodies': [{'name': b['name'], 'parts': b['parts'], 'mass_kg': round(b['mass_kg'], 4)} for b in info['bodies'] if not b.get('fixed')],
             'joints': info['joints'], 'riders': info['riders'], 'samples': samples, 'torques': torque_rows,
-            'summary': {'verdict': 'swept', 'why': why, 'peaks': per_joint, 'mass_kg': round(info['mass_kg'], 4), 'parts_without_material': info['defaulted']}}
+            'summary': {'verdict': 'swept', 'why': why, 'peaks': per_joint, 'mass_kg': round(info['mass_kg'], 4), 'parts_without_material': info['defaulted'],
+                        'notes': _weighed_as_water(info['defaulted'])}}
 
 
-def motors(meshes, found, drives, options=None):
+def drivable(found) -> list:
+    """The joints a motor can go on: those carried by another joint, or by a base that is held."""
+    return [j for j in found['joints'] if j['parent'] is not None or found['base']]
+
+
+def motors(meshes, found, drives, options=None, stop=None):
     """Motors drive joints at set speeds with the base held, the parts colliding (see the module docstring). drives: [{joint, speed (rad/s or
     m/s), limit (N m or N)}]."""
     import mujoco
-    o = {**MOTORS, **(options or {})}
+    o = checked(MOTORS, options)
     if not drives:
         raise ValueError('Give at least one motor: {joint, speed}')
-    free = {j['parameter'] for j in found['joints'] if j['parent'] is not None or found['base']}
+    drives = [check_drive(drive) for drive in drives]
+    free = {j['parameter'] for j in drivable(found)}
     for drive in drives:
         if drive.get('joint') not in free:
             raise ValueError(f"No joint {drive.get('joint')!r} to put a motor on. Joints: " + ', '.join(sorted(free)))
@@ -427,6 +530,7 @@ def motors(meshes, found, drives, options=None):
     samples, touching, peaks, travel = [], {}, [0.0] * len(drives), []
     body_name = lambda bid: 'base' if bid == 0 else model.body(bid).name
     for step in range(steps + 1):
+        _stopped(stop, step)
         t = step * STEP
         if step % every == 0:
             samples.append([round(t, 4), _poses(model, data, names)])
@@ -463,7 +567,7 @@ def motors(meshes, found, drives, options=None):
     return {'mode': 'motors', 'options': o, 'drives': drives, 'joints': info['joints'], 'samples': samples,
             'bodies': [{'name': b['name'], 'parts': b['parts'], 'mass_kg': round(b['mass_kg'], 4)} for b in info['bodies'] if not b.get('fixed')],
             'summary': {'verdict': 'stalled' if stalled else 'ran', 'why': why, 'motors': rows, 'contacts': contacts, 'mass_kg': round(info['mass_kg'], 4),
-                        'parts_without_material': info['defaulted']}}
+                        'parts_without_material': info['defaulted'], 'notes': _weighed_as_water(info['defaulted'])}}
 
 
 def _loads(model, data, dof, riders):

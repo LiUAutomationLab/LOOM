@@ -1,0 +1,4 @@
+knowledge Documents.Interfaces.SupportedStatement {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to type a statement with its basis, source support and voice; it is an interface, made concrete by Requirement, Assumption or Observation.";
+}

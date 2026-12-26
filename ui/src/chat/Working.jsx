@@ -3,6 +3,7 @@ import { Check, ChevronRight, Circle, Loader2, X } from 'lucide-react';
 import InfoTip from '../InfoTip.jsx';
 import Mark, { markFor } from './Marks.jsx';
 import ChatMarkdown from './ChatMarkdown.jsx';
+import { t } from '../i18n/index.js';
 
 /* How an answer worked, as Claude shows it. While it runs: the to-dos (the turn's plan, ticked off, kept in view while the chat
    scrolls), one rolling line that says what it is doing now, the model's latest thought, and a row per tool. When done: one folded
@@ -48,7 +49,7 @@ export function PlanList({ plan, steps }) {
   return <ol className="mtc-plan-list">{plan.filter(row => row.state !== 'skipped').map(row => { const tools = toolsOf(row.id);
     return <li key={row.id} data-state={row.state}>{stateIcon(row.state)}
       <span>{row.label}{tools.length > 0 && <small className="mtc-dim"> · {tools.join(', ')}</small>}
-        {row.failed > 0 && <small className="mtc-failed"> · {row.failed === 1 ? 'one failed' : `${row.failed} failed`}</small>}</span></li>; })}</ol>;
+        {row.failed > 0 && <small className="mtc-failed"> · {row.failed === 1 ? t('one failed') : t('{failed} failed', { failed: row.failed })}</small>}</span></li>; })}</ol>;
 }
 
 /** One row per tool, the same tool run several times in a row as one row with a count. */
@@ -74,16 +75,16 @@ function LiveWork({ steps, live, started, thoughts, plan }) {
   const shown = plan.filter(row => row.state !== 'skipped'), done = shown.filter(row => row.state === 'done').length;
   const extra = stepsBeyond(plan, steps);
   return <div className="mtc-work live">   {/* not a live region: the panel speaks "Working on the answer" once; this one ticks every second (CU-025) */}
-    <button type="button" className="mtc-thinking-bar" aria-expanded={open} title={open ? 'Fold the details' : 'Show its thinking and the steps'} onClick={() => setOpen(value => !value)}>
+    <button type="button" className="mtc-thinking-bar" aria-expanded={open} title={open ? t('Fold the details') : t('Show its thinking and the steps')} onClick={() => setOpen(value => !value)}>
       <Mark kind={kind} size={15} /><span className="mtc-shimmer" key={live}>{live}</span><span className="mtc-dim">· <Seconds since={started} /></span>
-      {shown.length > 1 && <span className="mtc-progress" aria-label={`${done} of ${shown.length} to-dos done`}>
+      {shown.length > 1 && <span className="mtc-progress" aria-label={t('{done} of {length} to-dos done', { done: done, length: shown.length })}>
         <span className="mtc-progress-bars" aria-hidden="true">{shown.map(row => <i key={row.id} data-state={row.state} />)}</span>{done} of {shown.length}</span>}
       <ChevronRight size={13} aria-hidden="true" className="mtc-chev" /></button>
     {open ? <div className="mtc-livedrop">
-      {shown.length > 1 && <section><h4>To-dos</h4><PlanList plan={plan} steps={steps} /></section>}
-      <section><h4>Thinking</h4>{thoughts.length > 0 ? <div className="mtc-thoughts">{thoughts.map((row, i) => <ChatMarkdown key={i} text={row.text} />)}</div>
-        : <p className="mtc-dim">No notes from the model yet.</p>}</section>
-      {extra.length > 0 && <section><h4>Steps</h4><ToolRows steps={extra} /></section>}
+      {shown.length > 1 && <section><h4>{t('To-dos')}</h4><PlanList plan={plan} steps={steps} /></section>}
+      <section><h4>{t('Thinking')}</h4>{thoughts.length > 0 ? <div className="mtc-thoughts">{thoughts.map((row, i) => <ChatMarkdown key={i} text={row.text} />)}</div>
+        : <p className="mtc-dim">{t('No notes from the model yet.')}</p>}</section>
+      {extra.length > 0 && <section><h4>{t('Steps')}</h4><ToolRows steps={extra} /></section>}
     </div> : <>
       {/* the to-dos stay in view while the turn runs, as Claude keeps its list (Chat look review 6); the bar opens onto the thinking too */}
       {shown.length > 1 && <PlanList plan={plan} steps={steps} />}
@@ -104,14 +105,14 @@ function SlowNote({ since }) {
     const timer = setTimeout(() => { setSlow(true); window.localStorage?.setItem(SLOW_SEEN, '1'); }, Math.max(0, 45_000 - (Date.now() - since)));
     return () => clearTimeout(timer);
   }, [since]);
-  return slow ? <p className="mtc-slow">Reading the prompt… <InfoTip about="the wait">A local model reads the whole prompt before its first word. That is slower while the GPUs run other jobs. The square button stops it.</InfoTip></p> : null;
+  return slow ? <p className="mtc-slow">{t('Reading the prompt…')} <InfoTip about={t('the wait')}>{t('A local model reads the whole prompt before its first word. That is slower while the GPUs run other jobs. The square button stops it.')}</InfoTip></p> : null;
 }
 
 export function Working({ steps = [], seconds, metrics, live, started, plan = [], thoughts = [], children }) {
   const shown = plan.filter(row => row.state !== 'skipped');
   const done = shown.filter(row => row.state === 'done').length;
-  const todos = shown.length > 1 && <section className="mtc-todo" aria-label="To-dos">
-    <header><span>To-dos</span><span className="mtc-dim">{done} of {shown.length}</span></header>
+  const todos = shown.length > 1 && <section className="mtc-todo" aria-label={t('To-dos')}>
+    <header><span>{t('To-dos')}</span><span className="mtc-dim">{t('{done} of {length}', { done: done, length: shown.length })}</span></header>
     <PlanList plan={plan} steps={steps} /></section>;
   if (live) return <LiveWork steps={steps} live={live} started={started} thoughts={thoughts} plan={plan} />;
   const count = steps.length, failed = steps.some(step => step.status === 'error');

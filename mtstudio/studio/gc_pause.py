@@ -4,7 +4,7 @@ A Bicycle parameter edit makes about 2.5 million new objects (calls, records, me
 that walked all the young objects again: 17 of them per edit, 0.8 to 1.2 s of a 4.5 s edit, for almost no garbage, because a tree of
 dicts and lists is freed by reference counting the moment it is dropped. Only reference cycles need the collector, and they can wait
 a few seconds. So the routes that answer an edit run with it paused; the last one to finish turns it back on and collects the young
-generations once (about 0.5 s, after the reply has gone out).
+generations once (about 0.5 s, after the reply has gone out, on a thread of its own).
 
 A request can be long (a motion study through a command, a big import): after MAX_SECONDS the collector is switched back on even
 while it runs, so cyclic garbage never piles up for minutes. Requests may overlap (the server answers on threads): the collector is
@@ -68,7 +68,9 @@ def paused(enabled: bool = True):
                 if restore:
                     gc.enable()
         if last and restore:
-            gc.collect(1)
+            # on a thread of its own: the reply has gone, and the request's thread (and the time the perf log notes for it) should not
+            # wait the ~0.5 s for it (speed audit SPD-006)
+            threading.Thread(target=gc.collect, args=(1,), name='gc-after-edit', daemon=True).start()
 
 
 def active() -> bool:

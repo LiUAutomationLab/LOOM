@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from mtstudio.language.mt_words import section_id, word
+from mtstudio.language.path_scope import mt_files
 
 
 def at(text: str, offset: int) -> str:
@@ -170,45 +171,6 @@ def require_local_frame(source: str) -> str:
     return declarations[0]
 
 
-def migrate_source(source: str) -> str:
-    rows = sections(source)
-    old = [row for row in rows if row['name'] in {'geometryObjects', 'geometryMethods'}]
-    if not old:
-        return source
-    if any(row['name'] == 'geometry' for row in rows):
-        raise ValueError('Cannot merge split geometry blocks with an existing geometry block')
-    old.sort(key=lambda row: row['start'])
-    newline = '\r\n' if '\r\n' in source else '\n'
-    bodies = [row['body'].strip('\r\n').rstrip() for row in old]
-    body = (newline + newline).join(part for part in bodies if part)
-    merged = 'geometry {' + newline + body + newline + '  }'
-    replacements = [(old[0]['start'], old[0]['end'], merged)]
-    replacements.extend((row['start'], row['end'], '') for row in old[1:])
-    result = source
-    for start, end, text in sorted(replacements, reverse=True):
-        result = result[:start] + text + result[end:]
-    clean = mask(result)
-    for match in reversed(list(re.finditer(r'\bgeometryObjects\b', clean))):
-        result = result[:match.start()] + 'geometry' + result[match.end():]
-    sections(result)
-    return result
-
-
-def migrate_library(root: Path) -> list[Path]:
-    changed = []
-    root = root.resolve()
-    for path in sorted(root.rglob('*.mt')):
-        if not path.resolve().is_relative_to(root):
-            raise ValueError('MT file resolves outside the library')
-        source = read_source(path)
-        migrated = migrate_source(source)
-        if migrated != source:
-            with path.open('w', encoding='utf-8', newline='') as handle:
-                handle.write(migrated)
-            changed.append(path)
-    return changed
-
-
 def migrate_local_frame(source: str) -> str:
     all_sections = sections(source)
     row = next((item for item in all_sections if item['name'] == 'geometry'), None)
@@ -237,7 +199,7 @@ def migrate_local_frame(source: str) -> str:
 def migrate_library_frames(root: Path) -> list[Path]:
     changed = []
     root = root.resolve()
-    for path in sorted(root.rglob('*.mt')):
+    for path in sorted(mt_files(root)):
         if not path.resolve().is_relative_to(root):
             raise ValueError('MT file resolves outside the library')
         source = read_source(path)
@@ -250,17 +212,11 @@ def migrate_library_frames(root: Path) -> list[Path]:
 
 
 def read_source(path: Path) -> str:
-    """A file's MT text. A file in a form MT no longer reads comes back upgraded (mt_descriptor.upgraded), so it opens, its spans
-    match the text the editor holds, and saving it writes the current form."""
+    """A file's MT text, as written (a form MT no longer reads is reported by the parser, with what to write instead)."""
     # utf-8-sig: an editor such as Notepad may save the file with a byte-order mark, which is not MT text ("Unsupported MT token")
     # and must not count in the content hash either, so every reader of .mt sources drops it.
     with path.open(encoding='utf-8-sig', newline='') as handle:
-        source = handle.read()
-    from mtstudio.language.mt_descriptor import upgraded
-    try:
-        return upgraded(source)
-    except ValueError:   # an unbalanced file: the parser reports it where it is read
-        return source
+        return handle.read()
 
 
 def content_hash(source: str) -> str:
@@ -308,10 +264,8 @@ def identity_block(geometry: dict, recipe: dict) -> str:
 
 if __name__ == '__main__':
     import argparse
-    parser = argparse.ArgumentParser(description='Merge legacy MT geometry blocks')
+    parser = argparse.ArgumentParser(description='Give every MT file of a library one local frame')
     parser.add_argument('library_root', type=Path)
-    parser.add_argument('--one-local-frame', action='store_true')
     arguments = parser.parse_args()
-    operation = migrate_library_frames if arguments.one_local_frame else migrate_library
-    for path in operation(arguments.library_root):
+    for path in migrate_library_frames(arguments.library_root):
         print(path)

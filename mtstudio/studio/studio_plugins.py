@@ -50,6 +50,7 @@ import shutil
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = 'plugin.json'
@@ -72,7 +73,9 @@ NEEDS = {
 MAX_CONTEXT, MAX_CONTEXT_ALL = 1500, 4000   # characters of one plugin's CONTEXT.md, and of all of them together, in a model's instructions
 STEP_COMMANDS = {'module.insert', 'module.edit', 'module.rename', 'module.delete', 'module.suppress', 'module.unsuppress',
                  'parameter.add', 'parameter.edit', 'parameter.set', 'sketch.commit'}
-WORKSPACES = {'design', 'review', 'explore', 'documents', 'exchange', 'learn', 'lighting', 'simulation', 'production', 'robotics', 'optimise', 'agentic'}
+WORKSPACES = {'design', 'analysis', 'review', 'documents', 'exchange', 'learn', 'simulation', 'production', 'robotics', 'optimise', 'agentic'}
+WORKSPACE_MOVED = {'explore': 'review', 'lighting': 'review'}   # Explore became Review > What if (2026-12-18), Lighting Review > View > Light (2026-12-19): a plugin tab naming either still loads, in Review
+WORKSPACE_MOVED['exchange'] = 'design'   # Exchange was dissolved (2026-12-19): Import and Export are in the File menu and Design > Insert
 INSTALLED = '.plugin-installed.json'
 HELD = '.mt-held'
 MAX_FILES, MAX_BYTES = 400, 4_000_000
@@ -230,6 +233,8 @@ def read_manifest(folder: Path) -> dict:
         if not isinstance(tab, dict) or not str(tab.get('tab') or '').strip():
             problems.append(f'Ribbon entry {index} needs a tab name.')
             continue
+        if tab.get('workspace') in WORKSPACE_MOVED:
+            tab['workspace'] = WORKSPACE_MOVED[tab['workspace']]
         if tab.get('workspace', 'design') not in WORKSPACES:
             problems.append(f'Ribbon tab {tab["tab"]}: workspace is one of ' + ', '.join(sorted(WORKSPACES)) + '.')
         buttons = []
@@ -301,6 +306,12 @@ def discover(root) -> list[dict]:
             seen.add(manifest['id'])
             saved = state.get(manifest['id'], {})
             changed = bool(saved.get('enabled')) and saved.get('fingerprint') != fingerprint(folder)
+            if changed and manifest['id'] in _REGISTERED.values():   # shown as off, so it is off: its commands stop now, its classes go (PG-033)
+                unregister_commands(manifest['id'])
+                try:
+                    uninstall(root, manifest['name'])
+                except Exception:   # noqa: BLE001  a class folder in use is taken out at the next start
+                    pass
             rows.append({**manifest, 'enabled': bool(saved.get('enabled')) and not changed, 'status': 'changed' if changed else 'on' if saved.get('enabled') else 'off',
                          'problems': ['Its files changed since a person enabled it: check and enable it again.'] if changed else [],
                          'enabled_by': saved.get('by', ''), 'enabled_at': saved.get('at', ''), 'checks_passed': saved.get('checks', [])})
@@ -323,7 +334,7 @@ def _class_files(manifest: dict) -> list[Path]:
     if not manifest['classes']:
         return []
     folder = _inside(Path(manifest['folder']), manifest['classes'])
-    files = sorted(folder.rglob('*.mt'))
+    files = sorted(mt_files(folder))
     if len(files) > MAX_FILES or sum(file.stat().st_size for file in files) > MAX_BYTES:
         raise PluginError(f'More than {MAX_FILES} classes or {MAX_BYTES // 1_000_000} MB: too large for a plugin.')
     return files
@@ -656,7 +667,8 @@ def mcp_page(root, project: str) -> dict:
             servers = mcp_client.read(root, project)['servers']
         except (ValueError, OSError) as error:
             problems.append(f'harness/mcp.json: {error}')
-    return {'project': project, 'servers': [{'id': name, **row, 'connected': mcp_client.connected(project, name), 'report': mcp_client.REPORTS.get(mcp_client.key(project, name))}
+    return {'project': project, 'servers': [{'id': name, **row, 'connected': mcp_client.connected(project, name), 'report': mcp_client.REPORTS.get(mcp_client.key(project, name)),
+                                             'secrets': mcp_client.secret_status(root, project, name, row)}   # which values are set, never the values (PG-027)
                                             for name, row in servers.items()],
             'suggested': [{**row, 'added': row['id'] in servers} for row in suggested_mcp(root)], 'problems': problems}
 
@@ -685,10 +697,21 @@ def mcp_change(root, project: str, action: str, server_id: str, server=None, plu
         if server_id not in mcp_client.read(root, project)['servers']:
             raise ValueError(f'There is no MCP server {server_id} in this project.')
         mcp_client.stop(server_id, project)   # connect again: a fresh start, its report replaces the last one
+    elif action == 'secrets':   # values of its listed environment variables or headers, kept outside the project (PG-027)
+        given = server if isinstance(server, dict) else {}
+        mcp_client.set_secrets(root, project, server_id, given.get('env') or {}, given.get('headers') or {})
+        mcp_client.stop(server_id, project)
+        action = 'connect'
+    elif action == 'allow':   # the tool ticks after Connect: the allow-list from what the server offers (PG-027)
+        row = mcp_client.read(root, project)['servers'].get(server_id)
+        if row is None:
+            raise ValueError(f'There is no MCP server {server_id} in this project.')
+        mcp_client.edit_server(root, project, server_id, {**row, 'allow': list((server or {}).get('allow') or [])})
+        action = 'connect'
     else:
-        raise ValueError('The action is add, edit, remove, enable, disable or connect.')
+        raise ValueError('The action is add, edit, remove, enable, disable, connect, secrets or allow.')
     if action in ('add', 'enable', 'edit', 'connect'):
-        mcp_client.load(root, project, only=server_id)   # a server that will not start is reported on its card, never raised
+        mcp_client.load(root, project, only=server_id, take_over=True)   # a person asked for it: it may take the id over from another project. A server that will not start is reported on its card, never raised
     return mcp_page(root, project)
 
 

@@ -238,6 +238,19 @@ class Drafted:
         return self._draft.IsDeleted(shape)
 
 
+def named_copy(shape, group=()):
+    """(a copy of a shape whose faces carry the names of the original's, the copies of the faces in `group`): for an operation that changes what it is given."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    copy = BRepBuilderAPI_Copy(shape, True, False).Shape()
+    pairs = list(zip(_faces(shape), _faces(copy)))
+    for face, twin in pairs:
+        name = name_of(face)
+        if name:
+            with _lock:
+                _put(_names, twin, name)
+    return copy, [twin for wanted in group for face, twin in pairs if face.IsSame(wanted)]
+
+
 def candidates(name, faces):
     """The faces among `faces` that carry `name`."""
     if not name:

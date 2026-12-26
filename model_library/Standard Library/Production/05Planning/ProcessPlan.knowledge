@@ -1,0 +1,4 @@
+knowledge Production.Planning.ProcessPlan {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record the routing of one part and revision: its process steps in order, with resources and times.";
+}

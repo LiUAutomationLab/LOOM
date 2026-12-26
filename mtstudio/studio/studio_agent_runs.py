@@ -43,6 +43,7 @@ TRANSITIONS = {
     ('checking', 'pass'): 'proposed',
     ('checking', 'fail'): 'running',
     ('checking', 'give_up'): 'failed',
+    ('checking', 'cancel'): 'cancelled',   # Stop while it checks its result is a cancel, not a failure (HB-016)
     ('proposed', 'merge'): 'merged',
     ('proposed', 'reject'): 'rejected',
     ('proposed', 'revise'): 'running',
@@ -108,8 +109,11 @@ def model_mermaid(root, relative: str, source: str, limit: int = 60) -> dict:
     input_source = {row['target_path'].split('.', 1)[1]: row['rhs'] for row in bindings
                     if row['target_path'].startswith('methodSignature.') and row['target_slot'] == 'source'}
 
+    internal = {'parameters': 'configuration', 'steps': 'algorithm'}   # the words a file writes, and the section names the index keeps
+
     def owner(reference: str, section: str = ''):
         parts = reference.split('.')
+        parts[0] = internal.get(parts[0], parts[0])   # `parameters.length` in a steps file is configuration.length (2026-12-22: steps models had no arrows)
         if parts[0] == 'inputs' and len(parts) > 1 and parts[1] in input_source:
             parts = input_source[parts[1]].split('.')
         key = '.'.join(parts[:2])

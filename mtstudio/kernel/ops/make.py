@@ -296,6 +296,10 @@ def _section_wire(shape, origin, normal):
 def op_parting_surface(raw):
     from mtstudio.kernel.geometry_kernel import _num, build_shape, spec_of
     origin, normal = _plane(raw)
+    if raw.get('curve'):
+        return _parting_along(raw, normal)
+    if not raw.get('solid'):
+        raise ValueError('Give the moulded part, or the parting line itself as curve')
     angle = _num(raw.get('angle', 0.0), 'angle')
     if not 0 <= angle < math.radians(80):
         raise ValueError('angle is the draft of the surface: 0 to under 80 degrees')
@@ -306,8 +310,18 @@ def op_parting_surface(raw):
     spec = {'op': 'p6_parting', 'solid': spec_of(raw['solid']), 'origin': origin, 'normal': normal, 'angle': angle, 'length': length, 'mode': mode}
     shape = build_shape(spec)
     mesh = shell_mesh(shape)
-    mesh.update({'representation': 'parting surface', 'build': spec})
+    mesh.update({'representation': 'parting surface', 'build': spec, 'surface_spec': {'kind': 'body sheet', 'build': spec}})
     return {'surface': mesh}
+
+
+def _parting_along(raw, normal):
+    """The run-off from a parting line in space, such as the one Draft curve finds on a curved part."""
+    from mtstudio.kernel.geometry_kernel import _num
+    from mtstudio.kernel.geometry_surface_recipes import curve_recipe, make
+    if str(raw.get('mode') or 'runoff').strip().lower() != 'runoff':
+        raise ValueError('From a parting line the surface runs outward: mode is runoff')
+    return {'surface': make({'kind': 'parting run-off', 'curve': curve_recipe(raw['curve']), 'normal': list(normal), 'angle': _num(raw.get('angle', 0.0), 'angle'),
+                             'length': _num(raw['length'], 'length', positive=True), 'across': bool(raw.get('across'))}, 'parting surface')}
 
 
 def _make_parting(s):
@@ -763,8 +777,8 @@ KERNEL_OPS = {
                     op_revolved_rib, 'Open CASCADE BRepFeat_MakeRevolutionForm: a rib on a round part from its edge in a plane through the axis'),
     'glueParts': ({'target': 'Solid', 'tools': 'List<Solid>', 'glue': 'String'}, {'solid': 'Solid'}, _routing('target', 'tools', 'glue'), op_glue_parts,
                   'Open CASCADE fuse with the glue option (BOPAlgo_GlueShift or GlueFull) for parts whose faces touch'),
-    'partingSurface': ({'solid': 'Solid', 'plane': 'Plane', 'angle': 'Angle', 'length': 'Length', 'mode': 'String'}, {'surface': 'Surface'},
-                       _routing('solid', 'plane', 'angle', 'length', 'mode'), op_parting_surface,
+    'partingSurface': ({'solid': 'Solid', 'curve': 'Curve', 'plane': 'Plane', 'angle': 'Angle', 'length': 'Length', 'mode': 'String', 'across': 'Boolean'}, {'surface': 'Surface'},
+                       _routing('solid', 'curve', 'plane', 'angle', 'length', 'mode', 'across'), op_parting_surface,
                        'Mould parting surfaces from the parting line: the run-off surface outward on the parting plane, or a drafted shut-off wall along the pull (BRepOffsetAPI_MakeDraft)'),
     'coreCavity': ({'solid': 'Solid', 'plane': 'Plane', 'margin': 'Length'}, {'core': 'Solid', 'cavity': 'Solid'}, _routing('solid', 'plane', 'margin'), op_core_cavity,
                    'Open CASCADE BOPAlgo_CellsBuilder: a mould block around the part split at the parting plane into core and cavity'),

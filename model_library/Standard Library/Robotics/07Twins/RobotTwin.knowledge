@@ -1,0 +1,7 @@
+knowledge Robotics.Twins.RobotTwin {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "a source of live joint values for a UR arm: simulated, or read only from a controller";
+  aliases { "digital twin"; "UR monitor"; "twin"; "RTDE"; }
+  works "Digital twin > UR monitor draws a UR arm from a made-up motion or from a controller RTDE port; Save as study keeps a run as an instance";
+  notFor "the open model moved by a program, ROS 2 or RTDE: use LiveLink";
+}

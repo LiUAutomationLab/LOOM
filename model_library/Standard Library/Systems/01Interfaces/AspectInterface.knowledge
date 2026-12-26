@@ -1,0 +1,4 @@
+knowledge Systems.Interfaces.AspectInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to connect one aspect of an object (function, product or location) with its reference designation; Function, SystemElement and Location expose it.";
+}

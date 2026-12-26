@@ -1,0 +1,4 @@
+knowledge Documents.Source.Snapshot {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record one revision of a document as received, with status, hash, coverage, dates, rights and marking.";
+}

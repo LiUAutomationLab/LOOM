@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { sizeUnder } from './SheetSize.jsx';
+import { t } from '../i18n/index.js';
 
 // a view's place on the sheet, in millimetres from the lower left corner
 const Mark = ({ box: [left, bottom, right, top], height }) => <div className="drawing-mark" style={{ left: left - 4, top: height - top - 4, width: right - left + 8, height: top - bottom + 8 }} />;
@@ -50,16 +51,16 @@ export default function SheetViewer({ svg, sheet, busy, empty, marked, onRole, o
       if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 4) return;   // it was dragged
       if (onSpot && sheet) { const rect = box.current.getBoundingClientRect(); onSpot([(event.clientX - rect.left - view.x) / view.zoom, sheet.height - (event.clientY - rect.top - view.y) / view.zoom]); }
       else if (onRole) onRole(document.elementsFromPoint(event.clientX, event.clientY).map(node => node.getAttribute?.('data-role')).find(Boolean) || '');   // the pointer is captured, so the click itself is told only to the viewer
-    }} onDoubleClick={twice} aria-label="Drawing sheet">
-    {svg && sheet ? <div className="drawing-paper" style={{ width: `${sheet.width}px`, height: `${sheet.height}px`, transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}><div className="drawing-svg" dangerouslySetInnerHTML={{ __html: svg }} />{marked && sheet.views?.[marked] && <Mark box={sheet.views[marked]} height={sheet.height} />}</div> : <div className="drawing-empty">{busy ? 'Drawing the sheet…' : empty || 'No sheet to show yet.'}</div>}
+    }} onDoubleClick={twice} aria-label={t('Drawing sheet')}>
+    {svg && sheet ? <div className="drawing-paper" style={{ width: `${sheet.width}px`, height: `${sheet.height}px`, transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}><div className="drawing-svg" dangerouslySetInnerHTML={{ __html: svg }} />{marked && sheet.views?.[marked] && <Mark box={sheet.views[marked]} height={sheet.height} />}</div> : <div className="drawing-empty">{busy ? t('Drawing the sheet…') : empty || t('No sheet to show yet.')}</div>}
     {sheet && spots.map(([x, y]) => <i key={`${x},${y}`} className="sheet-mark" style={{ left: view.x + x * view.zoom, top: view.y + (sheet.height - y) * view.zoom }} />)}
     {children}
     <div className="drawing-viewer-tools" onPointerDown={event => event.stopPropagation()}>
-      <button type="button" title="Zoom in" onClick={() => { const { cx, cy } = centre(); zoomAt(1.25, cx, cy); }}><ZoomIn size={15} /></button>
-      <button type="button" title="Zoom out" onClick={() => { const { cx, cy } = centre(); zoomAt(1 / 1.25, cx, cy); }}><ZoomOut size={15} /></button>
-      <button type="button" title="Fit the sheet (double-click)" onClick={fit}><Maximize size={15} /></button>
-      {sheet && <span className="drawing-viewer-label">{sheet.size} {sheet.orientation} · {sheet.scale_label} · {sheet.projection === 'first' ? 'first angle' : 'third angle'}</span>}
+      <button type="button" title={t('Zoom in')} onClick={() => { const { cx, cy } = centre(); zoomAt(1.25, cx, cy); }}><ZoomIn size={15} /></button>
+      <button type="button" title={t('Zoom out')} onClick={() => { const { cx, cy } = centre(); zoomAt(1 / 1.25, cx, cy); }}><ZoomOut size={15} /></button>
+      <button type="button" title={t('Fit the sheet (double-click)')} onClick={fit}><Maximize size={15} /></button>
+      {sheet && <span className="drawing-viewer-label">{sheet.size} {sheet.orientation} · {sheet.scale_label} · {sheet.projection === 'first' ? t('first angle') : t('third angle')}</span>}
     </div>
-    {busy && svg && <div className="drawing-busy">Updating…</div>}
+    {busy && svg && <div className="drawing-busy">{t('Updating…')}</div>}
   </div>;
 }

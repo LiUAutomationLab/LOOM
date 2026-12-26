@@ -27,7 +27,8 @@ RULE = ('\n\nFirst decide what the person asks for: a part (one solid piece, how
         'fasten or move together) or a document (a specification, a report, instructions, a table of values). A part or an assembly: if '
         'the open file is the one to work in, call file_kind when its kind is not right yet; if it already holds another model, leave that '
         'alone and call file_start_new. A document: write it with document_write; the open model stays as it is. A change to the open model '
-        'or a question needs none of these. When the words fit two kinds and it matters, ask with ask_person.')
+        'or a question needs none of these. An open file called Untitled is a blank draft in no project yet: say what it is with file_kind and '
+        'give it a name; it is put in the project under that name when you are done. When the words fit two kinds and it matters, ask with ask_person.')
 
 
 def grant(context: ToolContext) -> tuple:
@@ -108,10 +109,24 @@ def _is_model(draft) -> bool:
     return getattr(draft, 'kind', 'model') == 'model' and role_of(draft.source) != 'Document'
 
 
-def _kind(context: ToolContext, kind: str) -> dict:
+def _filed(context: ToolContext, draft, kind: str, name) -> dict:
+    """A blank draft (blank_files.py) becomes a real file once its kind is said. Its window does that when the run ends: until then the run works on it."""
+    from mtstudio.harness.file_tools import _name
+    from mtstudio.studio.blank_files import draft_of, reserved
+    if not draft_of(context.root, draft.source_path):
+        return {}
+    called = _name(name) if str(name or '').strip() else (context.state.get('filed') or {}).get('name') or ''
+    if reserved(called):
+        raise ToolError(f'{called} is what a blank file is called.', hint='Name it after what it is, such as WallHook.')
+    context.state['filed'] = {'kind': kind, 'name': called}
+    return {'filed_as': called or 'a name from the request'}
+
+
+def _kind(context: ToolContext, kind: str, name: str = '') -> dict:
     draft = _open(context)
     if not _is_model(draft):
         raise ToolError('The open file is a document, and stays one.', hint=f'file_start_new(kind="{kind}", name="...") opens a new file for it.')
+    filed = _filed(context, draft, kind, name)
     was = role_of(draft.source)
     if was != ROLES[kind]:
         try:
@@ -120,7 +135,7 @@ def _kind(context: ToolContext, kind: str) -> dict:
             raise ToolError(str(error)) from error
     note = ('Read its skills before you place the pieces: each piece is an output of its own, '
             'one is grounded and the others are joined or mated to it.' if kind == 'assembly' else 'Join the features into one body.')
-    return result({'kind': kind, 'was': was or 'not said', 'changed': was != ROLES[kind], **pointer(context, kind), 'next': note}, [source('model', draft.source_path)])
+    return result({'kind': kind, 'was': was or 'not said', 'changed': was != ROLES[kind], **filed, **pointer(context, kind), 'next': note}, [source('model', draft.source_path)])
 
 
 def _start_new(context: ToolContext, kind: str, name: str) -> dict:
@@ -142,6 +157,11 @@ def _write(context: ToolContext, name: str, source_text: str) -> dict:
     from mtstudio.documents.role import is_drawing_source
     from mtstudio.harness.file_tools import _name
     name, project = _name(name), str(context.state.get('project') or '')
+    from mtstudio.studio.blank_files import home
+    try:
+        project = home(context.root, project, name)      # from a blank draft: in the project it was opened from, else one made for it
+    except (ValueError, OSError) as error:
+        raise ToolError(f'Not written: {error}', hint='Choose another name.') from error
     path, written = f'User Library/{project}/Documents/{name}.mt', context.state.setdefault('documents', {})
     text = re.sub(r'^(\s*MT\s+)[A-Za-z_]\w*', lambda match: match[1] + name, str(source_text or '').strip() + '\n', count=1)
     if is_drawing_source(text):
@@ -188,7 +208,7 @@ def register_tools() -> None:
     kind = Param('kind', 'string', 'part or assembly', enum=tuple(ROLES))
     register(Tool('file.kind', 'Set the kind of this file', 'Say what the open file is: a part (one solid piece) or an assembly (separate pieces that fit, fasten or '
                   'move together). Call it before the first feature when the kind is not right yet. The label above the person\'s code follows it.',
-                  (kind,), _kind, access='screen', returns='{kind, was, changed, skills, next}', example='file_kind(kind="assembly")'))
+                  (kind, Param('name', 'string', 'Only for a blank file called Untitled: the name it gets, such as WallHook (a capital letter first)', required=False)), _kind, access='screen', returns='{kind, was, changed, skills, next}', example='file_kind(kind="assembly")'))
     register(Tool('file.start_new', 'Build it in a new file', 'The person asks for a new part or assembly and the open file already holds a different model (or is a document): '
                   'a new file of that kind opens in their window and the build goes on there. The open file is left alone. Not for a change to the open model.',
                   (kind, Param('name', 'string', 'The new file and class name, such as WallHook (a capital letter first)')), _start_new, access='screen',

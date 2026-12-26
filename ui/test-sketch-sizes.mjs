@@ -7,6 +7,7 @@ import { nameSizes, numberedBindings, readSizes, renameSize, sizeNameProblem, si
 import { fromField, nameProblem, shownValue, sketchParameters } from './src/sketch/sketchDimBox.js';
 import { pillEditBindings, sketchPillRows } from './src/instant3d.js';
 import { sketchDrawing } from './src/sketchProfiles.js';
+import { readSource } from './testSource.mjs';
 
 const PARAMETERS = [{ name: 'd', type: 'Length', default: '5 mm' }, { name: 'k', type: 'Integer', default: '4' }];
 const SKETCH = { entities: ['rectangle r centre O width height', 'fillet f1 r.p1 corner', 'point c 5mm 0mm', 'circle h c 2mm', 'dim diameter h bore', 'offset o -corner r.s1', 'pattern p circular O n tilt h'],
@@ -105,7 +106,7 @@ test('what draws a sketch outside the editor reads the names, and a size changed
 });
 
 test('the editor opens, names and writes sizes, and the panel renames them', () => {
-  const editor = readFileSync(new URL('./src/sketch/SketchEditor.jsx', import.meta.url), 'utf8'), workspace = readFileSync(new URL('./src/LibraryWorkspace.jsx', import.meta.url), 'utf8'), panel = readFileSync(new URL('./src/sketch/SketchProperties.jsx', import.meta.url), 'utf8');
+  const editor = readSource(new URL('./src/sketch/SketchEditor.jsx', import.meta.url), 'utf8'), workspace = readSource(new URL('./src/LibraryWorkspace.jsx', import.meta.url), 'utf8'), panel = readSource(new URL('./src/sketch/SketchProperties.jsx', import.meta.url), 'utf8');
   assert.match(editor, /readSizes\(session, docParameters\)/); assert.match(editor, /next = withSizeNames\(live\.current\.model, next, sizeParameters\.current, sizesNamed\.current\)/); assert.match(editor, /writeSizes\(\{ entities/);
   assert.match(workspace, /sizes: listItems\(module\.bindings\.sizes\)/); assert.match(workspace, /sizes: out\.sizes, renamed: out\.renamed/);
   assert.match(panel, /<h4>Sizes<\/h4>/); assert.match(panel, /sizeNameField\('dims'/);

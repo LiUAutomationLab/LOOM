@@ -2,78 +2,6 @@
  "plate": false,
  "models": [
   {
-   "id": "Bicycle",
-   "title": "Bicycle",
-   "path": "User Library/Bicycle/Bicycle.mt",
-   "frames": [
-    {
-     "src": "showcase/Bicycle-0.jpg",
-     "label": "frame",
-     "code": [
-      "module Bicycle.library.Frame frame;",
-      "frame.wheelbase = inputs.wheelbase;",
-      "frame.wheelR = inputs.wheelR;"
-     ]
-    },
-    {
-     "src": "showcase/Bicycle-1.jpg",
-     "label": "cockpit",
-     "code": [
-      "module Bicycle.library.Cockpit cockpit;",
-      "cockpit.wheelbase = inputs.wheelbase;",
-      "cockpit.wheelR = inputs.wheelR;"
-     ]
-    },
-    {
-     "src": "showcase/Bicycle-2.jpg",
-     "label": "saddle",
-     "code": [
-      "module Bicycle.library.Saddle saddle;",
-      "saddle.wheelbase = inputs.wheelbase;",
-      "saddle.wheelR = inputs.wheelR;"
-     ]
-    },
-    {
-     "src": "showcase/Bicycle-3.jpg",
-     "label": "brakes",
-     "code": [
-      "module Bicycle.library.BrakeFront brakeFront;",
-      "brakeFront.wheelbase = inputs.wheelbase;",
-      "module Bicycle.library.BrakeRear brakeRear;",
-      "brakeRear.wheelbase = inputs.wheelbase;"
-     ]
-    },
-    {
-     "src": "showcase/Bicycle-4.jpg",
-     "label": "accessories",
-     "code": [
-      "module Bicycle.library.AccessoriesFrame accFrame;",
-      "accFrame.wheelbase = inputs.wheelbase;",
-      "accFrame.wheelR = inputs.wheelR;"
-     ]
-    },
-    {
-     "src": "showcase/Bicycle-5.jpg",
-     "label": "frontWheel",
-     "code": [
-      "module Bicycle.library.Wheel frontWheel;",
-      "frontWheel.cx = 0 m;",
-      "frontWheel.cz = 0 m;"
-     ]
-    },
-    {
-     "src": "showcase/Bicycle-6.jpg",
-     "label": "chain",
-     "code": [
-      "module Bicycle.library.ChainPath chainPath;",
-      "chainPath.wheelbase = inputs.wheelbase;",
-      "module Bicycle.library.ChainLinks chain0;",
-      "chain0.pins = algorithm.chainPath.pins;"
-     ]
-    }
-   ]
-  },
-  {
    "id": "Smartphone",
    "title": "Smartphone",
    "path": "User Library/Smartphone/Smartphone.mt",
@@ -95,7 +23,7 @@
      "src": "",
      "label": "display",
      "code": [
-      "module Smartphone.library.Slab coverGlass;",
+      "module Smartphone.Parts.Made.Slab coverGlass;",
       "coverGlass.cx = 0.035925 m;",
       "coverGlass.cy = 0.075005 m;",
       "let List<Solid> display = [];",
@@ -114,7 +42,7 @@
      "src": "",
      "label": "front",
      "code": [
-      "module Smartphone.library.Slab trueDepthModule;",
+      "module Smartphone.Parts.Made.Slab trueDepthModule;",
       "trueDepthModule.cx = 0.035925 m;",
       "trueDepthModule.cy = 0.142020 m;",
       "let List<Solid> front = [];",
@@ -138,7 +66,7 @@
      "src": "",
      "label": "battery",
      "code": [
-      "module Smartphone.library.Block batteryCell;",
+      "module Smartphone.Parts.Made.Block batteryCell;",
       "batteryCell.x = 0.008000 m;",
       "batteryCell.y = 0.022000 m;",
       "let List<Solid> battery = [];",
@@ -150,7 +78,7 @@
      "src": "",
      "label": "logic",
      "code": [
-      "module Smartphone.library.Block logicBoard;",
+      "module Smartphone.Parts.Made.Block logicBoard;",
       "logicBoard.x = 0.008000 m;",
       "logicBoard.y = 0.101000 m;",
       "let List<Solid> logic = [];",
@@ -162,7 +90,7 @@
      "src": "",
      "label": "rf",
      "code": [
-      "module Smartphone.library.Block mmWaveModule;",
+      "module Smartphone.Parts.Made.Block mmWaveModule;",
       "mmWaveModule.x = 0.063500 m;",
       "mmWaveModule.y = 0.022000 m;",
       "let List<Solid> rf = [];",
@@ -174,7 +102,7 @@
      "src": "",
      "label": "thermal",
      "code": [
-      "module Smartphone.library.Block vaporChamber;",
+      "module Smartphone.Parts.Made.Block vaporChamber;",
       "vaporChamber.x = 0.008000 m;",
       "vaporChamber.y = 0.070000 m;",
       "let List<Solid> thermal = [];",
@@ -186,7 +114,7 @@
      "src": "",
      "label": "audio",
      "code": [
-      "module Smartphone.library.Block speakerMeshLeft;",
+      "module Smartphone.Parts.Made.Block speakerMeshLeft;",
       "speakerMeshLeft.x = 0.014400 m;",
       "speakerMeshLeft.y = 0.001350 m;",
       "let List<Solid> audio = [];",
@@ -198,7 +126,7 @@
      "src": "",
      "label": "haptics",
      "code": [
-      "module Smartphone.library.Block tapticEngine;",
+      "module Smartphone.Parts.Made.Block tapticEngine;",
       "tapticEngine.x = 0.038000 m;",
       "tapticEngine.y = 0.003000 m;",
       "let List<Solid> haptics = [];",
@@ -222,7 +150,7 @@
      "src": "",
      "label": "buttons",
      "code": [
-      "module Smartphone.library.PillX actionButton;",
+      "module Smartphone.Parts.Made.PillX actionButton;",
       "actionButton.start = -0.000450 m;",
       "actionButton.cy = 0.115730 m;",
       "let List<Solid> buttons = [];",
@@ -246,7 +174,7 @@
      "src": "",
      "label": "sensors",
      "code": [
-      "module Smartphone.library.Block imu;",
+      "module Smartphone.Parts.Made.Block imu;",
       "imu.x = 0.024000 m;",
       "imu.y = 0.114000 m;",
       "let List<Solid> sensors = [];",
@@ -258,7 +186,7 @@
      "src": "",
      "label": "fasteners",
      "code": [
-      "module Smartphone.library.Rod pentaloreScrew1;",
+      "module Smartphone.Parts.Made.Rod pentaloreScrew1;",
       "pentaloreScrew1.x1 = 0.029000 m;",
       "pentaloreScrew1.y1 = 0.000500 m;",
       "let List<Solid> fasteners = [];",
@@ -270,7 +198,7 @@
      "src": "",
      "label": "connectors",
      "code": [
-      "module Smartphone.library.Block displayConnectorCowling;",
+      "module Smartphone.Parts.Made.Block displayConnectorCowling;",
       "displayConnectorCowling.x = 0.021000 m;",
       "displayConnectorCowling.y = 0.100900 m;",
       "let List<Solid> connectors = [];",

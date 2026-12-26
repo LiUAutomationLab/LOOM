@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from mtstudio.harness import search
+from mtstudio.language.path_scope import mt_files
 
 STANDARD, USER = 'standard', 'user'
 MODULE_LINE = re.compile(r'^[ \t]*module\s+([A-Za-z_][\w.]*)(?:<[^>]*>)?\s+([A-Za-z_]\w*)\s*;', re.M)
@@ -117,7 +118,7 @@ class MtLibrary:
     def classes(self) -> list[MtClass]:
         if self._classes is None:
             rows, self.problems = [], []
-            for path in sorted(self.root.rglob('*.mt')):
+            for path in sorted(mt_files(self.root)):
                 try:
                     stat = path.stat()
                 except OSError:

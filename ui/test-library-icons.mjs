@@ -3,14 +3,14 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { CATEGORY_ICONS, MECHATRONICS_ICONS, folderIconFor, libraryIconFor } from './src/libraryIcons.js';
+import { CATEGORY_ICONS, MECHATRONICS_ICONS, folderIconFor, isMain, libraryIconFor } from './src/libraryIcons.js';
 import { TABLER_PATHS } from './src/tablerPaths.js';
 
 const std = join(dirname(fileURLToPath(import.meta.url)), '..', 'model_library', 'Standard Library');
 const entry = (source_path, extra = {}) => ({ source_path, name: source_path.split('/').at(-1).replace(/\.mt$/, ''), kind: 'Definition', ...extra });
 
 test('every Standard Library top-level folder has its icon', () => {
-  const expected = { Analysis: 'chart-line', Collections: 'stack-2', Documents: 'file-text', Engineering: 'ruler-2', Geometry: 'box', Materials: 'flask', Mechatronics: 'cpu', Optimization: 'target-arrow', Production: 'building-factory-2', Robotics: 'robot', Specs: 'ruler-measure', Systems: 'topology-star-3' };
+  const expected = { Simulation: 'chart-line', Collections: 'stack-2', Documents: 'file-text', Engineering: 'ruler-2', Geometry: 'box', Materials: 'flask', Mechatronics: 'cpu', Optimization: 'target-arrow', Production: 'building-factory-2', Robotics: 'robot', Specs: 'ruler-measure', Systems: 'topology-star-3' };
   for (const [folder, icon] of Object.entries(expected)) {
     assert.equal(folderIconFor(`Standard Library/${folder}`), icon, folder);
     assert.equal(libraryIconFor(entry(`Standard Library/${folder}/Thing.mt`)), icon, `${folder} entry`);
@@ -79,8 +79,19 @@ test('User Library: the main model is a star, other files the box, folders folde
 
 test('palette group paths and unknown input are handled', () => {
   assert.equal(folderIconFor('Standard Library / Geometry / 07Operations'), 'box');
-  assert.equal(folderIconFor('Standard Library / Analysis'), 'chart-line');
+  assert.equal(folderIconFor('Standard Library / Simulation'), 'chart-line');
   assert.equal(libraryIconFor(null), 'box');
   assert.equal(libraryIconFor({}), 'box');
   assert.equal(folderIconFor(''), 'folder');
+});
+
+test('the main model is the one the server names; an assembly has its own icon', () => {
+  const mains = { Chair: 'User Library/Chair/With.mt' };
+  assert.equal(isMain(entry('User Library/Chair/With.mt'), mains), true);
+  assert.equal(isMain(entry('User Library/Chair/Chair.mt'), mains), false, 'another one is chosen');
+  assert.equal(isMain(entry('User Library/Pen/Pen.mt'), mains), true, 'a project just made');
+  assert.equal(isMain(entry('Standard Library/Chair/With.mt'), mains), false);
+  assert.equal(libraryIconFor(entry('User Library/Chair/With.mt', { main: true, assembly: true })), 'star');
+  assert.equal(libraryIconFor(entry('User Library/Chair/Chair.mt', { main: false, assembly: true })), 'stack-2');
+  assert.equal(libraryIconFor(entry('User Library/Chair/Parts/Leg.mt', { main: false, assembly: false })), 'box');
 });

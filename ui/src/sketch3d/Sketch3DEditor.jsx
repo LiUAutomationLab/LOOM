@@ -14,6 +14,7 @@ import useSketch3DSolve, { measuredOnServer, pickOnPart3D } from './useSketch3DS
 import './sketch3d.css';
 import { inSmallWindow } from '../dialogEscape.js';
 import { noteOpenWork, parkSketch3D, parkedSketch3D } from '../openWork.js';
+import { t } from '../i18n/index.js';
 
 export const SKETCH3D_CLASS = 'Geometry.Sketches.Sketch3D';
 const mm = metres => Number((metres * 1000).toFixed(3));
@@ -209,59 +210,59 @@ export default function Sketch3DEditor({ active = true, moduleTools = null, path
     if (made.model) update(current => withModel(current, made.model));
   };
   const valueBox = box && <ValueBox className={`sketch3d-box${box.client ? ' at-mark' : ''}`} style={box.client ? { left: Math.min(box.client[0] + 12, window.innerWidth - 250), top: Math.min(box.client[1] + 12, window.innerHeight - 110) } : undefined}
-    title={box.title} label="Value" value={box.text} onChange={text => setBox({ ...box, text, problem: '' })} onAccept={acceptSize} onCancel={() => setBox(null)}>{(box.row?.kind || box.item?.t) !== 'fillet' && <label className="sketch3d-measure"><input type="checkbox" checked={Boolean(box.driven)} onChange={event => setBox({ ...box, driven: event.target.checked, problem: '' })} />Driven (only measured)</label>}{box.driven && <label className="sketch3d-measure" title="A later step reads it by this name, as in route.sizes.gap">Name<input type="text" aria-label="Name of the size" placeholder="none" value={box.called} onChange={event => setBox({ ...box, called: event.target.value, problem: '' })} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); acceptSize(); } else if (event.key === 'Escape') { event.stopPropagation(); setBox(null); } }} /></label>}{box.problem && <small className="sketch3d-wrong">{box.problem}</small>}</ValueBox>;
-  return <>{box?.client && valueBox}<div className="sketch3d-panel" role="dialog" aria-label="3D sketch">
-    <div className="sketch3d-head"><Move3d size={15} /><b>{target?.name ? `3D sketch ${target.name}` : 'New 3D sketch'}</b>
-      <button type="button" className="icon-button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!session.history.length} onClick={() => update(undo3D)}><Undo2 size={14} /></button>
-      <button type="button" className="icon-button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!session.future.length} onClick={() => update(redo3D)}><Redo2 size={14} /></button>
-      <button type="button" className="icon-button" title="Checkpoint sketch: keep it as it is now" aria-label="Checkpoint sketch" disabled={busy} onClick={() => fire('mt-action', { action: 'manage:checkpoint' })}><BookmarkPlus size={14} /></button></div>
-    <div className="sketch3d-tools" role="radiogroup" aria-label="Tool">{TOOLS3D.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={session.tool === id} className={session.tool === id ? 'on' : ''}
+    title={box.title} label={t('Value')} value={box.text} onChange={text => setBox({ ...box, text, problem: '' })} onAccept={acceptSize} onCancel={() => setBox(null)}>{(box.row?.kind || box.item?.t) !== 'fillet' && <label className="sketch3d-measure"><input type="checkbox" checked={Boolean(box.driven)} onChange={event => setBox({ ...box, driven: event.target.checked, problem: '' })} />{t('Driven (only measured)')}</label>}{box.driven && <label className="sketch3d-measure" title={t('A later step reads it by this name, as in route.sizes.gap')}>{t('Name')}<input type="text" aria-label={t('Name of the size')} placeholder="none" value={box.called} onChange={event => setBox({ ...box, called: event.target.value, problem: '' })} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); acceptSize(); } else if (event.key === 'Escape') { event.stopPropagation(); setBox(null); } }} /></label>}{box.problem && <small className="sketch3d-wrong">{box.problem}</small>}</ValueBox>;
+  return <>{box?.client && valueBox}<div className="sketch3d-panel" role="dialog" aria-label={t('3D sketch')}>
+    <div className="sketch3d-head"><Move3d size={15} /><b>{target?.name ? t('3D sketch {name}', { name: target.name }) : t('New 3D sketch')}</b>
+      <button type="button" className="icon-button" title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')} disabled={!session.history.length} onClick={() => update(undo3D)}><Undo2 size={14} /></button>
+      <button type="button" className="icon-button" title={t('Redo (Ctrl+Y)')} aria-label={t('Redo')} disabled={!session.future.length} onClick={() => update(redo3D)}><Redo2 size={14} /></button>
+      <button type="button" className="icon-button" title={t('Checkpoint sketch: keep it as it is now')} aria-label={t('Checkpoint sketch')} disabled={busy} onClick={() => fire('mt-action', { action: 'manage:checkpoint' })}><BookmarkPlus size={14} /></button></div>
+    <div className="sketch3d-tools" role="radiogroup" aria-label={t('Tool')}>{TOOLS3D.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={session.tool === id} className={session.tool === id ? 'on' : ''}
       title={`${label} (${{ select: 'V', point: 'P', line: 'L', arc: 'A', spline: 'S' }[id]})`} onClick={() => update(current => setTool3D(current, id))}>{label}</button>)}</div>
-    <div className="sketch3d-row"><span>Work plane</span><select aria-label="Work plane" value={session.plane} onChange={event => { const plane = event.target.value; update(current => ({ ...current, plane })); }}>
-      <option value="XY">XY (flat)</option><option value="XZ">XZ (front)</option><option value="YZ">YZ (side)</option><option value="view">Facing the view</option></select></div>
-    <div className="sketch3d-row"><span>Lock to axis</span><div className="sketch3d-axes">{['x', 'y', 'z'].map(axis => <button key={axis} type="button" aria-pressed={session.lock === axis} className={`axis-${axis}${session.lock === axis ? ' on' : ''}`}
-      title={`Keep moves and new points along ${axis.toUpperCase()} (${axis.toUpperCase()} key)`} onClick={() => update(current => toggleLock3D(current, axis))}>{axis.toUpperCase()}</button>)}</div></div>
+    <div className="sketch3d-row"><span>{t('Work plane')}</span><select aria-label={t('Work plane')} value={session.plane} onChange={event => { const plane = event.target.value; update(current => ({ ...current, plane })); }}>
+      <option value="XY">{t('XY (flat)')}</option><option value="XZ">{t('XZ (front)')}</option><option value="YZ">{t('YZ (side)')}</option><option value="view">{t('Facing the view')}</option></select></div>
+    <div className="sketch3d-row"><span>{t('Lock to axis')}</span><div className="sketch3d-axes">{['x', 'y', 'z'].map(axis => <button key={axis} type="button" aria-pressed={session.lock === axis} className={`axis-${axis}${session.lock === axis ? ' on' : ''}`}
+      title={t('Keep moves and new points along {value} ({value2} key)', { value: axis.toUpperCase(), value2: axis.toUpperCase() })} onClick={() => update(current => toggleLock3D(current, axis))}>{axis.toUpperCase()}</button>)}</div></div>
     <p className="sketch3d-hint">{hint3D(session)}</p>
     {session.tool === 'select' && (session.selected.length > 0 || offers.sizes.length > 0) && <div className="sketch3d-offers">
-      {session.selected.length > 0 && <div className="sketch3d-with" role="group" aria-label="Selection"><b>{session.selected.join(', ')}</b><span>with</span>{DATUMS.map(name => <button key={name} type="button" aria-pressed={session.selected.includes(name)}
-        className={session.selected.includes(name) ? 'on' : ''} title={name === 'O' ? 'The origin' : name.length === 1 ? `The ${name} axis` : `The ${name} plane`} onClick={() => update(current => select3D(current, name, true))}>{name}</button>)}</div>}
-      {offers.sizes.length > 0 && <div className="sketch3d-tools" role="group" aria-label="Sizes">{offers.sizes.map(row => <button key={row.label} type="button" title={`${row.label}: type its size`} onClick={() => openSize({ row })}>{row.label}</button>)}</div>}
-      {offers.relations.length > 0 && <div className="sketch3d-tools" role="group" aria-label="Relations">{offers.relations.map(row => <button key={row.label} type="button" title={row.label} aria-label={row.label} onClick={() => update(current => withModel(current, addRelation3D(current.model, row, freshName3D)))}><RelationIcon name={row.icon} size={14} />{row.label}</button>)}</div>}
+      {session.selected.length > 0 && <div className="sketch3d-with" role="group" aria-label={t('Selection')}><b>{session.selected.join(', ')}</b><span>with</span>{DATUMS.map(name => <button key={name} type="button" aria-pressed={session.selected.includes(name)}
+        className={session.selected.includes(name) ? 'on' : ''} title={name === 'O' ? t('The origin') : name.length === 1 ? t('The {name} axis', { name: name }) : t('The {name} plane', { name: name })} onClick={() => update(current => select3D(current, name, true))}>{name}</button>)}</div>}
+      {offers.sizes.length > 0 && <div className="sketch3d-tools" role="group" aria-label={t('Sizes')}>{offers.sizes.map(row => <button key={row.label} type="button" title={t('{label}: type its size', { label: row.label })} onClick={() => openSize({ row })}>{row.label}</button>)}</div>}
+      {offers.relations.length > 0 && <div className="sketch3d-tools" role="group" aria-label={t('Relations')}>{offers.relations.map(row => <button key={row.label} type="button" title={row.label} aria-label={row.label} onClick={() => update(current => withModel(current, addRelation3D(current.model, row, freshName3D)))}><RelationIcon name={row.icon} size={14} />{row.label}</button>)}</div>}
     </div>}
-    {session.tool === 'select' && datums.length > 0 && <label className="sketch3d-row"><span>From model</span><select aria-label="From the model" title="A work plane, an axis, a point or a joint origin of the model to hold the sketch to" value="" onChange={event => {
+    {session.tool === 'select' && datums.length > 0 && <label className="sketch3d-row"><span>{t('From model')}</span><select aria-label={t('From the model')} title={t('A work plane, an axis, a point or a joint origin of the model to hold the sketch to')} value="" onChange={event => {
       const [kind, output] = event.target.value.split(/ (.*)/s);
       if (output) take(kind, output);
-    }}><option value="">Plane, axis or point</option>{datums.map(group => <optgroup key={group.label} label={group.label}>{group.rows.map(row => <option key={row.output} value={`${row.kind} ${row.output}`}>{row.label || row.output.split('.')[0]}</option>)}</optgroup>)}</select></label>}
+    }}><option value="">{t('Plane, axis or point')}</option>{datums.map(group => <optgroup key={group.label} label={group.label}>{group.rows.map(row => <option key={row.output} value={`${row.kind} ${row.output}`}>{row.label || row.output.split('.')[0]}</option>)}</optgroup>)}</select></label>}
     {box && !box.client && valueBox}
-    <p className="sketch3d-snap" role="status">{hover?.at ? `${hover.snap?.label || ''} · ${hover.at.map(mm).join(', ')} mm` : 'Move the mouse over the model'}</p>
-    {points3D(session.model).length > 0 && <label className="sketch3d-row">Edit point<select aria-label="Edit point" value={selected?.name || ''} onChange={event => {
+    <p className="sketch3d-snap" role="status">{hover?.at ? `${hover.snap?.label || ''} · ${hover.at.map(mm).join(', ')} mm` : t('Move the mouse over the model')}</p>
+    {points3D(session.model).length > 0 && <label className="sketch3d-row">{t('Edit point')}<select aria-label={t('Edit point')} value={selected?.name || ''} onChange={event => {
       const name = event.target.value; update(current => ({ ...setTool3D(current, 'select'), selected: name ? [name] : [] }));
-    }}><option value="">Choose a point</option>{points3D(session.model).map(p => <option key={p.name}>{p.name}</option>)}</select></label>}
-    {selected && <><label className="sketch3d-row">Relationship<select aria-label="Point relationship" value={selected.direction || ''} onChange={event => {
+    }}><option value="">{t('Choose a point')}</option>{points3D(session.model).map(p => <option key={p.name}>{p.name}</option>)}</select></label>}
+    {selected && <><label className="sketch3d-row">{t('Relationship')}<select aria-label={t('Point relationship')} value={selected.direction || ''} onChange={event => {
       const direction = event.target.value; update(current => constrainPoint3D(current, selected.name, direction, selected.anchor || '@origin'));
-    }}><option value="">Free</option>{['X','Y','Z','XY','XZ','YZ'].map(dir => <option key={dir} value={dir}>{dir.length === 1 ? 'Along axis' : 'On plane'} {dir}</option>)}</select></label>
-    {selected.direction && <label className="sketch3d-row">Through<select aria-label="Relationship reference" value={selected.anchor} onChange={event => {
+    }}><option value="">{t('Free')}</option>{['X','Y','Z','XY','XZ','YZ'].map(dir => <option key={dir} value={dir}>{dir.length === 1 ? t('Along axis') : t('On plane')} {dir}</option>)}</select></label>
+    {selected.direction && <label className="sketch3d-row">{t('Through')}<select aria-label={t('Relationship reference')} value={selected.anchor} onChange={event => {
       const anchor = event.target.value; update(current => constrainPoint3D(current, selected.name, selected.direction, anchor));
-    }}><option value="@origin">Origin</option>{points3D(session.model).slice(0, points3D(session.model).indexOf(selected)).map(p => <option key={p.name}>{p.name}</option>)}</select></label>}</>}
-    {selected && <div className="sketch3d-point" aria-label={`Point ${selected.name}`}><b>{selected.name}</b>{['X', 'Y', 'Z'].map((label, axis) => <label key={label}><span>{label}</span>
-      <input type="text" disabled={Boolean(placed(selected) || (selected.direction && !selected.direction.includes(label)))} title={coordinateText(session.model, selected, axis) || undefined} aria-label={`${label} of ${selected.name} in mm`}
+    }}><option value="@origin">{t('Origin')}</option>{points3D(session.model).slice(0, points3D(session.model).indexOf(selected)).map(p => <option key={p.name}>{p.name}</option>)}</select></label>}</>}
+    {selected && <div className="sketch3d-point" aria-label={t('Point {name}', { name: selected.name })}><b>{selected.name}</b>{['X', 'Y', 'Z'].map((label, axis) => <label key={label}><span>{label}</span>
+      <input type="text" disabled={Boolean(placed(selected) || (selected.direction && !selected.direction.includes(label)))} title={coordinateText(session.model, selected, axis) || undefined} aria-label={t('{label} of {name} in mm', { label: label, name: selected.name })}
         key={`${selected.name}${axis}${selected.at[axis]}${selected.words?.[axis] || ''}`} defaultValue={coordinateText(session.model, selected, axis) ?? mm(selected.at[axis])}
         onBlur={event => typed(axis, event.target.value)} onKeyDown={event => { if (event.key === 'Enter') typed(axis, event.target.value); }} /></label>)}<small>mm</small></div>}
-    {selected && <p className={`sketch3d-held${heldTo(selected.name) ? ' on' : ''}`}>{heldTo(selected.name) ? `Held to ${heldTo(selected.name)}` : waiting.some(row => row.what === selected.name) ? 'Not held yet' : 'Not held to a part'}</p>}
-    <p className="sketch3d-count">{points3D(session.model).length} points · {edges3D(session.model).length} edges · <span className={`sketch3d-free ${free.tone}`} role="status">{free.text}</span></p>
-    {about.length > 0 && <details className="sketch3d-rules" open><summary>{session.selected.length ? `${about.length} of ${rules.length}` : rules.length} {rules.length === 1 ? 'size or relation' : 'sizes and relations'}</summary><ul>{about.map((item, index) => <li key={index} className={item === session.rule ? 'on' : ''}>
-      <button type="button" className="sketch3d-said" title={item.t === 'rule' ? undefined : 'Change the value'} onClick={() => { update(current => ({ ...current, rule: item, selected: [] })); if (item.t !== 'rule') openSize({ item }); }}>{item.t === 'rule' && <RelationIcon name={item.word} size={13} />}{said3D(session.model, item, parameters)}</button>
-      <button type="button" className="icon-button" title="Remove" aria-label={`Remove ${said3D(session.model, item, parameters)}`} onClick={() => { setBox(null); update(current => withModel(current, removeRule3D(current.model, item), { rule: null })); }}><X size={12} /></button></li>)}</ul></details>}
+    {selected && <p className={`sketch3d-held${heldTo(selected.name) ? ' on' : ''}`}>{heldTo(selected.name) ? t('Held to {value}', { value: heldTo(selected.name) }) : waiting.some(row => row.what === selected.name) ? t('Not held yet') : t('Not held to a part')}</p>}
+    <p className="sketch3d-count">{points3D(session.model).length} {t('points ·')} {edges3D(session.model).length} {t('edges ·')} <span className={`sketch3d-free ${free.tone}`} role="status">{free.text}</span></p>
+    {about.length > 0 && <details className="sketch3d-rules" open><summary>{session.selected.length ? t('{length} of {length2}', { length: about.length, length2: rules.length }) : rules.length} {rules.length === 1 ? t('size or relation') : t('sizes and relations')}</summary><ul>{about.map((item, index) => <li key={index} className={item === session.rule ? 'on' : ''}>
+      <button type="button" className="sketch3d-said" title={item.t === 'rule' ? undefined : t('Change the value')} onClick={() => { update(current => ({ ...current, rule: item, selected: [] })); if (item.t !== 'rule') openSize({ item }); }}>{item.t === 'rule' && <RelationIcon name={item.word} size={13} />}{said3D(session.model, item, parameters)}</button>
+      <button type="button" className="icon-button" title={t('Remove')} aria-label={t('Remove {value}', { value: said3D(session.model, item, parameters) })} onClick={() => { setBox(null); update(current => withModel(current, removeRule3D(current.model, item), { rule: null })); }}><X size={12} /></button></li>)}</ul></details>}
     <div className="sketch3d-foot">
-    {waiting.length > 0 && <p className="sketch3d-note" role="status">{waiting.map(row => row.what).join(', ')}: looking on {waiting.at(-1).solid} ...</p>}
+    {waiting.length > 0 && <p className="sketch3d-note" role="status">{waiting.map(row => row.what).join(', ')}{t(': looking on')} {waiting.at(-1).solid} ...</p>}
     {note && <p className="sketch3d-note warn" role="status">{note}</p>}
     {(answer?.notes || []).slice(0, 2).map(text => <p key={text} className="sketch3d-note">{text}</p>)}
     {(problem || problems.length > 0) && <ul className="sketch3d-problems">{problem && <li>{problem}</li>}{problems.slice(0, 3).map(text => <li key={text}>{text}</li>)}</ul>}
     <div className="sketch3d-actions">
-      <button type="button" className="button" title="Remove what is selected (Delete)" disabled={!session.selected.length && !session.rule} onClick={() => update(delete3D)}><Trash2 size={13} />Delete</button>
+      <button type="button" className="button" title={t('Remove what is selected (Delete)')} disabled={!session.selected.length && !session.rule} onClick={() => update(delete3D)}><Trash2 size={13} />{t('Delete')}</button>
       <span />
-      <button type="button" className="button" onClick={close}><X size={13} />Cancel</button>
-      <button type="button" className="button primary" title={waiting.length ? 'Waiting for the place on the part' : undefined} disabled={busy || waiting.length > 0 || problems.some(text => !text.includes('kept as typed') && !text.includes('repeats the others'))} onClick={ok}><Check size={13} />OK</button>
+      <button type="button" className="button" onClick={close}><X size={13} />{t('Cancel')}</button>
+      <button type="button" className="button primary" title={waiting.length ? t('Waiting for the place on the part') : undefined} disabled={busy || waiting.length > 0 || problems.some(text => !text.includes('kept as typed') && !text.includes('repeats the others'))} onClick={ok}><Check size={13} />OK</button>
     </div></div>
   </div></>;
 }

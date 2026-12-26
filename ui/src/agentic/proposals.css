@@ -171,3 +171,25 @@ button.pr-run { cursor: pointer; }
 .pr-act-line { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-act-args, .pr-act-result, .pr-act-secs { color: var(--sc-dim); }
 .pr-act-secs { flex: none; }
+
+/* A run's state in words (HB-033) */
+.pr-state-line { margin: 4px 0; padding: 3px 8px; border-radius: 4px; font-size: 12.5px; }
+.pr-state-line.grey { background: rgba(127, 127, 127, 0.14); }
+.pr-state-line.amber { background: rgba(217, 154, 30, 0.18); }
+.pr-state-line.red { background: rgba(208, 69, 58, 0.16); }
+
+/* Export and archive a run (PG-022, PG-023) */
+.pr-run-file { display: flex; gap: 12px; justify-content: flex-end; font-size: 12px; }
+.pr-archived { margin-top: 10px; opacity: 0.8; }
+.pr-archived-row { display: flex; gap: 6px; align-items: baseline; padding: 2px 4px; }
+
+/* Waiting for you, across projects (LD-006) */
+.pr-inbox { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--sc-border); border-radius: 8px; }
+.pr-inbox > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.pr-inbox ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 220px; overflow: auto; }
+.pr-inbox-row { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; font-size: 13px; }
+.pr-inbox-row em { font-style: normal; opacity: 0.75; }
+.pr-inbox-row.failed em, .pr-inbox-row.automation em { color: var(--sc-danger-ink); opacity: 1; }
+.pr-inbox-row .icon-button { margin-left: auto; }
+
+.pr-act-fold { min-height: 22px; }

@@ -18,6 +18,8 @@ A good plugin does one job a person repeats, with as few parts as possible. It r
 - **A part of your own that takes sizes**: a class, with a button that inserts it. First look with `mt_find_class`: the library may have it.
 - **The same question to the Chat again and again**: a Chat command.
 - **Rules every agent must keep**: notes. A method with choices in it is a skill instead (write-a-skill).
+- **Parts that need a method to use well** (bricks built up course by course): a skill inside the plugin, with a worked example that uses
+  its classes. It is switched on and off with the plugin.
 - **A part for one project only**: model it there. A plugin is for every project.
 - **Reading a file, calling another program, a new kind of geometry**: that needs code, and a plugin holds none. Say so, and offer to note it
   as a missing tool (report-a-bug).
@@ -35,6 +37,9 @@ each time. Names, icons and defaults you choose, and list in `assumed`.
 3. Write a class only when no library class will do: one `MT Name { ... }` file, its sizes as parameters with a default and a domain, its
    position as x, y, z. Give it a small check model that uses it, with how many solids that must make.
 4. Give each button a label of one to three words and a tip that says what appears.
+5. A skill, only when the parts need a method: the steps in order, the mistakes, "## Check before you finish", as write-a-skill says,
+   and an example model that does what the steps teach. Agents copy the example more than they follow the text. Leave out its
+   "// expected volume" line: the check builds the example, measures it and writes the line.
 
 A command that makes two posts a distance apart:
 
@@ -48,7 +53,7 @@ A command that makes two posts a distance apart:
 ## Hand it over
 
 Call `plugin_draft` once with all of it. It is tried on a copy of the library: the classes are built, the check models counted, each command
-run on an empty model. Fix what it finds and call it again. Then tell the person in two lines what it adds and what you assumed, and that it
+run on an empty model, each skill checked and its example built. Fix what it finds and call it again. Then tell the person in two lines what it adds and what you assumed, and that it
 waits under Agentic > Plugins, where they press **Save plugin** and turn it on. You cannot install it, so never say that it is installed.
 
 ## Check before you finish

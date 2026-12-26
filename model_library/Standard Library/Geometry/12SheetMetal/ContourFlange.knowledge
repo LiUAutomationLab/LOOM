@@ -8,4 +8,6 @@ knowledge Geometry.SheetMetal.ContourFlange {
   aliases { "contour flange"; "profile flange"; "edge contour"; }
   works "runs a centre-line profile along the whole sheet edge nearest the point, with a bend at every corner";
   shows { kind add; why "adds material (no volume effect is stated or measured)"; }
+  input startOffset "stops the flange this far short of the chain's first end";
+  input endOffset "stops the flange this far short of the chain's last end";
 }

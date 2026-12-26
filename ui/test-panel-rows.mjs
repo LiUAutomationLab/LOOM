@@ -4,9 +4,10 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { enterStopsAt, firstRow, handleSaysNothing, mateBodyRow, rowChoices, rowNotUsed, splitPrompt, stillNeeded, toolRowName } from './src/panelRows.js';
 import { guideStep } from './src/featureGuide.js';
+import { readSource } from './testSource.mjs';
 
-const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
-const css = ['styles.css', 'featureGuide.css'].map(name => readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8')).join('\n');
+const form = readSource(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
+const css = ['styles.css', 'featureGuide.css'].map(name => readSource(new URL(`./src/${name}`, import.meta.url), 'utf8')).join('\n');
 
 test('GAP-018, GAP-019, GAP-038, GAP-043: values and hints show whole, and picking does not move the rows', () => {
   assert.match(css, /\.step-head select \{ field-sizing: content; width: auto;/);
@@ -17,9 +18,9 @@ test('GAP-018, GAP-019, GAP-038, GAP-043: values and hints show whole, and picki
 });
 
 test('GAP-045, GAP-054: an assembly has its own words for no features, and the status bar and the list both say problems', () => {
-  const read = name => readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8');
+  const read = name => readSource(new URL(`./src/${name}`, import.meta.url), 'utf8');
   assert.match(read('BrowserTree.jsx'), /assembly \? 'None' : 'Only points and planes so far'/);
-  assert.match(read('StatusBar.jsx'), /problems: \$\{problems\.errors\} to fix/);
+  assert.match(read('StatusBar.jsx'), /problems: (?:\$\{problems\.errors\}|\{errors\}) to fix/);
   assert.match(read('ProblemsPanel.jsx'), /\} to fix<\/button>/);
   assert.doesNotMatch(read('ProblemsPanel.jsx'), />[^<{]*\b(issues|warnings)\b/);
 });
@@ -103,7 +104,7 @@ test('GAP-078: the types of mate are the ones a CAD program lists, with a pictur
   assert.deepEqual(kindsIn(types, 'Standard').map(kind => kind.name), ['Mate', 'Coincident', 'Concentric', 'Distance', 'Angle', 'Parallel', 'Perpendicular', 'Tangent']);
   assert.equal(currentKind(types, CONSTRAIN, {}).name, 'Coincident');
   assert.equal(currentKind(types, CONSTRAIN, { kind: '"distance"' }).name, 'Distance');
-  const tabs = readFileSync(new URL('./src/MateKindTabs.jsx', import.meta.url), 'utf8');
+  const tabs = readSource(new URL('./src/MateKindTabs.jsx', import.meta.url), 'utf8');
   for (const kind of types) assert.match(tabs, new RegExp(`\\n  ${kind.picture}: <`), `${kind.name} has a picture`);
 });
 

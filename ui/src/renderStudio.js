@@ -1,6 +1,8 @@
 // Photo-realistic render mode of the 3D view (View > Render, SC216). Nothing here changes the model: while the mode is on, the view's solids
 // wear physical materials worked out from their material (metal, polymer, wood...) and colour, the scene is lit by a room environment
 // (RoomEnvironment through PMREM) and a soft key light that casts real shadows onto a shadow-catching ground, and the picture is tone mapped.
+// The key light is the one chosen under Review > View > Light (lighting.js, `settings.light`): its direction, height, colour and strength,
+// and the fill scales the room light, so the picture matches the look in the view (audit LGT-001, 2026-12-19).
 // Render & Save draws the same scene at the chosen size off screen, many times with the camera moved by a fraction of a pixel and the key light
 // moved over a small disc each time, and averages them (progressive accumulation): smooth edges and soft shadows. The average is tone mapped
 // and saved as a PNG. Turning the mode off puts every material, light and setting back.
@@ -13,6 +15,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { shapeEdgesGeometry } from './shapeEdges.js';
+import { resolveLighting, viewDirection, DEFAULTS as LIGHT_DEFAULTS } from './lighting.js';
 import { fetchRetrying } from './networkRetry.js';   // the materials list waits for a server still starting (HP-06)
 
 export const RENDER_SIZES = [['view', 'View size'], ['1280x720', '1280 × 720'], ['1920x1080', '1920 × 1080 (Full HD)'], ['2560x1440', '2560 × 1440'],
@@ -24,7 +27,7 @@ export const RENDER_SAMPLES = [16, 64, 128, 256];
 export const RENDER_LOOKS = [['realistic', 'Realistic'], ['xray', 'X-ray'], ['highlight', 'Highlight'], ['flat', 'Flat colour']];
 export const RENDER_TONES = [['teal', 'Teal'], ['steel', 'Steel'], ['paper', 'Paper'], ['model', 'Model colours']];
 export const DEFAULT_RENDER = { background: 'studio', environment: 1, exposure: 1, shadows: true, edges: false, size: '1920x1080', width: 1920, height: 1080, samples: 64, format: 'png',
-  look: 'realistic', tone: 'teal', highlight: [] };
+  look: 'realistic', tone: 'teal', highlight: [], hdrRotation: 0 };
 
 const TONES = {
   teal: { body: 0x2c6f6a, edge: 0xa6efe0, metalness: 0.75, roughness: 0.3 },
@@ -165,6 +168,13 @@ export function physicalLook({ category = 'default', opacity = 1, closed = true,
 
 // A low-discrepancy sequence in [-0.5, 0.5]^2: where each sample's camera sits inside its pixel. Sample 0 is the centre.
 const halton = (index, base) => { let f = 1, r = 0; while (index > 0) { f /= base; r += f * (index % base); index = Math.floor(index / base); } return r; };
+// The render's key light for a look (`light`: lighting.* settings, missing ones the Studio default), in the view's frame (Y up), for a model
+// of this centre and radius: where it stands, its colour and strength. Studio puts it where the render's light always stood, front left
+// and above, at (-1.6, 3.2, 2.2) radii from the centre; the strength is 1.8 at the default brightness of 1 (LGT-001).
+export function keyLightFor(center, radius, light = {}) {
+  const lit = resolveLighting({ ...LIGHT_DEFAULTS, ...(light || {}) }), [dx, dy, dz] = viewDirection(lit.direction), reach = radius * Math.hypot(1.6, 3.2, 2.2);
+  return { position: [center[0] + dx * reach, center[1] + dy * reach, center[2] + dz * reach], colour: lit.keyColour, intensity: 1.8 * lit.key, fill: lit.ambient / LIGHT_DEFAULTS['lighting.ambient'] };
+}
 export const jitterOf = index => index === 0 ? [0, 0] : [halton(index, 2) - 0.5, halton(index, 3) - 0.5];
 
 // Instant radiosity: trace a light path and place a shadowed secondary emitter at each diffuse hit.
@@ -276,6 +286,14 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     material.userData.renderStudio = true;
     return material;
   };
+  // The light of the look (`settings.light`, the lighting.* settings): the key light comes from its direction at a fixed distance, with its
+  // colour and strength (1 = the 1.8 this mode always used); the fill scales the room light. Studio (235 degrees, 50 up) is where the key
+  // light always stood here: front left and above.
+  const aimKey = () => {
+    const center = box.getCenter(new THREE.Vector3()), placed = keyLightFor(center.toArray(), Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.01), settings.light);
+    key.position.fromArray(placed.position); key.target.position.copy(center); key.target.updateMatrixWorld();
+    key.color.setHex(placed.colour); key.intensity = placed.intensity;
+  };
   const fit = list => {   // the key light, its shadow camera and the ground follow the solids
     const next = new THREE.Box3();
     list.forEach(mesh => next.expandByObject(mesh));
@@ -284,7 +302,7 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     if (signature === boxKey) return;
     boxKey = signature; box = next;
     const center = box.getCenter(new THREE.Vector3()), radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.01);
-    key.position.set(center.x - radius * 1.6, center.y + radius * 3.2, center.z + radius * 2.2); key.target.position.copy(center); key.target.updateMatrixWorld();
+    aimKey();
     key.shadow.normalBias = radius * 0.004;   // in model units: a fixed 20 mm would lift the shadow off a small part altogether
     const camera = key.shadow.camera; camera.left = camera.bottom = -radius * 1.6; camera.right = camera.top = radius * 1.6; camera.near = radius * 0.1; camera.far = radius * 10; camera.updateProjectionMatrix();
     ground.scale.set(radius * 12, radius * 12, 1); ground.position.set(center.x, box.min.y - radius * 0.002, center.z);
@@ -336,8 +354,10 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     key.castShadow = Boolean(settings.shadows); ground.visible = Boolean(settings.shadows);
     const map = settings.hdr?.texture || environmentMap();
     if (settings.hdr) map.mapping = THREE.EquirectangularReflectionMapping;
-    scene.environment = map; scene.environmentIntensity = Number(settings.environment);
-    if (settings.background === 'studio') { scene.background = map; scene.backgroundBlurriness = 0.65; scene.backgroundIntensity = 0.9; }
+    scene.environment = map; scene.environmentIntensity = Number(settings.environment) * keyLightFor([0, 0, 0], 1, settings.light).fill;
+    scene.environmentRotation.y = scene.backgroundRotation.y = THREE.MathUtils.degToRad(Number(settings.hdrRotation) || 0);   // turn the HDR image (or the room) about the vertical axis (LGT-012)
+    aimKey();
+    if (settings.background === 'studio') { scene.background = map; scene.backgroundBlurriness = 0.65; scene.backgroundIntensity = 0.9 * Math.min(1.5, keyLightFor([0, 0, 0], 1, settings.light).fill); }   // the room dims with the fill: Night is dark (LGT-015)
     else if (settings.background === 'white') { scene.background = new THREE.Color(0xffffff); }
     else if (settings.background === 'transparent') { scene.background = null; }
     else scene.background = saved.background;
@@ -352,7 +372,7 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     saved = { toneMapping: renderer.toneMapping, exposure: renderer.toneMappingExposure, shadows: renderer.shadowMap.enabled, shadowType: renderer.shadowMap.type,
       background: scene.background, environment: scene.environment, environmentIntensity: scene.environmentIntensity, blur: scene.backgroundBlurriness, backgroundIntensity: scene.backgroundIntensity,
       lights, props: hide().map(item => item ? item.visible : true), before: scene.onBeforeRender };
-    lights.forEach(([light]) => { light.intensity *= light.isHemisphereLight ? 0.12 : 0.1; });
+    lights.forEach(([light]) => { light.userData.renderDim = light.isHemisphereLight ? 0.12 : 0.1; light.intensity *= light.userData.renderDim; });   // the view sets its lights times renderDim while the mode is on
     scene.add(key, key.target, ground);
     const before = saved.before;
     scene.onBeforeRender = (...args) => { before?.apply(scene, args); sync(); };
@@ -372,8 +392,9 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     swapped.clear();
     scene.remove(key, key.target, ground);
     renderer.toneMapping = saved.toneMapping; renderer.toneMappingExposure = saved.exposure; renderer.shadowMap.enabled = saved.shadows; renderer.shadowMap.type = saved.shadowType;
+    scene.environmentRotation.y = scene.backgroundRotation.y = 0;
     scene.background = saved.background; scene.environment = saved.environment; scene.environmentIntensity = saved.environmentIntensity; scene.backgroundBlurriness = saved.blur; scene.backgroundIntensity = saved.backgroundIntensity;
-    saved.lights.forEach(([light, intensity]) => { light.intensity = intensity; });
+    saved.lights.forEach(([light]) => { const dim = light.userData.renderDim || 1; delete light.userData.renderDim; light.intensity /= dim; });   // undimmed, not put back: a look chosen meanwhile stays (LGT-002)
     hide().forEach((item, index) => { if (item) item.visible = saved.props[index] ?? true; });   // by place: the grid is rebuilt as the view zooms
     scene.onBeforeRender = saved.before;
     scene.traverse(item => { if (item.material && !Array.isArray(item.material)) item.material.needsUpdate = true; });

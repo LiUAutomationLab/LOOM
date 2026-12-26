@@ -73,7 +73,7 @@ test('a collapsed group takes its members wires and drops the ones inside it', (
 });
 
 test('search finds nodes by name, class and symbol', () => {
-  const nodes = [node('frontWheel', 'Module', { class_name: 'Bicycle.library.Wheel' }), node('rearMate', 'Module', { class_name: 'Geometry.Assembly.MateSolids' })];
+  const nodes = [node('frontWheel', 'Module', { class_name: 'Bicycle.Parts.Made.Wheel' }), node('rearMate', 'Module', { class_name: 'Geometry.Assembly.MateSolids' })];
   assert.deepEqual(searchNodes(nodes, 'wheel').map(n => n.id), ['frontWheel']);
   assert.deepEqual(searchNodes(nodes, 'mate solids').map(n => n.id), ['rearMate']);
   assert.deepEqual(searchNodes(nodes, ''), []);

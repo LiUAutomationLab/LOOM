@@ -47,7 +47,7 @@ assert.ok(Math.abs(outline[0][0] - (0.01 + 0.02 * Math.cos(Math.PI / 6))) < 1e-1
 assert.deepEqual(measure(model, edgesOf(model)[0]), { major: 0.02, minor: 0.005, turn: 30, centre: [0.01, 0.02] });
 assert.deepEqual(writeSketch(setEllipse(model, 'el1', { ry: 0.007 })).slice(-1), ['ellipse el1 c 20mm 7mm 30']);
 assert.deepEqual(writeSketch(removeSelected(model, new Set(['p:c']))), [], 'deleting the centre takes the ellipse');
-assert.deepEqual(writeSketch(removeSelected(model, new Set(['e:el1']))), ['point c 10mm 20mm']);
+assert.deepEqual(writeSketch(removeSelected(model, new Set(['e:el1']))), [], 'and the ellipse takes the centre');
 assert.deepEqual(writeSketch(mergePoints(readSketch(['point c 10mm 20mm', 'point d 10mm 20mm', 'ellipse e d 20mm 10mm']), 'c', 'd')), ['point c 10mm 20mm', 'ellipse e c 20mm 10mm']);
 // an ellipse whose sizes follow the dimensions list stays as typed (the solver draws it)
 assert.equal(readSketch(['ellipse e O #0 #1']).items[0].t, 'raw');

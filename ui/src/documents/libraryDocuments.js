@@ -1,7 +1,7 @@
 import { paperOf } from './pageKinds.js';
 
-// The Library's Documents side: every document of every project, under its project and then its kind (LibraryDocuments.jsx draws it).
-// The panel beside an open document lists one project only (DocumentsWorkspace.jsx Collection); this one is for finding any of them.
+// The documents in the Library: each stands in its project's folders, beside the models (LibraryPanel.jsx). What kind a document is gives its icon here
+// and its tab in the Documents workspace (docsTabs.js).
 export const GROUPS = [
   { id: 'standards', label: 'Standards, specifications', icon: 'Landmark' },
   { id: 'drawings', label: 'Drawings', icon: 'Ruler' },
@@ -25,16 +25,25 @@ export function groupOf(row) {
   return OF_PROFILE[row.profile] || 'reports';
 }
 
-const byName = (a, b) => (a.title || a.name).localeCompare(b.title || b.name, undefined, { numeric: true }) || String(a.revision || '').localeCompare(String(b.revision || ''), undefined, { numeric: true });
-const matches = (row, words) => { const text = `${row.id || ''} ${row.title || ''} ${row.name || ''} ${row.reference || ''} ${row.summary || ''} ${row.project || ''}`.toLowerCase(); return words.every(word => text.includes(word)); };
+const TABLER = { standards: 'ruler-measure', drawings: 'ruler-2' };
+const kindOf = row => GROUPS.find(group => group.id === groupOf(row));
+export const documentKind = row => kindOf(row).label;
+export const documentIcon = row => TABLER[kindOf(row).id] || 'file-text';
 
-/** { shared: rows, projects: [{ name, rows, groups: [{ id, label, icon, rows }] }] } of the documents that match the search, the open project first.
- *  Without a search, `all` the projects are there, also one with no document yet: that is where its first one is added. */
-export function documentTree(documents, query = '', current = '', all = []) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean), found = documents.filter(row => matches(row, words)).sort(byName);
-  const names = [...new Set([...found.map(row => row.project).filter(Boolean), ...(words.length ? [] : all)])].sort((a, b) => (b === current) - (a === current) || a.localeCompare(b, undefined, { numeric: true }));
-  return { shared: found.filter(row => !row.project), projects: names.map(name => {
-    const rows = found.filter(row => row.project === name);
-    return { name, rows, groups: GROUPS.map(group => ({ ...group, rows: rows.filter(row => groupOf(row) === group.id) })).filter(group => group.rows.length) };
-  }) };
+const byName = (a, b) => (a.title || a.name).localeCompare(b.title || b.name, undefined, { numeric: true }) || String(a.revision || '').localeCompare(String(b.revision || ''), undefined, { numeric: true });
+export const documentMatches = (row, needle) => { const text = `${row.path} ${row.id || ''} ${row.title || ''} ${row.reference || ''} ${row.summary || ''}`.toLowerCase(); return needle.toLowerCase().split(/\s+/).filter(Boolean).every(word => text.includes(word)); };
+
+/** The documents put into the library tree, each in the folder of its project where its file is; the ones of no project are listed under References. */
+export function placeDocuments(root, documents, needle = '') {
+  for (const row of documents.filter(row => row.project && documentMatches(row, needle)).sort(byName)) {
+    let branch = root;
+    const parts = row.path.split('/').slice(0, -1);
+    parts.forEach((part, index) => {
+      const name = index === 0 ? part : part.replace(/^\d+/, '');
+      branch = branch.children[name] ||= { children: {}, entries: [] };
+      branch.folderPath = parts.slice(0, index + 1).join('/');
+    });
+    (branch.documents ||= []).push(row);
+  }
+  return root;
 }

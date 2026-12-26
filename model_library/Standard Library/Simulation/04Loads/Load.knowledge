@@ -1,0 +1,7 @@
+knowledge Simulation.Loads.Load {
+  source "drafted by Claude for the Simulation audit (SIM-036), 2026-12-19; not reviewed by a person";
+  useWhen "one force or moment in a load case: at a point (Frame check), on a face (Solid stress) or per metre along a member";
+  aliases { "load"; "force"; "point load"; "line load"; "pressure"; }
+  works "force in N and moment in N m as [x, y, z]; on a face the force is shared by the surface points of the face picked (normal) within reach; along gives a line load in N per metre";
+  notFor "a whole set of loads with supports: use LoadCase";
+}

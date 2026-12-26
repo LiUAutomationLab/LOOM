@@ -123,3 +123,31 @@ button.quality-name:hover, button.quality-name:focus-visible { text-decoration: 
 .quality-fix { display: flex; align-items: baseline; gap: 5px; color: var(--sc-dim, #6b7280); }
 .quality-fix > svg { flex: none; transform: translateY(1px); color: var(--q); }
 :root.pref-chat-plain .mt-chat :is(.quality-line, .quality-list) { --q-good: var(--sc-text); --q-fair: var(--sc-text); --q-poor: var(--sc-text); --q-small: var(--sc-text); }
+
+.analysis-follow { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; color: var(--sc-dim, #666); }
+.subd-cage-title { flex: 1; font-size: 13px; }
+.subd-cage-row { display: flex; gap: 6px; margin: 4px 0; }
+.subd-cage-panel input[type="range"] { width: 100%; }
+
+/* Review checklist (audit REV-020/023) and Copy / Save CSV on every result (REV-024) */
+.review-checklist .review-check .find-head { display: flex; align-items: center; gap: 6px; width: 100%; }
+.review-checklist .review-check.open .find-head svg { color: #d9453b; }
+.review-checklist .review-check.changed .find-head svg { color: #e8913a; }
+.review-checklist .review-check.good .find-head svg { color: #3aa05a; }
+.review-checklist .review-check.accepted { opacity: 0.7; }
+.review-checklist .review-seconds { margin-left: auto; font-size: 11px; opacity: 0.7; }
+.review-checklist .review-profile input[type="number"] { width: 64px; }
+.review-checklist .review-notes-head { margin: 10px 0 4px; font-size: 12.5px; }
+.review-checklist .review-note-add { display: flex; gap: 4px; align-items: center; margin-top: 6px; }
+.review-checklist .review-note-add input[type="text"] { flex: 1; min-width: 0; }
+.review-checklist .review-reports { margin: 4px 0; padding-left: 16px; font-size: 12px; }
+.analysis-export { display: flex; gap: 10px; margin-top: 8px; font-size: 12px; }
+/* One clearance-and-contact panel (audit REV-006): Find x Between */
+.analysis-find { border: 1px solid var(--line, #d0d5dc); border-radius: 6px; padding: 4px 8px 6px; margin: 4px 0 6px; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.analysis-find legend { font-size: 11.5px; padding: 0 4px; opacity: 0.8; }
+.analysis-find > label:not(.analysis-check) { flex-basis: 100%; }
+
+/* Sheet check: a plate drawn as a plain solid, asked about before it is checked as sheet metal */
+.analysis-ask { margin: 8px 0; }
+.analysis-ask p { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.analysis-ask .button { flex: none; }

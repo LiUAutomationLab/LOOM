@@ -7,12 +7,12 @@ The Start screen shows two kinds of pictures, both baked from the running app, s
 
 There are two kinds of entry. A **film** (`film: true` in `SHOW`) bakes the real triangles of every History step into `showcase/<Model>-film.json`; the hero draws them live with three.js: the model bursts into glowing wireframe pieces, drifts, and is put back together step by step, each piece turning solid as it lands, while the code of each step is written down both sides. Click the film to pause it. A **picture** entry (`labels: [...]`) bakes a clean picture per step, and the hero types the code in the left panel and fades each picture in as its code lands.
 
-`index.json` is `{ "plate": false, "models": [...] }`. Set `plate` to `true` to bring the drawn "Standoff" demo back into the rotation. Only the iPhone is listed for now. Pictures of other models that were baked (the Bicycle, Kernel showcase, B3 Sloped roof, B5 Woven curves, Sheet-metal bracket) are still in `public/showcase` and only show if they are listed in `index.json`; to bring the bicycle back, re-run the bake with `window.__bakeOnly` set to its path (see `bakeShowcase.js`).
+`index.json` is `{ "plate": false, "models": [...] }`. Set `plate` to `true` to bring the drawn "Standoff" demo back into the rotation. The iPhone and the ToolBox are listed for now.
 
 ## To showcase different models
 
 1. Start the app (for example `python run_server.py`, as usual) and open it in a browser.
-2. Edit the `SHOW` list at the top of `ui/tools/bakeShowcase.js`: for each model, its `.mt` path, a title, and either `film: true` or the History steps (`labels`, output names in order) to show as pictures. A film suits models of a few thousand triangles (the iPhone is about 14,000 and its file is 0.7 MB); a very heavy model such as the bicycle is better as pictures.
+2. Edit the `SHOW` list at the top of `ui/tools/bakeShowcase.js`: for each model, its `.mt` path, a title, and either `film: true` or the History steps (`labels`, output names in order) to show as pictures. A film suits models of a few thousand triangles (the iPhone is about 14,000 and its file is 0.7 MB); a very heavy model such as the road bike is better as pictures.
 3. Start the receiver, which saves what the browser sends into `ui/public` and also serves the script:
 
    ```
@@ -39,7 +39,7 @@ A model needs at least two of the listed steps in its History to be a showcase. 
 ## The ToolBox film (a packing film in three chapters)
 
 `python ui/tools/bake_pack_film.py --library model_library` bakes `public/showcase/ToolBox-film.json` straight from the model, with no browser:
-the compartments are the model's `// ---- name: caption` comments, each tool is a `module ToolBox.library.<Class>` line with the parts it
+the compartments are the model's `// ---- name: caption` comments, each tool is a `module ToolBox.Parts.Made.<Class>` line with the parts it
 places, and the box is built again at nine values of `openFraction` and `lidAngle` so the film can close and open it for real (each part's
 move between poses is one rigid transform; the bake stops if a part does not move rigidly). It adds the `ToolBox` entry to `index.json`
 (`kind: "pack"`, three chapters) and keeps the others. The film is drawn by `src/PackFilm.jsx`; its timeline is `src/packFilm.js`

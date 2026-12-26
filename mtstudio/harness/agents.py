@@ -11,6 +11,7 @@ Access levels are the harness's (tools.ACCESS): read, propose (a change a person
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 SCORES = Path(__file__).with_name('model_scores.json')
@@ -54,9 +55,39 @@ def scores_of(model: str, rows: list[dict] | None = None) -> list[dict]:
     return [row for row in (scores() if rows is None else rows) if str(row.get('model', '')).lower() == name]
 
 
+SCORE_DAYS = 120   # a score older than this no longer makes a model 'measured good': the agents have changed since (HB-024)
+
+
+def age_days(row: dict, today=None) -> int | None:
+    from datetime import date
+    try:
+        return ((today or date.today()) - date.fromisoformat(str(row.get('date') or ''))).days
+    except ValueError:
+        return None
+
+
+def fresh(rows: list[dict], today=None) -> list[dict]:
+    return [row for row in rows if (age_days(row, today) is not None and age_days(row, today) <= SCORE_DAYS)]
+
+
+def record_score(model: str, bench: str, passed: int, of: int, *, note: str = '', declined_all: bool = True, label: str = '', what: str = '', when=None) -> dict:
+    """A benchmark run writes its result here (create_bench, practice_bench, the validator run), so 'measured good' follows the work agents
+    do now rather than two November edit benchmarks (HB-024). One row per model, benchmark and day: a rerun the same day replaces it."""
+    from datetime import date
+    if not model or not bench or not of:
+        raise ValueError('A score needs the model, the benchmark and how many tasks it ran.')
+    data = json.loads(SCORES.read_text(encoding='utf-8')) if SCORES.is_file() else {'about': '', 'benchmarks': {}, 'scores': []}
+    row = {'model': model, 'bench': bench, 'passed': int(passed), 'of': int(of), 'declined_all': bool(declined_all), 'date': (when or date.today()).isoformat(), 'note': str(note)[:200]}
+    data['scores'] = [item for item in data.get('scores') or [] if (item.get('model'), item.get('bench'), item.get('date')) != (row['model'], row['bench'], row['date'])] + [row]
+    if bench not in (data.get('benchmarks') or {}):
+        data.setdefault('benchmarks', {})[bench] = {'label': label or bench, 'what': what}
+    SCORES.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8', newline='\n')
+    return row
+
+
 def is_good(model: str, rows: list[dict] | None = None) -> bool:
-    """Measured, and passed at least GOOD_SHARE of every agent benchmark it ran, declining what cannot be done."""
-    found = scores_of(model, rows)
+    """Measured lately, and passed at least GOOD_SHARE of every agent benchmark it ran then, declining what cannot be done."""
+    found = fresh(scores_of(model, rows))
     return bool(found) and all(row.get('of') and row['passed'] / row['of'] >= GOOD_SHARE and row.get('declined_all', True) for row in found)
 
 
@@ -66,7 +97,7 @@ def best_measured(names: list[str], rows: list[dict] | None = None) -> str | Non
     good = [name for name in names if is_good(name, rows)]
     if not good:
         return None
-    return max(good, key=lambda name: (sum(row['passed'] for row in scores_of(name, rows)), sum(row['of'] for row in scores_of(name, rows))))
+    return max(good, key=lambda name: (sum(row['passed'] for row in fresh(scores_of(name, rows))), sum(row['of'] for row in fresh(scores_of(name, rows)))))
 
 
 def _warning(agent: dict, model: str, rows: list[dict]) -> str:
@@ -137,9 +168,31 @@ import re as _re
 
 AGENT_NAME = _re.compile(r'[a-z][a-z0-9-]{0,39}')
 MAX_INSTRUCTIONS = 1200
-FIELDS = ('label', 'model', 'skills', 'steps', 'seconds', 'safe', 'tools')
+FIELDS = ('label', 'model', 'skills', 'steps', 'seconds', 'tokens', 'safe', 'tools', 'not_tools')   # not_tools: every tool but these (PG-028)
 TOOL_NAME = _re.compile(r'[a-z][a-z0-9_]*[._][a-z0-9_.]+')
 PLUGIN_AGENT = _re.compile(r'([a-z][a-z0-9]*):([a-z][a-z0-9-]{0,39})')
+
+
+MINE = 'my'   # a person's own agents, offered in every project: <library>/My agents/<name>.md, named my:<name> (PG-029)
+MY_FOLDER = 'My agents'
+
+
+def _my_folder(root) -> Path:
+    return Path(root) / MY_FOLDER
+
+
+def my_agents(root) -> dict:
+    """The person's own agents, in every project: named my:<name>, labelled "yours, every project"."""
+    rows, problems = [], []
+    folder = _my_folder(root)
+    for path in sorted(folder.glob('*.md')) if folder.is_dir() else []:
+        try:
+            agent = parse_agent(path.stem, path.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as error:
+            problems.append(f'{MY_FOLDER}/{path.name}: {error}')
+            continue
+        rows.append({**agent, 'name': f'{MINE}:{agent["name"]}', 'label': f'{agent["label"]} (yours, every project)', 'mine': True})
+    return {'agents': rows, 'problems': problems}
 
 
 def _agents_folder(root, project: str) -> Path:
@@ -155,11 +208,18 @@ def clean_agent(name: str, fields: dict) -> dict:
     out = {'name': name, 'label': str(fields.get('label') or name).strip()[:80], 'model': str(fields.get('model') or '').strip()[:80],
            'skills': [item.strip() for item in (fields.get('skills') if isinstance(fields.get('skills'), list) else str(fields.get('skills') or '').split(',')) if str(item).strip()][:8],
            'safe': str(fields.get('safe')).strip().lower() in ('true', '1', 'yes', 'on'), 'instructions': str(fields.get('instructions') or '').strip()[:MAX_INSTRUCTIONS]}
-    listed = fields.get('tools') if isinstance(fields.get('tools'), list) else str(fields.get('tools') or '').split(',')
-    names = [str(item).strip().replace('_', '.', 1) if '.' not in str(item) else str(item).strip() for item in listed if str(item).strip()]   # draft_state as the model sees it is draft.state
-    if names:
-        out['tools'] = list(dict.fromkeys(name for name in names if TOOL_NAME.fullmatch(name)))[:40]
-    for key, low, high in (('steps', 1, 1000), ('seconds', 10, 24 * 3600)):   # empty: no limit (runs.DEFAULT_BUDGET)
+    for field in ('tools', 'not_tools'):
+        listed = fields.get(field) if isinstance(fields.get(field), list) else str(fields.get(field) or '').split(',')
+        names = [str(item).strip().replace('_', '.', 1) if '.' not in str(item) else str(item).strip() for item in listed if str(item).strip()]   # draft_state as the model sees it is draft.state
+        if names:   # a name that is not a tool id is refused, never dropped: an empty list would mean every tool (PG-003)
+            names = [_short_tool(name) for name in names]
+            wrong = [name for name in names if not TOOL_NAME.fullmatch(name)]
+            if wrong:
+                raise ValueError(f'Agent {name}: {field} lists {", ".join(wrong)}, which is not a tool id. Write ids such as draft.measure or draft.set_parameter.')
+            out[field] = list(dict.fromkeys(names))[:40]
+    if out.get('tools') and out.get('not_tools'):
+        raise ValueError(f'Agent {name}: give the tools it may use, or the tools it may not, not both.')
+    for key, low, high in (('steps', 1, 1000), ('seconds', 10, 24 * 3600), ('tokens', 1000, 50_000_000)):   # empty: no limit (runs.DEFAULT_BUDGET); tokens PG-024
         value = fields.get(key)
         if value in (None, ''):
             continue
@@ -171,6 +231,17 @@ def clean_agent(name: str, fields: dict) -> dict:
             raise ValueError(f'Agent {name}: {key} is {low} to {high}.')
         out[key] = number
     return out
+
+
+def _short_tool(name: str) -> str:
+    """A bare tool name such as measure is read as draft.measure when a route offers that tool; otherwise it is kept as written (and refused)."""
+    if '.' in name or not _re.fullmatch(r'[a-z][a-z0-9_]*', name):
+        return name
+    try:
+        known = route_tools()
+    except Exception:   # noqa: BLE001  the routes cannot be read: keep the name, it is refused as not a tool id
+        return name
+    return f'draft.{name}' if f'draft.{name}' in known else name
 
 
 def parse_agent(name: str, text: str) -> dict:
@@ -191,13 +262,15 @@ def render_agent(agent: dict) -> str:
         lines.append(f'model: {agent["model"]}')
     if agent.get('skills'):
         lines.append(f'skills: {", ".join(agent["skills"])}')
-    for key in ('steps', 'seconds'):
+    for key in ('steps', 'seconds', 'tokens'):
         if agent.get(key):
             lines.append(f'{key}: {agent[key]}')
     if agent.get('safe'):
         lines.append('safe: true')
     if agent.get('tools'):
         lines.append(f'tools: {", ".join(agent["tools"])}')
+    if agent.get('not_tools'):
+        lines.append(f'not_tools: {", ".join(agent["not_tools"])}')
     return '\n'.join(lines + ['---', agent.get('instructions') or '']) + '\n'
 
 
@@ -233,9 +306,23 @@ def project_agents(root, project: str) -> dict:
             rows.append(parse_agent(path.stem, path.read_text(encoding='utf-8')))
         except (OSError, ValueError) as error:
             problems.append(f'{path.name}: {error}')
+    mine = my_agents(root)   # after the project's own, before the plugins' (PG-029)
     found = plugin_agents(root)
-    rows = rows + found['agents']
-    return {'agents': rows, 'problems': problems + found['problems'] + unknown_tools(rows) + unknown_skills(root, project, rows)}
+    rows = rows + mine['agents'] + found['agents']
+    return {'agents': rows, 'problems': problems + mine['problems'] + found['problems'] + unknown_tools(rows) + unknown_skills(root, project, rows),
+            'tool_choices': tool_choices()}
+
+
+def tool_choices() -> list[dict]:
+    """The tools an agent form can tick (PG-028), grouped as a person reads them: Look, Change, Helper, Web. [{id, group, about}]"""
+    from mtstudio.harness import tools
+    out = []
+    for name in sorted(route_tools()):
+        spec = tools.REGISTRY.get(name)
+        group = 'Helper' if name == 'agent.delegate' else 'Web' if name.startswith('web.') else 'Change' if getattr(spec, 'access', '') == 'propose' else 'Look'
+        about = str(getattr(spec, 'description', '') or '').split('. ')[0][:140]
+        out.append({'id': name, 'group': group, 'about': about})
+    return out
 
 
 def unknown_skills(root, project: str, rows: list[dict]) -> list[str]:
@@ -269,13 +356,24 @@ def unknown_tools(rows: list[dict]) -> list[str]:
     known = route_tools()
     out = []
     for row in rows:
-        missing = [name for name in row.get('tools') or [] if name not in known]
+        missing = [name for name in row.get('tools') or [] if name not in known and not name.startswith('mcp.')]   # a project MCP server's tool is offered when it is connected (PG-007)
         if missing:
             out.append(f'{row["name"]}: no design-agent route offers {", ".join(missing)}, so a run leaves them out.')
     return out
 
 
+def _mine(name) -> str:
+    """The file name of a person's own agent (my:<name>), or ''."""
+    head, _, tail = str(name or '').partition(':')
+    return tail if head == MINE and AGENT_NAME.fullmatch(tail) else ''
+
+
 def read_agent(root, project: str, name: str) -> dict:
+    if _mine(name):   # one of the person's own agents, in every project
+        for row in my_agents(root)['agents']:
+            if row['name'] == name:
+                return row
+        raise ValueError(f'There is no agent {name!r} in {MY_FOLDER}.')
     plugin = PLUGIN_AGENT.fullmatch(str(name or ''))
     if plugin:   # an enabled plugin's agent
         for row in plugin_agents(root)['agents']:
@@ -290,22 +388,36 @@ def read_agent(root, project: str, name: str) -> dict:
 
 def narrow_tools(offered: list[str], agent: dict | None) -> list[str]:
     """The tools a run with this agent may use: those the route offers that the agent lists, in the route's order. Never adds one."""
-    wanted = set((agent or {}).get('tools') or [])
-    return list(offered) if not wanted else [name for name in offered if name in wanted]
+    if agent and agent.get('not_tools'):   # every tool of the route but these (PG-028)
+        dropped = set(agent['not_tools'])
+        return [name for name in offered if name not in dropped]
+    if not agent or 'tools' not in agent:   # no tools: line, so the route's tools
+        return list(offered)
+    wanted = set(agent.get('tools') or [])   # a tools: line never widens to every tool, even if nothing in it is offered (PG-003)
+    return [name for name in offered if name in wanted]
 
 
-def save_agent(root, project: str, name: str, fields: dict) -> dict:
+def save_agent(root, project: str, name: str, fields: dict, replace: bool = False, mine: bool = False) -> dict:
+    """Write a project agent, or with `mine` one of the person's own for every project (PG-029). A new one never overwrites an agent of the
+    same name; Edit sends replace (PG-012)."""
+    name = _mine(name) or name
     agent = clean_agent(name, fields)
+    folder = _my_folder(root) if mine else _agents_folder(root, project)
+    if not replace and (folder / f'{name}.md').is_file():
+        raise ValueError(f'{"You have" if mine else "The project has"} an agent named {name} already: choose another name, or press Edit on that agent.')
     missing = unknown_skills(root, project, [agent])
     if missing:   # a misspelt skill is refused when saved, not silently passed to every run
         raise ValueError(missing[0])
-    folder = _agents_folder(root, project)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f'{name}.md').write_text(render_agent(agent), encoding='utf-8', newline='\n')
     return project_agents(root, project)
 
 
 def remove_agent(root, project: str, name: str) -> dict:
+    if _mine(name):
+        read_agent(root, project, name)
+        (_my_folder(root) / f'{_mine(name)}.md').unlink()
+        return project_agents(root, project)
     if PLUGIN_AGENT.fullmatch(str(name or '')):
         raise ValueError('An agent of a plugin is part of the plugin: turn the plugin off instead.')
     read_agent(root, project, name)
@@ -317,7 +429,7 @@ def run_settings(agent: dict, task: str, budget: dict | None, model: str, safe: 
     """What a run started with this agent gets: its model, its limits and its instructions after the task (the person's own choices in the
     form win for model and limits only when the agent sets none)."""
     limits = dict(budget or {})
-    for key in ('steps', 'seconds'):
+    for key in ('steps', 'seconds', 'tokens'):
         if agent.get(key):
             limits[key] = agent[key]
     extra = ''
@@ -338,6 +450,10 @@ def usage(root, project: str) -> dict:
                 'rejected': sum(row['status'] == 'rejected' for row in group), 'failed': sum(row['status'] in ('failed', 'cancelled') for row in group),
                 'edit_steps': sum((row.get('usage') or {}).get('edit_steps') or 0 for row in group),
                 'tool_calls': sum((row.get('usage') or {}).get('tool_calls') or 0 for row in group),
-                'minutes': round(sum((row.get('usage') or {}).get('seconds') or 0 for row in group) / 60, 1)}
+                'minutes': round(sum((row.get('usage') or {}).get('seconds') or 0 for row in group) / 60, 1),
+                'tokens': sum(((row.get('usage') or {}).get('tokens_in') or 0) + ((row.get('usage') or {}).get('tokens_out') or 0) for row in group),   # PG-024
+                'model_minutes': round(sum((row.get('usage') or {}).get('model_seconds') or 0 for row in group) / 60, 1),
+                'cost': round(sum((row.get('usage') or {}).get('cost') or 0 for row in group), 4)}
     by = lambda key: {name: total([row for row in rows if (row.get(key) or 'agent') == name]) for name in sorted({row.get(key) or 'agent' for row in rows})}
-    return {'project': project, 'all': total(rows), 'by_kind': by('kind'), 'by_model': {name: total([row for row in rows if row.get('model') == name]) for name in sorted({row.get('model') or '' for row in rows}) if name}}
+    month = time.strftime('%Y-%m')   # this calendar month's runs, for the spend line above the table (PG-025)
+    return {'project': project, 'all': total(rows), 'month': {**total([row for row in rows if str(row.get('created') or '').startswith(month)]), 'name': month}, 'by_kind': by('kind'), 'by_model': {name: total([row for row in rows if row.get('model') == name]) for name in sorted({row.get('model') or '' for row in rows}) if name}}

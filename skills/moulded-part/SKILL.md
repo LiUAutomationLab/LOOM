@@ -18,7 +18,8 @@ every wall that slides out of the mould, bosses and ribs instead of thick solid,
    parting plane, where the mould splits.
 2. **Draft**: `Geometry.Operations.DraftFaces` on the side walls (`selector = "vertical,curved"`), `neutral` = the parting plane,
    1 to 2 degrees for moulding, 2 to 3 for casting. A 3D-printed part needs none: skip this step.
-3. **Shell**: `Geometry.Operations.ShellSolid` to the wall thickness (`open = "top"` or `"bottom"`, the face the mould core enters).
+3. **Shell**: `Geometry.Operations.ShellSolid` to the wall thickness (`open = "top"` or `"bottom"`, the face the mould core enters). A free, flowing outside:
+   skill curved-product first.
 4. **Bosses** for screws or heat-set inserts: `Geometry.Operations.Boss` with `at` = sketched points on the floor
    (`SketchPoints`), with its own draft and root fillet. Ribs between walls: `Geometry.Solids.Rib` along a sketched line.
 5. **Fillets last**: inside and outside edges rounded (`FilletEdges`, skill solid-fillet-edges); the inside radius about half the wall.
@@ -37,13 +38,14 @@ hand estimate from the features gives about 17060).
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun any with `/check <id>`.
 
 - `model.builds`: one body, no warnings. A shell that fails usually means a fillet or draft larger than the wall: shell first, or
-  reduce the radius.
+  reduce the radius. The message names the place where the skin bends tighter than the wall.
 - `geometry.mass`: the volume is the outer shape minus the cavity (outer minus walls and floor), plus the bosses and ribs; draft
   changes it by a percent or two.
 - `model.tree_style`: 0 issues (a shell, not a box minus a box).
 - 3D printed: `print.check` (`up`, `wall` in metres): support area, contact with the bed, walls under the minimum; it names a better
-  side to put up. Moulded or cast: `geometry.wall` is the thinnest wall.
+  side to put up. Moulded or cast: `geometry.wall` is the thinnest wall, and
+  `surface.draft` (`pull` = the way the mould opens) the walls without draft and the undercuts.
 - Look at it cut open (skill check-by-looking, `section_axis`): one wall thickness all round, bosses joined to the floor.

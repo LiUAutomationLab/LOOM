@@ -1,0 +1,4 @@
+knowledge Documents.Structure.ProcedureStep {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for one ordered step inside a Procedure: what to do, with which parts or tools, and the conditions before and after.";
+}

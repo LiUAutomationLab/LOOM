@@ -146,7 +146,7 @@ test('AS-011: mate flip wording, arrow and Tab', async () => {
 test('AS-021: interference now and across the range are one button', async () => {
   const kinds = commands('Check').filter(command => command.group === 'Interference').map(command => [command.kind, command.action]);
   assert.deepEqual(kinds, [['This pose', 'inspect:interference'], ['Across the range of every joint', 'motion:clashes']]);
-  const run = COMMAND_TABS.find(tab => tab.id === 'sim_motion').panels.find(panel => panel.label === 'Run').commands.filter(command => command.group === 'Interference');
+  const run = COMMAND_TABS.find(tab => tab.id === 'sim_kinematics').panels.find(panel => panel.label === 'Interference').commands.filter(command => command.group === 'Interference');
   assert.deepEqual(run.map(command => command.action), ['motion:clashes', 'parameters:study']);
   assert.match(read('./src/AnalysisPanel.jsx'), /runAction\('motion:clashes'\)/);   // the review is a panel beside the 3D view since 2026-12-13
 });

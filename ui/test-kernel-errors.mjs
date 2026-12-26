@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { explainError, errorLine, messagesLine } from './src/kernelErrors.js';
+import { readSource } from './testSource.mjs';
 
 const KERNEL = new URL('../mtstudio/kernel/', import.meta.url);
-const kernelText = readdirSync(KERNEL, { recursive: true }).filter(name => String(name).endsWith('.py')).map(name => readFileSync(new URL(String(name).replace(/\\/g, '/'), KERNEL), 'utf8')).join('\n');
+const kernelText = readdirSync(KERNEL, { recursive: true }).filter(name => String(name).endsWith('.py')).map(name => readSource(new URL(String(name).replace(/\\/g, '/'), KERNEL), 'utf8')).join('\n');
 
 // Real messages raised in mtstudio/kernel (the fixed part of each, before any {value} is filled in)
 const SAMPLES = [
@@ -61,12 +62,12 @@ test('a failed live preview says so and that the view keeps the last good one', 
 });
 
 test('the feature panel and the Problems list show errors through it', () => {
-  const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
+  const form = readSource(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
   assert.match(form, /<KernelError className="three-group-error module-action-error" role="alert" text=\{error\} \/>/);
   assert.match(form, /<KernelError [^>]*module-preview-error[^>]*text=\{previewError\} \/>/);
-  const problems = readFileSync(new URL('./src/ProblemsPanel.jsx', import.meta.url), 'utf8');
+  const problems = readSource(new URL('./src/ProblemsPanel.jsx', import.meta.url), 'utf8');
   assert.match(problems, /errorLine\(item\.message\)/);
-  const view = readFileSync(new URL('./src/KernelError.jsx', import.meta.url), 'utf8');
+  const view = readSource(new URL('./src/KernelError.jsx', import.meta.url), 'utf8');
   assert.match(view, /<summary>Details<\/summary>/);
 });
 
@@ -78,7 +79,14 @@ test('the 3D message strip explains each joined warning and keeps plain ones', (
   assert.equal(line.raw, 'extrude_1: Open CASCADE extrusion has an open shell; 2 picks were found again after the change');
   assert.equal(messagesLine('Nothing to show yet'), null, 'plain text stays as it is');
   assert.equal(messagesLine(''), null);
-  const three = readFileSync(new URL('./src/ThreeWireframe.jsx', import.meta.url), 'utf8');
+  const three = readSource(new URL('./src/ThreeWireframe.jsx', import.meta.url), 'utf8');
   assert.match(three, /<KernelError className="three-message" joined text=\{untold\} \/>/);
   assert.match(three, /<KernelError as="span" joined text=\{untold\} \/>/);
+});
+
+test('a fillet that does not meet names its part first and keeps the step and the places for Details', () => {
+  const raw = 'f2024: Fillet in ArmrestPadRight: the rounded edges do not meet at 14 corners (up to 0.63 mm apart). Make the outline smooth there: tangent pieces, arcs or one closed spline. Near (238.3, 73.49, 719), (311.7, 74.12, 719) mm and 12 more';
+  const line = errorLine(raw);
+  assert.equal(line.text, 'ArmrestPadRight: the rounded edges do not meet at 14 corners (up to 0.63 mm apart). Make the outline smooth there: tangent pieces, arcs or one closed spline.');
+  assert.equal(line.raw, raw);
 });

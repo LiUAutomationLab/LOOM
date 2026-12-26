@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookmarkPlus, Check } from 'lucide-react';
 import './SaveStudyButton.css';
+import { t } from './i18n/index.js';
 
 // Save a workspace's latest run as a study of the project: an instance of its library class, written to
 // User Library/<project>/Studies (server: mtstudio/studio/studio_studies.py, POST /api/studies/save).
@@ -18,10 +19,10 @@ export default function SaveStudyButton({ workspace, path = '', run, project, di
       setState({ busy: false, saved: '', error: problem.message });
     }
   };
-  const title = state.error || (state.saved ? `Saved as ${state.saved}` : 'Keep this run as a study of the project, checked against its library class');
-  const words = state.busy ? 'Saving…' : state.saved ? 'Saved' : state.error ? 'Not saved' : 'Save as study';
+  const title = state.error || (state.saved ? t('Saved as {name}', { name: state.saved }) : t('Keep this run as a study of the project, checked against its library class'));
+  const words = state.busy ? t('Saving…') : state.saved ? t('Saved') : state.error ? t('Not saved') : t('Save as study');
   return <button type="button" className={`save-study ${compact ? 'compact' : ''} ${className}`} onClick={save} disabled={disabled || state.busy} title={compact ? `${words}: ${title}` : title}
-    aria-label={state.saved ? 'Saved as study' : 'Save as study'} data-state={state.error ? 'error' : state.saved ? 'saved' : ''}>
+    aria-label={state.saved ? t('Saved as study') : t('Save as study')} data-state={state.error ? 'error' : state.saved ? 'saved' : ''}>
     {state.saved ? <Check size={14} /> : <BookmarkPlus size={14} />}{!compact && <span>{words}</span>}
   </button>;
 }

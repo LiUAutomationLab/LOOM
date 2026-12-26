@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import math
+import re
 import time
 from pathlib import Path
 
@@ -62,6 +63,10 @@ def _known(state: dict, wanted, what: str) -> tuple:
     items = [str(name).strip() for name in (wanted if isinstance(wanted, (list, tuple)) else str(wanted or '').split(',')) if str(name).strip()]
     every = view_render.names(state['scene'])
     known = set(every['bodies']) | set(every['paths']) | {str(m.get('id')) for m in state['scene']['bodies']}
+    if what in ('fit', 'only') and len(items) == 1 and items[0] not in known:      # the whole of it, as a model says it: "all", or the part by its file's name
+        plain = lambda name: re.sub(r'[\W_]+', '', str(name)).lower()   # noqa: E731
+        if plain(items[0]) in {'all', 'everything', 'whole', 'model', 'part', 'assembly', plain(Path(state['path']).stem)}:
+            return ()
     unknown = [name for name in items if name not in known]
     if unknown:
         raise ToolError(f'{what}: no body or path called {", ".join(map(repr, unknown))}.',
@@ -74,9 +79,16 @@ def _picture(context: ToolContext, state: dict, note: str = '') -> dict:
     width, height = state['size']
     settings = state['settings']
     try:
-        png, facts, hits = view_render.render(state['scene'], state['camera'], width=width, height=height, hidden=settings['hidden'],
+        kind = settings.get('curvature') or ''
+        scene, scale = (_curved(state, kind) if kind else (_mirrored(state) if settings.get('stripes') else state['scene']), None)
+        if kind:
+            scale = state['curved'][kind]['scale']
+        png, facts, hits = view_render.render(scene, state['camera'], width=width, height=height, hidden=settings['hidden'],
                                               only=settings['only'], highlight=settings['highlight'], section=settings['section'],
-                                              paths=settings['paths'], marks=settings['marks'])
+                                              paths=settings['paths'], marks=settings['marks'], stripes=bool(settings.get('stripes')) and not kind, values=scale,
+                                              light=_light_for_picture(settings.get('light')))
+        if kind:
+            facts['colours'] = state['curved'][kind]['said']
     except ImportError as error:
         raise ToolError(f'Pictures need numpy and Pillow in the Studio\'s Python: {error}') from error
     state['hits'] = hits
@@ -87,6 +99,76 @@ def _picture(context: ToolContext, state: dict, note: str = '') -> dict:
             **({'note': note} if note else {}),
             'image': {'mime': 'image/png', 'base64': base64.b64encode(png).decode('ascii')}}
     return result(data, [source('model', state['path'])])
+
+
+CURVATURES = {'radius': 'radius of curvature: red where it is tightest, blue where it is flattest',
+              'mean': 'mean curvature (1/m): red bulges out, blue is hollow, green is flat or saddle',
+              'gaussian': 'Gaussian curvature (1/m2): red is dome-like, blue is saddle-like, green bends one way only (a cylinder) or is flat'}
+
+
+def _curved(state: dict, kind: str) -> dict:
+    """The scene with each body meshed and a curvature value at every node, and the colour range over all of them. Kept with the view."""
+    held = state.setdefault('curved', {})
+    if kind not in held:
+        from mtstudio.kernel.geometry_export import _shapes
+        from mtstudio.harness import view_render
+        from mtstudio.kernel.geometry_surface_quality import curvature_map, minimum_radius
+        bodies, every, tightest = [], [], None
+        for mesh in state['scene']['bodies']:
+            shapes = _shapes([mesh])[0]
+            if shapes:
+                try:
+                    found = minimum_radius(shapes[0][1]) if kind == 'radius' else curvature_map(shapes[0][1], kind)
+                except (ValueError, RuntimeError):
+                    found = None
+                if found:
+                    fine = found['mesh']
+                    split = lambda flat: [flat[k:k + 3] for k in range(0, len(flat), 3)]   # noqa: E731
+                    mesh = {**mesh, 'vertices': split(fine['positions']), 'triangles': split(fine['indices']), 'normals': fine['normals'],
+                            'face_ends': fine['face_ends'], 'values': fine['values']}
+                    every += list(fine['values'])
+                    if kind == 'radius' and found.get('min_radius_m') and (tightest is None or found['min_radius_m'] < tightest[0]):
+                        tightest = (found['min_radius_m'], found['at_m'], view_render.name_of(mesh))
+            bodies.append(mesh)
+        if not every:
+            raise ToolError('Nothing here has a surface to colour by curvature.')
+        ordered = sorted(every)
+        if kind == 'radius':      # a logarithmic feel: the colours spread over the tight radii, where they matter
+            low, high = ordered[0], ordered[int(len(ordered) * 0.6)]
+        else:
+            low, high = ordered[int(len(ordered) * 0.02)], ordered[min(len(ordered) - 1, int(len(ordered) * 0.98))]
+            if kind == 'mean' or kind == 'gaussian':      # zero in the middle (green): the sign is what the eye reads
+                top = max(abs(low), abs(high)) or 1e-9
+                low, high = -top, top
+        unit = {'radius': 'mm', 'mean': '1/m', 'gaussian': '1/m2'}[kind]
+        shown = (lambda v: f'{v * 1000:.3g} mm') if kind == 'radius' else (lambda v: f'{v:.3g} {unit}')
+        said = {'kind': kind, 'meaning': CURVATURES[kind], 'blue': shown(high if kind == 'radius' else low) + (' or more' if kind == 'radius' else ''),
+                'red': shown(low if kind == 'radius' else high)}
+        if tightest:
+            said['tightest'] = f'{tightest[0] * 1000:.3g} mm on {tightest[2]} at ({", ".join(f"{c * 1000:.3g}" for c in tightest[1])}) mm'
+        held[kind] = {'scene': {**state['scene'], 'bodies': bodies}, 'scale': {'min': low, 'max': high, 'reverse': kind == 'radius'}, 'said': said}
+    return held[kind]['scene']
+
+
+def _mirrored(state: dict) -> dict:
+    """The scene with each body meshed finely and given its exact normals, for the zebra. Kept with the view: turning it does not mesh again."""
+    if state.get('mirrored') is None:
+        from mtstudio.kernel.geometry_export import _shapes
+        from mtstudio.kernel.geometry_surface_quality import normals_mesh
+        bodies = []
+        for mesh in state['scene']['bodies']:
+            fine, shapes = None, _shapes([mesh])[0]
+            if shapes:
+                try:
+                    fine = normals_mesh(shapes[0][1])['mesh']
+                except (ValueError, RuntimeError):      # too large a mesh: its own triangles
+                    fine = None
+            if fine:
+                split = lambda flat: [flat[k:k + 3] for k in range(0, len(flat), 3)]   # noqa: E731
+                mesh = {**mesh, 'vertices': split(fine['positions']), 'triangles': split(fine['indices']), 'normals': fine['normals'], 'face_ends': fine['face_ends']}
+            bodies.append(mesh)
+        state['mirrored'] = {**state['scene'], 'bodies': bodies}
+    return state['mirrored']
 
 
 def _marks(marks) -> list:
@@ -129,11 +211,68 @@ def _publish(context: ToolContext, state: dict, facts: dict, note: str) -> None:
         step = max(1, len(points) // MAX_PATH_POINTS)
         paths.append({'id': row.get('id'), 'points_mm': [[round(v * 1000, 3) for v in point] for point in points[::step]] + ([[round(v * 1000, 3) for v in points[-1]]] if (len(points) - 1) % step else [])})
     section = settings['section']
-    view_mirror.publish({'source_path': state['path'], 'camera': facts['camera'], 'note': note or 'looking',
+    view_mirror.publish({'source_path': state['path'], 'camera': facts['camera'], 'note': note or 'looking', 'light': settings.get('light'),
                          'highlight': _ids(state, settings['highlight']), 'hidden': _ids(state, settings['hidden']), 'only': _ids(state, settings['only']),
                          'section': section and {'normal': list(section['normal']), 'point_mm': [round(v * 1000, 3) for v in section['point_m']]},
                          'paths': paths if settings['paths'] else [], 'marks_mm': [[round(v * 1000, 3) for v in mark] for mark in settings['marks']]},
                         who=str(context.state.get('client_name') or ''))
+
+
+# The looks of Review > View > Light (ui/src/lighting.js PRESETS; tests/test_view_light.py keeps the two the same).
+LIGHT_PRESETS = {'studio': ('neutral', 1.0, 235, 50, 1.1), 'daylight': ('cool', 1.8, 120, 62, 1.3), 'soft': ('neutral', 0.55, 40, 72, 1.9),
+                 'dramatic': ('warm', 2.4, 300, 24, 0.35), 'night': ('night', 0.6, 205, 30, 0.8)}
+LIGHT_TINTS = ('neutral', 'warm', 'cool', 'night')
+LIGHT_LIMITS = {'key': (0, 3), 'azimuth': (0, 360), 'elevation': (5, 85), 'ambient': (0, 3)}
+
+
+def _light_settings(light: dict | None, preset='', tint='', key=None, azimuth=None, elevation=None, fill=None) -> dict:
+    """The lighting.* settings after a preset and/or single values are applied to `light` (the window's own names and ranges)."""
+    chosen = dict(light or {})
+    if preset:
+        if preset not in LIGHT_PRESETS:
+            raise ToolError(f'preset is one of {", ".join(LIGHT_PRESETS)}, not {preset!r}.', hint='Leave it empty to change single values of the light as it is.')
+        name, keyed, az, el, amb = LIGHT_PRESETS[preset]
+        chosen = {'lighting.preset': preset, 'lighting.tint': name, 'lighting.key': keyed, 'lighting.azimuth': az, 'lighting.elevation': el, 'lighting.ambient': amb}
+    chosen.setdefault('lighting.preset', 'studio')
+    for name, default in zip(('tint', 'key', 'azimuth', 'elevation', 'ambient'), LIGHT_PRESETS['studio']):
+        chosen.setdefault(f'lighting.{name}', default)
+    if tint:
+        if tint not in LIGHT_TINTS:
+            raise ToolError(f'tint is one of {", ".join(LIGHT_TINTS)}, not {tint!r}.')
+        chosen['lighting.tint'] = tint
+    changed = False
+    for name, value in (('key', key), ('azimuth', azimuth), ('elevation', elevation), ('ambient', fill)):
+        if value is None or value == '' or (isinstance(value, (int, float)) and value < 0):     # -1: keep
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError) as error:
+            raise ToolError(f'{name if name != "ambient" else "fill"} is a number, not {value!r}.') from error
+        low, high = LIGHT_LIMITS[name]
+        if not low <= number <= high:
+            raise ToolError(f'{name if name != "ambient" else "fill"} is from {low} to {high}, not {number:g}.')
+        chosen[f'lighting.{name}'] = number
+        changed = True
+    if tint or changed:
+        chosen['lighting.preset'] = 'custom'
+    return chosen
+
+
+def _light_for_picture(light: dict | None):
+    """{'direction', 'key', 'ambient'} for the renderer, from lighting.* values (azimuth from +X towards +Y, elevation above the XY plane)."""
+    if not light:
+        return None
+    a, e = math.radians(float(light['lighting.azimuth'])), math.radians(float(light['lighting.elevation']))
+    return {'direction': (math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)), 'key': float(light['lighting.key']), 'ambient': float(light['lighting.ambient'])}
+
+
+def _light(context: ToolContext, source_path='', preset='', tint='', key=None, azimuth=None, elevation=None, fill=None, reset=False):
+    state = _scene(context, source_path)
+    settings = dict(state['settings'])
+    settings['light'] = None if reset else _light_settings(settings.get('light'), preset, tint, key, azimuth, elevation, fill)
+    state['settings'] = settings
+    set_to = settings['light']
+    return _picture(context, state, 'the light is back to the view\'s own' if reset else f'light: {set_to["lighting.preset"]}, key from {set_to["lighting.azimuth"]:g}° up {set_to["lighting.elevation"]:g}°')
 
 
 def _direction(azimuth: float, elevation: float) -> tuple:
@@ -143,7 +282,7 @@ def _direction(azimuth: float, elevation: float) -> tuple:
 
 
 def _look(context: ToolContext, source_path='', side='', azimuth=30.0, elevation=20.0, fit='', zoom=1.0, width=800, height=600, hide='', only='',
-          highlight='', section_axis='', section_at_mm='', section_flip=False, paths=True, marks=None):
+          highlight='', section_axis='', section_at_mm='', section_flip=False, paths=True, marks=None, stripes=False, curvature=''):
     from mtstudio.harness import view_render
     state = _scene(context, source_path)
     settings = dict(state['settings'])
@@ -152,6 +291,11 @@ def _look(context: ToolContext, source_path='', side='', azimuth=30.0, elevation
     settings['highlight'] = _known(state, highlight, 'highlight')
     settings['paths'] = bool(paths)
     settings['marks'] = _marks(marks)
+    settings['stripes'] = bool(stripes)
+    kind = str(curvature or '').strip().lower()
+    if kind and kind not in CURVATURES:
+        raise ToolError(f'curvature is {", ".join(CURVATURES)} or empty, not {curvature!r}.')
+    settings['curvature'] = kind
     if section_axis:
         axis = str(section_axis).strip().lower()
         if axis not in AXES:
@@ -187,7 +331,7 @@ def _look(context: ToolContext, source_path='', side='', azimuth=30.0, elevation
     state['camera'] = camera
     said = [f'from the {side}' if side and side != 'angle' else f'from azimuth {float(azimuth):g}°, elevation {float(elevation):g}°' if side == 'angle' else '',
             f'at {fit}' if fit else '', f'highlighting {highlight}' if highlight else '', f'only {only}' if only else '',
-            f'section across {section_axis.upper()}' if section_axis else '', f'{len(settings["marks"])} marks' if settings['marks'] else '']
+            f'section across {section_axis.upper()}' if section_axis else '', f'{len(settings["marks"])} marks' if settings['marks'] else '', 'zebra stripes' if settings['stripes'] else '', f'coloured by {kind} curvature' if kind else '']
     return _picture(context, state, ('looking ' if said[0] else 'looking: ') + ', '.join(part for part in said if part) if any(said) else 'looking')
 
 
@@ -228,6 +372,21 @@ def _pick(context: ToolContext, x, y, source_path=''):
         found = view_render.pick(state['scene'], state['camera'], state['hits'], float(x), float(y))
     except ValueError as error:
         raise ToolError(str(error)) from error
+    return result({'source_path': state['path'], **found}, [source('model', state['path'])])
+
+
+def _compare_outline(context: ToolContext, picture, side='front', size_mm='', source_path=''):
+    from mtstudio.harness import outline_compare
+    side = str(side or 'front').strip().lower()
+    if side not in SIDES or side == 'iso':
+        raise ToolError('side is front, back, left, right, top or bottom: the side the picture was taken from, square on.')
+    state = _scene(context, source_path)
+    try:
+        size = float(str(size_mm).strip().removesuffix('mm')) if str(size_mm or '').strip() else None
+        found = outline_compare.compare(state['scene'], side, outline_compare.read_picture(context.root, state['path'], picture), size)
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+    found['note'] = outline_compare.answer_note(found)
     return result({'source_path': state['path'], **found}, [source('model', state['path'])])
 
 
@@ -273,11 +432,15 @@ def register_all() -> None:
                    Param('section_at_mm', 'string', 'Where the cut is along that axis, in mm (empty: the middle of the model)', False, default=''),
                    Param('section_flip', 'boolean', 'Keep the other side of the cut', False, default=False),
                    Param('paths', 'boolean', 'Draw the model\'s paths and curves on top, numbered', False, default=True),
+                   Param('stripes', 'boolean', 'Zebra: light and dark bands as a shiny skin mirrors them. Bands that run on unbroken across an edge are curvature continuous; a band with a corner is only tangent; a band that jumps is a crease', False, default=False),
+                   Param('curvature', 'string', 'Colour the skin by curvature: radius (red where tightest), mean (red bulges, blue hollows) or gaussian (red domes, '
+                         'blue saddles). The reply says what blue and red stand for, and with radius the tightest place. Empty for the bodies\' own colours', False,
+                         enum=('', 'radius', 'mean', 'gaussian'), default=''),
                    Param('marks', 'array', 'Points to mark, each "x, y, z" in mm (drawn as M1, M2 ...)', False, default=[]),
                    Param('width', 'integer', 'Picture width in pixels (64 to 1600)', False, default=800),
                    Param('height', 'integer', 'Picture height in pixels (64 to 1600)', False, default=600)),
                   _look, returns='{image, camera, in_view, paths, view_width_mm, model_box_mm}',
-                  example='view_look(source_path="User Library/Table/SimpleTable.mt", side="angle", azimuth=30, elevation=20, highlight="leg1")'))
+                  example='view_look(source_path="User Library/Table/TableAssembly.mt", side="angle", azimuth=30, elevation=20, highlight="leg1")'))
     register(Tool('view.move', 'Move the view', 'Move the last view as a designer does with the mouse, then get the new picture: orbit (degrees right about the up axis, '
                   'degrees up over the top), pan (shares of the picture height), zoom (a factor, towards a pixel when zoom_at_x and zoom_at_y are given, as the '
                   'wheel does) or fit a body or path ("all" for the whole model). Moves apply in that order. Changes nothing in the model.',
@@ -290,11 +453,34 @@ def register_all() -> None:
                    Param('zoom_at_y', 'number', 'Zoom towards this pixel (y of the last picture; -1 for the middle)', False, default=-1),
                    Param('fit', 'string', 'Fill the picture with a body or path, or "all"', False, default='')),
                   _move, returns='{image, camera, in_view, paths}', example='view_move(orbit_right=45, zoom=2, zoom_at_x=520, zoom_at_y=240)'))
+    register(Tool('view.light', 'Light the model', 'Set the light of the view as Review > View > Light does, then get the new picture: a look (studio, daylight, soft, dramatic, night), '
+                  'and/or single values of it (tint, key brightness, the key light\'s azimuth and elevation, fill). Azimuth is measured in the model\'s XY plane from +X '
+                  'towards +Y, so 270 is straight in front of the model (the Front view looks along +Y), 90 behind it; elevation is degrees above the ground plane. '
+                  'The person\'s window takes the same light while Follow agent is on. Changes nothing in the model; reset returns to the light that follows the camera.',
+                  (PATH, Param('preset', 'string', 'A look to start from (empty keeps the light as it is)', False, enum=('',) + tuple(LIGHT_PRESETS), default=''),
+                   Param('tint', 'string', 'Colour of the light', False, enum=('',) + LIGHT_TINTS, default=''),
+                   Param('key', 'number', 'Key light brightness, 0 to 3 (1 is Studio); -1 keeps it', False, default=-1),
+                   Param('azimuth', 'number', 'Where the key light comes from, degrees 0 to 360 (270 in front, 90 behind, 180 left, 0 right); -1 keeps it', False, default=-1),
+                   Param('elevation', 'number', 'How high the key light stands, degrees 5 to 85; -1 keeps it', False, default=-1),
+                   Param('fill', 'number', 'Fill (sky and ground light), 0 to 3; -1 keeps it', False, default=-1),
+                   Param('reset', 'boolean', 'Back to the light that follows the camera', False, default=False)),
+                  _light, returns='{image, camera, in_view, shown}', example='view_light(preset="dramatic", azimuth=300)'))
     register(Tool('view.pick', 'What is at a pixel', 'What a pixel of the last view_look or view_move picture shows: the body, its face number, the point on it in mm and '
                   'the way that face points, and the class that made the body. Use it to name what you see before changing it.',
                   (Param('x', 'number', 'Pixel from the left of the last picture'), Param('y', 'number', 'Pixel from the top of the last picture'), PATH),
                   _pick, returns='{body, face, point_mm, face_normal, class}', example='view_pick(x=412, y=288)'))
 
+    register(Tool('view.compare_outline', 'Compare with a photo or drawing', 'Lay the model\'s outline, seen square from one side, over a photo or drawing of the thing '
+                  'taken from that side, and measure where they differ: how far the model sticks out past the picture and falls short of it at worst, and where, '
+                  'the heights, and the share of the area that differs. With size_mm (how wide the object really is on the picture) sizes are compared too; '
+                  'without it the picture is scaled to the model\'s width and only the shape is compared. The reply has a picture: the model\'s outline in orange, '
+                  'its extra in red, what it lacks in blue. A photo needs a plain background and little perspective. Changes nothing.',
+                  (Param('picture', 'string', 'The picture: a path in the library or beside the model (such as harness/attachments/live-picture.png), or data:image/png;base64,...'),
+                   Param('side', 'string', 'The side the picture shows the object from', False, enum=('front', 'back', 'left', 'right', 'top', 'bottom'), default='front'),
+                   Param('size_mm', 'string', 'How wide the object is on the picture, in mm (optional: without it only the shape is compared)', False, default=''), PATH),
+                  _compare_outline, returns='{model_outside_mm, model_outside_at_mm, model_short_mm, model_short_at_mm, height_difference_mm, mismatch_share, note, image}',
+                  aliases=(('photo', 'picture'), ('image', 'picture'), ('drawing', 'picture'), ('view', 'side'), ('width_mm', 'size_mm')),
+                  example='view_compare_outline(picture="harness/attachments/live-picture.png", side="left", size_mm="120")'))
     register(Tool('view.from_window', "See the person's view", 'What the person sees in their Studio window: the model it shows, the picture from their camera, '
                   'and the bodies they selected. Use it when they say "this", "here" or "the selected face". Then view_move and view_pick work from that view. '
                   'Needs Follow agent turned on in their 3D view toolbar (it shares the window view). Changes nothing.',

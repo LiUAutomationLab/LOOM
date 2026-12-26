@@ -1,0 +1,6 @@
+knowledge Collections.Maps.Map {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-21; not reviewed by a person";
+  aliases { "map"; "for each"; "apply to every item"; }
+  works "calls the method once per item, in order, and appends each result to the output list";
+  works "the method is any class with its inputs named, bind(Geometry.Points.PointXYZ, {x: item * 1 m, y: 0 m, z: 0 m}); a class with several outputs names the one to collect as a third argument";
+}

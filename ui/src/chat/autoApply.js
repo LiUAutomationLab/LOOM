@@ -17,12 +17,13 @@ export function autoChangeIndex(observations = []) {
 // { action: 'none' } nothing to put in by itself; { action: 'apply', index }; { action: 'wait', index, reason } the card waits:
 // 'changed' the draft is not the one the question was sent with (the person edited it while the answer was written: putting the change
 // in would overwrite that edit), 'blocked' the draft has an edit that does not build yet.
-export function autoApplyDecision({ mode, observations, sentSource, currentSource, blocked } = {}) {
+export function autoApplyDecision({ mode, observations, sentSource, currentSource, blocked, live } = {}) {
   // a file still exactly its New file starter (the server marks the change new_file): in by itself whatever the setting, a whole new part
   // included, since the file had nothing to lose (the user, 2026-12-11)
   const fresh = (observations || []).findIndex(item => item?.skill === 'propose_edit' && item.result?.ok && item.result.new_file && !(item.result.guards || []).length);
   const index = fresh >= 0 ? fresh : mode === 'draft' ? autoChangeIndex(observations) : -1;
   if (index < 0) return { action: 'none' };
+  if (live) return { action: 'wait', index, reason: 'live' };   // a live build is writing this file: the editor would refuse it (CH-005)
   if (blocked) return { action: 'wait', index, reason: 'blocked' };
   if (!sameText(sentSource, currentSource)) return { action: 'wait', index, reason: 'changed' };
   return { action: 'apply', index };
@@ -31,6 +32,7 @@ export function autoApplyDecision({ mode, observations, sentSource, currentSourc
 export const WAIT_TEXT = {
   changed: 'Not put in the draft by itself: the draft changed while the answer was written, and putting this in would lose that edit. Ask again on the current draft.',
   blocked: 'Not put in the draft by itself: the draft has an edit that does not build yet. Finish that edit, then Apply.',
+  live: 'Waits: a live build is changing this file. Apply it when the build ends.',
 };
 
 // The record of a card that went into the draft (or was taken back): what the server keeps on the turn (chat/service.py applied_record).

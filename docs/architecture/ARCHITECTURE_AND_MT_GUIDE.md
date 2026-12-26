@@ -18,8 +18,9 @@ Collections and Geometry use one `steps` body: `module Class name;` declarations
 bindings, expressions and ordered control flow. Backend invocation is
 `steps { operation name; }` (with `arguments { }` only for ports that differ).
 `Collections.Maps.Map<T, R>` calls a Method once per item in an MT `for each` loop;
-the older `LegacyMap` / `Count` calls specialise to typed recipe methods
-(`studio_collection_editing.py`).
+the method is any class with its inputs named, `bind(Class, {input: item, ...})`. `Count`
+specialises to a typed recipe method (`studio_collection_editing.py`); `LegacyMap`, the old
+specialised map, was retired on 2026-12-21.
 
 ## 1. The system in one picture
 

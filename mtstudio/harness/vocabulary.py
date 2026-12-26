@@ -45,7 +45,7 @@ REFERENCE_KINDS = {
 
 # Page 23 section 10.1 (agreed 2026-12-05, b576b12a). A weldment is an assembly by default: weld and bond keep the parts as parts.
 JOINT_KINDS = {
-    'weld': 'parts of a weldment, kept as parts; the weld recorded between them (WeldAtContact); fused into one body only when asked',
+    'weld': 'parts of a weldment, kept as parts; the weld recorded between them (a weld joint: weld a to b); fused into one body only when asked',
     'bond': 'glued parts, kept as parts; the bond recorded; fused only when asked',
     'bolt': 'kept apart; a fastener from the catalogue through holes the interface makes on both parts',
     'pin': 'kept apart; a pin in coaxial holes; may turn (a joint)',

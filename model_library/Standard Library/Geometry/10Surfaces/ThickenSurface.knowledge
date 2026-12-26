@@ -9,7 +9,9 @@ knowledge Geometry.Surfaces.ThickenSurface {
   input surface "the surface that is thickened into a solid";
   input targets "the bodies the result is fused with, cut from or intersected with, picked in 3D";
   input thickness "thickness of the solid";
-  aliases { "thicken surface"; "thicken"; "surface to solid"; }
+  input at "places where the wall gets a thickness of its own; with thicknesses";
+  input thicknesses "the thickness at each place of at, in the same order; smooth between them";
+  aliases { "variable thickness"; "changing wall thickness"; "thicken surface"; "thicken"; "surface to solid"; }
   works "moves the surface along its normal by the thickness to make a solid";
   returns "new";
 }

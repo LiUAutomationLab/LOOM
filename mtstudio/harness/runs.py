@@ -34,7 +34,8 @@ GROUP_ID = re.compile(r'g\d{8}-\d{6}-[0-9a-f]{3}')
 FOLDER = ('harness', 'runs')
 # 0 means no limit (2026-12-11, plan phase 4): a run ends when the agent is done, when a person presses Stop, or when the stuck detector
 # sees it going round (design_agent._loop). A person may still set a budget on a run, and the benches set theirs so results compare.
-DEFAULT_BUDGET = {'steps': 0, 'seconds': 0}
+DEFAULT_BUDGET = {'steps': 0, 'seconds': 0, 'tokens': 0}   # tokens: model tokens in and out together (HB-029, PG-024); 0 = no limit
+MAX_TOKENS = 50_000_000
 MAX_TASK = 2000
 MAX_STEPS = 1000            # what a person may type: a sanity bound on the form, not a cap the runs meet by default
 MAX_SECONDS = 24 * 3600
@@ -52,6 +53,9 @@ _GUARD = threading.Lock()
 def _lock(path: Path) -> threading.RLock:
     """One lock per run file (by its resolved, case-folded path), so two writers, or a writer and the page polling, never overlap in this process."""
     with _GUARD:
+        if len(_LOCKS) > 2000:   # one per run file ever touched: forget the ones whose file is gone (HB-020)
+            for key in [key for key in _LOCKS if not Path(key).exists()]:
+                del _LOCKS[key]
         return _LOCKS.setdefault(str(Path(path).resolve()).lower(), threading.RLock())
 
 
@@ -72,6 +76,25 @@ def now() -> str:
 
 def folder(root, project) -> Path:
     return briefs.project_folder(Path(root), project).joinpath(*FOLDER)
+
+
+_GIVEN: dict = {}   # ids this process gave out, by second: two runs made in the same second never share one
+_GIVEN_LOCK = threading.Lock()
+
+
+def new_id(root, project) -> str:
+    """A run id no run of the project has: three random hex digits per second clashed now and then, and a clash overwrote a run (HB-018)."""
+    with _GIVEN_LOCK:
+        second = datetime.now().strftime('%Y%m%d-%H%M%S')
+        for key in [key for key in _GIVEN if key != second]:
+            del _GIVEN[key]
+        given = _GIVEN.setdefault(second, set())
+        for _ in range(64):
+            run_id = f'r{second}-{secrets.token_hex(2)[:3]}'
+            if run_id not in given and not (folder(root, project) / f'{run_id}.json').exists():
+                given.add(run_id)
+                return run_id
+    raise ValueError('No free run id this second: try again.')
 
 
 def _path(root, project, run_id) -> Path:
@@ -110,10 +133,18 @@ def _write(path: Path, run: dict) -> None:
 
 
 def _write_locked(path: Path, run: dict) -> None:
+    for attempt in range(20):   # the worker may change the run while a request thread saves it: take a fresh look rather than fail (HB-022)
+        try:
+            text = json.dumps(run, indent=2, ensure_ascii=False)
+            break
+        except RuntimeError:
+            if attempt == 19:
+                raise
+            time.sleep(0.005)
     handle, name = tempfile.mkstemp(dir=path.parent, prefix='.run-', suffix='.tmp')
     try:
         with os.fdopen(handle, 'w', encoding='utf-8', newline='\n') as stream:
-            json.dump(run, stream, indent=2, ensure_ascii=False)
+            stream.write(text)
             stream.write('\n')
         _retry(lambda: os.replace(name, path))
     except BaseException:
@@ -145,6 +176,10 @@ def create(root, project: str, *, source_path: str, task: str, model: str, budge
     if not (isinstance(limits['steps'], int) and (limits['steps'] == 0 or 1 <= limits['steps'] <= MAX_STEPS)) or \
             not (isinstance(limits['seconds'], (int, float)) and (limits['seconds'] == 0 or 10 <= limits['seconds'] <= MAX_SECONDS)):
         raise ValueError(f'The budget is 1 to {MAX_STEPS} edit steps and 10 to {MAX_SECONDS} seconds, or 0 for no limit.')
+    if not (isinstance(limits['tokens'], int) and not isinstance(limits['tokens'], bool) and (limits['tokens'] == 0 or 1000 <= limits['tokens'] <= MAX_TOKENS)):
+        raise ValueError(f'The token budget is 1000 to {MAX_TOKENS} tokens, or 0 for no limit.')
+    if not limits['tokens']:
+        limits.pop('tokens')   # no token limit: the budget is stored as it always was
     shown = _attachments(folder_of_project, attachments)
     from mtstudio.harness import objective as objectives
     objective = objectives.clean(objective)   # refused now if it names an unknown measurement
@@ -155,7 +190,7 @@ def create(root, project: str, *, source_path: str, task: str, model: str, budge
             raise ValueError(f'The goal {goal} is not a requirement of the Brief of {project}.')
         if not row.get('check'):
             raise ValueError(f'The goal {goal} has no check, so nothing can see it pass: choose what measures it on the Brief.')
-    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    run_id = new_id(root, project)
     run = {'id': run_id, 'project': project, 'source_path': source_path, 'task': task, 'model': model, 'status': 'queued', 'created': now(), 'updated': now(),
            'budget': limits, 'objective': objective, 'bindings': [], 'sheet': None, 'recheck': None, 'continued_by': '', 'parent': parent if RUN_ID.fullmatch(parent or '') else '', 'seed': _seed(seed),
            'group': group if GROUP_ID.fullmatch(group or '') else '', 'variant': int(variant) if GROUP_ID.fullmatch(group or '') else 0, 'angle': str(angle or '')[:300], 'mode': mode if mode in ('safe', 'create') else '', 'scratch': '', 'usage': {'edit_steps': 0, 'tool_calls': 0, 'seconds': 0.0}, 'message': 'Waiting to start', 'progress': 0.0,
@@ -218,7 +253,7 @@ def record_chat(root, project: str, *, source_path: str, task: str, model: str, 
     from mtstudio.language.mt_source_document import content_hash
     briefs.project_folder(Path(root), project)   # a User Library project, or refused
     task = ' '.join(str(task or '').split())[:MAX_TASK] or (result.get('summary') or 'A change from the Chat')
-    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    run_id = new_id(root, project)
     ok = bool(result.get('ok'))
     proposed = result.get('proposed_source') if ok else None
     diff = None
@@ -259,7 +294,7 @@ def record_automation(root, project: str, *, source_path: str, task: str, automa
     briefs.project_folder(Path(root), project)
     guards = list(guards or [])
     failed = [row['message'] for row in guards if row.get('level') == 'fail']
-    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    run_id = new_id(root, project)
     script = list(proposal.get('script') or [])
     run = {'id': run_id, 'kind': 'automation', 'automation': str(automation or '')[:120], 'thread': '', 'project': project, 'source_path': source_path,
            'task': ' '.join(str(task or '').split())[:MAX_TASK] or 'A change from an automation', 'model': 'automation',
@@ -288,7 +323,7 @@ def record_helper(root, project: str, *, source_path: str, task: str, model: str
     """A helper (sub-agent) another agent asked a question (harness/helper_agent.py), kept as a run of kind 'helper' under the run that asked
     it (`parent`), or with the Chat conversation that asked it (`thread`). It proposes nothing: it ends answered, or failed with the reason."""
     briefs.project_folder(Path(root), project)
-    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    run_id = new_id(root, project)
     run = {'id': run_id, 'kind': 'helper', 'caller': str(caller or '')[:40], 'thread': str(thread or '')[:64], 'project': project, 'source_path': source_path,
            'task': ' '.join(str(task or '').split())[:MAX_TASK] or 'A question for a helper', 'model': str(model or '')[:120], 'status': 'queued', 'created': now(), 'updated': now(),
            'budget': {'steps': 0, 'seconds': 0}, 'objective': None, 'bindings': [], 'sheet': None, 'recheck': None, 'continued_by': '',
@@ -300,6 +335,7 @@ def record_helper(root, project: str, *, source_path: str, task: str, model: str
     move(run, 'start')
     if open_:   # a building helper (design_agent._build_piece): running while it works, so a person can stop it alone; close_helper ends it
         run['message'] = 'Building its piece'
+        hold(run_id)   # a run list's recover() must not mark it lost while it builds (HB-006); close_helper releases it
         _write(_path(root, project, run_id), run)
         return run
     if run['ok']:
@@ -331,26 +367,40 @@ def adopt_helpers(root, project: str, run_ids: list, *, parent: str = '', thread
 
 # Runs a thread in this process works on outside jobs.MANAGER (the Chat's step agent): recover() must not mark them lost while they work.
 _LIVE: set = set()
+_STOPS: dict = {}   # run id -> the threading.Event that stops the thread building it (the Chat's step agent): Cancel on Proposals sets it (HB-007)
 
 
-def hold(run_id: str) -> None:
+def hold(run_id: str, stop=None) -> None:
     with _GUARD:
         _LIVE.add(run_id)
+        if stop is not None:
+            _STOPS[run_id] = stop
 
 
 def release(run_id: str) -> None:
     with _GUARD:
         _LIVE.discard(run_id)
+        _STOPS.pop(run_id, None)
 
 
-def start_step_build(root, project: str, *, source_path: str, task: str, model: str, base_source: str) -> dict:
+def stop_held(run_id: str) -> bool:
+    """Stop a run a thread of this process builds outside the job manager; False when nothing here can stop it."""
+    with _GUARD:
+        stop = _STOPS.get(run_id)
+    if stop is None:
+        return False
+    stop.set()
+    return True
+
+
+def start_step_build(root, project: str, *, source_path: str, task: str, model: str, base_source: str, stop=None) -> dict:
     """A part the Chat's step agent builds one class call at a time, kept as a run (kind 'step-build') from the moment it starts, so it is
     listed on Proposals and Missions while it works and after. The thread that builds it holds it (hold/release); a Studio restart leaves
     it failed, as with any run."""
     from mtstudio.harness.draft import fingerprint
     from mtstudio.language.mt_source_document import content_hash
     briefs.project_folder(Path(root), project)
-    run_id = f'r{datetime.now().strftime("%Y%m%d-%H%M%S")}-{secrets.token_hex(2)[:3]}'
+    run_id = new_id(root, project)
     run = {'id': run_id, 'kind': 'step-build', 'thread': '', 'project': project, 'source_path': source_path, 'task': ' '.join(str(task or '').split())[:MAX_TASK] or 'A part from the Chat',
            'model': str(model or '')[:120], 'status': 'queued', 'created': now(), 'updated': now(), 'budget': dict(DEFAULT_BUDGET), 'objective': None, 'bindings': [], 'sheet': None,
            'recheck': None, 'continued_by': '', 'parent': '', 'seed': [], 'group': '', 'variant': 0, 'angle': '', 'mode': '', 'scratch': '', 'usage': {'edit_steps': 0, 'tool_calls': 0, 'seconds': 0.0},
@@ -358,7 +408,7 @@ def start_step_build(root, project: str, *, source_path: str, task: str, model: 
            'measures': None, 'before': None, 'after': None, 'guards': [], 'ok': False, 'summary': '', 'trace': [], 'message': 'Building the part step by step',
            'history': [{'at': now(), 'event': 'created', 'by': 'person'}], 'applied': None, 'attachments': [], 'spec': False}
     move(run, 'start')
-    hold(run_id)
+    hold(run_id, stop)
     _write(_path(root, project, run_id), run)
     return run
 
@@ -370,6 +420,10 @@ def finish_step_build(root, project: str, run_id: str, result: dict, *, seconds:
     with _lock(_path(root, project, run_id)):
         run = read(root, project, run_id)
         release(run_id)
+        try:
+            cancel_marker(root, project, run_id).unlink(missing_ok=True)   # a Cancel from Proposals (HB-007) is done with
+        except (OSError, ValueError):
+            pass
         source = (result or {}).get('source') or ''
         run['usage'] = {'edit_steps': calls, 'tool_calls': calls, 'seconds': round(seconds, 1)}
         run['progress'] = 1.0
@@ -525,7 +579,11 @@ def waiting(root) -> dict:
     """The proposals a person still has to apply or reject, per model file of the User Library: {source_path: {count, newest}} (the pill
     beside the file in the library). A proposal on a file that is no longer there is not counted."""
     root, found = Path(root).resolve(), {}
-    for path in (root / 'User Library').glob('/'.join(('*', *FOLDER, '*.json'))):
+    files = list((root / 'User Library').glob('/'.join(('*', *FOLDER, '*.json'))))
+    if len(_SEEN) > len(files) + 500:   # runs that were deleted are not kept in memory for ever (HB-020)
+        for gone in set(_SEEN) - set(files):
+            _SEEN.pop(gone, None)
+    for path in files:
         try:
             facts = path.stat()
             stamp, held = (facts.st_mtime_ns, facts.st_size), _SEEN.get(path)
@@ -581,6 +639,7 @@ def headless_alive(run: dict) -> bool:
 def close_helper(root, project: str, run_id: str, *, answer: str = '', error: str = '', evidence: list | None = None, steps: int = 0,
                  seconds: float = 0.0, stopped: bool = False) -> dict:
     """End a helper run left open by record_helper(open_=True): answered, failed with the reason, or cancelled (a person stopped it)."""
+    release(run_id)
     run = read(root, project, run_id)
     run.update(answer=str(answer or '')[:1500], summary=str(answer or '')[:1500], evidence=list(evidence or [])[:12], ok=bool(answer) and not error and not stopped,
                usage={'edit_steps': 0, 'tool_calls': int(steps or 0), 'seconds': round(float(seconds or 0), 1)}, progress=1.0)
@@ -670,11 +729,71 @@ def _alive(run: dict) -> bool:
         return True
     if foreign_owner(run):   # another Studio's run: only that Studio can tell whether its thread still works (audit AW-003)
         return True
+    if _just_made_here(run):   # made by this process a moment ago: its job id may not be saved yet (HB-008)
+        return True
     from mtstudio.harness import jobs
     try:
         return jobs.MANAGER.get(run.get('job') or '').status not in jobs.FINAL
     except ValueError:
         return False
+
+
+JUST_MADE_SECONDS = 60
+
+
+def _just_made_here(run: dict) -> bool:
+    owner = run.get('owner') or {}
+    if run.get('status') != 'queued' or owner.get('pid') != OWNER['pid'] or owner.get('host') != OWNER['host'] or run.get('job'):   # between create and the job's id
+        return False
+    try:
+        made = datetime.fromisoformat(str(run.get('created') or ''))
+    except ValueError:
+        return False
+    return (datetime.now(timezone.utc) - made).total_seconds() < JUST_MADE_SECONDS
+
+
+# ---- archive and export (PG-022) --------------------------------------------------------------------------------------------------------
+ARCHIVE = 'archive'   # under the runs folder: kept, out of the list
+
+
+def archive(root, project: str, run_id: str, back: bool = False) -> dict:
+    """Move a finished run (and its activity feed) out of the list into runs/archive, or with `back` into the list again."""
+    home = folder(root, project)
+    store = home / ARCHIVE
+    source_dir, target_dir = (store, home) if back else (home, store)
+    path = source_dir / _path(root, project, run_id).name
+    if not path.is_file():
+        raise ValueError('That run is not ' + ('archived.' if back else 'in the list.'))
+    if not back:
+        run = read(root, project, run_id)
+        if run['status'] in WORKING:
+            raise ValueError('The run is still working: stop it first.')
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for name in (path.name, path.with_suffix('.activity.jsonl').name):
+        if (source_dir / name).is_file():
+            os.replace(source_dir / name, target_dir / name)
+    return {'id': run_id, 'archived': not back}
+
+
+def archived(root, project: str) -> list[dict]:
+    """The archived runs, newest first: id, task, model, status, created."""
+    rows = []
+    for path in sorted((folder(root, project) / ARCHIVE).glob('*.json'), reverse=True):
+        try:
+            run = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        rows.append({key: run.get(key) for key in ('id', 'task', 'model', 'status', 'created', 'source_path')})
+    return rows
+
+
+def export(root, project: str, run_id: str) -> dict:
+    """One run as one JSON: the run file, its activity feed, and the model text before and after (PG-022)."""
+    from mtstudio.harness import run_activity
+    run = read(root, project, run_id)
+    found = run_activity.read_events(run_activity.run_path(root, project, run_id), 0)
+    return {'run': run, 'activity': found.get('events') or [], 'before': run.get('base_source'), 'after': (run.get('proposal') or {}).get('source') or run.get('proposed_source'),
+            'exported': now()}
 
 
 def recover(root, project: str) -> int:
@@ -688,6 +807,9 @@ def recover(root, project: str) -> int:
                 continue
             if run.get('status') in {'queued', 'running', 'checking', 'waiting'} and not _alive(run):
                 run['status'], run['message'] = 'failed', 'The Studio restarted while this run was working.'
+                if run.get('kept_script') and not run.get('script'):   # the steps it had made, kept as it went: Continue starts from them (HB-012)
+                    run['script'] = run.pop('kept_script')
+                    run['message'] += f' Its {len(run["script"])} steps were kept: Continue starts from them.'
                 run['history'].append({'at': now(), 'event': 'lost', 'by': 'system'})
                 save(root, run)
                 lost += 1
@@ -990,17 +1112,21 @@ def tell(root, project: str, run_id: str, text: str, picks: list | None = None) 
     if not words and not clean:
         raise ValueError('Say something to the agent, or point at something.')
     file = told_path(root, project, run_id)
-    with file.open('a', encoding='utf-8') as out:
-        out.write(json.dumps({'at': now(), 'text': words, 'picks': clean}) + '\n')
+    with _lock(file):   # take_told reads and clears under the same lock, so a message is never lost between the two (HB-019)
+        with file.open('a', encoding='utf-8') as out:
+            out.write(json.dumps({'at': now(), 'text': words, 'picks': clean}) + '\n')
     return {'ok': True, 'id': run_id}
 
 
 def take_told(root, project: str, run_id: str) -> list[dict]:
     """What people told the run since it last looked (then cleared)."""
     file = told_path(root, project, run_id)
+    if not file.exists():
+        return []
     try:
-        lines = file.read_text(encoding='utf-8').splitlines()
-        file.unlink()
+        with _lock(file):
+            lines = file.read_text(encoding='utf-8').splitlines()
+            file.unlink()
     except OSError:
         return []
     rows = []

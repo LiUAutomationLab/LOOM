@@ -185,7 +185,7 @@ def contact_sets(source: str) -> list[dict]:
         if (module['class'] or '').endswith('Joints.ContactSet'):
             enabled = (module['bindings'].get('enabled') or 'true').strip() != 'false'
             rows.append({'module': module['name'], 'name': _string(module['bindings'].get('name')) or 'Contact set', 'enabled': enabled,
-                         'parts': 1 + len([p for p in re.split(r',', (module['bindings'].get('solids') or '').strip('[] ')) if p.strip()])})
+                         'parts': len([p for p in re.split(r',', (module['bindings'].get('solids') or '').strip('[] ')) if p.strip()])})
     return rows
 
 

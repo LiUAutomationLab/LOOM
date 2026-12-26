@@ -1,0 +1,4 @@
+knowledge Documents.Types.Records.LessonsLearned {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to write down what a project learned that later projects should know, such as a design mistake and its fix.";
+}

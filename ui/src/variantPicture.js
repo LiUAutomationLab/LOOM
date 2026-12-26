@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scenePoint } from './sceneGeometry.js';
 import { shapeEdgesGeometry } from './shapeEdges.js';
 
-// Explore > Gallery: a still picture of one variant's solids. One small WebGL renderer is shared by every card (a canvas each would run out
+// Review > What if > Gallery: a still picture of one variant's solids. One small WebGL renderer is shared by every card (a canvas each would run out
 // of WebGL contexts at a dozen); every picture uses the same frame (sharedFrame), so the variants compare at one scale from one angle.
 let renderer = null;
 const SIZE = 220;
@@ -15,8 +15,10 @@ function shared() {
   return renderer;
 }
 
-// A PNG data URL of the solids seen from the front-right, above, as the 3D view's isometric view; null without WebGL or solids.
-export function variantPicture(meshes, frame, accent = '#3fb79c') {
+// A PNG data URL of the solids seen from `view`: iso (front-right, above, as the 3D view's isometric view), front, right or top; null without
+// WebGL or solids. Every card of a gallery uses the same view (EXP-056).
+const VIEWS = { iso: [2.2, 1.8, 2.2], front: [0, 0, 3.2], right: [3.2, 0, 0], top: [0, 3.2, 0.0001] };   // scene axes: x, up, toward the viewer (scenePoint)
+export function variantPicture(meshes, frame, accent = '#3fb79c', view = 'iso') {
   if (!meshes?.length || !frame) return null;
   let draw;
   try { draw = shared(); } catch { return null; }   // no WebGL here (a test, an old driver): the card shows its figures only
@@ -37,7 +39,8 @@ export function variantPicture(meshes, frame, accent = '#3fb79c') {
   }
   const [cx, cy, cz] = scenePoint(frame.centre), r = frame.radius;
   const camera = new THREE.OrthographicCamera(-r * 0.9, r * 0.9, r * 0.9, -r * 0.9, r * 0.01, r * 20);
-  camera.position.set(cx + r * 2.2, cy + r * 1.8, cz + r * 2.2);   // the model's +x, +y and up: an isometric look
+  const [vx, vy, vz] = VIEWS[view] || VIEWS.iso;
+  camera.position.set(cx + r * vx, cy + r * vy, cz + r * vz);   // iso: the model's +x, +y and up
   camera.lookAt(cx, cy, cz);
   draw.render(scene, camera);
   const url = draw.domElement.toDataURL('image/png');

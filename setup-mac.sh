@@ -90,40 +90,40 @@ install_optional() {
 }
 
 if (( ! SKIP_MODELS )); then
-    # App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, the helper's Kokoro voice (which also needs its voice files).
+    # App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, the helper's Phonon voice (which also needs its model).
     packages="$(optional_lines optional)"
     if [[ -n "$packages" ]]; then
         printf '\nOptional app features (see the end of requirements.txt):\n'
-        kokoro_listed=0
-        kokoro=0
+        phonon_listed=0
+        phonon=0
         while IFS= read -r package; do
             [[ -z "$package" ]] && continue
             if install_optional "$package"; then ok=1; else ok=0; fi
-            if [[ "$package" == kokoro-onnx* ]]; then kokoro_listed=1; kokoro=$ok; fi
+            if [[ "$package" == ptts* ]]; then phonon_listed=1; phonon=$ok; fi
         done <<< "$packages"
-        if (( kokoro_listed )); then
-            printf "The helper's Kokoro voice files (about 120 MB, once)...\n"
-            if (( kokoro )) && "$VENV_PYTHON" -m mtstudio.studio.studio_voice --install-kokoro; then
-                printf '  Kokoro is ready: Oscar picks it automatically (Settings, Assistant, Oscar speaks).\n'
+        if (( phonon_listed )); then
+            printf "The helper's Phonon voice model (about 200 MB, once)...\n"
+            if (( phonon )) && "$VENV_PYTHON" -m mtstudio.studio.studio_voice --install; then
+                printf '  Phonon is ready: the helper speaks with it (Settings, Assistant, voice).\n'
             else
-                printf "  Could not set up Kokoro. This is optional; Oscar uses this computer's voice instead. Try later: python -m mtstudio.studio.studio_voice --install-kokoro\n"
+                printf "  Could not set up Phonon. This is optional; the helper uses this computer's voice instead. Try later: python -m mtstudio.studio.studio_voice --install\n"
             fi
         fi
     fi
 
-    # Ollama models (the helper's Phonon voice: Apple Silicon and Ollama 0.40.9 or later).
+    # Ollama models (`# ollama:` lines; none are listed now: the helper's Phonon voice runs through ptts).
     models="$(optional_lines ollama)"
     if [[ -n "$models" ]]; then
         if ! command -v ollama >/dev/null 2>&1; then
-            printf "\nOptional: install Ollama (https://ollama.com) if you want Oscar to speak with the phonon voice. Until then he uses this computer's voice.\n"
+            printf "\nOptional: install Ollama (https://ollama.com) for the models listed in requirements.txt.\n"
         else
             while IFS= read -r model; do
                 [[ -z "$model" ]] && continue
                 printf '\nOptional model %s (Ollama)...\n' "$model"
                 if ollama pull "$model"; then
-                    printf '  %s is ready. Choose it in Settings, Assistant, Oscar speaks.\n' "$model"
+                    printf '  %s is ready.\n' "$model"
                 else
-                    printf "  Could not pull %s. This is optional; Oscar uses this computer's voice instead.\n" "$model"
+                    printf "  Could not pull %s. This is optional.\n" "$model"
                 fi
             done <<< "$models"
         fi

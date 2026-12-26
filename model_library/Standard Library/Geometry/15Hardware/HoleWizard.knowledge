@@ -28,4 +28,7 @@ knowledge Geometry.Hardware.HoleWizard {
   notFor "many identical holes: use IsoHoleSeries";
   returns "changed";
   effects "volume down";
+  input positions "more points (picks or Sketch points) that get the same hole, in one feature";
+  input nearSink "width of a 90 degree countersink at the top of the hole; 0 for none";
+  input farSink "width of a 90 degree countersink where a through hole comes out; 0 for none";
 }

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 
 // 2026-12-09 (Qwen Code gaps 3, 12, 18): an Automations step "mission tonight" queues a headless agent run (harness/run_cli.py) in the GPU
 // queue's night window, and the Arena lets a variant group give each variant its own model. Both are a person's choice; the defaults are unchanged.
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const page = read('./src/agentic/AutomationsPage.jsx'), proposals = read('./src/agentic/ProposalsTab.jsx'), tree = read('./src/agentic/RunTree.jsx');
 
 test('a mission tonight is a step kind a person adds in the automation form, and its queue state shows in the log', () => {
@@ -19,7 +20,7 @@ test('a mission tonight is a step kind a person adds in the automation form, and
 test('the Arena: a model per variant, sent only when one is chosen, from the installed list', () => {
   assert.match(proposals, /\/api\/chat\/model\/models\?base_url=/);   // the same list the Agents page offers
   assert.match(proposals, /\.\.\.\(arena\.some\(Boolean\) \? \{ variant_models: arena \} : \{\}\)/);   // the request is as before when no model is picked
-  assert.match(proposals, /aria-label=\{`Variant \$\{index \+ 1\} model`\}/);
+  assert.match(proposals, /aria-label=\{`Proposal \$\{index \+ 1\} model`\}/);
   assert.match(proposals, /<option value="">\{agent\?\.model \? `Agent model/);
   assert.match(proposals, /const arena = !planFirst && Number\(variants\) > 1/);
 });

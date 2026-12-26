@@ -1,0 +1,7 @@
+knowledge Simulation.Fluids.FlightPerformance {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "how a paper plane or small glider flies: distance, glide ratio, balance";
+  aliases { "flight"; "glide"; "paper plane"; "glider performance"; }
+  works "Simulation > Motion > Flight flies the model in 2D with steady coefficients (no roll or yaw), with head or tail wind; flight.glide gives the numbers to agents";
+  notFor "powered aircraft or 3D flow: use CFDAnalysis";
+}

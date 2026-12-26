@@ -36,6 +36,23 @@ def valid_as(part, whole):
 FREEFORM_FACES = 150    # more spline faces than this: the box comes from a fine triangulation, not from the surfaces themselves
 
 
+def _past_its_edges(shape, box) -> bool:
+    """Does the box reach a good way past every edge of the shape? A dome does, and so does a trimmed surface whose box was read too big."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    edges, walk = Bnd_Box(), TopExp_Explorer(shape, TopAbs_EDGE)
+    while walk.More():
+        BRepBndLib.AddOptimal_s(walk.Current(), edges, False, False)
+        walk.Next()
+    if edges.IsVoid() or box.IsVoid():
+        return False
+    low, high, inner_low, inner_high = box.CornerMin(), box.CornerMax(), edges.CornerMin(), edges.CornerMax()
+    sides = [(getattr(high, axis)() - getattr(low, axis)(), getattr(inner_high, axis)() - getattr(inner_low, axis)()) for axis in 'XYZ']
+    return any(whole - inner > 0.05 * max(whole, 1e-9) for whole, inner in sides)
+
+
 def _tight_box(shape):
     """The shape's tight bounding box. OCC's optimal box from the exact surfaces is fine for analytic faces but slow on many freeform
     ones (2.8 s a call on a SubD knight of 750 spline patches: 22 of its 47 s). Past FREEFORM_FACES non-analytic faces the box is taken
@@ -57,7 +74,12 @@ def _tight_box(shape):
     box = Bnd_Box()
     if freeform <= FREEFORM_FACES:
         BRepBndLib.AddOptimal_s(shape, box, False, False)
-        return box
+        if not freeform or not _past_its_edges(shape, box):
+            return box
+        # A cut lofted skin keeps the box of the whole skin: half a mouse cut off at 14 mm was measured 50 mm high (2026-12-17). The points of its mesh
+        # are on what is left of it. Meshed on a copy: the shape itself is shared.
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+        shape, box = BRepBuilderAPI_Copy(shape, True, False).Shape(), Bnd_Box()
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     rough = Bnd_Box()
     BRepBndLib.Add_s(shape, rough)

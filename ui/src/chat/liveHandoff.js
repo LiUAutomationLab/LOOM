@@ -3,16 +3,33 @@
 // file takes the waiting task (takeHandoff) and starts the build there, with the conversation it came from.
 import { STARTERS } from '../newFileStarters.js';
 import { camelName } from './newFlows.js';
+import { modelPath } from './livePart.js';
+import { isBlankFile, openBlankFile } from '../blankFile.js';
 
 const WAIT_MS = 120_000;   // a task left behind (the new file was not opened) is dropped, never started later by surprise
 let waiting = null;
 
-export const leaveHandoff = (task, now = Date.now()) => { waiting = { ...task, at: now }; };
+// told to a Chat that is on screen already (an Untitled draft used again); a Chat that opens takes it as it starts
+export const leaveHandoff = (task, now = Date.now(), target = globalThis.window) => { waiting = { ...task, at: now }; target?.dispatchEvent?.(new Event('mt-chat-handoff')); };
 // The task waiting for `path`, once; null for any other file.
 export function takeHandoff(path, now = Date.now()) {
   if (!waiting || waiting.path !== path) return null;
   const task = waiting; waiting = null;
   return now - task.at < WAIT_MS ? task : null;
+}
+
+// A build that starts something new begins in the blank draft (blankFile.js): `task` goes to that file's Chat. `project`: where the file goes in the end.
+export async function buildInBlank(api, task, { project = '', holds = [] } = {}, target = globalThis.window) {
+  const { source_path: path } = await openBlankFile(api, { project, holds: holds.filter(Boolean) }, target);
+  leaveHandoff({ ...task, path }, Date.now(), target);
+  target.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path, created: true, view: 'split' } }));
+  return path;
+}
+// The build in a blank draft is over and the agent said what it made: the window files it (App.jsx), under the agent's name or one from the request.
+export function fileWhenBuilt(live, state, target = globalThis.window) {
+  if (!state?.filed || !isBlankFile(live.path)) return false;
+  target.dispatchEvent(new CustomEvent('mt-blank-file', { detail: { path: live.path, kind: state.filed.kind, name: state.filed.name || camelName(live.called || '') || camelName(live.task || '') || 'NewModel' } }));
+  return true;
 }
 
 const handled = new Set();
@@ -34,7 +51,7 @@ export const partSource = (name, kind = 'part') => (STARTERS.find(row => row.id 
 // none or that name is taken. Returns its path.
 export async function createPartFile(api, project, words = '', kind = 'part') {
   const make = async name => {
-    const path = `User Library/${project}/${name}.mt`;
+    const path = modelPath(project, name);
     const created = await api('/api/library/create', { method: 'POST', body: JSON.stringify({ source_path: path, source: partSource(name, kind) }) });
     return created.entry?.source_path || path;
   };

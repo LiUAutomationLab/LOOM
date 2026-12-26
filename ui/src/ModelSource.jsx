@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Boxes, Ellipsis, FileText, Lock, Redo2, Save, Undo2 } from 'lucide-react';
+import { Box, Boxes, Ellipsis, FileText, Lock, Save } from 'lucide-react';
 import { modelKind } from './modelKind.js';
 import { objectAtOffset, sourceSelectionRange } from './sourceSelection.js';
 import CodeEditor from './CodeEditor.jsx';
@@ -17,12 +17,7 @@ import GeneratedCarry from './GeneratedCarry.jsx';
 import { STEP_EVENT, lastStep, publishStep, stepBlock } from './selectedStep.js';
 
 export { diagnosticsFrom };
-export function ModelHistoryButtons({
-  editor
-}) {
-  return <div className="icon-group"><button className="icon-button" title="Undo model change" disabled={!editor.canUndo} onClick={editor.undo}><Undo2 size={16} /></button>
-    <button className="icon-button" title="Redo model change" disabled={!editor.canRedo} onClick={editor.redo}><Redo2 size={16} /></button></div>;
-}
+export { default as ModelHistoryButtons } from './ModelHistoryButtons.jsx';   // its own file, so the workspace need not load this one
 export default function ModelSource({
   architecture,
   setNotice,
@@ -38,6 +33,7 @@ export default function ModelSource({
   readOnlyWhy = '',    // said on the lock in the code bar
   validationError = '',
   saveLabel = 'Save model draft',
+  spellcheck = false,   // a document: its words are spell checked (DOC-090)
   filename,
   moduleTools = null,
   onOpenFile,
@@ -112,7 +108,7 @@ export default function ModelSource({
       const editorView = codeEditor.current; if (!editorView) return;
       const declared = /^\w+$/.test(detail.module || '') ? new RegExp(`\\bmodule\\s+[\\w.<>, ]+?\\s+${detail.module}\\s*;`).exec(text) : null;   // a step asked for by name (the Motion joint list): its declaration line
       if (declared) editorView.select(declared.index, declared.index);
-      else if (Number.isInteger(detail.from)) editorView.select(detail.from, detail.from);
+      else if (Number.isInteger(detail.from)) editorView.select(detail.from, Number.isInteger(detail.to) ? detail.to : detail.from);   // with `to`: the words to write over (Documents > Add)
       else if (detail.line) { const row = editorView.lineAt(detail.line); if (row) editorView.select(row.from, row.from); }
     };
     window.addEventListener('mt-code-goto', goto);
@@ -181,7 +177,7 @@ export default function ModelSource({
           <MoreMenu items={more} />
         </span></div>
       <div className={`source-editor-body${outlineOpen ? ' with-outline' : ''}`}>
-        <CodeEditor ref={codeEditor} value={text} buildStatus={buildStatus} dockProblems={Boolean(problems)} readOnly={saving || readOnly} following={following} diagnostics={diagnostics} onCaret={onCaret} onChange={editor.editSource}
+        <CodeEditor ref={codeEditor} spellcheck={spellcheck} value={text} buildStatus={buildStatus} dockProblems={Boolean(problems)} readOnly={saving || readOnly} following={following} diagnostics={diagnostics} onCaret={onCaret} onChange={editor.editSource}
           onUndo={readOnly ? undefined : editor.undo} onRedo={readOnly ? undefined : editor.redo} classes={classes} onOpenFile={onOpenFile} baseline={baseline} />
         {outlineOpen && <MtOutline text={text} index={index} timings={timings} caret={caret.offset ?? 0} onJump={from => codeEditor.current?.select(from, from)} onClose={() => showOutline(false)} />}
         <textarea ref={mirror} className="source-mirror" tabIndex={-1} aria-label="Current model MT source" spellCheck={false} readOnly={saving || readOnly} value={text} onChange={event => editor.editSource(event.target.value)} />

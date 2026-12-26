@@ -1,0 +1,4 @@
+knowledge Production.Processes.ProcessStep {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to group operations done together at one place in one setup, numbered in the routing, unlike Operation which is a single action.";
+}

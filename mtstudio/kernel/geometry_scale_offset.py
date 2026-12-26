@@ -43,12 +43,9 @@ def make_scale(s):
     fx, fy, fz = s['factors']
     centre = s['about']
     if centre is None:
-        from OCP.Bnd import Bnd_Box
-        from OCP.BRepBndLib import BRepBndLib
+        from mtstudio.kernel.geometry_mesh import _tight_box
         from mtstudio.kernel.occ_compat import bbox_limits
-        box = Bnd_Box()
-        BRepBndLib.AddOptimal_s(base, box, False, False)
-        x0, y0, z0, x1, y1, z1 = bbox_limits(box)
+        x0, y0, z0, x1, y1, z1 = bbox_limits(_tight_box(base))      # by what a cut left of it, not the whole skin
         centre = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]
     if abs(fx - fy) < 1e-12 and abs(fy - fz) < 1e-12:
         trsf = gp_Trsf()
@@ -57,7 +54,10 @@ def make_scale(s):
     # a different factor along each axis turns spheres into ellipsoids: a general transformation, which rebuilds the faces as splines where it must
     matrix = gp_Mat(fx, 0, 0, 0, fy, 0, 0, 0, fz)
     gtrsf = gp_GTrsf(matrix, gp_XYZ(centre[0] * (1 - fx), centre[1] * (1 - fy), centre[2] * (1 - fz)))
-    return _single_solid(BRepBuilderAPI_GTransform(base, gtrsf, True).Shape(), 'Scale')
+    # a copy without its mesh: the mesh of a lofted body that had been cut went along, no longer fitted, and the check of the result stopped the whole program
+    # (a mouse's base plate, 2026-12-17)
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    return _single_solid(BRepBuilderAPI_GTransform(BRepBuilderAPI_Copy(base, True, False).Shape(), gtrsf, True).Shape(), 'Scale')
 
 
 def op_offset(raw):

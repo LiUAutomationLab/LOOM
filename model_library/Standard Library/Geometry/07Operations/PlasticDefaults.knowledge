@@ -1,5 +1,6 @@
 knowledge Geometry.Operations.PlasticDefaults {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to get draft, rib thickness and wall from the part's plastic rule for a plastic feature such as Boss; solid passes through.";
   input solid "the solid that passes through unchanged";
   input use "true takes draft and rib thickness from the plastic rule; false passes values through";
   input draft "the draft angle; with use true it is at least the rule's least draft";

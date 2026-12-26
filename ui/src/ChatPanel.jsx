@@ -9,6 +9,7 @@ import ChatMarkdown from './chat/ChatMarkdown.jsx';
 import { CHAT_ROOM_EVENT, chatRoom, setChatRoom } from './chat/chatRoom.js';
 import { plainToolError } from './chat/toolErrors.js';
 import { saidAbove } from './chat/proposalText.js';
+import { modelPath } from './chat/livePart.js';
 import MtCode from './MtCode.jsx';
 import ProposedStudy from './chat/ProposedStudy.jsx';
 import DocumentCard from './chat/DocumentCard.jsx';
@@ -19,13 +20,16 @@ import { Working } from './chat/Working.jsx';
 import AnswerFeedback from './chat/AnswerFeedback.jsx';
 import StepCards from './chat/StepCard.jsx';
 import AnswerView from './chat/AnswerView.jsx';
-import ModelMenu from './chat/ModelMenu.jsx';
+import ModelMenu, { listModels } from './chat/ModelMenu.jsx';
+import { LOCAL_URL } from './chatModel.js';
+import { diffHunks, withHunks } from './chat/diffHunks.js';
 import { CHOICE_EVENT, agentName, conversationModel, earlierSession, openCodeLabel, openCodeMessage, pickedModel } from './chat/openCodeChoice.js';
 import DrawingReview from './chat/DrawingReview.jsx';
 import WebPageCard from './chat/WebPageCard.jsx';
 import { getJobs, subscribe as subscribeSteps, start as startStep } from './chat/stepRebuild.js';
 import { getTasks, subscribe as subscribeTasks, stepTasks } from './chat/tasks.js';
 import { greeting, scrollBehavior, starterQuestions } from './chat/welcome.js';
+import { chime } from './chat/sound.js';
 import NameAsk, { firstName, usePersonName } from './chat/NameAsk.jsx';
 import HistoryPop from './chat/HistoryPop.jsx';
 import ProjectNotes from './chat/ProjectNotes.jsx';
@@ -35,17 +39,22 @@ import { sourceNames, sourcesOf } from './chat/citations.js';
 import { insertMention, mentionKey, mentionMenu, mentionRows, mentionsIn } from './chat/mentions.js';
 import SlashCard from './chat/SlashCard.jsx';
 import GoalActions from './chat/GoalActions.jsx';
-import LiveBuildCard, { LIVE_EVENT, measuredText } from './chat/LiveBuildCard.jsx';
+import LiveBuildCard, { LIVE_EVENT, LIVE_STOP_EVENT, liveBuildOf, liveBuildsElsewhere, measuredText } from './chat/LiveBuildCard.jsx';
+import { LATEST } from './chat/BuildTimeline.jsx';
 import SaveAsCommand from './chat/SaveCommandForm.jsx';
-import { SLASH_HELP, addRedo, answeredByStudio, cardText, checkpointRetry, completeWith, contextTurns, enterCompletes, helpCard, helpOf, parseMode, parseSlash, parseVariant, projectCommands, promptChecks, pushChange, redoStep, recapCards, rewindTo, skillCommands, slashMenu, undoStep } from './chat/slashCommands.js';
+import { SLASH_HELP, addRedo, answeredByStudio, groupedMenu, cardText, checkpointRetry, completeWith, contextTurns, enterCompletes, helpCard, helpOf, parseMode, parseSlash, parseVariant, projectCommands, promptChecks, pushChange, redoStep, recapCards, rewindTo, skillCommands, slashMenu, undoStep } from './chat/slashCommands.js';
 import { openNewDocument, openNewFile } from './chat/newFlows.js';
-import { createPartFile, firstTime, leaveHandoff, onwardTask, takeHandoff } from './chat/liveHandoff.js';
-import { Box, FilePlus } from 'lucide-react';   // /part, /document (Boxes, for /assembly, is imported above)
+import { buildInBlank, createPartFile, fileWhenBuilt, firstTime, leaveHandoff, onwardTask, takeHandoff } from './chat/liveHandoff.js';
+import { Box, FilePlus, PenLine } from 'lucide-react';   // /part, /document (Boxes, for /assembly, is imported above)
 import { Library, PackageSearch, Palette, Plug } from 'lucide-react';   // /find, /class, /material, /new-plugin
 import { FoldVertical, Save, ScrollText } from 'lucide-react';   // /checkpoint, /compact, /recap
 import { chatMarkdown, chatPage, fileNameFor, saveText } from './chat/exportChat.js';
 import { ACCEPT, MAX_IMAGES, addRows, droppedText, earlierPictures, fileData, kindOf, pictureData } from './chat/attachments.js';
 import { pickFromTurn, turnPickChips } from './chat/picks.js';
+import { viewNow } from './chat/viewRecord.js';
+import useMarks, { faceAt } from './chat/useMarks.js';
+import MarkChips, { SentMarks } from './chat/MarkChips.jsx';
+import MarkOverlay from './MarkOverlay.jsx';
 import { CUT_TEXT, summaryCut } from './chat/threadCut.js';
 import BugReportCard from './chat/BugReportCard.jsx';
 import MakerForm from './agentic/MakerForm.jsx';
@@ -59,13 +68,14 @@ import { asClassOf } from './draftClass.js';
 import { solidNameOf } from './solidName.js';
 import './chat/chatCards.css';
 import './chat/chatPanel.css';
+import { reveal } from './reveal.js';
 
 // The faces, edges and corners pointed at in 3D that went with a question, as chips above it (live, saved and reloaded alike)
 function PickChips({ turn }) {
   const chips = turnPickChips(turn);
-  if (!chips.length) return null;
+  if (!chips.length && !turn.marks?.length) return null;
   return <div className="mtc-question-files mtc-question-picks" aria-label="Pointed at in 3D">{chips.map((chip, i) =>
-    <span key={i} className="mtc-chip mtc-pick" title={chip.title}><Crosshair size={12} aria-hidden="true" />{chip.label}</span>)}</div>;
+    <span key={i} className="mtc-chip mtc-pick" title={chip.title}><Crosshair size={12} aria-hidden="true" />{chip.label}</span>)}<SentMarks marks={turn.marks} /></div>;
 }
 
 function GroupBetweenEvidence({ result, payload, stale, onInsertDraft }) {
@@ -271,6 +281,32 @@ function HandToAgent({ run }) {
   </div>;
 }
 
+// The exact MT change, coloured, one tick per changed run of lines (CH-012): "Apply selected" puts only the ticked ones in the draft, where
+// it is built as any applied change is (a part that no longer builds shows there, and the card's Undo takes it back). Without the text the
+// proposal was built on, the plain diff is shown as before.
+function HunkDiff({ base, result, disabled, onApplySome }) {
+  const view = useMemo(() => (typeof base === 'string' && result.proposed_source ? diffHunks(base, result.proposed_source, 2) : null), [base, result.proposed_source]);
+  const [ticked, setTicked] = useState(() => new Set());
+  if (!view || !view.count) return <details><summary>Exact MT change</summary><pre className="mtc-diff">{result.diff}</pre></details>;
+  const toggle = hunk => setTicked(current => { const next = new Set(current); if (next.has(hunk)) next.delete(hunk); else next.add(hunk); return next; });
+  const shownTick = new Set();
+  return <details><summary>Exact MT change{view.count > 1 ? ` (${view.count} parts)` : ''}</summary>
+    <div className="mtc-diff mtc-diff-hunks" role="table" aria-label="The MT change, line by line">
+      {view.rows.map((row, i) => {
+        const first = row.hunk !== undefined && !shownTick.has(row.hunk);
+        if (first) shownTick.add(row.hunk);
+        return <div key={i} role="row" className={`mtc-diff-line ${row.type}`}>
+          <span className="mtc-diff-tick">{first && view.count > 1 && <input type="checkbox" aria-label={`Part ${row.hunk + 1} of the change`} checked={ticked.has(row.hunk)} disabled={disabled} onChange={() => toggle(row.hunk)} />}</span>
+          <code>{row.type === 'gap' ? `… ${row.count} unchanged line${row.count === 1 ? '' : 's'}` : `${row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' '} ${row.text}`}</code></div>;
+      })}
+    </div>
+    {view.count > 1 && <p className="mtc-proposal-actions"><button type="button" className="button" disabled={disabled || !ticked.size || ticked.size === view.count}
+      title="Put only the ticked parts in the draft"
+      onClick={() => onApplySome({ ...result, proposed_source: withHunks(base, result.proposed_source, ticked), label: `${result.label || 'Proposed change'} (part)`, partial: [...ticked].sort() })}>
+      Apply selected ({ticked.size} of {view.count})</button></p>}
+  </details>;
+}
+
 function EditProposal({ result: proposed, reply = '', stale: turnStale, sourcePath, record, wait, always, onAlways, payload, onRewind, canRewind, onApplyCard, onUndoCard, undoState, onInsertDraft }) {
   // The card's state comes from the turn (turn.applied, saved on the server): it is the same after a thread switch or a reload, and
   // only the card that went in says so (audit CU-002, 003, 023). A drawing answer rebuilds the part: the card then shows the new proposal.
@@ -300,7 +336,7 @@ function EditProposal({ result: proposed, reply = '', stale: turnStale, sourcePa
     if (!/^[A-Za-z_]\w*$/.test(name)) { setSaveError('A part name is letters, digits and _, starting with a letter.'); return; }
     setSaving(true); setSaveError('');
     try {
-      const path = `User Library/${project}/${name}.mt`;
+      const path = modelPath(project, name);
       const source = result.proposed_source.replace(/^(\s*MT\s+)[A-Za-z_]\w*/, `$1${name}`);
       const created = await api('/api/library/create', { method: 'POST', body: JSON.stringify({ source_path: path, source }) });
       const opened = created.entry?.source_path || path;
@@ -333,7 +369,7 @@ function EditProposal({ result: proposed, reply = '', stale: turnStale, sourcePa
     <dl className="mtc-proposal-measures">{rows.map(row => <React.Fragment key={row.key}><dt>{row.label}</dt>
       <dd className={row.changed ? 'changed' : ''}>{row.changed && row.was ? <><s>{row.was}</s> → </> : null}{row.now}</dd></React.Fragment>)}</dl>
     {!(result.steps?.length > 0) && (result.notes || []).length > 0 && <p className="chat-hint">{result.notes.join(' ')}</p>}
-    <details><summary>Exact MT change</summary><pre className="mtc-diff">{result.diff}</pre></details>
+    <HunkDiff base={payload?.source} result={result} disabled={stale || applied} onApplySome={async partial => { if (await onApplyCard?.(partial, 'manual')) { setResult(partial); setRebuiltOn(null); } }} />
     {wait && !applied && <p className="chat-hint" role="note">{wait}</p>}
     {stale && !applied && !wait && <p className="chat-hint">The model changed since this was proposed. Ask again to propose it on the current model.</p>}
     <div className="mtc-proposal-actions">
@@ -526,11 +562,43 @@ export function answerFoot(turn) {
   const metrics = turn.metrics || {}, parts = [];
   parts.push(turn.live || turn.build ? 'Build' : turn.mode === 'change' || turn.proposal ? 'Change' : 'Answer');
   if (turn.model) parts.push(turn.model);
+  const start = { pipeline: 'request read first', router: 'route picked first' }[metrics.start];   // how the message started, when not the model's own choice (CH-013)
+  if (start) parts.push(start);
   const seconds = Number(turn.seconds || 0);
   if (seconds > 0) parts.push(seconds >= 60 ? `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s` : `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`);
   if (metrics.output_tokens > 0 && metrics.model_s > 0) parts.push(`${(metrics.output_tokens / metrics.model_s).toFixed(1)} tok/s`);
+  const thousands = value => value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : String(value);
+  if (metrics.input_tokens > 0 || metrics.output_tokens > 0) parts.push(`${thousands(metrics.input_tokens || 0)} in · ${thousands(metrics.output_tokens || 0)} out`);   // CH-026
   return parts.length > 1 ? parts : [];
 }
+// Ask again with another local model, for this one answer (CH-023): the chip's model stays as it is
+function RetryWith({ current, address, disabled, onPick }) {
+  const [rows, setRows] = useState(null), [open, setOpen] = useState(false);
+  const toggle = () => {
+    setOpen(value => !value);
+    if (rows === null) listModels(address).then(listing => setRows((listing.models || []).map(row => row.name).filter(name => name && name !== current && !/[:-]cloud$/.test(name))))
+      .catch(() => setRows([]));
+  };
+  return <span className="mtc-retry-with">
+    <button type="button" className="mtc-tool" title="Ask again with another model" aria-label="Ask again with another model" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={toggle}><ChevronDown size={12} /></button>
+    {open && <div className="mtc-pop mtc-menu" role="menu" aria-label="Ask again with">
+      <small className="mtc-menu-head">Ask again with</small>
+      {rows === null ? <p className="mtc-dim mtc-small mtc-pad">Reading the models…</p> : !rows.length ? <p className="mtc-dim mtc-small mtc-pad">No other local model is installed.</p>
+        : <div className="chat-actions">{rows.map(name => <button key={name} type="button" role="menuitem" className="mtc-row" onClick={() => { setOpen(false); onPick(name); }}><span>{name}</span></button>)}</div>}
+      <p className="mtc-dim mtc-small mtc-pad">For this answer only; the chip keeps {current}.</p>
+    </div>}
+  </span>;
+}
+
+// How full the conversation is for the local model (CH-019): a ring, amber from 60 %, red past the budget; a click shows /context
+function ContextRing({ fill, onClick }) {
+  const share = Math.max(0, Math.min(1, fill.used / fill.budget)), round = 2 * Math.PI * 6;
+  const tone = fill.used > fill.budget ? 'over' : share >= 0.6 ? 'high' : 'ok';
+  return <button type="button" className={`mtc-context-ring ${tone}`} onClick={onClick} aria-label={`Conversation ${Math.round(share * 100)} % full`}
+    title={`About ${fill.used.toLocaleString('en-US')} of ${fill.budget.toLocaleString('en-US')} tokens (${Math.round(share * 100)} %). Older turns are folded into a summary when it is full. Click for /context.`}>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" className="track" /><circle cx="8" cy="8" r="6" className="bar" strokeDasharray={`${share * round} ${round}`} transform="rotate(-90 8 8)" /></svg></button>;
+}
+
 function AnswerFoot({ turn }) {
   const parts = answerFoot(turn);
   if (!parts.length) return null;
@@ -538,7 +606,7 @@ function AnswerFoot({ turn }) {
 }
 
 export default function ChatPanel({ visible, active = true, onShowDraft, compact = false, workspace, sourcePath, source, selectedSymbol, blocked, draftError = '', onShowObject,
-  onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus, moduleOfObject }) {
+  onSelectSymbol, onGeometrySelectionChange, geometryItems = [], reusePlan, onReusePlan, onReuseStep, onReuseApplied, onReuseUndone, onLocateReuse, onInsertDraft, onProfileFocus, moduleOfObject, marker = '' }) {
   const fileProject = sourcePath.startsWith('User Library/') ? sourcePath.split('/')[1] : '';
   const [room, setRoom] = useState(() => chatRoom.on);   // "More room": shared by every open file's chat (one dock, one ribbon)
   useEffect(() => { const follow = event => setRoom(Boolean(event.detail?.on)); window.addEventListener(CHAT_ROOM_EVENT, follow); return () => window.removeEventListener(CHAT_ROOM_EVENT, follow); }, []);
@@ -602,13 +670,17 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
   // The draft and its state as they are now, for code that runs after an await (an answer arrives a minute after its question was sent:
   // the closure of that render holds the draft of then, CU-001)
   const sourceRef = useRef(source), blockedRef = useRef(blocked), pendingRef = useRef(false), activeRef = useRef(active);
-  sourceRef.current = source; blockedRef.current = blocked || Boolean(draftError);   // a change never goes in by itself over a draft that does not build pendingRef.current = pending; activeRef.current = active;
+  // A change never goes in by itself over a draft that does not build. Keep each update on a line of its own: code after a // never runs (CH-001)
+  sourceRef.current = source;
+  blockedRef.current = blocked || Boolean(draftError);
+  pendingRef.current = pending;
+  activeRef.current = active;
   const pickingRef = useRef(false);   // some card or the crosshair is pointing in 3D: its Escape is not Stop
   useEffect(() => { const on = event => { pickingRef.current = Boolean(event.detail?.active); }; window.addEventListener('mt-pick-points', on); return () => window.removeEventListener('mt-pick-points', on); }, []);
   const [epoch, setEpoch] = useState(0);   // the thread shown: a new one gives every turn a new key, so no card keeps another thread's state
   const [receipt, setReceipt] = useState(null);   // { turn, index, label, line, warning }: a change put in the draft by itself, above the box
   const [hint, setHint] = useState('');   // a quiet note above the box (a project rule that only warns), not an error
-  const messagesRef = useRef(null), scopeRef = useRef(''), rootRef = useRef(null), abortRef = useRef(null), textareaRef = useRef(null);
+  const messagesRef = useRef(null), scopeRef = useRef(''), rootRef = useRef(null), abortRef = useRef(null), textareaRef = useRef(null), contextSourceRef = useRef(null);
   const storageKey = `mt-chat:${project}:${sourcePath}`;
   const [openDocument, setOpenDocument] = useState('');
   useEffect(() => { const on = event => setOpenDocument(event.detail?.reference || ''); window.addEventListener('mt-docs-open', on); return () => window.removeEventListener('mt-docs-open', on); }, []);
@@ -632,6 +704,7 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
     const solid = solidNameOf(source, owner);
     const command = kind === 'edge' ? 'pick.edge_words' : kind === 'vertex' ? 'pick.corner_words' : 'pick.words';
     let found = null;
+    const named = kind === 'face' ? faceAt(sourcePath, source, objectId, point, direction) : null;   // the name and size the message gives it
     if (solid) {
       try { found = await api('/api/library/command', { method: 'POST', body: JSON.stringify({ command, params: { solid, picks: [kind === 'face' ? { point, direction } : { point }] }, source_path: sourcePath, source }) }); }
       catch { /* no words: the point and the feature still go with the message */ }
@@ -639,8 +712,13 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
     const words = found?.words || [];
     return { kind: kind === 'vertex' ? 'corner' : kind, owner, solid, words, selector: words.length ? `${solid}[${words.join(',')}]` : '',
       meaning: words.map(word => found?.meanings?.[word] || word).join('; '), point_mm: (point || []).map(value => Math.round(value * 1e5) / 100),
-      direction: direction || null, body: objectId || '', at_m: point || null };
+      direction: direction || null, body: objectId || '', at_m: point || null, ...await named };
   }, [moduleOfObject, sourcePath, source]);
+  const marking = useMarks({ sourcePath, source, moduleOfObject }), [drawing, setDrawing] = useState(false);   // a spot, circle, line or arrow drawn on the view
+  const stopDrawing = React.useCallback(() => setDrawing(false), []);
+  useEffect(() => { if (!active || !visible) setDrawing(false); }, [active, visible]);
+  // what the person looks at and points at, for a build that starts without a turn of the Chat (/live, OpenCode): the server writes the lines (live_build.py)
+  const lookingAt = (sentPick, marks) => ({ view: viewNow(sourcePath, { marker }), ...(sentPick ? { pick: sentPick } : {}), ...(marks.length ? { marks } : {}), selected_symbols: selectedSymbols.length ? selectedSymbols : selectedSymbol ? [selectedSymbol] : [] });
   useEffect(() => {
     if (!pointing) return undefined;
     const aim = on => window.dispatchEvent(new CustomEvent('mt-pick-points', { detail: on ? { active: true } : { active: false } }));
@@ -662,7 +740,8 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
   const remoteHost = (() => { try { const url = new URL(status?.endpoint || ''); return ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ? '' : url.hostname; } catch { return ''; } })();
   const starters = starterQuestions({ workspace, source, sourcePath, selectedSymbol });
   const enabled = enabledProjects.some(row => row.project_id === project);
-  const modelName = (sourcePath || '').split('/').pop().replace(/\.mt$/, '') || 'No model', count = (pattern) => (String(source || '').match(pattern) || []).length;
+  const modelName = (sourcePath || '').split('/').filter(Boolean).pop()?.replace(/\.mt$/, '').trim() || (sourcePath ? 'this model' : 'No model'),   // never empty: "Ask about , change it" on a new draft (#15, 2026-12-22)
+    count = (pattern) => (String(source || '').match(pattern) || []).length;
   const modelFacts = [[count(/^\s*parameter\s/gm), 'parameter'], [count(/^\s*module\s/gm), 'feature'], [geometryItems.length, 'object']].filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}${n === 1 ? '' : 's'}`);
   useEffect(() => {
     api('/api/chat/status').then(value => {
@@ -741,26 +820,35 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
       setSelectedSymbols(current => current.includes(selectedSymbol) ? current : [...current, selectedSymbol]);
     }
   }, [selectedSymbol, selectionActive, storageKey, geometryItems]);
+  const [building, setBuilding] = useState(false);   // an agent builds in this file: its card grows as an answer does, and is followed the same way
   useEffect(() => {
     if (!visible || !active || !enabled || !status?.graph_available || blocked) return;   // a hidden tab's chat does not read the model on every edit
+    if (building) return;   // nor while an agent builds: the draft changes every step and each read was cancelled by the next (#16, 2026-12-22); it reads once at the end
     const controller = new AbortController();
-    setLoading(true); setContextError('');
+    // typing in the code changes `source` on every key: the context is read 1 s after the last one, not per key (SPD-014). Other changes read at once.
+    const typed = contextSourceRef.current?.sourcePath === sourcePath && contextSourceRef.current.source !== source;
+    contextSourceRef.current = { source, sourcePath };
     // a read replaced by a newer one is cancelled, and a connection the busy server reset during a live build is read once more: neither is
     // shown as "Failed to fetch" (2026-12-11, seen under a /live build)
     const read = () => api('/api/chat/context', { method: 'POST', body: JSON.stringify(payload), signal: controller.signal });
-    read().catch(failure => controller.signal.aborted || failure.name === 'AbortError' || !/failed to fetch|network|reset/i.test(failure.message || '') ? Promise.reject(failure)
-      : new Promise(resolve => setTimeout(resolve, 800)).then(() => { if (controller.signal.aborted) throw failure; return read(); }))
-      .then(setContext).catch(failure => { if (failure.name !== 'AbortError' && !controller.signal.aborted) { setContext(null); setContextError(failure.message); } })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [visible, active, project, sourcePath, source, selectedSymbol, template, enabled, status?.graph_available, blocked, draftError]);
+    const start = () => {
+      setLoading(true); setContextError('');
+      read().catch(failure => controller.signal.aborted || failure.name === 'AbortError' || !/failed to fetch|network|reset/i.test(failure.message || '') ? Promise.reject(failure)
+        : new Promise(resolve => setTimeout(resolve, 800)).then(() => { if (controller.signal.aborted) throw failure; return read(); }))
+        .then(setContext).catch(failure => { if (failure.name !== 'AbortError' && !controller.signal.aborted) { setContext(null); setContextError(failure.message); } })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    };
+    const timer = typed ? setTimeout(start, 1000) : (start(), 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [visible, active, project, sourcePath, source, selectedSymbol, template, enabled, status?.graph_available, blocked, draftError, building]);
   useEffect(() => {   // a new question goes to the top of the view, as in Claude: the answer then fills the space below it
     if (!visible || !messagesRef.current) return;
     const viewport = messagesRef.current;
     const target = viewport.querySelector('.mtc-live') || [...viewport.querySelectorAll('.chat-turn')].at(-1);
     if (target) viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 8;
   }, [turns.length, Boolean(live), visible]);
-  const [building, setBuilding] = useState(false);   // an agent builds in this file: its card grows as an answer does, and is followed the same way
+  const [queued, setQueued] = useState([]);
+  const branchFrom = useRef(null), [branching, setBranching] = useState(false);   // Edit on an earlier message (CH-010)   // messages typed while an answer is written, sent in turn when it ends (CH-009)
   useEffect(() => {
     let timer = 0;
     const change = event => {
@@ -768,10 +856,23 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
       window.clearTimeout(timer);
       if (event.detail.running) { followRef.current = true; setBuilding(true); } else timer = window.setTimeout(() => setBuilding(false), 1500);   // its last words come with the end
     };
-    setBuilding(window.mtLiveBuild?.path === sourcePath);
+    setBuilding(Boolean(liveBuildOf(sourcePath)));
     window.addEventListener(LIVE_EVENT, change);
     return () => { window.clearTimeout(timer); window.removeEventListener(LIVE_EVENT, change); };
   }, [sourcePath]);
+  useEffect(() => {   // a build still working on this file from before a reload, a closed tab or Save as: its card comes back, with Stop (CH-004)
+    if (!fileProject || !sourcePath || restoring || liveBuildOf(sourcePath)) return undefined;   // after the thread is read back, which replaces the turns
+    let alive = true;
+    api('/api/harness/live/running', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath }) }).then(found => {
+      const run = found?.running?.[0];
+      if (!alive || !run || liveBuildOf(sourcePath) || turnsRef.current.some(turn => (turn.slash?.live?.id || turn.slash?.rejoin?.id || turn.live?.id) === run.id)) return;
+      // asked first (CH-022): following it puts its steps into the draft from now on, over any edit made since
+      addSlash(`/live ${run.task}`.slice(0, 300), { command: 'live', title: `${run.agent ? agentName(run.agent) : 'An agent'} is still building this file`, ok: true,
+        lines: [`“${String(run.task || '').slice(0, 160)}”. Follow it to see its steps go into the draft from now on, or stop it.`],
+        rejoin: { id: run.id, project: run.project, path: run.path, task: run.task, before: run.before ?? sourceRef.current, ...(run.agent ? { agent: run.agent, model: run.model } : {}) } });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [fileProject, sourcePath, restoring]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {   // while an answer is written or an agent builds, keep its newest part in view: text, thoughts, to-dos and tool rows alike. Only the
     // reader's own scroll up stops it (followRef), and scrolling back to the bottom or Jump to the latest starts it again
     const viewport = messagesRef.current;
@@ -852,23 +953,31 @@ export default function ChatPanel({ visible, active = true, onShowDraft, compact
   const send = async (message, action, preserveDraft = false, attached = [], extra = {}) => {   // extra: { skill } or { plan_only } from a / command
     window.dispatchEvent(new CustomEvent('mt-walkthrough', { detail: { step: 'ask' } }));   // ticks "Ask the Chat" on the Start page
     const steps = attached.filter(item => item.kind === 'step'), images = attached.filter(item => item.kind === 'image').slice(0, MAX_IMAGES);
-    const givenPick = attached.find(item => item.kind === 'pick')?.pick || null;
+    const givenPick = attached.find(item => item.kind === 'pick')?.pick || null, givenMarks = attached.find(item => item.kind === 'marks')?.marks || null;
     if (steps.length) {   // a STEP file needs no model: the Studio imports and rebuilds it, shown on its own card
       steps.forEach(item => startStep(item.file));
       setFiles(current => current.filter(item => item.kind !== 'step'));
       if (!images.length && !message.trim()) return;
       if (!images.length && !canSend) return;
     }
-    if (openCode && !action && !extra.skill && !extra.plan_only) {
+    if (openCode && !action && !extra.plan_only) {   // a / command's skill goes with it: it once sent the turn to the Studio's own model instead (2026-12-22)
       if (!message.trim() && !images.length) return;
-      sendOpenCode(message.trim() || 'Build the part in this picture.', images, givenPick || pick);
+      sendOpenCode(message.trim() || 'Build the part in this picture.', images, givenPick || pick, extra.skill || '', givenMarks);
       return;
     }
     if (!message.trim() && images.length) message = 'What is in this picture, and what sizes can you read from it?';
     if (!canSend || !message.trim()) return;
+    const ready = givenMarks ? { marks: givenMarks } : await marking.ready();
+    if (ready.problem) { setError(ready.problem); return; }   // a mark whose face is gone is asked for again, never guessed
+    const marks = ready.marks, drawnMarks = marking.now();
     if (images.length) setFiles(current => current.filter(item => !images.includes(item)));
     const pictures = images.map(item => item.url);
     const sentNote = noteRef.current; if (sentNote) setNote(null);
+    const branch = !action && !extra.plan_only && branchFrom.current ? branchFrom.current : null;
+    if (branch) {   // the turns from the edited one on are kept, greyed, and no longer sent to the model
+      extra = { ...extra, branch_from_turn: branch }; branchFrom.current = null; setBranching(false);
+      setTurns(current => current.map(row => row.turn_id >= branch ? { ...row, branched_out: true } : row));
+    }
     const request = sentNote ? `${message}
 
 ${sentNote.text}`.slice(0, 7900) : message;
@@ -880,12 +989,13 @@ ${sentNote.text}`.slice(0, 7900) : message;
     followRef.current = true;   // a new question: follow its answer as it is written
     const started = Date.now();
     const sentPick = givenPick || pick, picks = sentPick ? [sentPick] : []; if (!givenPick) setPick(null);   // the pointed face, edge or corner goes with this message, shown on it
-    let partial = { question: message, pictures, picks, note: noteRef.current, steps: [], thoughts: [], text: '', status: 'Starting', started };
+    setDrawing(false); if (!givenMarks) marking.clear();
+    let partial = { question: message, pictures, picks, marks, note: noteRef.current, steps: [], thoughts: [], text: '', status: 'Starting', started };
     setLive(partial);
     const update = change => { partial = { ...partial, ...change }; if (scopeRef.current === requestScope) setLive(partial); };
     try {
       const mentions = mentionsIn(message, mentionable);   // the @labels that name something: a context line each (chat/mentions.py)
-      const value = await streamChat({ ...payload, selected_symbols: selectedSymbols, ...(sentPick ? { pick: sentPick } : {}), ...(mentions.length ? { mentions } : {}),
+      const value = await streamChat({ ...payload, selected_symbols: selectedSymbols, ...(sentPick ? { pick: sentPick } : {}), ...(marks.length ? { marks } : {}), view: viewNow(sourcePath, { marker }), ...(mentions.length ? { mentions } : {}),
         thread_id: threadId, message: request, action, changes: getSetting('assistant.chatChanges') || 'ask', build_with: getSetting('assistant.chatBuild') || 'agent',
         ...(ABOUT_A_BUG.test(message) || extra.skill === 'report-a-bug' || lastAnswerAbout(turnsRef.current, 'feedback_') ? { recent: recentTrouble() } : {}),
         reader_model: getSetting('assistant.readerModel') || '', agent_model: getSetting('assistant.agentModel') || '', web: getSetting('assistant.chatWeb') !== 'off', ...extra, ...(pictures.length ? { images: pictures } : {}), output_type: action === 'producers' ? outputType : undefined, workspace: workspace === 'documents' ? 'documents' : undefined, document: workspace === 'documents' && openDocument ? openDocument : undefined },
@@ -908,7 +1018,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
       setThreadId(value.thread_id); sessionStorage.setItem(storageKey, value.thread_id);
       // Apply to draft: the first change that passed every check goes in by itself, but only onto the draft the question was sent with
       // and never over an edit made while the answer was written, nor into a draft that does not build (chat/autoApply.js, CU-001)
-      const decision = autoApplyDecision({ mode: getSetting('assistant.chatChanges'), observations: value.observations, sentSource, currentSource: sourceRef.current, blocked: blockedRef.current });
+      const decision = autoApplyDecision({ mode: getSetting('assistant.chatChanges'), observations: value.observations, sentSource, currentSource: sourceRef.current, blocked: blockedRef.current, live: Boolean(liveBuildOf(sourcePath)) });
       let turn = { question: message, pictures, picks, note: sentNote, ...value, thoughts: value.thoughts || partial.thoughts, steps: partial.steps, fresh: true };
       if (decision.action === 'wait') turn = { ...turn, autoWait: { index: decision.index, reason: decision.reason } };
       let record = null;
@@ -923,6 +1033,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
         }
       }
       setTurns(current => [...current, turn]);
+      if (!value.build?.task) chime(value.observations?.some(row => row.skill === 'ask_person') ? 'ask' : 'done', (Date.now() - started) / 1000);   // a build that follows makes its own
       if (record) keepRecord(turn, decision.index, record);
       if (value.build?.task) buildLive(turn, value.build, sentSource);   // the change was handed to the design agent: it builds live under this answer
       setThreads(current => current.some(item => item.thread_id === value.thread_id) ? current : [{ thread_id: value.thread_id, title: message }, ...current]);
@@ -935,14 +1046,17 @@ ${sentNote.text}`.slice(0, 7900) : message;
       return true;   // answered (a project command then runs its checks)
     } catch (failure) {
       if (scopeRef.current !== requestScope) return;
-      if (failure.name === 'AbortError') {   // Stop: keep what was written, marked as stopped; the server saves it so too, in this conversation (CU-014)
+      const cut = failure.name !== 'AbortError' && (partial.text || partial.steps?.length);   // it failed part way: keep what came, as for Stop (CH-008)
+      if (failure.name === 'AbortError' || cut) {   // Stop: keep what was written, marked as stopped; the server saves it so too, in this conversation (CU-014)
         if (partial.thread && !threadId) { setThreadId(partial.thread); sessionStorage.setItem(storageKey, partial.thread); }
-        setTurns(current => [...current, { question: message, pictures, picks, note: sentNote, reply: partial.text, steps: partial.steps, thoughts: partial.thoughts, plan: partial.plan, stopped: true, action,
+        setTurns(current => [...current, { question: message, pictures, picks, marks, note: sentNote, reply: partial.text, steps: partial.steps, thoughts: partial.thoughts, plan: partial.plan, stopped: true, ...(cut ? { interrupted: failure.message || 'The connection dropped.' } : {}), action,
           seconds: Math.round((Date.now() - started) / 100) / 10, context: { source_hash: context?.source_hash, source_set_hash: context?.source_set_hash } }]);
+        if (cut) { setError(`${failure.message} What came before it is kept above: Continue, or send the question again.`); chime('error', (Date.now() - started) / 1000); }
       } else {   // nothing was sent: the message comes back as it was, with its pictures, pick and note (the STEP measurements)
-        setError(failure.message); typeText(message);
+        setError(failure.message); typeText(message); chime('error', (Date.now() - started) / 1000);
         if (images.length) setFiles(current => [...images, ...current.filter(item => !images.some(image => image.name === item.name))]);
         if (sentPick) setPick(sentPick);
+        if (!givenMarks) marking.restore(drawnMarks);
         if (sentNote) { setNote(sentNote); noteRef.current = sentNote; }
       }
     } finally {
@@ -994,7 +1108,9 @@ ${sentNote.text}`.slice(0, 7900) : message;
   // Another conversation, or a new one. Not while an answer is on its way (Stop first): the answer would land in the other thread and
   // Send would come back on under the running answer (CU-006, CU-007). Loading a thread is `restoring`, not `pending`.
   const chooseThread = async id => {
+    branchFrom.current = null; setBranching(false);   // an edit's branch belongs to the conversation it was made in
     if (pendingRef.current) return false;
+    if (Boolean(liveBuildOf(sourcePath))) { setHint('A build is working in this file: press Stop on its card first.'); return false; }   // its card would go and the build go on with no Stop (CH-003)
     setHistoryOpen(false);
     setSelectedSymbols([]); setSelectionActive(false); onSelectSymbol?.(null);
     setError(''); setHint(''); setReceipt(null); setSideView(null); setOpenSource(null);
@@ -1010,6 +1126,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
   useEffect(() => {   // a pick in the model menu. The other side has not heard this conversation, so going over to it starts a new one
     const on = event => {
       const model = event.detail?.model || '';
+      if (visible && Boolean(liveBuildOf(sourcePath))) { setHint('A build is working in this file: press Stop on its card before you change the model.'); return; }   // CH-003
       if (visible && Boolean(model) !== Boolean(openCode) && turnsRef.current.length) chooseThread(null);
       if (visible || !turnsRef.current.length) setOpenCode(model);
     };
@@ -1025,6 +1142,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
     return () => window.removeEventListener('mt-chat-open-thread', on);
   });
   const removeThread = async (id, all = false) => {
+    if ((all || id === threadId) && Boolean(liveBuildOf(sourcePath))) { setHint('A build is working in this conversation: press Stop on its card first.'); return; }   // CH-003
     if (!window.confirm(all ? 'Delete every conversation of this file?' : 'Delete this conversation?')) return;
     setError('');
     try {
@@ -1054,6 +1172,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
   // this file's class, as LibraryWorkspace puts it in), for the card's Undo. It reads the draft as it is now (sourceRef), never a closure's.
   const insertDraft = async plan => {
     const before = sourceRef.current, after = asClassOf(plan.proposed_source, sourcePath);
+    if (Boolean(liveBuildOf(sourcePath))) { setHint('Not put in the draft: a live build is changing this file. Apply it when the build ends.'); return false; }   // the editor would refuse it, and the card must not say Applied (CH-005)
     let hookWarning = '';   // a before_apply automation that only warns (harness/automations.py): the change goes in and the warning shows
     if (!plan.undo && fileProject) {
       try {
@@ -1063,10 +1182,15 @@ ${sentNote.text}`.slice(0, 7900) : message;
         hookWarning = guards.find(row => row.code === 'hook-warn')?.message || '';
       } catch (failure) { setError(`Not put in the draft: the project's rules could not be checked (${failure.message}).`); return false; }
     }
+    setError(''); setHint(hookWarning ? `Put in the draft. ${hookWarning}` : '');   // a rule that only warns is a note, not a failure
+    endGeometrySelection();
+    if (onInsertDraft?.(plan) === false) {   // the editor refused it (a live build started meanwhile): nothing went in, so no /undo step either (CH-005)
+      setHint('Not put in the draft: the editor did not take the change (a live build may be changing this file).');
+      return false;
+    }
     if (!plan.undo) changesRef.current.set(storageKey, pushChange(changesRef.current.get(storageKey), { before, proposed: after, label: plan.label, run: plan.run }));   // for /undo (and its run, CU-016)
     if (!plan.undo && !plan.redo) redoRef.current.set(storageKey, []);   // a new change: what /undo took back can no longer be put back
-    setError(''); setHint(hookWarning ? `Put in the draft. ${hookWarning}` : '');   // a rule that only warns is a note, not a failure
-    endGeometrySelection(); onInsertDraft?.(plan); sourceRef.current = after;
+    sourceRef.current = after;
     return { before, after, warning: hookWarning };
   };
   // What happened to a change card (chat/autoApply.js): set on the turn, and saved on the server's copy of the turn with the file's newest
@@ -1163,7 +1287,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
     { name: 'live', label: 'Build live in this draft', icon: Bot, local: true, run: (args, typed) => startLive(args, typed) },
     { name: 'proposal', label: 'Hand a task to a design agent', icon: Bot, local: true, run: (args, typed) => startAgentRun(args, typed) },
     { name: 'agent', label: 'Hand a task to a design agent', icon: Bot, local: true, run: (args, typed) => startAgentRun(args, typed) },
-    { name: 'variant', label: 'Design-agent variants to compare', icon: Shuffle, local: true, run: (args, typed) => startAgentRun(args, typed, true) },
+    { name: 'variant', label: 'Design-agent proposals to compare', icon: Shuffle, local: true, run: (args, typed) => startAgentRun(args, typed, true) },
     { name: 'part', label: 'New part (New MT file)', icon: Box, local: true, run: (args = '', typed = '/part') => addSlash(typed, openNewFile('part', args)) },
     { name: 'assembly', label: 'New assembly (New MT file)', icon: Boxes, local: true, run: (args = '', typed = '/assembly') => addSlash(typed, openNewFile('assembly', args)) },
     { name: 'document', label: 'New document (Documents)', icon: FilePlus, local: true, run: (args = '', typed = '/document') => addSlash(typed, openNewDocument(args, { sourcePath, project: fileProject })) },
@@ -1204,14 +1328,30 @@ ${sentNote.text}`.slice(0, 7900) : message;
       .then(card => setLookupNames(current => ({ ...current, [kind]: card.names || [] })))
       .catch(() => setLookupNames(current => { const next = { ...current }; delete next[kind]; return next; }));
   }, [argMenu?.command]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = slash === null ? everyday : menu.items;
+  // How full the conversation is (CH-019): the /context numbers, read quietly after each answer, as a ring beside the model chip
+  const [fill, setFill] = useState(null);
+  useEffect(() => {
+    if (!turns.length || openCode) { setFill(null); return undefined; }
+    let gone = false;
+    api('/api/chat/slash', { method: 'POST', body: JSON.stringify({ command: 'context', source_path: sourcePath, source, project: project || fileProject || '', turns: contextTurns(turns), thread_id: threadId || undefined }) })
+      .then(card => { if (!gone && card?.budget) setFill({ used: card.tokens, budget: card.budget, window: card.window }); }).catch(() => {});
+    return () => { gone = true; };
+  }, [turns.length, threadId, openCode]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = slash === null ? everyday : groupedMenu(menu.items, slash);   // in groups, skills folded until a letter is typed (LD-003)
   const menuRows = argMenu ? argMenu.items : shown;
   const showMenu = menuOpen || (slash !== null && shown.length > 0) || Boolean(argMenu);
   useEffect(() => { setMenuIndex(0); }, [slash, menuOpen, argMenu?.command, argMenu?.partial]);
   // @ mentions (chat/mentions.js): the project's models, this model's modules and parameters, and the picks in 3D
   const [caret, setCaret] = useState(0), [mentionIndex, setMentionIndex] = useState(0), [mentionHiddenAt, setMentionHiddenAt] = useState(null);
-  const mentionable = useMemo(() => mentionRows({ source, sourcePath, models: context?.mention_models || [], picks: [pick, ...pickTrail.current] }), [source, sourcePath, context?.mention_models, pick]);
+  const mentionable = useMemo(() => mentionRows({ source, sourcePath, models: context?.mention_models || [], picks: [pick, ...pickTrail.current],
+    more: { ...(context?.mention_more || {}), classes: lookupNames.classes || [] } }), [source, sourcePath, context?.mention_models, context?.mention_more, lookupNames.classes, pick]);
   const atMenu = slash === null && !argMenu && !menuOpen && text !== mentionHiddenAt ? mentionMenu(text, Math.min(caret, text.length), mentionable) : null;
+  useEffect(() => {   // the Standard Library classes for @ (CH-024), read once when the @ menu first opens
+    if (!atMenu || lookupNames.classes) return;
+    setLookupNames(current => ({ ...current, classes: [] }));
+    api('/api/chat/slash', { method: 'POST', body: JSON.stringify({ command: 'class', complete: 'classes' }) })
+      .then(card => setLookupNames(current => ({ ...current, classes: card.names || [] }))).catch(() => {});
+  }, [Boolean(atMenu)]);   // eslint-disable-line react-hooks/exhaustive-deps
   const typedMentions = useMemo(() => mentionsIn(text, mentionable), [text, mentionable]);
   useEffect(() => { setMentionIndex(0); }, [atMenu?.query, atMenu?.start]);
   const chooseMention = row => {
@@ -1321,21 +1461,17 @@ ${sentNote.text}`.slice(0, 7900) : message;
   // a change the Chat handed to the design agent (Preferences > Chat > How the Chat builds): the same live build, under that answer, with
   // the conversation's last turns so a follow-up ("yes, do that") makes sense to the agent
   const buildLive = async (turn, build, before) => {
-    const { task, attachments = [] } = build;
+    const { task, attachments = [], pointed = '', only } = build;
     const mark = change => setTurns(current => current.map(item => sameTurn(item, turn) ? { ...item, ...change } : item));
-    if (!fileProject || !sourcePath) { mark({ liveError: 'A live build works on a model of a User Library project.' }); return; }
-    if (window.mtLiveBuild) { mark({ liveError: 'A live build is working already: wait for it or press Stop on its card, then ask again.' }); return; }
+    if (sourcePath && liveBuildOf(sourcePath)) { mark({ liveError: 'A live build is working in this file already: wait for it or press Stop on its card, then ask again.' }); return; }
     const conversation = turnsRef.current.filter(item => !item.slash && item !== turn).slice(-6)
       .map(item => `Person: ${String(item.question || '').slice(0, 500)}\nChat: ${String(item.reply || '').slice(0, 700)}`).join('\n\n');
     try {
-      if (build.new_file) {   // this file holds a model: the new part goes in a file of its own, whose Chat starts the build (chat/liveHandoff.js)
-        const path = await createPartFile(api, fileProject, build.name);
-        leaveHandoff({ path, task, attachments, conversation, question: turn.question, pictures: turn.pictures || [] });
-        window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_source_path: path } }));
-        window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path, created: true, view: 'split' } }));
+      if (build.new_file || !fileProject) {   // this file holds a model, or is in no project: the build starts in the blank draft, whose Chat takes it (chat/liveHandoff.js)
+        await buildInBlank(api, { task, attachments, conversation, pointed, called: build.name || '', question: turn.question, pictures: turn.pictures || [] }, { project: fileProject, holds: [sourcePath] });
         return;
       }
-      const run = await api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, task, conversation, ...liveModels(), ...(attachments.length ? { attachments } : {}) }) });
+      const run = await api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, task, conversation, pointed, only, ...liveModels(), ...(attachments.length ? { attachments } : {}) }) });
       mark({ live: { id: run.id, project: fileProject, before, task, path: sourcePath } });
     } catch (failure) { mark({ liveError: failure.message }); }
   };
@@ -1343,6 +1479,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
   // is made and opened, and that file's Chat goes on with the same agent and request
   const goOn = async (turn, live, state) => {
     if (state?.documents?.length) window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_source_path: state.documents[0].path } }));
+    if (state?.filed && firstTime(`filed:${live.id}`)) fileWhenBuilt(live, state);   // a blank draft is a real file now
     const next = state?.start_new;
     if (!next || live.path !== sourcePath || !firstTime(live.id)) return;
     try {
@@ -1376,27 +1513,40 @@ ${sentNote.text}`.slice(0, 7900) : message;
   // /goal > Build it live until it passes: the live build under the goal card, whose run stops once that requirement passes
   const liveGoal = async (turn, goal) => {
     if (!fileProject || !sourcePath) throw new Error('A live build works on a model of a User Library project.');
-    if (window.mtLiveBuild) throw new Error('A live build is working already: wait for it or press Stop on its card.');
+    if (liveBuildOf(sourcePath)) throw new Error('A live build is working in this file already: wait for it or press Stop on its card.');
     const before = sourceRef.current, task = turn.slash.task || turn.question;
     const run = await api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, task, goal, ...(openCode ? { agent: 'opencode', model: openCode, think: getSetting('assistant.agentThinking') } : { model: getSetting('assistant.agentModel') || '' }) }) });   // the model the Chat shows, as for /live
     updateSlash(turn.slashId, { slash: { ...turn.slash, live: { id: run.id, project: fileProject, before, task, path: sourcePath, ...(openCode ? { agent: 'opencode', model: openCode } : {}) } } });
     return true;
   };
-  const startLive = async (args, typed) => {
+  const startLive = async (args, typed, plan = '') => {   // plan: the plan the person read (/live --plan), the agent's guide
+    const planned = /^--plan\s+([\s\S]+)$/.exec((args || '').trim());   // /live --plan <task>: the plan first, built live once read (CH-011)
+    if (planned) { send(`Plan (live): ${planned[1].trim()}`, undefined, false, [], { plan_only: true }); return; }
     const task = (args || '').trim();
     if (!task) { addSlash(typed, { command: 'live', title: 'Say what to build or change: /live a block 40 × 20 × 10 mm with a 6 mm hole through it', ok: false }); return; }
-    if (!fileProject || !sourcePath) { addSlash(typed, { command: 'live', title: 'A live build works on a model of a User Library project: open one first.', ok: false }); return; }
-    if (window.mtLiveBuild) { addSlash(typed, { command: 'live', title: 'A live build is working already: wait for it or press Stop on its card.', ok: false }); return; }
+    if (!fileProject) {   // a file of the Standard Library is open: the build starts in the blank draft
+      const pictures = filesRef.current.filter(item => item.kind === 'image').slice(0, MAX_IMAGES).map(item => item.url);
+      try {
+        await buildInBlank(api, { task, question: typed, pictures, images: pictures, ...(plan ? { conversation: `The plan the person read and asked you to follow:\n${plan}` } : {}), ...(openCode ? { agent: 'opencode', model: openCode } : {}) }, { holds: [sourcePath] });
+        setFiles([]); filesRef.current = [];
+      } catch (failure) { addSlash(typed, { command: 'live', title: failure.message, ok: false }); }
+      return;
+    }
+    if (liveBuildOf(sourcePath)) { addSlash(typed, { command: 'live', title: 'A live build is working in this file already: wait for it or press Stop on its card.', ok: false }); return; }
     // the model under the box does the build: /live went to the local agent model while the Chat named OpenCode's (2026-12-13)
     if (openCode) { await sendOpenCode(task, filesRef.current.filter(item => item.kind === 'image').slice(0, MAX_IMAGES), pick); return; }
     const before = sourceRef.current;
+    const ready = plan ? { marks: [] } : await marking.ready();
+    if (ready.problem) { addSlash(typed, { command: 'live', title: ready.problem, ok: false }); return; }
+    const looking = plan ? undefined : lookingAt(pick, ready.marks);
     const boxed = filesRef.current, pictures = boxed.filter(item => item.kind === 'image').slice(0, MAX_IMAGES).map(item => item.url);   // /live took no attachments (2026-12-11)
     const others = boxed.filter(item => item.kind !== 'image');
     setFiles([]); filesRef.current = [];
     const id = addSlash(typed, { command: 'live', title: 'Starting the live build…', ok: true, pending: true });
     if (pictures.length) setTurns(current => current.map(item => item.slashId === id ? { ...item, pictures } : item));
     try {
-      const run = await api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, task, ...liveModels(), ...(pictures.length ? { images: pictures } : {}) }) });
+      const run = await api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, task, looking, ...liveModels(), ...(pictures.length ? { images: pictures } : {}), ...(plan ? { conversation: `The plan the person read and asked you to follow:\n${plan}` } : {}) }) });
+      if (!plan) { setPick(null); marking.clear(); }   // it went with this build, as it goes with a message
       updateSlash(id, { slash: { command: 'live', ok: true, title: 'Live build', lines: [`“${task}” on ${sourcePath.split('/').pop()}`, pictures.length ? `With ${pictures.length} picture${pictures.length === 1 ? '' : 's'} for the agent to work from.` : '',
         others.length ? `${others.map(item => item.name).join(', ')}: a live build takes pictures only, so ${others.length === 1 ? 'it was' : 'they were'} not sent.` : ''].filter(Boolean), live: { id: run.id, project: fileProject, before, task, path: sourcePath } } });
     } catch (failure) {
@@ -1405,10 +1555,13 @@ ${sentNote.text}`.slice(0, 7900) : message;
     }
   };
   // a message to OpenCode (chat/openCodeChoice.js): a live run in this draft whose work is OpenCode's own; a question gets an answer and no build
-  const sendOpenCode = async (message, images, sentPick) => {
+  const sendOpenCode = async (message, images, sentPick, skill = '', givenMarks = null) => {   // skill: named by a / command, read first by the agent
     const refuse = title => addSlash(message, { command: 'live', title, ok: false });
     if (!fileProject || !sourcePath) { refuse(`${agentName(openCode)} works on a model of a User Library project: open one first.`); return; }
-    if (window.mtLiveBuild) { refuse('A build is working already: wait for it or press Stop on its card.'); return; }
+    if (liveBuildOf(sourcePath)) { refuse('A build is working in this file already: wait for it or press Stop on its card.'); return; }
+    const ready = givenMarks ? { marks: givenMarks } : await marking.ready();
+    if (ready.problem) { setError(ready.problem); return; }
+    const looking = lookingAt(sentPick, ready.marks); setDrawing(false); if (!givenMarks) marking.clear();
     const before = sourceRef.current, pictures = images.map(item => item.url), sentNote = noteRef.current;
     const conversation = turnsRef.current.filter(item => !item.slash || item.slash.live).slice(-6)
       .map(item => `Person: ${String(item.question || '').slice(0, 500)}\nYou: ${String(item.reply || item.agentSaid || '').slice(0, 700)}`).join('\n\n');
@@ -1418,7 +1571,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
     if (pictures.length) setTurns(current => current.map(item => item.slashId === id ? { ...item, pictures } : item));
     try {
       const run = await api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, agent: 'opencode', model: openCode, think: getSetting('assistant.agentThinking'),
-        task: openCodeMessage(message, { pick: sentPick, symbol: selectedSymbol, note: sentNote?.text }), agent_session: session, conversation, recent: recentTrouble(), reader_model: getSetting('assistant.readerModel') || '',
+        task: (skill ? `Use the skill ${skill}: read it with skill_read before you start.\n\n` : '') + openCodeMessage(message, { note: sentNote?.text }), looking, agent_session: session, conversation, recent: recentTrouble(), reader_model: getSetting('assistant.readerModel') || '',
         ...(pictures.length ? { images: pictures } : {}) }) });
       updateSlash(id, { slash: { ...card, title: agentName(openCode), live: { id: run.id, project: fileProject, before, task: message, path: sourcePath, agent: 'opencode', model: openCode } } });
     } catch (failure) {
@@ -1426,6 +1579,8 @@ ${sentNote.text}`.slice(0, 7900) : message;
       if (images.length) setFiles(current => [...images, ...current]);   // not sent: the pictures go back in the box
     }
   };
+  const [handedOver, setHandedOver] = useState(0);   // a blank draft that was open already is told, its Chat does not start again
+  useEffect(() => { const told = () => setHandedOver(count => count + 1); window.addEventListener('mt-chat-handoff', told); return () => window.removeEventListener('mt-chat-handoff', told); }, []);
   useEffect(() => {   // a new part handed over from another file's Chat: built here, in its own new file (buildLive, chat/liveHandoff.js)
     if (!project || !enabled || restoring || !source) return;
     const handed = takeHandoff(sourcePath);
@@ -1434,13 +1589,14 @@ ${sentNote.text}`.slice(0, 7900) : message;
     const kind = handed.kind || 'part', asked = handed.question || handed.task, card = handed.agent ? { command: 'live', ok: true, agent: handed.agent, model: handed.model } : { command: 'live', ok: true };
     const id = addSlash(asked, { ...card, title: handed.agent ? `Starting ${agentName(handed.model)}…` : 'Starting the live build…', pending: true });
     if (handed.pictures?.length) setTurns(current => current.map(item => item.slashId === id ? { ...item, pictures: handed.pictures } : item));
-    api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, task: handed.task, conversation: handed.conversation || '', ...liveModels(),
+    api('/api/harness/live/start', { method: 'POST', body: JSON.stringify({ project: fileProject, source_path: sourcePath, source: before, task: handed.task, conversation: handed.conversation || '', pointed: handed.pointed || '', ...liveModels(),
       ...(handed.agent ? { agent: handed.agent, model: handed.model, think: getSetting('assistant.agentThinking'), agent_session: handed.agent_session, recent: recentTrouble() } : {}),
+      ...(handed.images?.length ? { images: handed.images } : {}),
       ...(handed.attachments?.length ? { attachments: handed.attachments } : {}) }) })
       .then(run => updateSlash(id, { slash: { ...card, title: handed.agent ? agentName(handed.model) : 'Live build', lines: [`A new ${kind} in ${sourcePath.split('/').pop()}`],
-        live: { id: run.id, project: fileProject, before, task: handed.agent ? asked : handed.task, path: sourcePath, ...(handed.agent ? { agent: handed.agent, model: handed.model } : {}) } } }))
+        live: { id: run.id, project: fileProject, before, task: handed.agent ? asked : handed.task, called: handed.called || '', path: sourcePath, ...(handed.agent ? { agent: handed.agent, model: handed.model } : {}) } } }))
       .catch(failure => updateSlash(id, { slash: { command: 'live', title: failure.message, ok: false } }));
-  }, [project, enabled, restoring, sourcePath, Boolean(source)]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project, enabled, restoring, sourcePath, Boolean(source), handedOver]);   // eslint-disable-line react-hooks/exhaustive-deps
   const liveStep = (step, runId) => {   // straight into the draft: no rules check per step (the run's guards check it at the end) and no undo entry each
     onInsertDraft?.({ proposed_source: step.source, label: `Live build: ${step.label}`, auto: true, live: true, group: `live-${runId}` });
     sourceRef.current = asClassOf(step.source, sourcePath);
@@ -1470,8 +1626,27 @@ ${sentNote.text}`.slice(0, 7900) : message;
       updateSlash(id, { slash: card });
     } })();
   }, [queuedChecks, pending]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {   // the answer ended: the next queued message goes (CH-009)
+    if (pending || !canSend || building || !queued.length) return;
+    const [next, ...rest] = queued;
+    setQueued(rest);
+    send(next.text, undefined, false, next.files);
+  }, [pending, canSend, building, queued.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   const submitBox = async () => {   // the box's message, once every attachment still being read is in (filesRef, not this render's files)
     const typed = text;
+    if (building && typed.trim() && !parseSlash(typed) && liveBuildOf(sourcePath)?.run) {   // to the working agent (CH-020)
+      typeText('');
+      try {
+        await api('/api/harness/live/tell', { method: 'POST', body: JSON.stringify({ project: fileProject, id: liveBuildOf(sourcePath).run, text: typed.trim(), picks: [] }) });
+        addSlash(typed, { command: 'live', title: 'Told the working agent: it reads this before its next step.', ok: true });
+      } catch (failure) { typeText(typed); setError(failure.message); }
+      return;
+    }
+    if (pending && typed.trim() && !parseSlash(typed) && !filesRef.current.some(item => item.kind === 'step')) {   // queued until this answer ends (CH-009)
+      setQueued(current => [...current, { id: `${Date.now()}-${current.length}`, text: typed, files: filesRef.current }]);
+      typeText(''); filesRef.current = []; setFiles([]);
+      return;
+    }
     if (readingRef.current.size) await waitForFiles();
     const make = parseSlash(typed) || filesRef.current.length ? null : askedToMake(typed);
     if (make) { typeText(''); setMenuOpen(false); setError(''); startMaker(make.kind, make.words, typed, true); return; }
@@ -1499,7 +1674,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
       const picks = command.name === 'measure' ? pickTrail.current.map(row => ({ body: row.body, kind: row.kind === 'corner' ? 'vertex' : row.kind, point: row.at_m, owner: row.owner })) : undefined;
       // the memory commands need the project the notes belong to; /model the agent and helper choices kept in this window's settings; /context the thread
       const extra = { project: project || fileProject || '', ...(command.name === 'model' ? { agent_model: getSetting('assistant.agentModel') || '', helper_model: getSetting('assistant.helperModel') || '' } : {}),
-        ...(command.name === 'context' ? { turns: contextTurns(turns) } : {}) };
+        ...(command.name === 'context' ? { turns: contextTurns(turns), thread_id: threadId || undefined } : {}) };   // the thread: its /compact and the size its last turn sent (CH-006)
       if (['checkpoint', 'compact', 'recap'].includes(command.name)) Object.assign(extra, { thread_id: threadId || undefined, ...(command.name === 'recap' ? { cards: recapCards(turns) } : {}), ...more });
       let card = await api('/api/chat/slash', { method: 'POST', body: JSON.stringify({ command: command.name, args: parsed.args, source_path: sourcePath, source: base, picks, ...extra }) });
       for (let tried = 1; more.after_save && checkpointRetry(card, tried); tried += 1) {   // Save, then checkpoint: the save may still be on its way
@@ -1546,9 +1721,12 @@ ${sentNote.text}`.slice(0, 7900) : message;
   // Ask again and Edit your message keep what went with the question: its pictures, its
   // pick and its note (CU-010)
   const turnAttachments = turn => [...(turn.pictures || []).map((url, i) => ({ kind: 'image', name: `Picture ${i + 1}`, url })),
-    ...(turn.picks || []).map(pickFromTurn).filter(Boolean).slice(0, 1).map(found => ({ kind: 'pick', pick: found }))];
-  const retry = turn => { setNote(turn.note || null); noteRef.current = turn.note || null; return send(turn.question, turn.action || undefined, true, turnAttachments(turn)); };
-  const editTurn = turn => {
+    ...(turn.picks || []).map(pickFromTurn).filter(Boolean).slice(0, 1).map(found => ({ kind: 'pick', pick: found })), ...(turn.marks?.length ? [{ kind: 'marks', marks: turn.marks }] : [])];
+  const retry = (turn, modelOnce = '') => { setNote(turn.note || null); noteRef.current = turn.note || null; return send(turn.question, turn.action || undefined, true, turnAttachments(turn), modelOnce ? { model_once: modelOnce } : {}); };
+  const editTurn = turn => {   // an earlier turn: the next send starts a branch from it, the turns after it no longer go to the model (CH-010)
+    const later = turnsRef.current.slice(turnsRef.current.indexOf(turn) + 1).some(row => !row.slash);
+    branchFrom.current = later && turn.turn_id ? turn.turn_id : null;
+    setBranching(Boolean(branchFrom.current));
     typeText(turn.question); setNote(turn.note || null); noteRef.current = turn.note || null;
     const attached = turnAttachments(turn);
     const rows = attached.filter(item => item.kind === 'image');
@@ -1631,7 +1809,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
         {taskRows.length > 0 && <button type="button" className="mtc-chip mtc-task" title={taskRows.map(row => `${row.label}${row.detail ? `: ${row.detail}` : ''}`).join('\n')}
           aria-label={`${taskRows.length} running in the background: show`} onClick={() => {
             const card = messagesRef.current?.querySelector(`[data-task="${taskRows[0].id}"]`);
-            card?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
+            reveal(card, { behavior: scrollBehavior(), block: 'nearest' });
           }}><Loader2 size={12} className="mtc-spin" aria-hidden="true" />{taskRows.length === 1 ? taskRows[0].label : `${taskRows.length} running`}</button>}
         {always && <span className="mtc-chip mtc-always" title="Changes that pass every check go into the unsaved draft without asking (the Changes choice by the Chat box)">Auto-apply
           <button type="button" aria-label="Stop applying changes automatically" title="Ask before applying again" onClick={() => chooseAlways(false)}><X size={11} /></button></span>}
@@ -1642,7 +1820,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
           onClick={() => { setShareOpen(value => !value); setHistoryOpen(false); setContextOpen(false); }}><Share2 size={15} /></button>}
         <button type="button" className={`mtc-icon mtc-pop-toggle ${historyOpen ? 'on' : ''}`} title="Conversations" aria-label="Conversations" aria-expanded={historyOpen}
           disabled={restoring} onClick={() => { setHistoryOpen(value => !value); setContextOpen(false); setShareOpen(false); }}><History size={16} /></button>
-        <button type="button" className="mtc-icon" title="New chat" aria-label="New chat" disabled={pending || restoring} onClick={() => chooseThread('')}><SquarePen size={16} /></button>
+        <button type="button" className="mtc-icon" title={building ? 'A build is working: Stop it first' : 'New chat'} aria-label="New chat" disabled={pending || restoring || building} onClick={() => chooseThread('')}><SquarePen size={16} /></button>
         <button type="button" className={`mtc-icon ${room ? 'on' : ''}`} title={room ? 'Back to the usual layout' : 'More room for the chat: a wider panel, the ribbon folded to its tabs'}
           aria-label={room ? 'Back to the usual layout' : 'More room for the chat'} aria-pressed={room} onClick={() => setChatRoom(!room)}>{room ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
         <button type="button" className={`mtc-icon mtc-pop-toggle ${contextOpen ? 'on' : ''}`} title="Chat context and tools" aria-label="Chat context and tools" aria-expanded={contextOpen}
@@ -1684,6 +1862,14 @@ ${sentNote.text}`.slice(0, 7900) : message;
               onApply={async () => { if (await insertDraft({ proposed_source: turn.slash.proposed_source, label: turn.slash.label || 'Parameter change' })) updateSlash(turn.slashId, { applied: 'yes' }); }}
               onUndo={() => { if (undoOwn(turn.slash.proposed_source, turn.slash.label || 'Parameter change', null)) updateSlash(turn.slashId, { applied: '' }); }} onRewind={() => rewind(turn.slash.proposed_source, turn.slash.label || 'Parameter change')}
               onCommand={typed => runSlash(typed)} onAction={pending ? undefined : action => slashAction(turn, action)} />}
+              {turn.slash.rejoin && !turn.slash.live && <div className="chat-actions">
+                <button type="button" className="button primary" disabled={Boolean(liveBuildOf(turn.slash.rejoin.path))} title="Show its card here; its steps go into this draft from now on"
+                  onClick={() => updateSlash(turn.slashId, { slash: { ...turn.slash, title: 'A build was still working on this file: followed again', live: turn.slash.rejoin, rejoin: null } })}>Follow</button>
+                <button type="button" className="button" title="Stop the build; what it built stays in its run on Proposals"
+                  onClick={() => api('/api/harness/runs/cancel', { method: 'POST', body: JSON.stringify({ project: turn.slash.rejoin.project, id: turn.slash.rejoin.id }) })
+                    .then(() => updateSlash(turn.slashId, { slash: { ...turn.slash, title: 'The build was stopped', rejoin: null, lines: [] } })).catch(failure => setError(failure.message))}>Stop</button>
+                <button type="button" className="mtc-link-btn" onClick={() => window.dispatchEvent(new CustomEvent('mt-action', { detail: { action: 'agentic:proposals' } }))}>Open on Proposals</button>
+              </div>}
               {turn.slash.live && <LiveBuildCard live={turn.slash.live} sourcePath={turn.slash.live.path} onStep={liveStep} onDone={(final, state) => { liveDone(turn.slash.live, final); keepLiveTurn(turn, state); goOn(turn, turn.slash.live, state); }}
                 onUndo={final => undoOwn(final, `Live build: ${turn.slash.live.task}`, null)} />}
               {turn.slash.command === 'goal' && turn.slash.requirement && <GoalActions card={turn.slash} state={turn.goal} onChange={goal => updateSlash(turn.slashId, { goal })} onLive={id => liveGoal(turn, id)} liveWith={openCode ? openCodeLabel(openCode) : ''} />}</article></div>;
@@ -1703,7 +1889,8 @@ ${sentNote.text}`.slice(0, 7900) : message;
           const references = new Map((turn.references || []).map(row => [row.ref, row])), fromDocuments = (turn.observations || []).some(item => item.skill?.startsWith('doc_'));
           links.gap = fromDocuments;   // "No document ..." is set apart in an answer from documents
           links.ref = (ref, key, before) => references.has(ref) ? <ReferenceChip key={key} row={references.get(ref)} before={before} /> : null;
-          return <div className="chat-turn" key={turnKey(epoch, turn, index)}>
+          return <div className={`chat-turn${turn.branched_out ? ' mtc-branched' : ''}`} key={turnKey(epoch, turn, index)}>
+            {turn.branched_out && <p className="mtc-dim mtc-small" title="An earlier message was edited and sent again: from here on the model no longer reads these turns">Left behind by an edit: not sent to the model</p>}
             {cut?.index === index && <p className="mtc-cut mtc-dim" role="note">{CUT_TEXT(cut.count)}</p>}
             {turn.note && <div className="mtc-question-files"><span className="mtc-chip"><FileText size={12} aria-hidden="true" />{turn.note.label}</span></div>}
             {turn.pictures?.length > 0 && <div className="mtc-question-files">{turn.pictures.map((url, i) => <button type="button" key={i} className="mtc-thumb" title="Open the picture" aria-label={`Open attached picture ${i + 1}`} onClick={() => setSideView({ picture: url })}><img src={url} alt="" /></button>)}</div>}
@@ -1725,7 +1912,9 @@ ${sentNote.text}`.slice(0, 7900) : message;
               <div className="mtc-cards" hidden={folded}>{groupFailed(cards).map((item, i) => item.tries ? <FailedTries key={i} tries={item.tries} onInsertDraft={props.onInsertDraft} onUndoInsert={props.onUndoInsert} stale={props.stale} /> : <Evidence key={i} observation={item.observation} {...props} />)}</div>
               {turn.read_picture && !turn.build && last && turn.reply && <button type="button" className="button" disabled={!canSend} title="Build the part from the sizes above and the picture"
                 onClick={() => send(`Make this part. These are its sizes, read from a picture and checked by me:\n${turn.reply}`.slice(0, 7900), undefined, false, (turn.pictures || []).map((url, i) => ({ kind: 'image', url, name: `picture-${i + 1}.png` })))}>Build from these sizes</button>}
-              {turn.plan_only && turn.reply && !turn.stopped && <button type="button" className="button primary" disabled={!canSend} title="Ask for the task itself, with this plan attached for the Chat to follow"
+              {turn.plan_only && turn.reply && !turn.stopped && /^Plan \(live\):/.test(turn.question || '') && <button type="button" className="button primary" disabled={!canSend || building}
+                title="Build it live in this draft, with this plan as the agent's guide" onClick={() => { const task = turn.question.replace(/^Plan \(live\):\s*/, ''); startLive(task, `/live ${task}`, turn.reply); }}>Build it live</button>}
+              {turn.plan_only && turn.reply && !turn.stopped && !/^Plan \(live\):/.test(turn.question || '') && <button type="button" className="button primary" disabled={!canSend} title="Ask for the task itself, with this plan attached for the Chat to follow"
                 onClick={() => { const plan = { label: 'The plan', text: `Follow this plan, which I have read:\n${turn.reply}`.slice(0, 6000) }; setNote(plan); noteRef.current = plan; send(turn.question.replace(/^Plan:\s*/i, '')); }}>Build it</button>}
               {turn.remembered && <p className="mtc-remembered"><Brain size={13} aria-hidden="true" /><span>Saved to memory: {turn.remembered}</span>
                 <button type="button" className="mtc-link-btn" onClick={() => { setContextOpen(true); setHistoryOpen(false); }}>Manage</button>
@@ -1739,8 +1928,9 @@ ${sentNote.text}`.slice(0, 7900) : message;
                 <SaveAsCommand question={turn.question} sourcePath={sourcePath} project={fileProject} taken={commands.map(row => row.name)} onSaved={() => setSkillRows(null)} />
                 {last && turn.stopped && <button type="button" className="mtc-link-btn" disabled={!canSend} title="Ask for the rest: what was written before Stop goes with the message" onClick={continueStopped}>Continue</button>}
                 {last && <button type="button" className="mtc-tool" title="Ask again" aria-label="Ask again" disabled={!canSend} onClick={() => retry(turn)}><RotateCcw size={14} /></button>}
+                {last && !openCode && status?.provider === 'ollama' && <RetryWith disabled={!canSend} current={status.model} address={remoteHost ? status.endpoint : LOCAL_URL} onPick={name => retry(turn, name)} />}
                 {turn.reply && !turn.stopped && <AnswerFeedback turn={{ ...turn, thread_id: turn.thread_id || threadId }} sourcePath={sourcePath} />}
-                <span className="mtc-dim">{turn.stopped ? 'Stopped' : props.stale ? 'Earlier snapshot' : turn.context?.unsaved ? 'Unsaved draft' : turn.mode === 'library_tools' ? 'Library tools' : ''}</span>
+                <span className="mtc-dim" title={turn.interrupted || undefined}>{turn.interrupted ? 'Interrupted' : turn.stopped ? 'Stopped' : props.stale ? 'Earlier snapshot' : turn.context?.unsaved ? 'Unsaved draft' : turn.mode === 'library_tools' ? 'Library tools' : ''}</span>
                 {turn.model && turn.model !== status?.model && <span className="mtc-dim" title="The model that wrote this answer (the chip below shows the model used now)">· {turn.model}</span>}
               </div>
             </article></div>;
@@ -1781,9 +1971,11 @@ ${sentNote.text}`.slice(0, 7900) : message;
           <button className="button" disabled={planBusy || blocked || undoReceipt.content_hash !== context?.source_hash} onClick={undoReuse}><RotateCcw size={14} />Undo</button></div></div>}
       <div className="chat-composer mtc-composer">
         {!atBottom && <button type="button" className="mtc-down" title="Jump to the latest" aria-label="Jump to the latest"
-          onClick={() => { followRef.current = true; messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: scrollBehavior() }); }}><ArrowDown size={15} /></button>}
+          onClick={() => { followRef.current = true; window.dispatchEvent(new CustomEvent(LATEST)); messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: scrollBehavior() }); }}><ArrowDown size={15} /></button>}
         {planError && <p className="chat-error" role="alert">{planError}</p>}
-        {error && <p className="chat-error" role="alert">{error}</p>}
+        {error && (error.startsWith('GPU_BUSY: ')   // a queued GPU job is running: the person decides (CH-014)
+          ? <p className="chat-error" role="alert">{error.slice(10)} <button type="button" className="button" onClick={() => { setError(''); send(text, undefined, false, [], { gpu_ok: true }); }}>Send anyway</button></p>
+          : <p className="chat-error" role="alert">{error}</p>)}
         {receipt?.turnId != null && <div className="chat-undo mtc-receipt" role="status"><span>Put in the draft: <strong>{receipt.label}</strong>{receipt.line ? ` · ${receipt.line}` : ''}</span>
           <div className="chat-undo-actions">
             <button type="button" className="button" title="Take this change back (/redo puts it back)" onClick={() => {
@@ -1797,7 +1989,7 @@ ${sentNote.text}`.slice(0, 7900) : message;
         {notice && <p className="mtc-notice" role="status">{notice}
           {status?.graph_available && !enabled && fileProject && <button type="button" className="button mtc-turn-on" disabled={turningOn} onClick={turnOnProject}>
             {turningOn ? 'Turning it on…' : `Turn on the assistant for ${fileProject}`}</button>}</p>}
-        {modelsOpen && <ModelMenu status={status} openCode={openCode} disabled={pending} onClose={() => setModelsOpen(false)} />}
+        {modelsOpen && <ModelMenu status={status} openCode={openCode} disabled={pending || building} onClose={() => setModelsOpen(false)} />}
         {atMenu && atMenu.items.length > 0 && <div className="mtc-pop mtc-menu mtc-mentions" role="listbox" aria-label="Mention">
           <small className="mtc-menu-head">Mention</small>
           <div className="chat-actions">{atMenu.items.map((row, i) => <button key={`${row.kind}:${row.id}`} type="button" role="option" aria-selected={i === mentionIndex}
@@ -1811,10 +2003,11 @@ ${sentNote.text}`.slice(0, 7900) : message;
               className={`mtc-row ${i === menuIndex ? 'on' : ''}`} onMouseEnter={() => setMenuIndex(i)} onClick={() => { typeText(completeWith(text, row.name)); textareaRef.current?.focus(); }}>
               <span>{row.name}</span><kbd>{row.detail}</kbd></button>)}</div>}
           </> : <>
-          {slash !== null && <small className="mtc-menu-head">Commands</small>}
-          <div className="chat-actions">{shown.map((command, i) => { const Icon = command.icon; return <button key={command.name} type="button" role="menuitem"
+          <div className="chat-actions">{shown.map((command, i) => { const Icon = command.icon; return <React.Fragment key={command.name}>
+            {slash !== null && command.group !== shown[i - 1]?.group && <small className="mtc-menu-head" role="presentation">{command.group}</small>}
+            <button type="button" role="menuitem"
             className={`mtc-row ${i === menuIndex ? 'on' : ''}`} disabled={(!canSend && !command.local) || (command.name === 'new' && pending)} onMouseEnter={() => setMenuIndex(i)} onClick={() => runCommand(command)}>
-            <Icon size={14} aria-hidden="true" /><span>{command.label}</span><kbd title={SLASH_HELP[command.name]?.example ? `For example ${SLASH_HELP[command.name].example}` : undefined}>/{command.name}{SLASH_HELP[command.name]?.hint ? ` ${SLASH_HELP[command.name].hint}` : ''}</kbd></button>; })}</div>
+            <Icon size={14} aria-hidden="true" /><span>{command.label}</span><kbd title={SLASH_HELP[command.name]?.example ? `For example ${SLASH_HELP[command.name].example}` : undefined}>/{command.name}{SLASH_HELP[command.name]?.hint ? ` ${SLASH_HELP[command.name].hint}` : ''}</kbd></button></React.Fragment>; })}</div>
           {slash === null && <>
             <small className="mtc-menu-head" title="Every change is checked against the project's rules first; nothing is saved until you save">Changes the Chat proposes</small>
             <div className="chat-actions" role="group" aria-label="Changes the Chat proposes">{[['ask', 'Ask before applying'], ['draft', 'Apply to draft']].map(([mode, label]) =>
@@ -1832,6 +2025,10 @@ ${sentNote.text}`.slice(0, 7900) : message;
         </div>}
         {turns.length > 0 && !live && !pending && !text && !files.length && canSend && followUps.length > 0 && <div className="mtc-suggest" role="group" aria-label="Suggested next questions">{followUps.map(question =>
           <button key={question} type="button" onClick={() => send(question)}>{question}</button>)}</div>}
+        {queued.length > 0 && <div className="mtc-queued" role="list" aria-label="Queued messages">{queued.map((row, i) => <span key={row.id} role="listitem" className="mtc-chip" title={row.text}>
+          Queued{queued.length > 1 ? ` ${i + 1}` : ''}: {row.text.length > 48 ? `${row.text.slice(0, 48)}…` : row.text}
+          <button type="button" className="mtc-link-btn" aria-label="Edit the queued message" onClick={() => { setQueued(current => current.filter(item => item.id !== row.id)); typeText(row.text); }}>Edit</button>
+          <button type="button" className="mtc-icon" aria-label="Remove the queued message" onClick={() => setQueued(current => current.filter(item => item.id !== row.id))}><X size={12} /></button></span>)}</div>}
         <form className={`mtc-box ${dragging ? 'mtc-drop' : ''}`} onSubmit={event => { event.preventDefault(); submitBox(); }}
           onDragOver={event => { if ([...event.dataTransfer.types].includes('Files')) { event.preventDefault(); event.stopPropagation(); setDragging(true); } }}
           onDragLeave={() => setDragging(false)}
@@ -1844,7 +2041,9 @@ ${sentNote.text}`.slice(0, 7900) : message;
           {noteOpen && note && <pre className="mtc-note-text">{note.text}</pre>}{files.map(item => <span className="mtc-chip" key={item.name}>{item.kind === 'image' && <img src={item.url} alt="" />}{item.name}
             <button type="button" aria-label={`Remove ${item.name}`} onClick={() => setFiles(current => current.filter(other => other !== item))}><X size={11} /></button></span>)}</div>}
           <input ref={fileRef} type="file" accept={ACCEPT} multiple hidden onChange={event => { addFiles(event.target.files); event.target.value = ''; }} />
-          <textarea ref={textareaRef} rows={1} aria-label="Chat message" placeholder={openCode ? (turns.length ? `Reply to ${agentName(openCode)}` : `Ask ${agentName(openCode)} about this model, or tell it what to build`) : workspace === 'documents' ? 'Ask about the documents' : turns.length || live ? 'Reply to the assistant' : 'Ask about this model, or type / for actions'}
+          <MarkChips marks={marking.marks} onChoose={marking.choose} onLock={marking.lock} onRemove={marking.remove} />
+          {drawing && active && visible && <MarkOverlay path={sourcePath} onMark={mark => { marking.add(mark); setDrawing(false); textareaRef.current?.focus(); }} onClose={stopDrawing} />}
+          <textarea ref={textareaRef} rows={1} aria-label="Chat message" placeholder={branching ? 'Edit and send: the turns after this message stop going to the model' : building && !pending ? 'Tell the working agent… (it reads this before its next step)' : pending ? 'Type the next message: Enter queues it' : openCode ? (turns.length ? `Reply to ${agentName(openCode)}` : `Ask ${agentName(openCode)} about this model, or tell it what to build`) : workspace === 'documents' ? 'Ask about the documents' : turns.length || live ? 'Reply to the assistant' : 'Ask about this model, or type / for actions'}
             value={text} onChange={event => { typeText(event.target.value); setCaret(event.target.selectionStart ?? event.target.value.length); }}
             onSelect={event => setCaret(event.target.selectionStart ?? 0)} maxLength={8000} onKeyDown={onKeyDown} />
           <div className="mtc-bar">
@@ -1852,7 +2051,9 @@ ${sentNote.text}`.slice(0, 7900) : message;
               onClick={() => setMenuOpen(value => !value)}><Plus size={16} /></button>
             <button type="button" className="mtc-plus" title="Add up to 3 pictures, a PDF drawing or a STEP file (or drop or paste them here)" aria-label="Add a file" onClick={() => fileRef.current?.click()}><Paperclip size={15} /></button>
             <button type="button" className={`mtc-plus ${pointing ? 'on' : ''}`} title={pointing ? 'Click a face, edge or corner in 3D (Esc cancels); click here to stop' : 'Point at a face, edge or corner in 3D for this message'}
-              aria-label="Point at a face, edge or corner" aria-pressed={pointing} onClick={() => setPointing(value => !value)}><Crosshair size={15} /></button>
+              aria-label="Point at a face, edge or corner" aria-pressed={pointing} onClick={() => { setDrawing(false); setPointing(value => !value); }}><Crosshair size={15} /></button>
+            <button type="button" className={`mtc-plus ${drawing ? 'on' : ''}`} title={drawing ? 'Mark the place in 3D (Esc cancels); click here to stop' : 'Mark a spot in 3D and change only that: click, or draw a circle, line or arrow'}
+              aria-label="Mark a place in 3D" aria-pressed={drawing} onClick={() => { setPointing(false); setDrawing(value => !value); }}><PenLine size={15} /></button>
             {pick && <span className="mtc-chip mtc-pick" title={pick.selector ? `${pick.selector}: ${pick.meaning}` : `${pick.kind} at ${pick.point_mm.join(', ')} mm`}>
               {pick.kind[0].toUpperCase() + pick.kind.slice(1)} · {pick.words.length ? `${pick.words.join(', ')} of ${pick.owner}` : pick.owner || `${pick.point_mm.join(', ')} mm`}
               <button type="button" aria-label="Clear the pointed face, edge or corner" onClick={() => { setPick(null); pickTrail.current = []; }}><X size={11} /></button></span>}
@@ -1865,7 +2066,12 @@ ${sentNote.text}`.slice(0, 7900) : message;
               title={openCode ? `${agentName(openCode)} with ${openCodeLabel(openCode)}, working with LOOM's tools · click to switch` : status?.model_configured ? `${status.model}${remoteHost ? ` on ${status.endpoint}` : ' on this PC'}${loaded === true ? ' · loaded' : loaded === false ? ' · not loaded: the next reply loads it first' : ''} · click to switch` : 'No language model is set: library tools only. Click to choose one.'}
               onClick={() => { setMenuOpen(false); setModelsOpen(value => !value); }}>
               <i className="chat-dot" data-on={openCode ? 'model' : status?.model_configured ? (loaded === false ? 'cold' : 'model') : 'tools'} aria-hidden="true" /><span className="mtc-model-name">{openCode ? `${agentName(openCode)} · ${openCodeLabel(openCode)}` : <>{modelLabel}{remoteHost ? ' · remote' : ''}</>}</span><ChevronDown size={12} aria-hidden="true" /></button>
-            {pending && live ? <button type="button" className="mtc-send mtc-stop" aria-label="Stop" title="Stop" onClick={stop}><Square size={12} /></button>
+            {fill && <ContextRing fill={fill} onClick={() => runCommand(commands.find(command => command.name === 'context'))} />}
+            {pending && live && text.trim() && !parseSlash(text) ? <button type="submit" className="mtc-send" aria-label="Queue the message" title="Queue: it is sent when this answer ends"><ArrowUp size={17} /></button>
+              : building && !pending && !text.trim() ? <button type="button" className="mtc-send mtc-stop" aria-label="Stop the build" title="Stop the build"
+                onClick={() => window.dispatchEvent(new CustomEvent(LIVE_STOP_EVENT, { detail: { path: sourcePath } }))}><Square size={12} /></button>
+              : building && !pending ? <button type="submit" className="mtc-send" aria-label="Tell the working agent" title="Tell the working agent (it reads this before its next step)"><ArrowUp size={17} /></button>
+              : pending && live ? <button type="button" className="mtc-send mtc-stop" aria-label="Stop" title="Stop" onClick={stop}><Square size={12} /></button>
               : <button type="submit" className="mtc-send" aria-label="Send message" title="Send (Enter) · new line (Shift+Enter)" disabled={files.some(item => item.kind === 'step') ? pending : !canSend || (!text.trim() && !files.length)}><ArrowUp size={17} /></button>}
           </div>
         </form>

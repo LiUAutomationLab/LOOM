@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { overflowSides, pageStep, revealOffset, scrollForThumb, thumbGeometry } from './tabScroll.js';
-
-const nameOf = path => path.split('/').pop().replace(/\.mt$/, '');
+import { shownName as nameOf } from './blankFile.js';
+import { t } from './i18n/index.js';
 
 // One tab per open model. Each keeps its own undo history, selection and camera; a dot marks unsaved changes.
-// Click selects, the x (or a middle click) closes, + opens the New MT file dialog (Part, Assembly, Document).
+// Click selects, the x (or a middle click) closes, + opens a blank file (blankFile.js).
 // When there are more tabs than room, a small arrow appears at each end that hides some, and a slim glowing line under the tabs shows where you
 // are and can be dragged (or clicked); the mouse wheel and the active tab also move the strip. The + stays in view at the end.
 export default function DocumentTabs({ tabs, active, dirty, preview = '', onKeep, onSelect, onClose, onNew }) {
@@ -75,32 +75,32 @@ export default function DocumentTabs({ tabs, active, dirty, preview = '', onKeep
   };
 
   return <div className={`doc-tabs-shell ${sides.overflow ? 'overflowing' : ''}`}>
-    <button type="button" className="doc-tabs-arrow left" aria-label="Scroll the tabs left" title="Scroll the tabs left" hidden={!sides.left} tabIndex={sides.left ? 0 : -1} onClick={() => page(-1)}><ChevronLeft size={15} /></button>
+    <button type="button" className="doc-tabs-arrow left" aria-label={t('Scroll the tabs left')} title={t('Scroll the tabs left')} hidden={!sides.left} tabIndex={sides.left ? 0 : -1} onClick={() => page(-1)}><ChevronLeft size={15} /></button>
     <div className="doc-tabs-scroll">
-      <div className="doc-tabs" role="tablist" aria-label="Open models" ref={strip} onScroll={measure}>
+      <div className="doc-tabs" role="tablist" aria-label={t('Open models')} ref={strip} onScroll={measure}>
         {tabs.map(path => <div key={path} role="presentation" className={`doc-tab ${path === active ? 'active' : ''}${path === preview ? ' preview' : ''}`}
           onAuxClick={event => { if (event.button === 1) { event.preventDefault(); onClose(path); } }}>
-          <button type="button" role="tab" aria-selected={path === active} className="doc-tab-label" title={path === preview ? `Preview tab (the next model you click replaces it; double-click to keep it): ${path}` : path} onClick={() => onSelect(path)} onDoubleClick={() => { if (path === preview) onKeep?.(path); }}>
-            <Box size={14} className="doc-tab-icon" aria-hidden="true" /><span>{nameOf(path)}</span>{dirty[path] && <i className="doc-tab-dot" title="Unsaved changes" aria-label="Unsaved changes" />}</button>
-          <button type="button" className="doc-tab-close" aria-label={`Close ${nameOf(path)}`} title="Close" onClick={() => onClose(path)}><X size={12} /></button>
+          <button type="button" role="tab" aria-selected={path === active} className="doc-tab-label" title={path === preview ? t('Preview tab (the next model you click replaces it; double-click to keep it): {path}', { path: path }) : path} onClick={() => onSelect(path)} onDoubleClick={() => { if (path === preview) onKeep?.(path); }}>
+            <Box size={14} className="doc-tab-icon" aria-hidden="true" /><span>{nameOf(path)}</span>{dirty[path] && <i className="doc-tab-dot" title={t('Unsaved changes')} aria-label={t('Unsaved changes')} />}</button>
+          <button type="button" className="doc-tab-close" aria-label={t('Close {value}', { value: nameOf(path) })} title={t('Close')} onClick={() => onClose(path)}><X size={12} /></button>
         </div>)}
       </div>
       <div className="doc-tabs-track" ref={track} hidden={!sides.overflow} onClick={jump} aria-hidden="true">
         {thumb && <div className="doc-tabs-thumb" style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} />}
       </div>
     </div>
-    <button type="button" className="doc-tabs-arrow right" aria-label="Scroll the tabs right" title="Scroll the tabs right" hidden={!sides.right} tabIndex={sides.right ? 0 : -1} onClick={() => page(1)}><ChevronRight size={15} /></button>
+    <button type="button" className="doc-tabs-arrow right" aria-label={t('Scroll the tabs right')} title={t('Scroll the tabs right')} hidden={!sides.right} tabIndex={sides.right ? 0 : -1} onClick={() => page(1)}><ChevronRight size={15} /></button>
     {tabs.length > 1 && <div className="doc-tabs-list" ref={listBox}>
-      <button type="button" className="doc-tabs-arrow" aria-label="List all open models" aria-expanded={listOpen} title={`All open models (${tabs.length})`} onClick={() => { setFilter(''); setListOpen(open => !open); }}><ChevronDown size={15} /></button>
-      {listOpen && <div className="doc-tabs-menu" role="menu" aria-label="Open models">
-        {tabs.length > 7 && <input autoFocus className="doc-tabs-filter" value={filter} placeholder="Find an open model…" aria-label="Find an open model" onChange={event => setFilter(event.target.value)} />}
+      <button type="button" className="doc-tabs-arrow" aria-label={t('List all open models')} aria-expanded={listOpen} title={t('All open models ({length})', { length: tabs.length })} onClick={() => { setFilter(''); setListOpen(open => !open); }}><ChevronDown size={15} /></button>
+      {listOpen && <div className="doc-tabs-menu" role="menu" aria-label={t('Open models')}>
+        {tabs.length > 7 && <input autoFocus className="doc-tabs-filter" value={filter} placeholder={t('Find an open model…')} aria-label={t('Find an open model')} onChange={event => setFilter(event.target.value)} />}
         <div className="doc-tabs-items">{tabs.filter(path => path.toLowerCase().includes(filter.trim().toLowerCase())).map(path =>
           <div key={path} className={`doc-tabs-item ${path === active ? 'active' : ''}`}>
-            <button type="button" role="menuitem" title={path} onClick={() => { onSelect(path); setListOpen(false); }}><span className="menu-check">{path === active && <Check size={13} />}</span><span className="doc-tabs-name">{nameOf(path)}</span>{dirty[path] && <i className="doc-tab-dot" aria-label="Unsaved changes" />}</button>
-            <button type="button" className="doc-tab-close" aria-label={`Close ${nameOf(path)}`} title="Close" onClick={() => onClose(path)}><X size={12} /></button>
+            <button type="button" role="menuitem" title={path} onClick={() => { onSelect(path); setListOpen(false); }}><span className="menu-check">{path === active && <Check size={13} />}</span><span className="doc-tabs-name">{nameOf(path)}</span>{dirty[path] && <i className="doc-tab-dot" aria-label={t('Unsaved changes')} />}</button>
+            <button type="button" className="doc-tab-close" aria-label={t('Close {value}', { value: nameOf(path) })} title={t('Close')} onClick={() => onClose(path)}><X size={12} /></button>
           </div>)}</div>
       </div>}
     </div>}
-    <button type="button" className="doc-tab-new" aria-label="New file" title="New file: a part, an assembly or a document" onClick={onNew}><Plus size={14} /></button>
+    <button type="button" className="doc-tab-new" aria-label={t('New file')} title={t('New blank file')} onClick={onNew}><Plus size={14} /></button>
   </div>;
 }

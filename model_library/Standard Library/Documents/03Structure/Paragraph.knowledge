@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Paragraph {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a run of descriptive text that informs but prescribes nothing, unlike a Note which explains other text.";
+}

@@ -15,19 +15,27 @@ def op_subd(raw):
     if len(pairs) % 2:
         raise ValueError('creases is a list of point-number pairs: an even number of values')
     levels = int(round(_num(raw.get('levels', 2), 'levels')))
+    weights = [_num(v, 'weights') for v in raw.get('weights') or []]
+    if weights and len(weights) != len(pairs) // 2:
+        raise ValueError(f'weights gives {len(weights)} values for {len(pairs) // 2} creases: one (0 to 1) for each pair of crease points')
+    if any(w < 0 or w > 1 for w in weights):
+        raise ValueError('a crease weight is 0 (smooth) to 1 (sharp)')
+    mirror = str(raw.get('mirror') or '').strip().upper()
+    if mirror not in ('', 'YZ', 'XZ', 'XY'):
+        raise ValueError('mirror is "", "YZ", "XZ" or "XY"')
     spec = {'op': 'p29_subd', 'points': points, 'quads': [flat[i:i + 4] for i in range(0, len(flat), 4)],
-            'creases': [pairs[i:i + 2] for i in range(0, len(pairs), 2)], 'levels': levels}
+            'creases': [pairs[i:i + 2] for i in range(0, len(pairs), 2)], 'levels': levels, 'weights': weights, 'mirror': mirror}
     return native_solid(spec)
 
 
 def make_subd(s):
     from mtstudio.kernel.geometry_subd import subd_shape
-    return subd_shape(s['points'], [tuple(q) for q in s['quads']], [tuple(c) for c in s['creases']], s['levels'])
+    return subd_shape(s['points'], [tuple(q) for q in s['quads']], [tuple(c) for c in s['creases']], s['levels'], s.get('weights') or None, s.get('mirror') or '')
 
 
 KERNEL_OPS = {
-    'subdSolid': ({'points': 'List<Point>', 'faces': 'List<Integer>', 'creases': 'List<Integer>', 'levels': 'Integer'}, {'solid': 'Solid'},
-                  {key: 'inputs.' + key for key in ('points', 'faces', 'creases', 'levels')}, op_subd,
+    'subdSolid': ({'points': 'List<Point>', 'faces': 'List<Integer>', 'creases': 'List<Integer>', 'weights': 'List<Real>', 'levels': 'Integer', 'mirror': 'String'}, {'solid': 'Solid'},
+                  {key: 'inputs.' + key for key in ('points', 'faces', 'creases', 'weights', 'levels', 'mirror')}, op_subd,
                   'SubD: a closed cage of quads smoothed into a solid (Catmull-Clark), with sharp crease edges'),
 }
 

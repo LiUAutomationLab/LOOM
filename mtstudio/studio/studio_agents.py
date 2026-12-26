@@ -41,6 +41,9 @@ def _relative(folder: Path, root: Path) -> str:
 
 def _result_path(root, project: str, name: str) -> Path:
     library = Path(root) / 'User Library'
+    if project:
+        from mtstudio.harness import brief as briefs
+        briefs.project_folder(Path(root), project)   # refuses a name that is not a User Library project, '..' included (PG-008)
     folder = library.joinpath(project, *RESULT_FOLDER) if project else library / '.skill-evals'
     return folder / (re.sub(r'[^A-Za-z0-9._-]+', '_', name) + '.json')
 
@@ -170,6 +173,7 @@ def _run(skill: skills.Skill, standard_library: Path, job: jobs.Job) -> list[dic
 
 def skills_evals_start(root: Path, project: str, name: str) -> dict:
     """Start building every example of one skill and comparing its volume; returns the job. One eval of a skill at a time."""
+    _result_path(root, project, str(name or ''))   # a project that is not one is refused before anything runs (PG-008)
     found, _ = skills.discover(root, project or None)
     skill = found.get(str(name or ''))
     if skill is None:

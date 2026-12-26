@@ -1,0 +1,4 @@
+knowledge Engineering.Aircraft.Wing {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for one aircraft wing in an architecture, by span, chord, taper, sweep and dihedral, with an optional engine port.";
+}

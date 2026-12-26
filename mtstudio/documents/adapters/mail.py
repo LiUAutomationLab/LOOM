@@ -19,7 +19,7 @@ from email.parser import BytesParser
 from email.utils import getaddresses, parsedate_to_datetime
 
 from mtstudio.documents.adapters import render
-from mtstudio.documents.adapters.base import Adapter, Outline, Raw, normalise
+from mtstudio.documents.adapters.base import Adapter, Outline, Raw, normalise, split_lines
 
 REPLY_INTRO = re.compile(r'^\s*(?:On\s.+\swrote:|Den\s.+\sskrev.*:|-{2,}\s*Original Message\s*-{2,}|_{10,})\s*$', re.I)
 OUTLOOK_BLOCK = re.compile(r'^\s*From:\s.+$', re.I)
@@ -73,7 +73,7 @@ class Message:
     def paragraphs(self) -> list[tuple[int, str]]:
         """(line, paragraph) for the new text only. Quoted history and signatures are counted, not read."""
         found, buffer, start = [], [], 1
-        lines = self.text.splitlines()
+        lines = split_lines(self.text)
         for number, line in enumerate(lines, 1):
             quoted = line.lstrip().startswith('>')
             ends = REPLY_INTRO.match(line) or (OUTLOOK_BLOCK.match(line) and any(OUTLOOK_NEXT.match(nxt) for nxt in lines[number:number + 3])) or line.rstrip() == '--'

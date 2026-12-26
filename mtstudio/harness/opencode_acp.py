@@ -95,13 +95,12 @@ def version() -> str:
 def models(fresh: bool = False) -> list[dict]:
     """OpenCode's own models: [{'id', 'label', 'online'}], this PC's first. Kept for five minutes: asking starts the program."""
     kept = _MODELS.get('rows')
-    if kept and not fresh and time.monotonic() - _MODELS['at'] < 300:
+    if kept is not None and not fresh and time.monotonic() - _MODELS['at'] < (300 if kept else 60):   # an empty answer kept a minute too: asking starts the program each time (speed audit SPD-021)
         return kept
     seen = [line.strip() for line in _ask('models').splitlines()]
     rows = [{'id': name, 'label': label(name), 'online': online(name)} for name in dict.fromkeys(seen) if re.fullmatch(r'[\w.\-]+/\S+', name)]
     rows.sort(key=lambda row: row['online'])
-    if rows:
-        _MODELS.update(rows=rows, at=time.monotonic())
+    _MODELS.update(rows=rows, at=time.monotonic())
     return rows
 
 
@@ -341,7 +340,7 @@ def _settings_path(root) -> Path:
 
 def use(root) -> str:
     try:
-        found = json.loads(_settings_path(root).read_text(encoding='utf-8')).get('use')
+        found = json.loads(_settings_path(root).read_text(encoding='utf-8')).get('use', 'all')      # another setting may be the only one kept
     except FileNotFoundError:
         return 'all'
     except (OSError, ValueError, AttributeError):
@@ -353,6 +352,21 @@ def save_use(root, value: str) -> str:
     if value not in USES:
         raise ValueError(f'OpenCode in the Chat is one of {", ".join(USES)}.')
     _keep(root, use=value)
+    return value
+
+
+BUILDERS, MOST_BUILDERS = 3, 6   # agents that draw the parts of a product at the same time (product_team.py)
+
+
+def builders(root) -> int:
+    found = kept(root).get('builders')
+    return min(MOST_BUILDERS, max(1, found)) if isinstance(found, int) else BUILDERS
+
+
+def save_builders(root, value) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= MOST_BUILDERS:
+        raise ValueError(f'Between 1 and {MOST_BUILDERS} agents can draw parts at the same time.')
+    _keep(root, builders=value)
     return value
 
 
@@ -371,15 +385,31 @@ def _keep(root, **values) -> None:
     path.write_text(json.dumps({**kept(root), **values}), encoding='utf-8')
 
 
+NO_PICTURES = re.compile(r'(does not|doesn.t|cannot) (support|read|accept) image', re.I)   # OpenCode's words when a picture reaches a text-only model
+PICTURE_LEFT_OUT = ('(A picture was left out here: this model reads no pictures. Judge by the numbers instead: size_m, bounds_m and body counts of a '
+                    'screenshot, sizes and text of a web page, and assembly_state, draft_measure and the clash tools for how parts sit. Never say you saw it.)')
+
+
+def text_only(root, model: str) -> bool:
+    """A model OpenCode has said cannot read pictures (floor lamp, 2026-12-19: the lead "saw" screenshots its model could not read)."""
+    return bool(model) and model in (kept(root).get('text_only') or [])
+
+
+def mark_text_only(root, model: str) -> None:
+    if model and not text_only(root, model):
+        _keep(root, text_only=sorted({*(kept(root).get('text_only') or []), model}))
+
+
 def status(root, fresh: bool = False) -> dict:
     """For the Chat's model menu and Preferences: whether OpenCode is here, and which of its models the person lets the Chat use."""
     chosen = use(root)
-    out = {'installed': bool(command()), 'use': chosen, 'version': '', 'models': [], 'hidden': 0, 'problem': ''}
+    out = {'installed': bool(command()), 'use': chosen, 'builders': builders(root), 'most_builders': MOST_BUILDERS, 'version': '', 'models': [], 'hidden': 0, 'problem': ''}
     if not out['installed']:
         return out
     try:
-        out['version'] = _MODELS.get('version') or version()
-        _MODELS['version'] = out['version']
+        if 'version' not in _MODELS or fresh:     # asked once per Studio run, also when it said nothing (it starts the program)
+            _MODELS['version'] = version()
+        out['version'] = _MODELS['version']
         rows = models(fresh)
         out['models'] = [] if chosen == 'off' else [row for row in rows if chosen == 'all' or not row['online']]
         out['hidden'] = len(rows) - len(out['models'])

@@ -1,5 +1,6 @@
 knowledge Geometry.Operations.HalfSpaceTrim {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to keep the side of a solid holding a keep point, cut by a plane, unlike Trim which goes by the plane normal.";
   input solid "the solid that is trimmed";
   input plane "the plane that divides the solid";
   input keep "a point on the side of the plane to keep, not on the plane";

@@ -52,7 +52,7 @@ Full detail (load and preload, every placing class, washer offsets, what not to 
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun it with `/check fasteners.fit`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun it with `/check fasteners.fit`.
 - `fasteners.fit`: 0 failures and 0 warnings (clearance, thread, engagement, tip past the nut, tip inside a blind thread).
 - `assembly.mates`: 0 issues when there are two or more parts.
 - `model.builds`: no warnings; each part, bolt, washer and nut its own body.

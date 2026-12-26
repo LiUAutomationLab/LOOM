@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { exportUrl } from './actions.js';
 import LcaView from './LcaView.jsx';
+import { t } from './i18n/index.js';
 
 // Production > Packaging > LCA: a screening footprint of the open container, from its measured mass and material.
 // It lives in the Packaging tab only; Inspect stays the general measuring dialog for every model.
@@ -19,11 +20,11 @@ export default function LcaDialog({ path, onClose }) {
   }, [path]);
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="modal parameters-dialog inspect-dialog" role="dialog" aria-modal="true" aria-labelledby="lca-title" onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
-      <div className="modal-heading"><h2 id="lca-title">Packaging LCA <small>{path.split('/').pop().replace(/\.mt$/, '')}</small></h2>
-        <button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
+      <div className="modal-heading"><h2 id="lca-title">{t('Packaging LCA')} <small>{path.split('/').pop().replace(/\.mt$/, '')}</small></h2>
+        <button type="button" className="icon-button" title={t('Close')} aria-label={t('Close')} onClick={onClose}><X size={16} /></button></div>
       <div className="modal-body">
         {error && <p className="three-group-error" role="alert">{error}</p>}
-        {busy && !error && <p className="dialog-hint" role="status">Measuring…</p>}
+        {busy && !error && <p className="dialog-hint" role="status">{t('Measuring…')}</p>}
         {report && <LcaView report={report} />}
       </div>
     </div>

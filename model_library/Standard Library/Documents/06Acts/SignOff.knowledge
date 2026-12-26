@@ -1,0 +1,4 @@
+knowledge Documents.Acts.SignOff {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when an authority closes a step, a record or a review, for example signing off an inspection step.";
+}

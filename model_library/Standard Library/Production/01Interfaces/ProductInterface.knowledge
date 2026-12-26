@@ -1,0 +1,4 @@
+knowledge Production.Interfaces.ProductInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to connect what an Operation, ProcessStep or ProcessPlan takes in and gives out: a part, its revision and a quantity.";
+}

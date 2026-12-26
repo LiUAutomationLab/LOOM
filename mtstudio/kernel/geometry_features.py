@@ -246,6 +246,8 @@ def path_spec(curve):
     keep = {key: curve[key] for key in ('kind', 'points', 'radius', 'arc') if key in curve}
     if curve.get('samples') and len(curve.get('points') or []) <= 2 and 'interpolated' not in str(curve.get('kind')) and not curve.get('arc'):
         keep['samples'] = curve['samples']
+        if isinstance(curve.get('curve_spec'), dict):
+            keep['curve_spec'] = curve['curve_spec']
     return keep
 
 

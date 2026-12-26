@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Note {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to add explanatory text beside a clause or table that sets no rule itself, unlike a requirement or Warning.";
+}

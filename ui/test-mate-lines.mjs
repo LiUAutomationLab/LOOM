@@ -82,7 +82,7 @@ test('the editor offers the next word of the line', () => {
   assert.deepEqual(labels('  hinge door.pin in frame.barrel ').slice(0, 3), ['turn', 'from', 'to']);
   assert.ok(!labels('  fix a.top on b.top turn 3 deg ').includes('turn'));
   assert.equal(labels('  x.y = '), undefined);
-  assert.deepEqual(MATE_WORDS, ['fix', 'hinge', 'slide', 'mate']);
+  assert.deepEqual(MATE_WORDS, ['fix', 'hinge', 'slide', 'mate', 'weld']);
 });
 
 test('several mate lines on one part are not said to leave more than they do', () => {
@@ -97,4 +97,32 @@ test('the Mates heading offers to write the mates as lines, until all of them ar
   assert.equal(item([{ name: 'a', mate_line: 'hinge a.b in c.d;' }, { name: 'b' }]).disabled, false);
   assert.equal(item([{ name: 'a', mate_line: 'hinge a.b in c.d;' }]).disabled, true);
   assert.equal(item([]), undefined);
+});
+
+test('a weld between two parts is a line of its own (weld tube to plate size 4 mm;)', async () => {
+  const [line] = mateLines('    weld tube to plate size 4 mm process "TIG" as seam;');
+  assert.equal(line.className, 'Geometry.Joints.WeldJoint');
+  assert.equal(line.name, 'seam');
+  assert.deepEqual(line.parts.map(part => part.name), ['tube', 'plate']);
+  assert.equal(mateLines('weld tube to plate;')[0].name, 'tube_weld');
+  assert.deepEqual(tokens('weld tube to plate size 4 mm;').filter(([, style]) => style === 'keyword').map(([text]) => text), ['weld', 'to', 'size']);
+  assert.equal(mateLines('weld.size = 4 mm;').length, 0);
+  assert.deepEqual(mateCompletions('  weld ', ['tube', 'plate']).options.map(row => row.label), ['tube', 'plate']);
+  assert.deepEqual(mateCompletions('  weld tube ', ['tube']).options.map(row => row.label), ['to']);
+  assert.deepEqual(mateCompletions('  weld tube to plate size 4 mm ', []).options.map(row => row.label), ['process', 'as']);
+  const { assemblyTree } = await import('./src/assemblyTree.js');
+  const part = (name, line) => ({ name, class: `Chair.${name}`, part: true, line, bindings: {}, outputs: [{ name: 'solid', type: 'Solid' }] });
+  const tree = assemblyTree([part('plate', 1), part('tube', 2), part('rib', 3),
+    { name: 'tube_weld', class: 'Geometry.Joints.WeldJoint', line: 4, bindings: { solidsA: '[tube.solid]', solidsB: '[plate.solid]' } }], 'descriptor { fixed ["plate"]; }');
+  assert.deepEqual(tree.components.map(row => row.state), ['fixed', 'welded', 'free']);
+  assert.equal(tree.mates[0].label, 'tube → plate');
+});
+
+test('Weld parts waits for its two clicks, and takes two parts selected before it', async () => {
+  const { insertBindings } = await import('./src/commandMap.js');
+  const entry = { class: 'Geometry.Joints.WeldJoint', inputs: ['solidsA', 'solidsB'].map(name => ({ name, type: 'List<Solid>', required: true })) };
+  const offered = [{ text: 'plate.solid', type: 'Solid' }, { text: 'tube.solid', type: 'Solid' }, { text: 'seam.beads', type: 'List<Solid>' }];
+  assert.deepEqual(insertBindings(entry, offered), {});
+  assert.deepEqual(insertBindings(entry, offered, null, ['tube']), {});
+  assert.deepEqual(insertBindings(entry, offered, null, ['tube', 'plate']), { solidsA: '[tube.solid]', solidsB: '[plate.solid]' });
 });

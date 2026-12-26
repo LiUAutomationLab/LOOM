@@ -52,5 +52,6 @@ def measure(root):
 
 
 if __name__=='__main__':
-    result=measure(REPO_ROOT/'model_library')
+    from tests.removed_models import library_with_removed_models
+    result=measure(library_with_removed_models())   # the sloped roof is kept with the tests' models
     Path('output/selective-b3-scaling.json').write_text(json.dumps(result,indent=2),encoding='utf8')

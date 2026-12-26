@@ -33,7 +33,7 @@ export function rayOnPlane(origin, direction, plane) {
 // view through the row's last point (the model origin while the row is empty): the point lands under the cursor at the depth of the one before,
 // and seen square on (Front, Top, Right) that plane is the standard plane through the last point. A click on the model still lands on it, and a
 // click near a corner still snaps to the corner.
-const SPACE_ROWS = { FitCurve: ['points'], InterpolatedCurve: ['points'], Polyline: ['points'], PolylineSegments: ['points'], RoundedPolyline: ['points'],
+const SPACE_ROWS = { FitCurve: ['points'], ControlCurve: ['points'], InterpolatedCurve: ['points'], Polyline: ['points'], PolylineSegments: ['points'], RoundedPolyline: ['points'],
   ClosedPolygonProfile: ['points'], PointCloudSurface: ['points'] };
 export const pickInSpaceFor = (cls, row) => (SPACE_ROWS[short(cls)] || []).includes(row);
 // The plane a click in empty space lands on ({ origin, normal }, model metres): through `at` (null: the origin), square to `look`, the way the camera looks.

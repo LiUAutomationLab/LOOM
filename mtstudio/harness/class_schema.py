@@ -24,6 +24,7 @@ import threading
 from mtstudio.language.kg2_methods import _block
 from mtstudio.language.mt_words import input_now
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 LENGTH = {'m': 1000.0, 'cm': 10.0, 'mm': 1.0, 'um': 0.001, 'in': 25.4, 'ft': 304.8}
 ANGLE = {'deg': 1.0, 'rad': 57.29577951308232}
@@ -60,7 +61,7 @@ def class_files(root) -> dict:
     with _lock:      # listed at most every 2 s: reading the whole library asked for it once per class (1 126 listings, 23 s of 24)
         if _index.get('base') == str(base) and time.monotonic() - _index.get('listed', -1e9) < 2.0:
             return _index['files']
-    files = sorted(base.rglob('*.mt'))
+    files = sorted(mt_files(base))
     key = (str(base), len(files), max((path.stat().st_mtime_ns for path in files), default=0))
     with _lock:
         if _index.get('key') != key:
@@ -127,6 +128,10 @@ def _input(row: dict) -> dict:
             out['range'] = [_clean(to_display(value, unit, item)) for value, unit in numbers]
         elif items and all(isinstance(entry, dict) and entry.get('kind') == 'string' for entry in items):
             out['choices'] = [entry['value'] for entry in items]
+    elif isinstance(domain, dict) and domain.get('kind') == 'call' and domain.get('name') == 'specNames':   # domain specNames("frame_profiles"): a pack's names
+        packs = [entry.get('value') for entry in domain.get('arguments') or [] if isinstance(entry, dict) and entry.get('kind') == 'string']
+        if packs and packs[0]:
+            out['spec'] = packs[0]
     return out
 
 
@@ -152,7 +157,8 @@ def contract(qualified: str, root) -> dict:
         return result
     template = kg2_methods.parse_mt(path, base, source=text)
     name = kg2_methods._qualified(base, path)
-    used = re.search(r'useWhen\s+"((?:[^"\\]|\\.)*)"', text)
+    used = re.search(r'useWhen\s+"((?:[^"\\]|\\.)*)"', text) or re.search(r'useWhen\s+"((?:[^"\\]|\\.)*)"', beside)   # the class file's own first, then its
+    # knowledge file's: 34 classes had theirs only there, and no agent saw it (2026-12-19)
     inputs = [_input(row) for row in template.get('parameters') or []]
     for row in (template.get('method_signature') or {}).get('geometry_inputs') or []:   # `input Point startPoint cardinality [1, 1];`
         if any(entry['name'] == row['name'] for entry in inputs):
@@ -669,6 +675,8 @@ def _broken(rule: dict, inputs: dict, defaults: dict) -> str:
 # kernel reads. They come from the kernel's own tables, so a new material or selector is known the moment the kernel knows it, and every
 # class with such an input gets them: nothing is written per class.
 HEX = re.compile(r'^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$')
+MATERIAL_INPUTS = ('material', 'plateMaterial', 'gasket')            # a gasket is a material of the catalog (geometry_pipe_spec checks it there)
+COLOUR_INPUTS = ('colour', 'color', 'pointColour', 'highColour')      # the point cloud's colours go through make.colour_hex as a colour does
 
 
 def words_of(contract_: dict, entry: dict, root=None, call: dict | None = None) -> dict | None:
@@ -683,20 +691,20 @@ def words_of(contract_: dict, entry: dict, root=None, call: dict | None = None) 
             return None
         faces = 'Face' in contract_['class'].rsplit('.', 1)[-1]
         return {'words': list(kernel.FACE_SELECTORS if faces else kernel.SELECTORS), 'many': True, 'also': ''}
-    if name == 'material':
+    if name in MATERIAL_INPUTS:
         from mtstudio.kernel import materials
         try:
             names = sorted(materials.catalog(root))
         except Exception:      # noqa: BLE001  (no catalog: no list)
             return None
         return {'words': names, 'many': False, 'also': 'a material name may end in a colour, as "Steel #5b2638"'}
-    if name in ('colour', 'color'):
+    if name in COLOUR_INPUTS:
         try:
             from mtstudio.kernel import geometry_kernel  # noqa: F401  (the kernel first: its operation packages load in order)
             from mtstudio.kernel.ops import make as p6_make
         except Exception:      # noqa: BLE001
             return None
-        return {'words': sorted(p6_make.COLOURS), 'many': False, 'also': 'or #rrggbb, or a material name (its colour)'}
+        return {'words': sorted(p6_make.COLOURS), 'many': False, 'also': 'or #rrggbb' + (', or a material name (its colour)' if name in ('colour', 'color') else '')}
     if name == 'pitch':
         return {'words': ['coarse', 'fine'], 'many': False, 'also': 'or one of the size\'s listed pitches in mm'}
     return catalog_words(contract_, entry, call)
@@ -705,7 +713,7 @@ def words_of(contract_: dict, entry: dict, root=None, call: dict | None = None) 
 # The other catalogs (docs/harness/20, step 3.3): thread and pipe sizes, pipe standards, shop rules, cable types, hole fits and standard
 # parts, each from the kernel's own table or spec pack, chosen by the input's name and the class's family. With the call, a word list that
 # hangs on another input (a pipe standard's sizes, a standard part family's sizes) is that one's; without it, all of them.
-THREADED = {'IsoTappedHole', 'IsoTappedHoleSeries', 'IsoThreadedRod', 'ThreadOnFace'}
+THREADED = {'IsoTappedHole', 'IsoTappedHoleSeries', 'IsoThreadedRod', 'ThreadOnFace', 'BoltStrength'}   # BoltStrength: thread_spec reads its size
 
 
 def _pack_keys(pack: str) -> list:
@@ -750,13 +758,64 @@ def catalog_words(contract_: dict, entry: dict, call: dict | None = None) -> dic
             return {'words': _pack_keys('plastic_rules'), 'many': False, 'fold': False, 'also': ''}
         if name == 'cableType':
             return {'words': _pack_keys('cable_types'), 'many': False, 'fold': False, 'also': ''}
+        if name == 'cableTypes' and short == 'CableTray':      # type|how many: the type is the pack's (geometry_cable_flat)
+            return {'words': _pack_keys('cable_types'), 'many': False, 'fold': False, 'head': True, 'also': 'each written type|how many, as signal 4x0.25|4'}
         if name == 'fit' and family == 'Hardware':
             return {'words': _pack_keys('hole_fits'), 'many': False, 'fold': False, 'also': ''}
         if name == 'continuities':
             from mtstudio.kernel.geometry_surface_create import CONTINUITY
             return {'words': [*CONTINUITY, 'G0', 'G3', 'G4'], 'many': False, 'fold': True, 'also': 'one per boundary curve (G0 is C0; G3 and G4 not with the coons method)'}
+        return _more_words(contract_, entry, given, family, short)
     except Exception:      # noqa: BLE001  (a table that cannot be read gives no list)
         return None
+    return None
+
+
+# Catalogs found 2026-12-21 (KNOWLEDGE_COVERAGE.md): each list is the kernel's own, read where the kernel reads it, so the words never drift.
+LETTERS = re.compile(r'^[xyz]{1,3}$')        # symmetry, axes: some of x, y and z in any order
+
+
+def _more_words(contract_: dict, entry: dict, given: dict, family: str, short: str) -> dict | None:
+    name = entry['name']
+    if name == 'size' and short == 'ORingGroove':
+        from mtstudio.kernel.geometry_standard_families import O_RINGS
+        return {'words': list(O_RINGS), 'many': False, 'fold': False, 'also': 'the ISO 3601 (AS568) number, as 016 or 114'}
+    if name == 'size' and short == 'HoseAssembly':
+        from mtstudio.kernel.geometry_specs import optional_pack
+        pack = optional_pack('hose_sizes.json')
+        hose = str(given.get('hoseType') or next((o.get('default') for o in contract_['inputs'] if o['name'] == 'hoseType'), '') or '').strip()
+        sizes = list((pack.get(hose) or {}).get('sizes') or {}) or list(dict.fromkeys(size for row in pack.values() if isinstance(row, dict) for size in row.get('sizes') or {}))
+        return {'words': sizes, 'many': False, 'fold': False, 'also': f'a size of the hose type ({hose})' if hose in pack else 'a size of the hose type'}
+    if name == 'bendTable':
+        from mtstudio.kernel import geometry_bend_table as bends
+        from mtstudio.kernel.geometry_specs import SPECS, USER_SPECS
+        names = sorted({path.stem for folder in (USER_SPECS / bends.FOLDER, SPECS / bends.FOLDER) if folder.is_dir()
+                        for path in folder.iterdir() if path.suffix.lower() in bends.KINDS})
+        return {'words': names, 'many': False, 'fold': False, 'accept': r'.*\.(csv|xlsx|xls)$',
+                'also': 'a table of Specs/bend_tables by its name, or a path to a .csv, .xlsx or .xls file'}
+    if name == 'corners' and family == 'Weldments':
+        from mtstudio.kernel.geometry_frame import CORNERS
+        return {'words': list(CORNERS), 'many': False, 'fold': True, 'also': 'one per corner in path order; an empty entry takes corner'}
+    if name == 'constraints' and short == 'AutoPlane':
+        from mtstudio.kernel.geometry_auto_construct import CONSTRAINTS
+        return {'words': list(CONSTRAINTS), 'many': False, 'fold': True, 'also': 'one per pick; the rest are auto'}
+    if name in ('fromEntities', 'toEntities'):
+        from mtstudio.kernel.geometry_mechanism import ENTITIES
+        return {'words': list(ENTITIES), 'many': False, 'fold': True, 'also': 'one per mate'}
+    if name == 'direction' and short == 'IsoCurve':
+        return {'words': ['u', 'v'], 'many': False, 'fold': True, 'also': ''}
+    if name == 'drawDirection':
+        return {'words': ['none', '+x', '-x', '+y', '-y', '+z', '-z'], 'many': False, 'fold': True, 'also': 'the way a mould tool comes off'}
+    if name in ('symmetry', 'axes') and short in ('TopologyOptimise', 'AlignSolid'):
+        words = (['none'] if name == 'symmetry' else []) + ['x', 'y', 'z', 'xy', 'xz', 'yz', 'xyz']
+        return {'words': words, 'many': False, 'fold': True, 'letters': True, 'also': 'some of x, y and z in any order'}
+    if entry.get('spec'):         # domain specNames("pack") in the class: the names of that spec pack
+        pack = entry['spec']
+        words = _pack_keys(pack)
+        if not words:
+            return None
+        return {'words': words, 'many': False, 'fold': pack in ('hole_sizes', 'frame_profiles'),   # the kernel matches these ignoring case
+                'also': f'a name of the {pack} spec pack (Specs/{pack}.json; a shop adds its own in User Library/Specs)'}
     return None
 
 
@@ -781,6 +840,8 @@ def check_words(call: dict, contract_: dict, root=None) -> list[str]:
         words = set(known['words'])
         if isinstance(value, list):
             parts = [item.strip() for item in value]
+            if known.get('head'):          # type|how many: only the type is a word
+                parts = [item.partition('|')[0].strip() for item in parts]
         else:
             parts = [part.strip() for part in value.split(',')] if known['many'] else [value.strip()]
         if known.get('fold'):
@@ -790,9 +851,13 @@ def check_words(call: dict, contract_: dict, root=None) -> list[str]:
         for part in parts:
             if part in words or (entry['name'] == 'pitch' and re.fullmatch(r'\d+(\.\d+)?\s*(mm)?', part)):
                 continue
-            if entry['name'] in ('colour', 'color') and (HEX.match(part) or part.lower() in words):
+            if known.get('accept') and re.fullmatch(known['accept'], part, re.I):
                 continue
-            if entry['name'] in ('material', 'colour', 'color'):
+            if known.get('letters') and (LETTERS.fullmatch(part.lower()) or part.lower() == 'none'):
+                continue
+            if entry['name'] in COLOUR_INPUTS and (HEX.match(part) or part.lower() in words):
+                continue
+            if entry['name'] in (*MATERIAL_INPUTS, 'colour', 'color'):
                 from mtstudio.kernel import materials
                 base = materials.split_finish(part)[0] if hasattr(materials, 'split_finish') else part
                 try:

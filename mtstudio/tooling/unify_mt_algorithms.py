@@ -12,6 +12,7 @@ import re
 from mtstudio.language.kg2_methods import compile_catalog
 from mtstudio.tooling.migrate_standard_library import code_replace, format_sections
 from mtstudio.language.mt_source_document import sections, mask, closing, read_source
+from mtstudio.language.path_scope import mt_files
 
 ROOT=REPO_ROOT
 
@@ -53,7 +54,7 @@ def unified_source(source):
 
 def migrate(root,apply=False):
     root=Path(root).resolve();changes={}
-    for path in sorted((root/'Standard Library').rglob('*.mt')):
+    for path in sorted(mt_files((root/'Standard Library'))):
         if not path.resolve().is_relative_to(root/'Standard Library'):raise ValueError('Standard Library path escapes its root')
         original=read_source(path);changed=unified_source(original)
         if changed!=original:changes[path.relative_to(root).as_posix()]=changed

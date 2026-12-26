@@ -4,5 +4,9 @@ knowledge Geometry.Curves.IntersectionCurve {
   input solidB "the second solid, which must touch or cross the first";
   aliases { "intersection curve"; "intersect solids curve"; "weld seam line"; }
   works "gives the exact line where the skins of two solids meet";
+  input surfaceA "the first surface, in place of solidA";
+  input surfaceB "the second surface, in place of solidB";
+  needs "always: solidA | surfaceA";
+  needs "always: solidB | surfaceB";
   returns "new";
 }

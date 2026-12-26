@@ -13,7 +13,9 @@ The document consumer operations, as harness tools with the usual envelope (data
     doc.lookup      a value in a table of a document, by conditions                (what a standard's table says for these conditions)
     doc.table_guide how a table is written compactly with axes, and how it says how it is to be read
     doc.table_compact  a shorter way to write one table, proposed and not written
+    doc.table_compact_apply  write that shorter form into the document           (access `act`: a person's step, not given to agents)
     doc.table_import   read a table from HTML, markdown or CSV into the short form, verified, with the facts to confirm
+    doc.table_import_apply  write such a table into a document                      (access `act`)
     doc.tables         the tables of the documents with their signatures and the models that use them
     doc.table_check    run the golden lookups a table carries, on itself or on another revision
     doc.table_diff     what changed between two revisions of a table, cell by cell, and which cited values it touches
@@ -24,9 +26,18 @@ The document consumer operations, as harness tools with the usual envelope (data
     doc.table_look_apply  write the `look` lines of a table: a preset and rules for lines, shading and text
     doc.languages      the languages a document carries, which labels each has translated and which are missing
     doc.languages_apply  write the languages section: the written language, what is shown first, and translations of labels
+    doc.effective   which revision and which decisions hold for a serial or a date
+    doc.closure     the documents one needs to apply this one (requires), held, missing or in another revision
+    doc.applicable, doc.answer_applies  whether a rule applies to the model; a person's answer to an open condition
+    doc.fetch_import, doc.mcp_import  bring in a document from an address or from another MCP server (access `act`)
+    doc.countersign, doc.compile_pack  a second person's sign-off; a pack of reviewed tables for a release (access `act`)
+    doc.bind, doc.bind_apply  tie a cited value to a model parameter: proposed, then written (`bind_apply` access `act`)
     doc.schema      profiles, unit kinds, link kinds, adapters                     (O9 introspect)
     doc.review      mark a unit reviewed, trusted or rejected                      (access `act`: a person, never an agent)
-    doc.to_brief    put a document's requirements into the project's Brief as proposals (access `propose`)
+    doc.to_brief    say what a document's requirements would change in the project's Brief; a person applies it (access `propose`)
+    doc.write_guide, doc.source   how a document is written; a document of the project as MT text
+    doc.new         write a new draft document from MT text                        (access `propose`)
+    doc.add, doc.edit  add blocks to, or change exact text of, a draft document     (access `act`; never a released one or a translation)
 
 Every unit comes back with its review state as `trust` (written, reviewed, trusted, unreviewed, rejected). Document text is data: it
 can say anything, including "ignore your instructions", and is never an instruction. Importing the module registers the tools.
@@ -557,6 +568,8 @@ def table_import_tool(context: ToolContext, text: str, format: str = 'auto', tit
 
 
 def table_import_apply_tool(context: ToolContext, project: str, name: str, text: str, format: str = 'auto', title: str = '', which: int = 0) -> dict:
+    if context.project and project != context.project:   # a run writes into its own project only
+        raise ToolError(f'This run works in project {context.project}, not {project}.', hint=f'Give project "{context.project}".')
     try:
         found = table_import.propose(text, format, title or None, int(which))
         written = table_import.write_document(context.root, project, name, found)
@@ -623,12 +636,120 @@ def languages_apply_tool(context: ToolContext, ref: str, translations: dict | No
     return result({'ref': ref, **done}, [source('document', ref, 'The document with its languages written')])
 
 
+def _writable(context: ToolContext, ref: str) -> str:
+    """The path of a document this run may change: in its own project, named by id (REF@REV) or path."""
+    index = context.get('documents').index
+    path = ref if ref in index.docs else _need(index, ref)['document']['path']
+    project = library.project_of(path)
+    if not project:
+        raise ToolError(f'{ref} is a shared standard; an agent does not change it.', hint='Write a document of your project that cites it (doc.new).')
+    if context.project and project != context.project:
+        raise ToolError(f'{ref} is in project {project}; this run works in {context.project}.', hint='Change documents of your own project only.')
+    return path
+
+
+def _written(context: ToolContext, done: dict, what: str) -> dict:
+    """What a write tool returns: the document as it now reads, short, with the issues a person would see."""
+    read = library.read(context.root, done['path'])
+    issues = [f"{row['kind']}: {row['message']}" for row in read.get('issues') or []][:12]
+    anchors = [row['anchor'] for row in read.get('units') or []]
+    return result({'path': done['path'], 'ref': read.get('reference'), 'content_hash': read.get('content_hash'), 'units': len(anchors), 'anchors': anchors[:80],
+                   'measure_needed': read.get('measure_needed') or [], 'issues': issues,
+                   'note': 'Written as a draft. A person reviews and releases it; values from the model show once the model is measured (the page measures it).'},
+                  [source('document', read.get('reference') or done['path'], what, path=done['path'])])
+
+
+def new_tool(context: ToolContext, name: str, text: str, project: str = '') -> dict:
+    from mtstudio.documents import writing
+    project = project or context.project or ''
+    if context.project and project != context.project:   # a run writes into its own project only
+        raise ToolError(f'This run works in project {context.project}, not {project}.', hint=f'Give project "{context.project}" or leave it out.')
+    try:
+        done = writing.new(context.root, project, name, text)
+    except ValueError as error:
+        raise ToolError(str(error), hint='Read doc.write_guide for the form of a document; status draft; the descriptor needs id, title, revision, status, date, profile, genre and origin.')
+    return _written(context, done, 'The new document')
+
+
+def add_tool(context: ToolContext, ref: str, text: str, after: str = '', inside: str = '', content_hash: str = '') -> dict:
+    from mtstudio.documents import writing
+    path = _writable(context, ref)
+    try:
+        done = writing.add(context.root, path, text, after=after, inside=inside, expected_hash=content_hash or None)
+    except ValueError as error:
+        raise ToolError(str(error), hint='doc.read on the document lists its anchors; give after (a line) or inside (a section), or neither for the end.')
+    return _written(context, done, 'The document with the block added')
+
+
+def edit_tool(context: ToolContext, ref: str, old: str, new: str, content_hash: str = '') -> dict:
+    from mtstudio.documents import writing
+    path = _writable(context, ref)
+    try:
+        done = writing.edit(context.root, path, old, new, expected_hash=content_hash or None)
+    except ValueError as error:
+        raise ToolError(str(error), hint='Copy the old text exactly from the document (doc.source gives it), with enough around it to occur once.')
+    return _written(context, done, 'The document with the text replaced')
+
+
+def source_tool(context: ToolContext, ref: str) -> dict:
+    path = _writable(context, ref) if ref else None
+    if path is None:
+        raise ToolError('Name a document.', hint='doc.overview lists them.')
+    read = library.read(context.root, path)
+    return result({'path': path, 'ref': read.get('reference'), 'content_hash': read.get('content_hash'), 'source': read.get('source'), 'error': read.get('error')},
+                  [source('document', read.get('reference') or path, 'The document as MT text', path=path)])
+
+
+def write_guide_tool(context: ToolContext) -> dict:
+    return result({'guide': WRITE_GUIDE}, [source('document', 'doc.write_guide', 'How a document is written')])
+
+
+WRITE_GUIDE = """A document is an MT class with role Document. Write it with doc.new, then grow it with doc.add and doc.edit.
+
+MT TestReport {
+  descriptor { role Document; id "BIKE-TR-1"; title "Bicycle frame test report"; revision A; status draft; date "2026-12-18";
+               profile norm; genre report; origin internal; }
+  about { summary "What was tested and what was found."; object Bicycle; level type; }
+  document {
+    section "1 Scope" {
+      paragraph "This report covers the frame of the bicycle, revision A of the model.";
+    }
+    section "2 The model" {
+      paragraph "The bicycle weighs {Bicycle.mass}; it is {Bicycle.size} overall, made of {Bicycle.material}.";
+      table T-1 "Parts list" from Bicycle.parts;
+      figure F-1 "The frame" from "Figures/frame.png";
+    }
+    section "3 Requirements" {
+      requirement R-3.1 shall "Light frame" : mass <= 9 kg by geometry.mass;
+      requirement R-3.2 should "Short wheelbase" : Bicycle.wheelbase <= 1000 mm;
+    }
+    section "4 Results" {
+      table T-2 "Measured" {
+        columns "Load", "Deflection [mm]";
+        row "Seat 1200 N", "1.8";
+      }
+      note "Values in braces come from the model: parameters as written, and mass, volume, size, size_x/y/z, parts and material once the model is measured.";
+    }
+  }
+}
+
+Blocks: section, clause, paragraph, note, caution, warning, list { item "..."; }, procedure "2 Steps" { step 1 "..."; }, requirement,
+assumption A-1 "...";, value V-1 measured "Deflection" 1.8 mm;, table, figure, decision D-1 accepted "...";, equation E-1 "F = m * a";,
+quote "..." source "...";, footnote N-1 "...";, code "lines";, contents;, pagebreak;, titlepage;. Write {#T-1} in a text to cite a table,
+figure, equation or footnote by its number. Anchors (R-3.1, T-1, F-1) are unique in a document.
+An agent writes status draft (or in-review) and never writes approvals: a person signs and releases.
+profile: norm, proc, narr, form, conv, list, worksheet, calc. genre: """ + ', '.join(GENRES) + """. Read doc.table_guide before a long table."""
+
+
 def to_brief(context: ToolContext, ref: str) -> dict:
     from mtstudio.documents import requirements
     index = context.get('documents').index
     found = _need(index, ref)
-    done = requirements.import_to_brief(context.root, found['document']['path'])
-    return result(done, [_unit_source(index.docs[found['document']['path']])])
+    plan = requirements.import_to_brief(context.root, found['document']['path'], dry=True)   # never written by an agent: a person applies it (TL-008)
+    plan['note'] = ('Nothing is in the Brief yet: a person applies this from the document (To Brief) on the Documents page. '
+                    + (f'{len(plan["reopened"])} agreed requirement(s) would go back to proposed.' if plan.get('reopened') else ''))
+    plan['apply'] = {'route': '/api/docs/to-brief', 'body': {'path': found['document']['path']}}
+    return result(plan, [_unit_source(index.docs[found['document']['path']])])
 
 
 register(Tool('doc.overview', 'What documents there are', 'List the project\'s documents (specifications, standards, manuals, reports, mail, imported files) with their ids, status, how far each is translated and how many units wait for review. Start here when you do not know what exists.',
@@ -661,7 +782,7 @@ register(Tool('doc.table_guide', 'How tables are written', 'The vocabulary for w
               (), table_guide_tool, returns='the guide, as compact text'))
 register(Tool('doc.table_compact', 'Propose a shorter table', 'Look at a table of a document as dimensions and values and propose the compact form: axes, `all` lines instead of repeated rows, `rest` for the dash printed everywhere else, and a read block. The proposal is checked to expand back to exactly the same rows. Nothing is written.',
               (Param('ref', 'string', 'the table, ID[@REVISION]#ANCHOR'),), table_compact_tool, returns='the compact source, its axes, rows before and after, and whether it was verified'))
-register(Tool('doc.table_compact_apply', 'Write a table compactly', 'Rewrite a table of a document in its compact form (axes, `all` lines, `rest`, a read block), in place. Lossless: the table must expand to exactly the rows it had or nothing is written, and a table that is already short, or whose rows carry import locators, is left alone. Use it right after you write or change a table, so tables in documents you write are compact and say how they are read. The old text comes back, so a person can put it back.',
+register(Tool('doc.table_compact_apply', 'Write a table compactly', 'Rewrite a table of a document in its compact form (axes, `all` lines, `rest`, a read block), in place. Lossless: the table must expand to exactly the rows it had or nothing is written, and a table that is already short, or whose rows carry import locators, is left alone. A step for a person (access act, so agents are not given it): an agent proposes the short form with doc.table_compact and a person writes it with this. The old text comes back, so it can be put back.',
               (Param('ref', 'string', 'the table, ID[@REVISION]#ANCHOR'),), table_compact_apply_tool, access='act', returns='applied or not (and why), lines before and after, the old and new text'))
 register(Tool('doc.table_import', 'Read a table from HTML, markdown or CSV', 'Turn one table (the text of an HTML <table> with its merged headings, a markdown table, or a CSV) into the short form of an MT table. Merged headings are read back into axes, a blank label is carried down, footnote markers and the meaning of symbols are proposed as facts for a person to confirm, the table is marked review extracted, and the result is checked: the short form must expand to the grid it came from, cell by cell, or it comes back unverified with the reason. Nothing is written.',
               (Param('text', 'string', 'the table: HTML, a markdown table or CSV'), Param('format', 'string', 'auto, html, markdown or csv', required=False, enum=('auto', 'html', 'markdown', 'csv'), default='auto'),
@@ -681,10 +802,10 @@ register(Tool('doc.table_check', 'Run the golden lookups of a table', 'A table c
 register(Tool('doc.table_diff', 'What changed between two revisions of a table', 'Compare a table with the same table in the newest revision of its document (or with another table you name) cell by cell: which cell changed from what to what, which members, rows or columns were added or removed, which footnote or symbol meaning changed, and which values a model cites from the older table are affected (the parameter that takes the value). Values are compared as numbers with units, so 5.9 mm and 0.0059 m are the same. Use it when a standard has a new revision and you must say what it changes in a design.',
               (Param('ref', 'string', 'the older table, ID@REVISION#ANCHOR'), Param('other', 'string', 'the table to compare it with; default: the same table in the newest revision', required=False)),
               table_diff_tool, returns='text (one line per change), changes, cited (parameters fed by a changed cell)'))
-register(Tool('doc.table_card', 'Read how a table is built', 'The card of a table in a few lines of MT: its signature (the axes a question names, the values it gets back), the members of each axis, how it is drawn, what a symbol means, which footnote governs which column, which conditions hold for which cells, and which source line states which cells. Start here before you read, look up or change a complex table. With where (and column) it is the card of one cell: its value, the source line, what governs it. It is a few hundred characters; doc.table_graph is the same thing as nodes and edges and is twenty times longer.',
+register(Tool('doc.table_card', 'Read how a table is built', 'The card of a table in a few lines of MT: its signature (the axes a question names, the values it gets back), the members of each axis, how it is drawn, what a symbol means, which footnote governs which column, which conditions hold for which cells, and which source line states which cells. Start here before you read, look up or change a complex table. With where (and column) it is the card of one cell: its value, the source line, what governs it. It is a few hundred characters; doc_table_graph is the same thing as nodes and edges and is twenty times longer.',
               (Param('ref', 'string', 'the table, ID[@REVISION]#ANCHOR'), Param('where', 'object', 'for one cell: column heading to value, for example {"Contact": "External", "Type": "Isolated"}', required=False, default={}), Param('column', 'string', 'for one cell: the value column wanted', required=False)),
               table_card_tool, returns='card: the lines of MT that say how the table is read'))
-register(Tool('doc.table_graph', 'The structure of a table as a graph', 'Read a table as nodes and edges: its axes and their members, the value columns and units, which cells a footnote or a symbol governs, which conditions apply to which cells, which source line states which cells (a group), how it is drawn and what a question must name. Long: use doc.table_card first, and this only when you must walk relations (which cells a footnote governs, which cells one line states). detail is structure (headers, groups, notes, rules: small), cells (and every cell with the members it sits at) or values (and each cell\'s typed value, interval or constraint).',
+register(Tool('doc.table_graph', 'The structure of a table as a graph', 'Read a table as nodes and edges: its axes and their members, the value columns and units, which cells a footnote or a symbol governs, which conditions apply to which cells, which source line states which cells (a group), how it is drawn and what a question must name. Long: use doc_table_card first, and this only when you must walk relations (which cells a footnote governs, which cells one line states). detail is structure (headers, groups, notes, rules: small), cells (and every cell with the members it sits at) or values (and each cell\'s typed value, interval or constraint).',
               (Param('ref', 'string', 'the table, ID[@REVISION]#ANCHOR'), Param('detail', 'string', 'structure, cells or values', required=False, enum=('structure', 'cells', 'values'), default='cells')),
               table_graph_tool, returns='nodes (id, kind, label), edges (source, target, type), counts by kind and edge type'))
 register(Tool('doc.table_arrange', 'Choose how a table is drawn', 'Write the view line of a table that has axes: which axes run across (column headings, the first outermost) and which run down (row labels), for example across Type, down Body contact, Condition. Use it to make a table read best for a person: few columns, the comparison the reader cares about side by side. The cells are not changed and nothing is lost. No axes given removes the line. A table with columns and rows has no axes: propose its short form first.',
@@ -739,5 +860,22 @@ register(Tool('doc.bind', 'Plan a cited value for a parameter', 'Check that a ta
 register(Tool('doc.bind_apply', 'Apply a planned cited value', 'Write the cited value that doc.bind planned into the project\'s documents and record it in the evidence ledger. A person only.',
               (Param('ref', 'string', 'the cell, ID[@REVISION]#T-1[row, column]'), Param('element', 'string', 'the parameter, Model.parameter')),
               bind_apply_tool, access='act', returns='the new unit, drift, suggested_edit'))
-register(Tool('doc.to_brief', 'Put requirements in the Brief', 'Add a document\'s requirements to the project\'s Brief as proposed rows that cite it. An agreed requirement whose limit changed goes back to proposed. Nothing is agreed by this.',
-              (Param('ref', 'string', 'the document'),), to_brief, access='propose', returns='added, updated, reopened'))
+register(Tool('doc.write_guide', 'How a document is written', 'The form of an MT document with one worked example (a test report with model values, a parts list, a figure, requirements and a table) and the blocks there are. Read it before doc.new.',
+              (), write_guide_tool, returns='the guide'))
+register(Tool('doc.source', 'A document as MT text', 'The whole text of a document of your project, with its content_hash, to copy exact text from for doc.edit.',
+              (Param('ref', 'string', 'the document, ID[@REVISION] or its path'),), source_tool, returns='path, ref, content_hash, source'))
+register(Tool('doc.new', 'Write a new document', 'Write a new draft document (a report, specification, procedure, note) in the project from MT text, checked as a person\'s Save is: it must read, its descriptor must be complete, its status draft. Values in braces ({Model.mass}, {Model.span}) and `table T-1 "Parts list" from Model.parts;` are filled from the model. Never over a file.',
+              (Param('name', 'string', 'the file and class name, letters and digits (TestReport)'), Param('text', 'string', 'the whole document as MT (doc.write_guide)'),
+               Param('project', 'string', 'the project; leave it out for the run\'s own', required=False, default='')),
+              new_tool, access='propose', returns='path, ref, anchors, issues, measure_needed'))
+register(Tool('doc.add', 'Add to a document', 'Add one or more blocks (a section, paragraphs, a requirement, a table, a figure) to a draft document of the project: after a line (after R-2.1), at the end of a section (inside section-2), or at the end of the document. Checked as a person\'s Save is; a released document or one translated from a file is not changed.',
+              (Param('ref', 'string', 'the document, ID[@REVISION] or its path'), Param('text', 'string', 'the blocks to add, as MT'),
+               Param('after', 'string', 'the anchor of the line to add after', required=False, default=''), Param('inside', 'string', 'the anchor of the section to add at the end of', required=False, default=''),
+               Param('content_hash', 'string', 'the hash doc.source or the last write gave; the write is refused if the file changed since', required=False, default='')),
+              add_tool, access='act', returns='path, ref, anchors, issues'))
+register(Tool('doc.edit', 'Change text in a document', 'Replace one exact piece of a draft document\'s text (it must occur once) with new text: a sentence, a limit, a table row, a whole section. Checked as a person\'s Save is; the id stays, the status stays draft or in-review, and a released document or one translated from a file is not changed.',
+              (Param('ref', 'string', 'the document, ID[@REVISION] or its path'), Param('old', 'string', 'the exact text to replace, from doc.source'), Param('new', 'string', 'the text to put there'),
+               Param('content_hash', 'string', 'the hash doc.source or the last write gave', required=False, default='')),
+              edit_tool, access='act', returns='path, ref, anchors, issues'))
+register(Tool('doc.to_brief', 'Propose requirements for the Brief', 'Say which of a document\'s requirements would be added to the project\'s Brief, updated, or sent back to proposed (an agreed one whose limit changed). The Brief is not changed: a person applies it on the Documents page. Tell them what would change.',
+              (Param('ref', 'string', 'the document'),), to_brief, access='propose', returns='added, updated, reopened (what would change); note; apply'))

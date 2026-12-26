@@ -6,11 +6,12 @@ import { escCloses } from '../dialogEscape.js';
 import { blockParts, blocksOf, bringShape, changeCopy, closeBlock, copiesOf, copyOf, dropBlock, explodeCopy, freshBlockName, insertCopy, likelyBase, makeBlock, openBlock, ownShapes, pictureOfCopy, readCopy, shapeToSave } from './sketchBlocks.js';
 import { toPlace } from './blockText.js';
 import './sketchBlocks.css';
+import { t } from '../i18n/index.js';
 
 const GROUPS = ['This sketch', 'This file', 'My shapes', 'Ready shapes'];
 
 function Picture({ shape }) {
-  if (!shape.path) return <span className="sk-shape-none" title={shape.problem || ''}>{shape.problem ? 'Not usable' : 'No picture'}</span>;
+  if (!shape.path) return <span className="sk-shape-none" title={shape.problem || ''}>{shape.problem ? t('Not usable') : t('No picture')}</span>;
   const [u, v, w, h] = shape.box, edge = (Math.max(w, h) || 1) * 0.08;
   return <svg viewBox={`${u - edge} ${v - edge} ${w + 2 * edge} ${h + 2 * edge}`} aria-hidden="true"><path d={shape.path} /></svg>;
 }
@@ -21,8 +22,8 @@ export function ShapeDialog({ shapes, problem, onPlace, onDrop, onClose }) {
   const shape = shapes.find(row => row.key === picked) || null, wrong = !shape ? '' : !Number.isFinite(Number(turn)) ? 'The turn is a number of degrees.' : !(Number(scale) > 0) ? 'The scale is a number above 0.' : '';
   const place = event => { event?.preventDefault(); if (shape && !wrong && !shape.problem) onPlace(shape, { sizes, turn: Number(turn), scale: Number(scale) }); };
   return <div className="modal-backdrop" onPointerDown={event => event.stopPropagation()} onKeyDown={event => { escCloses(event); event.stopPropagation(); }}>
-    <form className="modal p6-dialog" role="dialog" aria-label="Insert shape" onSubmit={place}>
-      <div className="modal-heading"><h2>Insert shape</h2></div>
+    <form className="modal p6-dialog" role="dialog" aria-label={t('Insert shape')} onSubmit={place}>
+      <div className="modal-heading"><h2>{t('Insert shape')}</h2></div>
       <div className="modal-body p6-form">
         <div className="sk-shapes">{GROUPS.map(group => { const rows = shapes.filter(row => row.group === group); return rows.length > 0 && <section key={group} aria-label={group}>
           <h3>{group}</h3>
@@ -31,17 +32,17 @@ export function ShapeDialog({ shapes, problem, onPlace, onDrop, onClose }) {
         </section>; })}</div>
         {problem && <p role="alert">{problem}</p>}
         {shape?.sizes.map(size => <label key={`${shape.key}:${size.name}`}>{size.name.replace(/_/g, ' ')}<input value={sizes[size.name] ?? size.value} onChange={event => setSizes({ ...sizes, [size.name]: event.target.value })} /></label>)}
-        {shape && <><label>Turn (degrees)<input value={turn} onChange={event => setTurn(event.target.value)} /></label><label>Scale<input value={scale} onChange={event => setScale(event.target.value)} /></label></>}
+        {shape && <><label>{t('Turn (degrees)')}<input value={turn} onChange={event => setTurn(event.target.value)} /></label><label>{t('Scale')}<input value={scale} onChange={event => setScale(event.target.value)} /></label></>}
         {wrong && <p role="alert">{wrong}</p>}
-        <div className="p6-buttons">{shape?.copies === 0 && <button type="button" className="button" title="No copy uses this block" onClick={() => onDrop(shape.name)}>Delete block</button>}<button type="button" className="button" onClick={onClose}>Cancel</button><button className="button primary" disabled={!shape || Boolean(wrong)}>Place it</button></div>
+        <div className="p6-buttons">{shape?.copies === 0 && <button type="button" className="button" title={t('No copy uses this block')} onClick={() => onDrop(shape.name)}>{t('Delete block')}</button>}<button type="button" className="button" onClick={onClose}>{t('Cancel')}</button><button className="button primary" disabled={!shape || Boolean(wrong)}>{t('Place it')}</button></div>
       </div>
     </form>
   </div>;
 }
 
 export function BlockBar({ editing, copies, onDone, onCancel }) {
-  return <div className="sk-block-bar" role="status" aria-label="Block open"><span>Block <b>{editing.name}</b>: {copies} {copies === 1 ? 'copy follows' : 'copies follow'}</span>
-    <button type="button" className="sk-pill" onClick={onCancel}>Cancel</button><button type="button" className="sk-pill done" onClick={onDone}>Done</button></div>;
+  return <div className="sk-block-bar" role="status" aria-label={t('Block open')}><span>{t('Block')} <b>{editing.name}</b>: {copies} {copies === 1 ? t('copy follows') : t('copies follow')}</span>
+    <button type="button" className="sk-pill" onClick={onCancel}>{t('Cancel')}</button><button type="button" className="sk-pill done" onClick={onDone}>{t('Done')}</button></div>;
 }
 
 // The right-click items for a copy (`target`: what was clicked), or for a selection that can be a block.

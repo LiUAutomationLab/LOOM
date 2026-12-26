@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 
-WORD = re.compile(r'[A-Za-z][A-Za-z0-9]*')
+WORD = re.compile(r'[^\W\d_][^\W_]*')   # any letter first (å, ä, ö too), then letters and digits
 CAMEL = re.compile(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+')
 STOP = frozenset('a an and are as at be but by can do does for from how i if in into is it its me my of on or so that the then this to was what when where which why will with you your like please tell help about there some any just would could should have has make made use'.split())
 SAME = {'colour': 'color', 'create': 'make', 'build': 'make', 'cube': 'box', 'turn': 'rotate', 'resize': 'scale'}   # words that ask the same thing
@@ -19,7 +19,10 @@ def words(text: str, *, keep_stop: bool = False) -> list[str]:
     """Lower-case words, camelCase and dotted names split, stop words dropped."""
     result = []
     for token in WORD.findall(text or ''):
-        for part in CAMEL.findall(token):
+        parts = CAMEL.findall(token) if token.isascii() else [token]   # camelCase is split in ASCII names; 'Säkerhet' stays one word
+        if token.isascii() and any(c.isdigit() for c in token) and token.lower() not in [part.lower() for part in parts]:
+            parts = [token, *parts]   # a code such as M6, R1 or ISO4762 is a word too: split, M6 was two one-letter parts and never found
+        for part in parts:
             part = SAME.get(part.lower(), part.lower())
             if len(part) > 1 and (keep_stop or part not in STOP):
                 result.append(part)

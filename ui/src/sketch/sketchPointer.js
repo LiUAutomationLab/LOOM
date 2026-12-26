@@ -17,6 +17,7 @@ import { LEFT_DRAWING } from './sketchHints.js';
 import { dimFields, dragPlaced, hiddenDims, lockPlacing, lockablePlacing, setDimFlag, showAllDims } from './sketchDimBox.js';
 import { removeRule, rulesOf, atOfAnchor } from './sketchModel.js';
 import { shiftPans, fitView, PICKING_TOOLS } from './sketchInput.js';
+import { reveal } from '../reveal.js';
 
 // `ctx`: the editor's state, setters and helpers this reads (SketchEditor.jsx makes it when the handler runs).
 export function runOnDown(ctx, raw) {
@@ -302,7 +303,7 @@ export function runMenuItem(ctx, item) {
   else if (run.name === 'selectTool') setTool('select');
   else if (run.name === 'tool') setTool(run.arg);      // audit SK-042: Recent commands
   else if (run.name === 'dimension') { const pts = [...selection].filter(key => key.startsWith('p:')).map(key => key.slice(2)), rows = selectedEdges().map(name => edgesOf(now).find(edge => edge.name === name)).filter(Boolean), start = dimensionStart(now, pts, rows); if (start) { setTool('dimension'); setSelection(new Set()); setDraft(start); setInferred('Click where the dimension goes. Esc cancels.'); } }
-  else if (run.name === 'properties') { const panel = (slot || host.current)?.querySelector('.sk-props'); panel?.scrollIntoView?.({ block: 'nearest' }); panel?.querySelector('input:not([type="checkbox"])')?.focus(); }
+  else if (run.name === 'properties') { const panel = (slot || host.current)?.querySelector('.sk-props'); reveal(panel, { block: 'nearest' }); panel?.querySelector('input:not([type="checkbox"])')?.focus(); }
   else if (run.name === 'undo') undo();
   else if (run.name === 'redo') redo();
   else if (run.name === 'fit') fit();

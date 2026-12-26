@@ -1,0 +1,17 @@
+{
+  "skill": "curved-product",
+  "pick": [
+    "Design a computer mouse that fits the hand.",
+    "A hair dryer body with a smooth curved handle.",
+    "Make an ergonomic hand grip, sculpted to the palm.",
+    "The loft looks lumpy, make the shape smooth all over.",
+    "A curved shell for a bicycle helmet.",
+    "A kettle body with a spout that blends into it, G2 curvature."
+  ],
+  "skip": [
+    "A tray bent from sheet steel.",
+    "A milled block with a pocket.",
+    "An injection-moulded housing with 2 mm walls and ribs.",
+    "Round the edges of the box by 3 mm."
+  ]
+}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
+import { t } from '../i18n/index.js';
 
 // The project's standing instructions and the facts the assistant keeps ("Remember that ..."), shown and edited in the Chat's context panel.
 // Both go into the model's instructions for every conversation of the project. `version` changes when a turn remembered something.
@@ -36,20 +37,20 @@ export default function ProjectNotes({ project, version, onError }) {
   const changed = instructions !== saved.instructions || JSON.stringify(memory) !== JSON.stringify(saved.memory);
   const addFact = () => { const text = newFact.trim(); if (!text) return; const next = [...memory, { text }]; setNewFact(''); save({ memory: next }); };
   return <div className="mtc-notes">
-    <h3>Instructions for {project}</h3>
-    <textarea aria-label={`Standing instructions for ${project}`} rows={3} maxLength={4000} value={instructions} placeholder="For example: give sizes in mm, name new parameters in camelCase, prefer S355 steel."
+    <h3>{t('Instructions for {project}', { project: project })}</h3>
+    <textarea aria-label={t('Standing instructions for {project}', { project: project })} rows={3} maxLength={4000} value={instructions} placeholder={t('For example: give sizes in mm, name new parameters in camelCase, prefer S355 steel.')}
       onChange={event => { setInstructions(event.target.value); setDone(false); }} />
-    <h3>Memory <span className="mtc-dim">{memory.length ? `${memory.length} fact${memory.length === 1 ? '' : 's'}` : ''}</span></h3>
-    {memory.length === 0 && <p className="chat-hint">Say “Remember that …” in the Chat, or add a fact here. <InfoTip about="facts">Every conversation in {project} uses them.</InfoTip></p>}
+    <h3>{t('Memory')} <span className="mtc-dim">{memory.length ? `${memory.length} fact${memory.length === 1 ? '' : 's'}` : ''}</span></h3>
+    {memory.length === 0 && <p className="chat-hint">{t('Say “Remember that …” in the Chat, or add a fact here.')} <InfoTip about="facts">{t('Every conversation in {project} uses them.', { project: project })}</InfoTip></p>}
     <ul className="mtc-facts">{memory.map((fact, index) => <li key={fact.id || index}>
       <input aria-label={`Fact ${index + 1}`} value={fact.text} maxLength={300} onChange={event => { setMemory(current => current.map((item, i) => i === index ? { ...item, text: event.target.value } : item)); setDone(false); }} />
-      <button type="button" className="mtc-tool" title="Forget this" aria-label={`Forget: ${fact.text.slice(0, 40)}`} disabled={busy} onClick={() => forget(index)}><Trash2 size={13} /></button>
+      <button type="button" className="mtc-tool" title={t('Forget this')} aria-label={t('Forget: {value}', { value: fact.text.slice(0, 40) })} disabled={busy} onClick={() => forget(index)}><Trash2 size={13} /></button>
     </li>)}</ul>
-    <div className="mtc-fact-add"><input aria-label="New fact to remember" placeholder="Add a fact" value={newFact} maxLength={300}
+    <div className="mtc-fact-add"><input aria-label={t('New fact to remember')} placeholder={t('Add a fact')} value={newFact} maxLength={300}
       onChange={event => setNewFact(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addFact(); } }} />
-      <button type="button" className="mtc-tool" title="Remember this" aria-label="Remember this fact" disabled={busy || !newFact.trim()} onClick={addFact}><Plus size={14} /></button></div>
+      <button type="button" className="mtc-tool" title={t('Remember this')} aria-label={t('Remember this fact')} disabled={busy || !newFact.trim()} onClick={addFact}><Plus size={14} /></button></div>
     <div className="mtc-notes-foot">
-      {done && !changed && <span className="mtc-dim mtc-small"><Check size={12} aria-hidden="true" /> Saved</span>}
-      <button type="button" className="button" disabled={busy || !changed} onClick={() => save()}>Save</button></div>
+      {done && !changed && <span className="mtc-dim mtc-small"><Check size={12} aria-hidden="true" /> {t('Saved')}</span>}
+      <button type="button" className="button" disabled={busy || !changed} onClick={() => save()}>{t('Save')}</button></div>
   </div>;
 }

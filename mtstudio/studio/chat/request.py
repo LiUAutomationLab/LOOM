@@ -179,7 +179,7 @@ def run(client, root, question: str, history: list, chat_context: dict, emit=lam
 
 
 def class_path(root, qualified: str) -> Path | None:
-    """The file of a User Library class ("Project.library.Name" is User Library/Project/library/Name.mt)."""
+    """The file of a User Library class ("Pen.Parts.Made.Cap" is User Library/Pen/Parts/Made/Cap.mt)."""
     path = Path(root) / 'User Library' / Path(*qualified.split('.')).with_suffix('.mt')
     return path if path.is_file() else None
 
@@ -347,13 +347,15 @@ def draft_parts(ask, root, result: dict, emit=lambda event: None, notes=None) ->
 
 
 def build_parts(root, project: str, result: dict, chat_context: dict | None = None) -> dict:
-    """The person approved the plans: write each new part as a class in the project's library folder (no model), then place, build and
+    """The person approved the plans: write each new part as a class in the project's folder for parts (no model), then place, build and
     check the assembly with them as library parts (`assemble`). Nothing else is saved: the assembly goes to the card, as before."""
     from mtstudio.harness import spec_mt
     from mtstudio.language.mt_names import mt_name
+    from mtstudio.studio.project_places import class_of, folder_for
     folder = Path(root) / 'User Library' / project
     if not project or not folder.is_dir():
-        raise ValueError('Open a model in a User Library project: the new parts are saved in its library folder')
+        raise ValueError('Open a model in a User Library project: the new parts are saved in its folder for parts')
+    place = folder_for(root, project)
     from mtstudio.harness import part_spec
     record, joins = result['record'], json.loads(json.dumps(result.get('interfaces') or {}))
     saved, problems = [], []
@@ -372,20 +374,21 @@ def build_parts(root, project: str, result: dict, chat_context: dict | None = No
         except Exception as error:   # noqa: BLE001  (a spec that does not build: say which part, build none)
             problems.append(f"{part['name']}: {error}"[:300])
             continue
-        target, n = folder / 'library' / f'{name}.mt', 1
+        target, n = folder / place / f'{name}.mt', 1
         while target.exists() and target.read_text(encoding='utf-8-sig') != text:   # never overwrite a different part of the same name
             n += 1
-            target = folder / 'library' / f'{name}{n}.mt'
+            target = folder / place / f'{name}{n}.mt'
         final = target.stem
         if final != name:
             text = re.sub(r'^(\s*MT\s+)' + re.escape(name) + r'\b', lambda found: found.group(1) + final, text, count=1)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding='utf-8', newline='\n')
-        qualified = f'{project}.library.{final}'
+        path = f'User Library/{project}/{place}/{final}.mt'
+        qualified = class_of(path)
         for piece in joins.get('pieces') or []:
             if piece['node'] == part['node']:
                 piece['source'], piece['library'] = 'library', qualified
-        saved.append({'node': part['node'], 'name': part['name'], 'class': qualified, 'path': f'User Library/{project}/library/{final}.mt'})
+        saved.append({'node': part['node'], 'name': part['name'], 'class': qualified, 'path': path})
     if problems:
         return {'parts': saved, 'assembly': {'built': False, 'waiting': [], 'problems': problems, 'questions': []}}
     built = assemble(root, record, result.get('tree') or {}, joins, chat_context or {})
@@ -541,7 +544,7 @@ def reply_text(result: dict) -> str:
                     f"The plan of {', '.join(failed)} does not pass its checks, so nothing is built yet: ask for " \
                     f"{'it' if len(failed) == 1 else 'them'} again with more detail."
             return head + ' The product tree:\n' + tree + f"\n\nHow they meet is worked out, and I planned the {count} (below). Check the " \
-                "plans, then **Build all and place**: the parts are saved in this project's library and the assembly is placed and checked."
+                "plans, then **Build all and place**: the parts are saved in this project and the assembly is placed and checked."
         if result.get('parts_error'):   # planning the new parts failed (a timeout, an answer that was not JSON): said so (audit CS-014)
             return head + ' The product tree:\n' + tree + '\n\nHow they meet is worked out (below), but I could not plan the new parts ' \
                 f"({', '.join(built.get('waiting') or []) or 'the new pieces'}): {result['parts_error']}. Nothing was built: ask again, " \

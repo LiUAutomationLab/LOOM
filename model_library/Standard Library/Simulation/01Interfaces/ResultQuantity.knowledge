@@ -1,0 +1,7 @@
+knowledge Simulation.Interfaces.ResultQuantity {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "one number a run gave, with its unit and where it was found";
+  aliases { "result quantity"; "result value"; "output value"; }
+  works "Save as study writes one per headline number (stress, deflection, safety factor, frequency, torque)";
+  notFor "a pass or fail rule: use Criterion";
+}

@@ -3,11 +3,11 @@ import test from 'node:test';
 import { CHAPTERS, LABEL_SECONDS, PACK, boxState, chapterAt, labelStart, libraryLift, loopRange, openPose, packCode, poseBetween, poseParameters, toolDrop, toolStart } from './src/packFilm.js';
 
 const film = {
-  box: { code: ['module ToolBox.library.CantileverToolBox box;'] },
+  box: { code: ['module ToolBox.Assemblies.CantileverToolBox box;'] },
   tools: [
-    { name: 'hammer', cls: 'ClawHammer', file: 'ClawHammer.mt', comment: 'claw hammer along the middle', section: 'base bin', code: ['// claw hammer along the middle', 'module ToolBox.library.ClawHammer hammer;', 'hammerHead.solid = hammer.head;'] },
-    { name: 'wrench', cls: 'AdjustableWrench', file: 'AdjustableWrench.mt', comment: 'wrench along the front', section: 'base bin', code: ['// wrench along the front', 'module ToolBox.library.AdjustableWrench wrench;'] },
-    { name: 'level', cls: 'SpiritLevel', file: 'SpiritLevel.mt', comment: 'the level', section: 'lower back tray', code: ['module ToolBox.library.SpiritLevel level;'] },
+    { name: 'hammer', cls: 'ClawHammer', file: 'ClawHammer.mt', comment: 'claw hammer along the middle', section: 'base bin', code: ['// claw hammer along the middle', 'module ToolBox.Parts.Made.ClawHammer hammer;', 'hammerHead.solid = hammer.head;'] },
+    { name: 'wrench', cls: 'AdjustableWrench', file: 'AdjustableWrench.mt', comment: 'wrench along the front', section: 'base bin', code: ['// wrench along the front', 'module ToolBox.Parts.Made.AdjustableWrench wrench;'] },
+    { name: 'level', cls: 'SpiritLevel', file: 'SpiritLevel.mt', comment: 'the level', section: 'lower back tray', code: ['module ToolBox.Parts.Made.SpiritLevel level;'] },
   ],
   poses: { s: [0, 0.5, 1], parameters: [{ openFraction: 0, lidAngle: 0 }, { openFraction: 0, lidAngle: 105 }, { openFraction: 1, lidAngle: 105 }] },
 };
@@ -78,7 +78,7 @@ test('the code column writes the box, then each tool with its compartment headin
 test('the library chapter lists each tool by its module line; the open chapter shows the two numbers', () => {
   const library = packCode(film, PACK.libraryTo - 0.5);
   assert.equal(library.lines.length, 3);
-  assert.ok(library.lines.every(line => line.text.startsWith('module ToolBox.library.')));
+  assert.ok(library.lines.every(line => /^module ToolBox\.(Parts\.\w+|Assemblies)\./.test(line.text)));
   const closed = packCode(film, (PACK.closeTo + PACK.openFrom) / 2);
   assert.equal(closed.lines[0].text, 'openFraction = 0.00;');
   assert.equal(closed.lines[1].text, 'lidAngle = 0 deg;');

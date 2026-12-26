@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from mtstudio.child_python import isolated_command  # noqa: E402
+from mtstudio.studio.project_places import folder_for  # noqa: E402
 from mtstudio.studio.studio_library_workspace import evaluate_library_workspace  # noqa: E402
 from mtstudio.kernel.occ_compat import bbox_limits  # noqa: E402
 from OCP.Bnd import Bnd_Box  # noqa: E402
@@ -28,7 +29,7 @@ for slug, part in index['parts'].items():
     if only and slug not in only:
         continue
     step = project / 'reference' / part['file']
-    out = project / 'library' / f'{slug}.mt'
+    out = project / folder_for(library_root, project.name) / f'{slug}.mt'
     command = isolated_command(ROOT / 'tools' / 'step_to_mt.py', step, out, '--name', slug,
                                '--seconds', '240', '--summary', f"{' '.join((part['name'] or slug).replace(chr(34), chr(39)).split())}, rebuilt from its STEP file.")
     # a bent sheet is first read as a sheet-metal part (BaseFlange and EdgeFlanges, editable and unfoldable): kept when it builds and matches; then, for a

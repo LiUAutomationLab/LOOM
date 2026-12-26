@@ -1,0 +1,7 @@
+knowledge Simulation.Interfaces.Criterion {
+  source "drafted by Claude for the Simulation audit (SIM-035, SIM-048), 2026-12-19; not reviewed by a person";
+  useWhen "a pass or fail rule on one result, such as safety factor >= 1.5";
+  aliases { "criterion"; "acceptance criterion"; "requirement limit"; "pass fail rule"; }
+  works "compares a named quantity with a limit using one of <=, >=, =, <, >; a saved frame or solid study writes one into its MarginOfSafety (safety_factor >= 1.5)";
+  notFor "a whole requirement with its text: use the Documents requirement classes";
+}

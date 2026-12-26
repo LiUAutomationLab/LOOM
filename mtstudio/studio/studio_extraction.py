@@ -1,6 +1,6 @@
 """Create MT class: turn some modules of an algorithm into a reusable class of their own.
 
-The chosen ``module`` statements (with their bindings) move into a new file ``User Library/<project>/library/<Name>.mt``. What
+The chosen ``module`` statements (with their bindings) move into a new file ``<Name>.mt`` in the project's folder for it (project_places.py). What
 they read from outside becomes inputs of the class: parameters keep their name, another module's output becomes an
 input called ``<module>_<port>``. What the rest of the model reads from them becomes outputs, and the caller then holds one
 instance of the new class in their place. Nothing is kept unless the caller evaluates to the same model as before: the same
@@ -39,7 +39,7 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
     from mtstudio.studio.studio_library_workspace import evaluate_library_workspace
     from mtstudio.studio.studio_server import create_file
 
-    from mtstudio.studio import studio_commands as sc
+    from mtstudio.studio import project_places, studio_commands as sc
     name = str(params.get('class_name') or '')
     if not IDENT.match(name):
         raise ValueError('Use a valid MT class name, such as BracketPair')
@@ -50,8 +50,8 @@ def extract_modules(root: Path, source: str, params: dict) -> tuple[str, str, di
     parts = Path(source_path).parts
     if len(parts) < 3 or parts[0] != 'User Library':
         raise ValueError('A class is created in a project: open a model under User Library')
-    relative = f'User Library/{parts[1]}/library/{name}.mt'
-    qualified = f'{parts[1]}.library.{name}'   # how a class in a project's library folder is named in a `module` statement
+    relative = project_places.part_file(root, parts[1], name, 'assembly' if params.get('role') == 'Assembly' else 'made')
+    qualified = project_places.class_of(relative)   # how the new class is named in a `module` statement
     # An extraction is replayed when an agent's proposal is applied (or a draft step undone): the class it made is then already there, with
     # the same text. That is the one case an existing class is not refused (checked once the text is known, below).
     existing = (Path(root) / relative)

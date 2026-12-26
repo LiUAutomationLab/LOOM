@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, History, Loader2, RotateCcw, X } from 'lucide-react';
 import { runAction } from '../actions.js';
+import { t } from '../i18n/index.js';
 
 // The answer to a / command in the Chat thread (chat/slashCommands.js, mtstudio/studio/chat/slash.py): a title, rows of
 // [what, value, verdict] and short lines. A /param card that waits (Ask before applying) has Apply; once applied it says so.
@@ -25,12 +26,12 @@ export default function SlashCard({ card, applied, stale, onApply, onUndo, onRew
       <button key={i} type="button" className={`button${i === 0 ? ' primary' : ''}`} onClick={() => onAction(action)}>{action.label}</button>)}</div>}
     {card.open && <div className="mtc-proposal-actions"><button type="button" className="button" onClick={() => runAction(card.open.action)}>{card.open.label}</button></div>}
     {card.proposed_source && <div className="mtc-proposal-actions">
-      {applied ? <span className="chat-hint"><Check size={13} aria-hidden="true" /> In the draft.</span>
+      {applied ? <span className="chat-hint"><Check size={13} aria-hidden="true" /> {t('In the draft.')}</span>
         : <button type="button" className="button primary" disabled={stale} onClick={onApply}
-          title={stale ? 'The draft changed since: type the command again' : 'Put this change in the unsaved draft'}>Apply to draft</button>}
-      {applied && onUndo && <button type="button" className="button" onClick={onUndo} title="Take this change back (the same as /undo)"><RotateCcw size={14} /> Undo</button>}
-      {applied && onRewind && <button type="button" className="button" onClick={onRewind} title="Take back this change and every Chat change after it (/redo puts them back)"><History size={14} /> Go back to here</button>}
-      {stale && !applied && <span className="chat-hint">The draft changed since: type the command again.</span>}
+          title={stale ? t('The draft changed since: type the command again') : t('Put this change in the unsaved draft')}>{t('Apply to draft')}</button>}
+      {applied && onUndo && <button type="button" className="button" onClick={onUndo} title={t('Take this change back (the same as /undo)')}><RotateCcw size={14} /> {t('Undo')}</button>}
+      {applied && onRewind && <button type="button" className="button" onClick={onRewind} title="Take back this change and every Chat change after it (/redo puts them back)"><History size={14} /> {t('Go back to here')}</button>}
+      {stale && !applied && <span className="chat-hint">{t('The draft changed since: type the command again.')}</span>}
     </div>}
   </div>;
 }

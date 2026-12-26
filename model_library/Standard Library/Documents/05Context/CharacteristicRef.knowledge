@@ -1,0 +1,4 @@
+knowledge Documents.Context.CharacteristicRef {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to point a statement at one characteristic of an object, by object, level, revision and name, such as a hole diameter.";
+}

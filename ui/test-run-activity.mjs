@@ -39,7 +39,7 @@ test('arguments read as opencode shows them', () => {
 test('the feed reads new events since an index on an activity event, and polls slowly only while live', () => {
   assert.match(feed, /\/api\/harness\/runs\/activity\?project=\$\{encodeURIComponent\(project\)\}&id=\$\{encodeURIComponent\(id\)\}&since=\$\{next\.current\}/);
   assert.match(feed, /subscribe\(event => \{ if \(event\.id === id && 'activity' in event\) load\(\); \}\)/);
-  assert.match(feed, /const timer = live \? window\.setInterval\(load, pollInterval\(/);
+  assert.match(feed, /const stopTimer = live \? everyWhileShown\(load, pollInterval\(/);   // and not while the page is hidden (usePolling.js, SPD-024)
   assert.match(feed, /\{open \? '−' : '\+'\} \{calls\.length\} tool/);
   assert.match(feed, /Studio cannot see its thinking/);
 });

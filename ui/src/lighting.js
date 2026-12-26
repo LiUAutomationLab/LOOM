@@ -1,5 +1,7 @@
-// Scene lighting for the 3D view: a key light you can aim, a sky/ground fill, and presets. Pure functions, so the rules are testable;
-// ThreeWireframe reads the result and the Lighting ribbon changes the settings through `lightAction`.
+// Scene lighting for the 3D view and the render: a key light you can aim, a sky/ground fill, and presets. Pure functions, so the rules are
+// testable; ThreeWireframe and renderStudio read the result, and Review > View > Light changes the settings through `lightAction`.
+// Azimuth is measured in the model's XY plane from +X toward +Y, so it grows anticlockwise seen from above; the Front view looks along +Y,
+// so a light at 270 degrees is straight in front and 180 to 270 is front left.
 
 export const TINTS = {   // [key light, sky, ground]
   neutral: [0xffffff, 0xffffff, 0xd7dde1],
@@ -9,7 +11,7 @@ export const TINTS = {   // [key light, sky, ground]
 };
 
 export const PRESETS = {
-  studio: { label: 'Studio', tint: 'neutral', key: 1.0, azimuth: 35, elevation: 50, ambient: 1.1 },
+  studio: { label: 'Studio', tint: 'neutral', key: 1.0, azimuth: 235, elevation: 50, ambient: 1.1 },
   daylight: { label: 'Daylight', tint: 'cool', key: 1.8, azimuth: 120, elevation: 62, ambient: 1.3 },
   soft: { label: 'Soft box', tint: 'neutral', key: 0.55, azimuth: 40, elevation: 72, ambient: 1.9 },
   dramatic: { label: 'Dramatic', tint: 'warm', key: 2.4, azimuth: 300, elevation: 24, ambient: 0.35 },
@@ -17,7 +19,7 @@ export const PRESETS = {
 };
 
 export const LIMITS = { key: [0, 3], azimuth: [0, 360], elevation: [5, 85], ambient: [0, 3] };
-export const DEFAULTS = { 'lighting.preset': 'studio', 'lighting.tint': 'neutral', 'lighting.key': 1.0, 'lighting.azimuth': 35, 'lighting.elevation': 50, 'lighting.ambient': 1.1 };
+export const DEFAULTS = { 'lighting.preset': 'studio', 'lighting.tint': 'neutral', 'lighting.key': 1.0, 'lighting.azimuth': 235, 'lighting.elevation': 50, 'lighting.ambient': 1.1 };
 
 const clamp = (value, [low, high]) => Math.min(high, Math.max(low, value));
 const round = value => Math.round(value * 100) / 100;
@@ -43,13 +45,36 @@ export function lightAction(values, action) {
   const delta = Number(argument);
   if (!Number.isFinite(delta) || !argument) return null;
   const change = { 'lighting.preset': 'custom' };
-  if (kind === 'az') change['lighting.azimuth'] = ((Math.round(((values['lighting.azimuth'] ?? 35) + delta) / 5) * 5) % 360 + 360) % 360;
+  if (kind === 'az') change['lighting.azimuth'] = ((Math.round(((values['lighting.azimuth'] ?? DEFAULTS['lighting.azimuth']) + delta) / 5) * 5) % 360 + 360) % 360;
   else if (kind === 'el') change['lighting.elevation'] = clamp((values['lighting.elevation'] ?? 50) + delta, LIMITS.elevation);
   else if (kind === 'key') change['lighting.key'] = round(clamp((values['lighting.key'] ?? 1) + delta, LIMITS.key));
   else if (kind === 'ambient') change['lighting.ambient'] = round(clamp((values['lighting.ambient'] ?? 1.1) + delta, LIMITS.ambient));
   else return null;
   return change;
 }
+
+/** The light of a look as the lighting.* settings, every one filled in: what Render uses and what a shot keeps (LGT-001, LGT-007). */
+export const lightValues = values => Object.fromEntries(Object.keys(DEFAULTS).map(id => [id, values?.[id] ?? DEFAULTS[id]]));
+
+/**
+ * Aim the key light so a face shows a highlight (LGT-016): the light goes where a mirror would show it, the reflection of the direction
+ * to the eye in the face. Both are in the model's frame (Z up); the eye direction is from the model towards the camera.
+ * Returns the lighting.* changes, or null for a normal or eye that is not a direction.
+ */
+export function aimAtFace(normal, toEye) {
+  const unit = v => { const n = Math.hypot(...v); return n > 1e-9 && v.every(Number.isFinite) ? v.map(c => c / n) : null; };
+  const n = unit(normal), e = unit(toEye);
+  if (!n || !e) return null;
+  const facing = n[0] * e[0] + n[1] * e[1] + n[2] * e[2] < 0 ? n.map(c => -c) : n;   // the side of the face the eye sees
+  const dot = facing[0] * e[0] + facing[1] * e[1] + facing[2] * e[2];
+  const l = [2 * dot * facing[0] - e[0], 2 * dot * facing[1] - e[1], 2 * dot * facing[2] - e[2]];
+  const azimuth = ((Math.round(Math.atan2(l[1], l[0]) * 180 / Math.PI) % 360) + 360) % 360;
+  const elevation = clamp(Math.round(Math.asin(Math.max(-1, Math.min(1, l[2]))) * 180 / Math.PI), LIMITS.elevation);
+  return { 'lighting.preset': 'custom', 'lighting.azimuth': azimuth, 'lighting.elevation': elevation };
+}
+
+/** The light in the view's frame (Y up), for three.js: where the key light comes from, as a unit vector. */
+export const viewDirection = ([x, y, z]) => [x, z, -y];
 
 /** Resolved light for the renderer: colours, intensities and the direction the key light comes FROM (a unit vector, z up). */
 export function resolveLighting(values) {

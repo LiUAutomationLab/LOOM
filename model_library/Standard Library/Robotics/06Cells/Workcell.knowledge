@@ -1,0 +1,7 @@
+knowledge Robotics.Cells.Workcell {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "a robot with its fixtures, parts, fences and safety zones in one frame";
+  aliases { "workcell"; "robot cell"; "cell layout"; "work station"; }
+  works "Robotics keeps a cell as the model plus its station: scene boxes, targets, programs and the safety distance (see RobotStation)";
+  notFor "a hall a mobile robot drives in: use OccupancyMap";
+}

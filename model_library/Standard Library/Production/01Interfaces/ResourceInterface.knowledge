@@ -1,0 +1,4 @@
+knowledge Production.Interfaces.ResourceInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to connect a resource a step needs and for how long; Resource exposes it and Operation or ProcessStep requires it.";
+}

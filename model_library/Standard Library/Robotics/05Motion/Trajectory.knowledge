@@ -1,0 +1,7 @@
+knowledge Robotics.Motion.Trajectory {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "the joint values a robot passes through over time, with the kind of move between waypoints";
+  aliases { "trajectory"; "path"; "motion profile"; "waypoints"; }
+  works "Robotics times joint moves inside the joint speed and acceleration limits, samples straight moves along the tool line and searches a way around when the direct move hits something";
+  notFor "the list of steps a robot runs: use RobotProgram";
+}

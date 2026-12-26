@@ -58,8 +58,7 @@ export function saveFolded(groups, store = globalThis.localStorage) {
   try { store?.setItem(FOLDED, JSON.stringify([...groups])); } catch { /* not remembered */ }
 }
 
-/** The message as it goes to OpenCode: the person's words, and what they point at or attached beside them. */
-export function openCodeMessage(text, { pick, symbol, note } = {}) {
-  return [text, note, pick && `(They point at the ${pick.kind}${pick.owner ? ` of ${pick.owner}` : ''}${pick.selector ? `: ${pick.selector}` : pick.point_mm ? ` at ${pick.point_mm.join(', ')} mm` : ''}.)`,
-    symbol && `(They have ${symbol} selected.)`].filter(Boolean).join('\n\n');
+/** The message as it goes to OpenCode: the person's words and what they attached; the server adds what they look and point at (live_build.py). */
+export function openCodeMessage(text, { note } = {}) {
+  return [text, note].filter(Boolean).join('\n\n');
 }

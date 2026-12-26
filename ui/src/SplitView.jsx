@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { t } from './i18n/index.js';
 
 const KEY = 'mt-split-ratio', MIN = 0.22, MAX = 0.78;
 const clamp = value => Math.min(MAX, Math.max(MIN, value));
@@ -27,8 +28,8 @@ export default function SplitView({ left, right, leftLabel = 'Left pane', rightL
   };
   return <div className="split-view" ref={host} style={{ gridTemplateColumns: `minmax(0, ${ratio}fr) 1px minmax(0, ${1 - ratio}fr)` }}>
     <div className="split-pane" role="region" aria-label={leftLabel}>{left}</div>
-    <div className="split-divider" role="separator" aria-orientation="vertical" aria-label="Resize the panes" aria-valuemin={Math.round(MIN * 100)} aria-valuemax={Math.round(MAX * 100)}
-      aria-valuenow={Math.round(ratio * 100)} tabIndex={0} onPointerDown={drag} onKeyDown={key} onDoubleClick={() => keep(initial)} title="Drag to resize. Double-click to reset" />
+    <div className="split-divider" role="separator" aria-orientation="vertical" aria-label={t('Resize the panes')} aria-valuemin={Math.round(MIN * 100)} aria-valuemax={Math.round(MAX * 100)}
+      aria-valuenow={Math.round(ratio * 100)} tabIndex={0} onPointerDown={drag} onKeyDown={key} onDoubleClick={() => keep(initial)} title={t('Drag to resize. Double-click to reset')} />
     <div className="split-pane" role="region" aria-label={rightLabel}>{right}</div>
   </div>;
 }

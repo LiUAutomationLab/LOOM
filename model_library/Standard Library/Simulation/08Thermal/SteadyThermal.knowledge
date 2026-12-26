@@ -1,0 +1,7 @@
+knowledge Simulation.Thermal.SteadyThermal {
+  source "drafted by Claude for the Simulation audit (SIM-035, SIM-043), 2026-12-19; not reviewed by a person";
+  useWhen "temperatures in a part once heat flow has settled: a hot spot, how warm a heat sink gets, heat through a wall";
+  aliases { "steady thermal"; "heat transfer"; "temperature analysis"; "thermal"; "conduction"; }
+  works "Analysis > Thermal: conduction on the cubes of Solid stress, with faces held at a temperature, heat put in (W) and cooling to the air (W/m2K); saved as this class; agents run thermal.steady";
+  notFor "flow of air or water: use FlowAnalysis; heating up over time, radiation or heat expansion stress (not built)";
+}

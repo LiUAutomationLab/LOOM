@@ -65,9 +65,9 @@ naming, and the worked examples in words: `reference=method`.
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun any with `/check <id>`.
 - `model.builds`: it builds, no warnings, one solid.
-- `geometry.mass`: the volume is your hand estimate from the features (outline area x thickness, minus pi r^2 x depth per hole).
+- `geometry.mass` after each feature: the base gives the most; each cut takes off about the material it removes.
 - `model.tree_style`: 0 issues. `sketch.validity`: every sketch closes and solves.
 - Feature by feature against the task (skill check-against-description, `part.probe`): each hole on the right axis and place.
 For one narrow question you cannot answer with one evaluator (which step makes this face?), ask the helper sub-agent

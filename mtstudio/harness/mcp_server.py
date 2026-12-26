@@ -34,13 +34,16 @@ import sys
 from pathlib import Path
 
 from mtstudio.documents import library
-from mtstudio.harness import tools
+from mtstudio.harness import automations, tools
 from mtstudio.harness import doc_tools, knowledge_tools  # noqa: F401  (importing registers the doc.* and kg.* tools and their facilities)
+from mtstudio.language.path_scope import mt_files
 
 PROTOCOL = '2024-11-05'
 SUPPORTED = ('2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25')
 NEVER = ('act', 'reach', 'screen')    # a person's decisions, made in Studio
 OFFERABLE = ('read', 'propose')
+# spec_reread loads the local drawing reader outside the GPU queue and writes a new spec version: a Studio run's tool, not an outside agent's (TL-005)
+NOT_OFFERED = {'spec.reread'}
 MAX_TEXT = 200_000
 VERSION = '1'
 STANDARDS_ONLY = ''   # the empty project name: the Standards alone (`None` would mean every project, which an outside agent must not get by omission)
@@ -67,6 +70,19 @@ class DocumentServer:
         self.root, self.project_file = Path(root), (Path(project_file) if project_file else None)
         self.context = tools.ToolContext(root, project=project or STANDARDS_ONLY, allow=allowed)
         self.groups, self.allow = tuple(groups), allowed
+        self._cancelled, self._current = set(), None   # request ids a client cancelled; the request being answered now (TL-011)
+        self.context.stop = self._stopped
+
+    def cancel(self, request_id) -> None:
+        """A client cancelled a request (notifications/cancelled): the call in flight stops at its next check (tools.call's stopping_when
+        ends geometry work), and one not started yet is not run."""
+        if isinstance(request_id, (str, int)) and not isinstance(request_id, bool):
+            self._cancelled.add(request_id)
+            if len(self._cancelled) > 200:
+                self._cancelled = {request_id}
+
+    def _stopped(self) -> bool:
+        return self._current is not None and self._current in self._cancelled
 
     def _follow_project_file(self) -> str | None:
         """The project named in `--project-file`, read now; the context is rebuilt when it changed. Returns a reason when the name is not a project."""
@@ -81,6 +97,7 @@ class DocumentServer:
             if name != STANDARDS_ONLY and not any((self.root / folder / name).is_dir() for folder in (library.USER,)):
                 return f'{name!r} is not a project of this library (User Library/{name}). Ask the person to correct {self.project_file.name}.'
             self.context = tools.ToolContext(self.root, project=name, allow=self.allow)
+            self.context.stop = self._stopped
 
         return None
 
@@ -90,7 +107,8 @@ class DocumentServer:
                 if tools.REGISTRY[key].access in self.allow and key.partition('.')[0] in self.groups]
 
     def listing(self) -> list[dict]:
-        return [{'name': tool.id.replace('.', '_'), 'description': f'{tool.description} (access: {tool.access})', 'inputSchema': _schema(tool)} for tool in self.offered()]
+        return [{'name': tool.id.replace('.', '_'), 'title': tool.label, 'description': f'{tool.description} (access: {tool.access})', 'inputSchema': _schema(tool),
+                 'annotations': _annotations(tool)} for tool in self.offered()]
 
     # ----- the protocol -----
     def handle(self, message) -> dict | None:
@@ -98,6 +116,8 @@ class DocumentServer:
             return self._error(message.get('id') if isinstance(message, dict) else None, -32600, 'Not a JSON-RPC 2.0 message.')
         method, identifier, params = message.get('method'), message.get('id'), message.get('params') or {}
         if 'id' not in message:      # a notification (initialized, cancelled ...): nothing to answer
+            if method == 'notifications/cancelled' and isinstance(params, dict):
+                self.cancel(params.get('requestId'))
             return None
         if not isinstance(method, str):
             return self._error(identifier, -32600, 'A request needs a method.')
@@ -113,7 +133,14 @@ class DocumentServer:
             if method == 'tools/list':
                 return self._result(identifier, {'tools': self.listing()})
             if method == 'tools/call':
-                return self._call(identifier, params if isinstance(params, dict) else {})
+                if identifier in self._cancelled:
+                    return self._error(identifier, -32800, 'Cancelled before it started.')
+                self._current = identifier
+                try:
+                    return self._call(identifier, params if isinstance(params, dict) else {})
+                finally:
+                    self._current = None
+                    self._cancelled.discard(identifier)
         except Exception as error:   # noqa: BLE001 - the connection must survive whatever a request does
             return self._error(identifier, -32603, f'{type(error).__name__}: {error}')
         return self._error(identifier, -32601, f'Method not found: {method}')
@@ -129,7 +156,7 @@ class DocumentServer:
         if refusal:
             return self._result(identifier, {'content': [{'type': 'text', 'text': json.dumps({'tool': tool.id, 'ok': False, 'data': None, 'sources': [], 'error': refusal}, ensure_ascii=False)}], 'isError': True})
         with contextlib.redirect_stdout(sys.stderr):    # whatever a tool prints is a log line, never part of the conversation
-            envelope = tools.call(tool.id, self.context, params.get('arguments'))
+            envelope = automations.call_with_hooks(self.context, tool.id, params.get('arguments'))   # a person's tool hooks hold for outside agents too (HB-032)
         text = json.dumps(envelope, ensure_ascii=False, default=str)
         if len(text) > MAX_TEXT:
             envelope = {**envelope, 'data': None, 'sources': [], 'ok': False, 'error': f'The answer is {len(text):,} characters, more than this server sends in one reply. Ask for less (a narrower query, a smaller limit).'}
@@ -170,10 +197,13 @@ STUDIO_INSTRUCTIONS = ('LOOM, a parametric CAD app whose models are written in t
                        'Find models with studio_projects, read one with studio_read_mt, see it with studio_build and studio_screenshot. '
                        'To change one: draft_open it (its answer says whether the file is a part, an assembly or a document and names the skills for that: read those first), then for a part from nothing the one-step part tools (part_sketch, part_extrude, part_cut, part_join, part_pattern, '
                        'part_mirror, and part_component to make bodies a part of an assembly), for an assembly the one-step assembly tools (assembly_attach moves a part onto a face of another and '
-                       'holds it, assembly_place, assembly_repeat, assembly_fasten, assembly_group, assembly_explode, part_material, and assembly_state to see how each part is held); for other changes draft_insert, draft_set_input, draft_set_parameter or draft_apply (the commands the Studio buttons run; '
+                       'holds it, assembly_place, assembly_repeat, assembly_fasten, assembly_group, assembly_explode, part_material, and assembly_state to see how each part is held); for a product of more than about four different parts '
+                       '(a machine, a vehicle, furniture with fittings) do not draw it in one file: open its assembly (draft_open, or file_new with kind "assembly"), plan it with product_plan (skill design-architecture), '
+                       'then product_part and product_finish for each part, which saves the part as a file of its own and puts it in the assembly, and hand the assembly in with studio_submit; for other changes draft_insert, draft_set_input, draft_set_parameter or draft_apply (the commands the Studio buttons run; '
                        'the compiler checks every step and nothing is saved). Not sure of a name? mt_reference(topic) gives the exact sketch statement forms, the '
                        'classes, tools and skills for a topic in a line each, never guess one. A part from a drawing: part_sources first (where each size '
-                       'comes from; never the volume). Sketch statements: mt_grammar (such as "sketch linear pattern"); other skills: '
+                       'comes from; never the volume). Work out every sum with calc_evaluate and an unknown with calc_solve, never in your head: units are checked, and a size that '
+                       'follows a parameter comes back as the formula to write into the model, so it keeps following. Sketch statements: mt_grammar (such as "sketch linear pattern"); other skills: '
                        'skill_list and skill_read; class inputs: mt_describe_class and mt_find_usage (a real use to copy). Check with draft_verify, '
                        'draft_validate (a part from a drawing) and studio_screenshot, and hand in with studio_submit (with the name of your model, so a person can tell proposals from several agents apart). A person then reviews it in Studio '
                        '(Orchestrate > Proposals) and decides. The person can watch your work live there: give a tool call a short `note` when you '
@@ -187,6 +217,13 @@ RESOURCES = {   # read-only text an outside assistant may read as context: the f
 REPO = Path(__file__).resolve().parents[2]
 
 
+def _annotations(tool) -> dict:
+    """MCP tool annotations (TL-009): read tools change nothing and may be repeated; propose tools change only the agent's own draft, never
+    a file (a person applies); web tools reach outside the library."""
+    reads = tool.access == 'read'
+    return {'title': tool.label, 'readOnlyHint': reads, 'destructiveHint': False, 'idempotentHint': reads, 'openWorldHint': tool.id.startswith('web.')}
+
+
 class StudioServer(DocumentServer):
     """One outside agent's connection to a Studio: every read and propose tool, one draft, the in-app agents' rules.
 
@@ -195,11 +232,12 @@ class StudioServer(DocumentServer):
     `allow` and `project` are what the person passed on the command line."""
 
     def __init__(self, root, *, allow: tuple = ('read',), project: str | None = None, settings_root=None, groups: tuple | None = None):
-        from mtstudio.harness import design_agent, outside_agent, plugin_from_words, skill_from_words, studio_tools, view_tools  # noqa: F401  (importing registers every agent tool)
+        from mtstudio.harness import design_agent, outside_agent, plugin_from_words, project_search_tools, skill_from_words, studio_tools, view_tools  # noqa: F401  (importing registers every agent tool)
         self.settings_root = Path(settings_root) if settings_root else None
         self.fixed_project = project or ''
         super().__init__(root, project=project or STANDARDS_ONLY, groups=groups or (), allow=allow)
         self.context.state['pinned_project'] = self.fixed_project
+        self.context.state['outside_rules'] = True   # every file it opens gets its project's rules, not only one from draft_open (TL-001)
         self.all_groups = groups is None
         self.refresh()
 
@@ -207,10 +245,12 @@ class StudioServer(DocumentServer):
         """Read the person's settings again (when this serves a running Studio). Returns the access level."""
         from mtstudio.harness import outside_agent
         if self.settings_root is None:
+            self._product_tools()
             return 'propose' if 'propose' in self.allow else 'read'
         settings = outside_agent.read_settings(self.settings_root)
         self.allow = outside_agent.ALLOW[settings['access']]
         self.context.allow = set(self.allow)
+        self._product_tools()
         pinned = settings['project']
         if pinned != self.context.state.get('pinned_project'):
             self.context.state['pinned_project'] = pinned
@@ -220,9 +260,21 @@ class StudioServer(DocumentServer):
                 self.context.state.pop('draft', None)   # the person narrowed the scope: a draft outside it is dropped
         return settings['access']
 
+    def _product_tools(self) -> None:
+        """The tools that plan a product of many parts and build each part in its own file (product_tools.py) are 'screen' tools, since in the
+        Chat they show a card and ask. An outside agent that may propose gets them too (the user, 2026-12-18: "why isnt there a product_plan tool
+        available"): nobody is asked, each part is saved as a new file of the project, and the assembly is handed in as a proposal."""
+        from mtstudio.harness import product_tools
+        if 'propose' in self.allow:
+            product_tools.grant(self.context)
+        else:
+            self.context.granted -= set(product_tools.IDS)
+
     def offered(self) -> list[tools.Tool]:
+        from mtstudio.harness import product_tools
+        product = set(product_tools.IDS) if 'propose' in self.allow else set()
         return [tools.REGISTRY[key] for key in sorted(tools.REGISTRY)
-                if tools.REGISTRY[key].access in self.allow and tools.REGISTRY[key].access in OFFERABLE and (self.all_groups or key.partition('.')[0] in self.groups)]
+                if key not in NOT_OFFERED and (tools.REGISTRY[key].access in self.allow and tools.REGISTRY[key].access in OFFERABLE or key in product) and (self.all_groups or key.partition('.')[0] in self.groups)]
 
     def listing(self) -> list[dict]:
         """Every tool also takes an optional `note`: one line on what the agent is doing and why, shown live to the person in Studio
@@ -254,20 +306,79 @@ class StudioServer(DocumentServer):
             self.context.state['client_name'] = str(client.get('name') or 'outside agent')[:60]
             asked = params.get('protocolVersion')
             return self._result(message['id'], {'protocolVersion': asked if asked in SUPPORTED else PROTOCOL,
-                                                 'capabilities': {'tools': {'listChanged': False}, 'resources': {'listChanged': False}},
+                                                 'capabilities': {'tools': {'listChanged': False}, 'resources': {'listChanged': False}, 'prompts': {'listChanged': False}},
                                                  'serverInfo': {'name': 'mt-studio', 'version': VERSION}, 'instructions': STUDIO_INSTRUCTIONS})
         if isinstance(message, dict) and message.get('method') in {'resources/list', 'resources/read', 'resources/templates/list'} and 'id' in message:
+            self.refresh()
             return self._resources(message['id'], message['method'], message.get('params') if isinstance(message.get('params'), dict) else {})
+        if isinstance(message, dict) and message.get('method') in {'prompts/list', 'prompts/get'} and 'id' in message:
+            self.refresh()
+            return self._prompts(message['id'], message['method'], message.get('params') if isinstance(message.get('params'), dict) else {})
         if isinstance(message, dict) and message.get('method') == 'tools/list':
             self.refresh()
         return super().handle(message)
 
+    def _skills(self) -> dict:
+        from mtstudio.harness import skills
+        pinned = self.context.state.get('pinned_project') or None
+        try:
+            return skills.discover(self.root, pinned)[0]
+        except Exception:   # noqa: BLE001  a broken skill file never breaks the connection
+            return {}
+
+    def _models(self) -> list[str]:
+        """The models and the Brief of the pinned project, as library paths (none when no project is pinned: the scope is the person's)."""
+        pinned = self.context.state.get('pinned_project') or ''
+        folder = self.root / library.USER / pinned
+        if not pinned or not folder.is_dir():
+            return []
+        return sorted(str(path.relative_to(self.root)).replace('\\', '/') for path in mt_files(folder) if '.mt-held' not in path.parts and 'harness' not in path.parts)[:200]
+
+    def _prompts(self, identifier, method: str, params: dict) -> dict:
+        """Skills as prompts (TL-024): the method a skill carries, ready to send with a model and a task."""
+        found = self._skills()
+        if method == 'prompts/list':
+            return self._result(identifier, {'prompts': [{'name': name, 'title': name.replace('-', ' ').capitalize(), 'description': skill.description[:400],
+                                                          'arguments': [{'name': 'source_path', 'description': 'The model, relative to the library', 'required': False},
+                                                                        {'name': 'task', 'description': 'What to do', 'required': False}]}
+                                                         for name, skill in sorted(found.items())]})
+        name = params.get('name')
+        if name not in found:
+            return self._error(identifier, -32602, f'There is no prompt {name!r}. Ask prompts/list for the skills offered.')
+        given = params.get('arguments') if isinstance(params.get('arguments'), dict) else {}
+        head = f'Follow the skill {name}.' + (f' The model: {given["source_path"]}.' if given.get('source_path') else '') + (f' The task: {given["task"]}' if given.get('task') else '')
+        return self._result(identifier, {'description': found[name].description[:400],
+                                         'messages': [{'role': 'user', 'content': {'type': 'text', 'text': f'{head}\n\n{found[name].body}'[:MAX_TEXT]}}]})
+
     def _resources(self, identifier, method: str, params: dict) -> dict:
         if method == 'resources/templates/list':
-            return self._result(identifier, {'resourceTemplates': []})
-        if method == 'resources/list':
-            return self._result(identifier, {'resources': [{'uri': uri, 'name': name, 'description': text, 'mimeType': 'text/markdown'} for uri, (name, text, _) in RESOURCES.items()]})
-        uri = params.get('uri')
+            return self._result(identifier, {'resourceTemplates': [{'uriTemplate': 'mt://{path}', 'name': 'A model of the pinned project', 'mimeType': 'text/plain'},
+                                                                    {'uriTemplate': 'skill://{name}', 'name': 'A skill', 'mimeType': 'text/markdown'}]})
+        if method == 'resources/list':   # the registry pages, the pinned project's models and Brief, and the skills (TL-024)
+            rows = [{'uri': uri, 'name': name, 'description': text, 'mimeType': 'text/markdown'} for uri, (name, text, _) in RESOURCES.items()]
+            rows += [{'uri': f'mt://{path}', 'name': path.rpartition('/')[2], 'description': 'An MT model of the pinned project', 'mimeType': 'text/plain'} for path in self._models()]
+            pinned = self.context.state.get('pinned_project') or ''
+            if pinned:
+                rows.append({'uri': f'brief://{pinned}', 'name': f'{pinned} Brief', 'description': 'What the project must meet (requirements, loads, sizes)', 'mimeType': 'application/json'})
+            rows += [{'uri': f'skill://{name}', 'name': name, 'description': skill.description[:200], 'mimeType': 'text/markdown'} for name, skill in sorted(self._skills().items())]
+            return self._result(identifier, {'resources': rows})
+        uri = str(params.get('uri') or '')
+        if uri.startswith('mt://'):
+            path = uri[len('mt://'):]
+            if path not in self._models():
+                return self._error(identifier, -32002, f'Resource not found: {uri} (only models of the pinned project are offered).')
+            return self._result(identifier, {'contents': [{'uri': uri, 'mimeType': 'text/plain', 'text': (self.root / path).read_text(encoding='utf-8')[:MAX_TEXT]}]})
+        if uri.startswith('skill://'):
+            skill = self._skills().get(uri[len('skill://'):])
+            if skill is None:
+                return self._error(identifier, -32002, f'Resource not found: {uri}')
+            return self._result(identifier, {'contents': [{'uri': uri, 'mimeType': 'text/markdown', 'text': skill.body[:MAX_TEXT]}]})
+        if uri.startswith('brief://'):
+            from mtstudio.harness import brief as briefs
+            project = uri[len('brief://'):]
+            if not project or project != (self.context.state.get('pinned_project') or ''):
+                return self._error(identifier, -32002, f'Resource not found: {uri} (only the pinned project\'s Brief is offered).')
+            return self._result(identifier, {'contents': [{'uri': uri, 'mimeType': 'application/json', 'text': json.dumps(briefs.for_agent(briefs.read(self.root, project)), ensure_ascii=False)[:MAX_TEXT]}]})
         if uri not in RESOURCES:
             return self._error(identifier, -32002, f'Resource not found: {uri}')
         file = REPO / RESOURCES[uri][2]
@@ -281,6 +392,11 @@ class StudioServer(DocumentServer):
         name = params.get('name')
         tool = next((tool for tool in self.offered() if isinstance(name, str) and (tool.id.replace('.', '_') == name or tool.id == name)), None)
         if tool is None:
+            known = tools.REGISTRY.get(tools.resolve_name(name)) if isinstance(name, str) else None
+            if known is not None and known.access not in self.allow and known.access in OFFERABLE:   # the person turned access down since tools/list (TL-010)
+                return self._text(identifier, {'tool': known.id, 'ok': False, 'data': None, 'sources': [],
+                                               'error': f'{name} needs {known.access} access, and this Studio now allows {" and ".join(self.allow) or "nothing"}: a person changed the access level.',
+                                               'hint': 'Ask for tools/list again (or reconnect) to see what is offered now.'}, error=True)
             return super()._call(identifier, params)   # the refusal names what is offered
         arguments = params.get('arguments') if isinstance(params.get('arguments'), dict) else {}
         note = ''
@@ -315,7 +431,7 @@ class StudioServer(DocumentServer):
             if refusal:
                 return {'tool': tool.id, 'ok': False, 'data': None, 'sources': [], 'error': refusal, 'refused_here': True}
         with contextlib.redirect_stdout(sys.stderr):
-            envelope = tools.call(tool.id, self.context, arguments)
+            envelope = automations.call_with_hooks(self.context, tool.id, arguments)   # HB-032
         if tool.id == 'draft.open' and envelope['ok']:
             try:
                 outside_agent.policy(self.context, self.context.state['draft'])
@@ -357,18 +473,21 @@ class HttpSessions:
         self.sessions: dict[str, tuple] = {}    # id -> (server, lock, last used)
         self.guard = threading.Lock()
 
-    def _open(self):
+    def _open(self, groups: tuple | None = None):
         import secrets
         import threading
         import time
         with self.guard:
             now = time.monotonic()
-            for key in [key for key, (_, _, used) in self.sessions.items() if now - used > self.IDLE]:
-                self.sessions.pop(key, None)
+            gone = [key for key, (_, _, used) in self.sessions.items() if now - used > self.IDLE]
+            for key in gone:
+                self._end(key, self.sessions.pop(key, None))
             while len(self.sessions) >= self.LIMIT:
-                self.sessions.pop(min(self.sessions, key=lambda key: self.sessions[key][2]))
+                key = min(self.sessions, key=lambda key: self.sessions[key][2])
+                self._end(key, self.sessions.pop(key))
+            self._sweep()
             identifier = secrets.token_urlsafe(18)
-            server = StudioServer(self.root, allow=('read', 'propose'), settings_root=self.root)
+            server = StudioServer(self.root, allow=('read', 'propose'), settings_root=self.root, groups=groups or None)   # ?groups=studio,draft: a leaner tool list (TL-009)
             self.sessions[identifier] = (server, threading.Lock(), now)
             return identifier, server, self.sessions[identifier][1]
 
@@ -385,7 +504,34 @@ class HttpSessions:
 
     # A session's draft is kept on disk after every call, so a Studio restart does not lose an outside agent's work (2026-12-10: two
     # cloud models lost their drafts when 3031 was updated mid-run and thought another session had taken them).
-    KEPT = ('client_name', 'trace', 'seen', 'size_sources', 'drawing_task', 'validated', 'bindings', 'live_key')
+    KEPT = ('client_name', 'trace', 'seen', 'size_sources', 'drawing_task', 'validated', 'bindings', 'live_key', 'created', 'handed_in')
+
+    def _end(self, identifier, entry) -> None:
+        """A session is over: files it made and never handed in go (outside_agent.drop_unclaimed), and its kept copy with them (TL-003)."""
+        from mtstudio.harness import outside_agent
+        if entry is not None:
+            try:
+                outside_agent.drop_unclaimed(self.root, entry[0].context.state)
+            except Exception:   # noqa: BLE001  cleaning up never fails a request
+                pass
+        path = self._kept(identifier)
+        if path is not None:
+            path.unlink(missing_ok=True)
+
+    def _sweep(self) -> None:
+        """Kept sessions of an earlier Studio that were never taken up again: once past IDLE, their unclaimed files go too."""
+        import time
+        from mtstudio.harness import outside_agent
+        folder = self.root / '.mcp-sessions'
+        for path in folder.glob('*.json') if folder.is_dir() else []:
+            try:
+                if time.time() - path.stat().st_mtime <= self.IDLE or path.stem in self.sessions:
+                    continue
+                state = (json.loads(path.read_text(encoding='utf-8')).get('state') or {})
+                outside_agent.drop_unclaimed(self.root, state)
+                path.unlink(missing_ok=True)
+            except (OSError, ValueError, AttributeError):
+                continue
 
     def _kept(self, identifier) -> Path | None:
         import re as _re
@@ -436,13 +582,14 @@ class HttpSessions:
         return server, threading.Lock(), time.monotonic()
 
     def close(self, identifier) -> bool:
-        path = self._kept(identifier)
-        if path is not None:
-            path.unlink(missing_ok=True)
         with self.guard:
-            return self.sessions.pop(identifier or '', None) is not None
+            entry = self.sessions.pop(identifier or '', None)
+            if entry is None:
+                entry = self._restore(identifier)   # closed after a Studio restart: its kept copy still names what it made
+            self._end(identifier, entry)
+            return entry is not None
 
-    def post(self, body: bytes, session_id: str | None) -> tuple[int, dict, dict | list | None]:
+    def post(self, body: bytes, session_id: str | None, groups: tuple | None = None) -> tuple[int, dict, dict | list | None]:
         """(HTTP status, extra headers, JSON reply or None)."""
         from mtstudio.harness import outside_agent
         if outside_agent.read_settings(self.root)['access'] == 'off':
@@ -455,14 +602,19 @@ class HttpSessions:
         initializing = any(isinstance(item, dict) and item.get('method') == 'initialize' for item in batch)
         headers = {}
         if initializing:
-            identifier, server, lock = self._open()
+            identifier, server, lock = self._open(groups)
             headers['Mcp-Session-Id'] = identifier
         else:
             found = self._find(session_id)
             if found is None:
                 code = 404 if session_id else 400
-                return code, {}, {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32000, 'message': 'Unknown or expired session: initialize again.' if session_id else 'Send Mcp-Session-Id (from the initialize reply).'}}
+                asked = message.get('id') if isinstance(message, dict) else None   # the request's own id, so a client can match the answer (TL-006)
+                return code, {}, {'jsonrpc': '2.0', 'id': asked, 'error': {'code': -32000, 'message': 'Unknown or expired session: initialize again.' if session_id else 'Send Mcp-Session-Id (from the initialize reply).'}}
             server, lock = found
+        if all(isinstance(item, dict) and item.get('method') == 'notifications/cancelled' and 'id' not in item for item in batch):   # not behind the call it stops (TL-011)
+            for item in batch:
+                server.handle(item)
+            return 202, headers, None
         with lock:
             replies = [reply for reply in (server.handle(item) for item in batch) if reply is not None]
             if any(isinstance(item, dict) and item.get('method') == 'tools/call' for item in batch):

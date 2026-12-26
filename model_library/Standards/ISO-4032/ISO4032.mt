@@ -4,7 +4,7 @@ MT ISO4032 {
     id "ISO 4032";
     title "Hexagon regular nuts, style 1";
     revision "snapshot";
-    status draft;
+    status as-received;
     date "2026-11-12";
     profile norm;
     documentType "Documents.Types.Standards.DimensionalStandard";

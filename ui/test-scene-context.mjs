@@ -87,7 +87,7 @@ test('a History chip: edit, group, suppress, roll the marker here and back, copy
 
 test('a module written inside a loop is found for its bodies (ChessSet: clicking whitePawn in the Browser lit nothing)', () => {
   const chain = [
-    { source_path: 'User Library/ChessSet/library/Pawn.mt', instance_path: 'make_output.pawn' },
+    { source_path: 'User Library/ChessSet/Parts/Made/Pawn.mt', instance_path: 'make_output.pawn' },
     { source_path: 'Standard Library/Geometry/07Operations/AssignMaterial.mt', instance_path: 'make_output.whitePawnWood' },
     { source_path: 'Standard Library/Geometry/07Operations/SetProperty.mt', instance_path: 'make_output.each_i[3].whitePawn.each_item[0].named' },
     { source_path: 'Standard Library/Geometry/09Assembly/Component.mt', instance_path: 'make_output.each_i[3].whitePawn' },

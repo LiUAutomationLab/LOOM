@@ -173,3 +173,17 @@
 .modal.parameters-dialog .modal-body .pw-list .parameter-table td input.pw-name:is(:hover, :focus) { border-color: var(--sc-rule); background: var(--pw-card); }
 .modal.parameters-dialog .modal-body .pw-list .parameter-table td input.pw-tolerance { min-width: 84px; width: 96px; }
 .parameters-dialog .pw-buildat { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sc-dim); }
+
+/* Gallery page comparing in 3D: the window steps out of the way and only the compare bar stays (it is position: fixed) */
+.modal-backdrop.pw-comparing { background: transparent; pointer-events: none; }
+.modal-backdrop.pw-comparing .modal.parameters-dialog { visibility: hidden; box-shadow: none; }
+.modal-backdrop.pw-comparing .gallery-compare-bar { visibility: visible; pointer-events: auto; }
+.parameters-dialog .variant-gallery.embedded .gallery-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.parameters-dialog .variant-gallery.embedded .gallery-foot .dialog-hint { margin-right: auto; }
+.parameters-dialog .variant-gallery.embedded { width: auto; max-height: none; min-width: 0; }   /* a page of the window, not the 1100 px dialog it also is */
+
+/* Variants > Inputs (EXP-058): an input's options side by side, each with its parameter lines */
+.parameters-dialog .pw-input-options { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-top: 6px; }
+.parameters-dialog .pw-input-option { display: flex; flex-direction: column; gap: 4px; min-width: 160px; flex: 1 1 160px; }
+.parameters-dialog .pw-input-option > span { display: flex; gap: 4px; align-items: center; }
+.parameters-dialog .pw-input-option textarea { width: 100%; box-sizing: border-box; resize: vertical; font-size: 12px; }

@@ -30,6 +30,10 @@ export const WIRING_PROMPTS = {
     lipPart: 'Click the half that gets the lip.', groovePart: 'Click the other half, closed against the first.', gap: 'Room at the bottom of the groove.', clearance: 'Room on each side of the lip.',
     side: 'Along the inside or the outside edge of the wall.',
   },
+  CaseHalves: {
+    solid: 'Click the closed outer form.', plane: 'Click the plane the halves come apart along: its normal points to the upper half.', surface: 'Only for a curved seam: the parting surface, past the form all round.',
+    lipWidth: '0 is 0.4 of the wall.', clearance: 'Room on each side of the lip.', seam: 'The gap you see along the joint. 0 is none.', seamDepth: '0 is 0.4 of the wall.',
+  },
   BossPair: {
     threadPart: 'Click the half the screw bites into.', headPart: 'Click the half with the screw head, closed against the first.', at: 'Click or type a point inside the case: the screw stands there.',
     seat: 'Plastic under the screw head.', engagement: 'Least length of thread. 0 is twice the screw size.', wall: 'Plastic round the holes.',

@@ -14,9 +14,8 @@ INTRINSIC_ARGUMENTS = {
     'polyline': {'points':'inputs.points'},
     'sphere': {'center':'inputs.center','radius':'inputs.radius','diameter':'inputs.diameter','operation':'inputs.operation','targets':'inputs.targets'},
     'cylinder': {'axis':'inputs.axis','radius':'inputs.radius','diameter':'inputs.diameter','operation':'inputs.operation','targets':'inputs.targets','axisSolid':'inputs.axisSolid','axisAt':'inputs.axisAt','height':'inputs.height'},
-    'closedPolygonProfile': {'points':'inputs.points'},
+    'closedPolygonProfile': {'points':'inputs.points','cornerRadius':'inputs.cornerRadius','cornerSegments':'inputs.cornerSegments'},
     'extrudeClosedProfile': {'profile':'inputs.profile','plane':'inputs.plane','distance':'inputs.distance','flip':'inputs.flip','fromPlane':'inputs.fromPlane','startOffset':'inputs.startOffset','operation':'inputs.operation','targets':'inputs.targets'},
-    'collectionMap': {name: 'inputs.' + name for name in ('items', 'itemType', 'method', 'bindings')},
     'collectionCount': {'items': 'inputs.items', 'itemType': 'inputs.itemType'},
     'addReal': {'left': 'inputs.left', 'right': 'inputs.right'},
     'multiplyReal': {'left': 'inputs.left', 'right': 'inputs.right'},
@@ -70,7 +69,7 @@ def runtime_support(operation):
         return {'status':'backend_required','detail':'Open CASCADE planar polygon (3..128 vertices) / capped extrusion of a closed profile (lines, arcs, circles, splines, holes) along the plane normal'}
     if operation in _KERNEL_DETAIL:
         return {'status':'backend_required','detail':_KERNEL_DETAIL[operation]}
-    if operation in {'collectionMap', 'collectionCount'}:
+    if operation == 'collectionCount':
         return {'status': 'composition', 'detail': 'Generic collection component; typed specialization from the caller MT bindings'}
     if operation == 'loftSurface':
         return {'status': 'backend_required', 'detail': 'Open CASCADE circular-profile loft; bounded 2..64 sections'}

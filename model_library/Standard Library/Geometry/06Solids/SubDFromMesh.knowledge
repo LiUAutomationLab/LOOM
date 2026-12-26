@@ -1,0 +1,9 @@
+knowledge Geometry.Solids.SubDFromMesh {
+  input mesh "a closed scan mesh";
+  input countX "cage faces along X";
+  input countY "cage faces along Y";
+  input countZ "cage faces along Z";
+  aliases { "subd from scan"; "scan to subd"; "fit subd"; "quad mesh"; "auto surface"; "scan to surface"; }
+  works "fits a smooth SubD body over a closed scan";
+  returns "new";
+}

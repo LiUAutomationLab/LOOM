@@ -6,7 +6,7 @@ from mtstudio.language.point_line_evaluator import Quantity, EvaluationError, me
 
 from mtstudio.language.mt_collection_components import SCALAR_OPERATIONS
 from mtstudio.kernel.geometry_kernel import OPERATION_NAMES as KERNEL_OPERATIONS
-OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS, *KERNEL_OPERATIONS}
+OPERATIONS = {'scaleLength', 'mtCompute', 'loftSurface', 'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionCount', 'formalInput', 'planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS, *KERNEL_OPERATIONS}
 
 
 def validate_value(value, kind):
@@ -196,7 +196,7 @@ class ValueEvaluator:
                                 'instance_path': identifier, 'output_port': port})
             elif operation == 'scaleLength':
                 values = {'scaled': get('length') * get('factor')}
-            elif operation in {'mtCompute','closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionMap', 'collectionCount','planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS, *KERNEL_OPERATIONS}:
+            elif operation in {'mtCompute','closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder', 'collectionCount','planarSurface','bilinearSurface','surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS, *KERNEL_OPERATIONS}:
                 from mtstudio.language.mt_compute import ComputeRuntime, wrap, plain
                 runtime = ComputeRuntime({'methods': list(self.definitions.values()), 'source_root': self.catalog_root})
                 inputs = {port['name']: wrap(get(port['name']), port['type'])

@@ -17,6 +17,7 @@ import re
 from mtstudio.harness import brief as briefs
 from mtstudio.harness import builtin, evaluators, mt_tools, mtlib, ribbon, verification  # noqa: F401  (mt_tools provides the library facility, builtin the evaluators a brief names)
 from mtstudio.harness import units
+from mtstudio.harness import change_only
 from mtstudio.harness.draft import Draft, editing_commands
 from mtstudio.harness.drawing_draft import open_draft
 from mtstudio.harness.tools import Param, Tool, ToolContext, ToolError, register, result, source
@@ -27,7 +28,7 @@ def _draft(context: ToolContext) -> Draft:
     draft = context.state.get('draft')
     if draft is None:
         raise ToolError('No draft is open.', hint='Call draft_open with the model to change first.')
-    return draft
+    return change_only.hold(context, draft)
 
 
 def _state(draft: Draft) -> dict:
@@ -46,6 +47,24 @@ def _open(context, source_path):
     context.state['draft'] = draft
     from mtstudio.harness import file_kind
     return result({**_state(draft), **file_kind.pointer(context, file_kind.kind_of(draft))}, [source('model', source_path)])
+
+
+def _apply_hint(reason: str) -> str:
+    """A hint for a refused command by what went wrong, not one sentence for all of them (TL-017)."""
+    low = reason.lower()
+    if reason.startswith('Only ') and ' may change, and ' in reason:   # "change only this" (change_only.py)
+        return change_only.HINT
+    if 'used by' in low or 'depends on' in low or 'still uses' in low:
+        return 'Nothing was changed. Something else uses it: change or delete that first (draft_read users_of=<name> lists them), or use module.delete with bridge: true.'
+    if 'library' in low and ('outside' in low or 'not in' in low or 'read-only' in low or 'standard library' in low):
+        return 'Nothing was changed. That file cannot be edited here: work on a model of a User Library project (file_switch, or file_copy_design to copy it there).'
+    if 'unit' in low:
+        return 'Nothing was changed. Write the value with its unit, as the input\'s type wants it (40 mm, 30 deg, 2 kg).'
+    if 'no module' in low or 'unknown module' in low or 'there is no' in low:
+        return 'Nothing was changed. draft_state lists the modules and parameters by their exact names.'
+    if 'class' in low:
+        return 'Nothing was changed. mt_find_class finds the class, and mt_describe_class lists its inputs and their types.'
+    return 'Nothing was changed. Check class and input names with mt_describe_class, and module names with draft_state.'
 
 
 def _apply(context, command, params):
@@ -70,9 +89,10 @@ def _apply(context, command, params):
         if command.startswith('parameter.') and 'No parameter' in str(error):   # a module's input written as if it were a model parameter: the common mistake
             names = ', '.join(row['name'] for row in draft.parameters) or 'none'
             raise ToolError(str(error), hint=f'The model has these parameters: {names}. A size or value written inside a module is an input of that module: change it with draft_set_input (module, input, value) or draft_apply command=module.edit. Modules: ' + ', '.join(row['name'] for row in draft.modules[:12]) + '.') from error
-        raise ToolError(str(error), hint='Nothing was changed. Check class and input names with mt_describe_class, and module names with draft_state.') from error
-    rules, allowed_pairs = context.state.get('protected'), context.state.get('allowances')   # values only a person may change: checked on the model diff, so no command or sequence gets around it
-    if rules or allowed_pairs:
+        raise ToolError(str(error), hint=_apply_hint(str(error))) from error
+    from mtstudio.harness.outside_agent import rules_for
+    rules, allowed_pairs = rules_for(context, draft)   # values only a person may change, of the draft's own project (HB-005): checked on the model diff, so no command or sequence gets around it
+    if (rules or allowed_pairs) and not step.get('unchanged'):   # a step that changed nothing was not added, so there is nothing of it to undo (TL-021)
         from mtstudio.harness import allowances, protected
         diff = draft.diff()
         found = protected.violations(diff, rules) if rules else []
@@ -83,7 +103,7 @@ def _apply(context, command, params):
         if named:
             draft.undo()
             raise ToolError(f'The name {named[0].rsplit(".", 1)[-1]} matches an allowed engagement a person set up, so a part cannot be given that name.', hint='That step was undone. Choose a name that is not one of the allowed pairs; an overlap becomes allowed only when a person allows it.')
-    return result({**_state(draft), 'applied': step['summary']}, [source('model', draft.source_path)])
+    return result({**_state(draft), 'applied': step['summary'], **({'unchanged': True} if step.get('unchanged') else {})}, [source('model', draft.source_path)])
 
 
 REFERENCE = re.compile(r'^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$')   # inputs.width, sketch1.profile, Origin.XZ
@@ -104,8 +124,9 @@ def mt_value(value, type_name: str = '') -> str:
             value = ast.literal_eval(value.strip())
         except (ValueError, SyntaxError):
             pass
-    if item_type == 'Size' and isinstance(value, str) and re.match(r'\s*\[\s*"', value):
-        try:   # the named sizes of a sketch as JSON text: ["width = inputs.width"]
+    if item_type and isinstance(value, str) and re.match(r'\s*\[\s*"', value):
+        try:   # a JSON list as text: the named sizes of a sketch ["width = inputs.width"], or a sketch's dimensions ["inputs.boardSize"], which
+            # was written with its quotes and refused: "List<String> cannot bind to List<Length>" (tic-tac-toe test, 2026-12-22)
             value = json.loads(value)
         except ValueError:
             pass
@@ -171,6 +192,11 @@ def _set_input(context, module, input, value):
     if item is not None and input not in _input_types(item):
         raise ToolError(f'{module} ({item.name}) has no input {input!r}.', hint=f'Its inputs: {_inputs_text(item)}.{own_file_hint(module, item)}')
     check_value(input, _input_types(item).get(input, '') if item else '', value)
+    if item is not None and item.name == 'Sketch' and input == 'entities':
+        from mtstudio.harness.part_tools import redrawn
+        both = redrawn(context, row.get('bindings') or {}, value)
+        if both:
+            return _apply(context, 'module.edit', {'name': module, 'bindings': {key: text if key == 'sizes' else mt_value(text, _input_types(item).get(key, '')) for key, text in both.items()}})
     return _apply(context, 'module.edit', {'name': module, 'bindings': {input: mt_value(value, _input_types(item).get(input, '') if item else '')}})
 
 
@@ -217,7 +243,14 @@ def _apply_command(context, command, params):
             cls = params.get('class') or ''
         item = library.resolve(cls)[0] if cls else None
         types = _input_types(item) if item is not None else {}
-        params['bindings'] = {key: value if value is None else mt_value(value, types.get(key, '')) for key, value in bindings.items()}
+        written = {}
+        if command == 'module.edit' and item is not None and item.name == 'Sketch' and bindings.get('entities'):      # the same words draft_set_input and part_sketch take
+            from mtstudio.harness.part_tools import redrawn
+            written = redrawn(context, {**(row.get('bindings') or {}), **{key: mt_value(value, types.get(key, '')) for key, value in bindings.items() if key != 'entities' and value is not None}}, bindings['entities']) or {}
+        params['bindings'] = {key: value if value is None else mt_value(value, types.get(key, '')) for key, value in {**bindings, 'entities': written.get('entities', bindings.get('entities'))}.items()
+                              if key != 'entities' or 'entities' in bindings}
+        if 'sizes' in written:
+            params['bindings']['sizes'] = written['sizes']
     return _apply(context, command, params)
 
 
@@ -242,8 +275,12 @@ def _apply_any(context, command='', params=None, steps=None):
         if not isinstance(step, dict) or not step.get('command') or not isinstance(step.get('params') or {}, dict):
             raise ToolError(f'Step {number} is not a command.', hint='Each step is {"command": "parameter.add", "params": {"name": "width", "default": "80 mm"}}.')
     draft = _draft(context)
-    before, done = len(draft.script), []
+    before, done, there = len(draft.script), [], {row['name'] for row in draft.modules}
     for number, step in enumerate(steps, 1):
+        gone = (step.get('params') or {}).get('name') if step['command'] == 'module.delete' else None
+        if gone in there and gone not in {row['name'] for row in draft.modules}:      # a plane goes with the last sketch on it; eight deletes were undone for that (2026-12-17)
+            done.append(f'{gone} was gone already, with what used it')
+            continue
         try:
             reply = _apply_command(context, str(step['command']), step.get('params'))
         except Exception as error:
@@ -253,8 +290,7 @@ def _apply_any(context, command='', params=None, steps=None):
                 raise
             raise ToolError(f'Step {number} of {len(steps)} ({step["command"]}): {error}', hint=f'None of the {len(steps)} steps was kept. {error.hint or ""}'.strip()) from error
         done.append(reply['data']['applied'])
-    reply['data']['applied'] = '; '.join(done)
-    return reply
+    return result({**_state(draft), 'applied': '; '.join(done)}, [source('model', draft.source_path)])
 
 
 def _insert(context, cls, bindings, name, after):
@@ -311,6 +347,9 @@ def _read_tool(context, module='', lines='', users_of='', inputs_of='', componen
                            root=context.root, source_path=draft.source_path)
     except ValueError as error:
         raise ToolError(str(error), hint='draft_state lists the modules and parameters; read by module, lines "40-90", users_of or inputs_of.') from error
+    from mtstudio.studio.chat.edit import READ_NOTE
+    if str(data.get('note') or '').startswith(READ_NOTE):   # the Chat's note asks for SEARCH text, which no agent tool takes (TL-018)
+        data['note'] = 'The "N: " numbers are line numbers, not MT. Change the draft with draft_set_input, draft_set_parameter or draft_apply.' + data['note'][len(READ_NOTE):]
     return result(data, [source('model', data.get('file') or draft.source_path)])
 
 
@@ -327,20 +366,36 @@ def _verify(context):
     return result({'summary': report['summary'], 'verdicts': rows, 'revision': report['revision']}, [source('model', draft.source_path)])
 
 
-def _eval_list(context):
+def _eval_list(context, all=False):
+    """With a draft open: the few that fit it first, and the others by name only; the whole list was 8,000 tokens, of which a small model saw the first eight."""
+    draft = context.state.get('draft')
+    if draft is not None and not all and getattr(draft, 'kind', 'model') != 'drawing':
+        from mtstudio.studio import fitting_checks
+        try:
+            meshes = _evaluation(context, draft).built()[0]
+        except evaluators.Unavailable:
+            meshes = []
+        short = fitting_checks.for_agent(fitting_checks.look_closer(fitting_checks.fitting(meshes, draft.source), meshes))
+        first = {row['evaluator'] for row in short['fits']} | set(short.get('does_not_fit') or {})
+        return result({**short, 'others': ', '.join(row['id'] for row in evaluators.catalog() if row['id'] not in first), 'more': 'all=true: what each one reports and takes'},
+                      [source('model', draft.source_path)])
     rows = [{'id': row['id'], 'label': row['label'], 'description': row['description'], 'fidelity': row['fidelity_name'], 'seconds': row['cost']['seconds'],
              'args': {name: spec.get('description', '') for name, spec in row['args'].items()},
              'reports': [f'{out["quantity"]}{" (" + out["unit"] + ")" if out["unit"] else ""}' for out in row['outputs']]} for row in evaluators.catalog()]
     return result({'evaluators': rows}, [source('evaluator', row['id'], row['label']) for row in rows])
 
 
-def _measure(context, evaluator, args):
-    draft = _draft(context)
+def _evaluation(context, draft):
     cached = context.state.get('evaluation')
     if not cached or cached[0] != draft.revision:   # one build of the draft serves every evaluator until the draft changes
         cached = context.state['evaluation'] = (draft.revision, draft.context())
+    return cached[1]
+
+
+def _measure(context, evaluator, args, draft=None):
+    draft = draft if draft is not None else _draft(context)
     try:
-        rows = evaluators.run(evaluator, cached[1], args or {})
+        rows = evaluators.run(evaluator, _evaluation(context, draft), args or {})
     except ValueError as error:
         raise ToolError(str(error), hint='Use eval_list to see the evaluators and the arguments they take.') from error
     keep = ('quantity', 'value', 'unit', 'low', 'high', 'status', 'note')
@@ -388,7 +443,8 @@ def _try(context, command, params):
     try:
         now = verification.verify_brief(brief, draft.context())
     finally:
-        draft.undo()   # whatever happened, the draft is as it was
+        if not applied['data'].get('unchanged'):
+            draft.undo()   # whatever happened, the draft is as it was
     was = {row['id']: row for row in then['verdicts']}
     rows = []
     for row in now['verdicts']:
@@ -508,8 +564,8 @@ def register_tools():
                   example='draft_read(users_of="width")'))
     register(Tool('draft.verify', 'Check the draft against the brief', 'Measure the draft against its project brief and return a verdict for every requirement. Use it after changes to see whether they helped.',
                   (), _verify, access='propose', returns='{summary, verdicts}'))
-    register(Tool('eval.list', 'List the measurements', 'The evaluators that can measure a model (mass and size, interference, stability, fastener fit, material cost...), what each reports, how much to trust it and roughly how long it takes. Start with the cheapest that can answer.',
-                  (), _eval_list, returns='{evaluators: [{id, reports, fidelity, seconds, args}]}'))
+    register(Tool('eval.list', 'List the measurements', 'The evaluators that can measure a model (mass and size, interference, stability, fastener fit, material cost...), what each reports, how much to trust it and roughly how long it takes. With a draft open: the few that fit it first, with why, and the rest by name. Start with the cheapest that can answer.',
+                  (Param('all', 'boolean', 'Every evaluator in full, also with a draft open', False, default=False),), _eval_list, returns='{open, fits: [{evaluator, why}], does_not_fit, others} or {evaluators: [{id, reports, fidelity, seconds, args}]}'))
     register(Tool('draft.measure', 'Measure the draft', 'Measure the draft with one evaluator and get values with units, uncertainty and status. A failed or unavailable measurement gives no number. Use eval_list to choose.',
                   (Param('evaluator', 'string', 'The evaluator id, such as geometry.mass'), Param('args', 'object', 'Its arguments (optional)', False, default={})), _measure, access='propose', returns='{results: [{quantity, value, unit, low, high, status}]}'))
     register(Tool('draft.validate', 'Check against the drawing', 'Measure the draft against the drawing dimension by dimension, with no model: every size of the project\'s part spec '

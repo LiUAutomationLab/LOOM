@@ -190,7 +190,11 @@ def curve_wire(curve):
     """An Open CASCADE wire along a Curve value: a polyline, a rounded polyline (true arcs), an interpolated spline, an arc, or the sampled
     points of a section curve."""
     from mtstudio.kernel.geometry_kernel import _point, _spine_of
+    from mtstudio.kernel.geometry_kernel import exact_path
     kind = str(curve.get('kind', ''))
+    if not curve.get('arc') and exact_path(curve):      # a spiral, a fitted or joined curve, an edge: its exact edges
+        from mtstudio.kernel.geometry_kernel import _exact_spine
+        return _exact_spine(exact_path(curve))[0]
     if curve.get('arc'):      # a 3D arc (Arc3D): the exact circle through its three points
         from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
         from OCP.GC import GC_MakeArcOfCircle

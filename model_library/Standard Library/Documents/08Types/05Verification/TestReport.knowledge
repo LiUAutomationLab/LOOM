@@ -1,0 +1,4 @@
+knowledge Documents.Types.Verification.TestReport {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to report what a test found against what it should have found, after running a TestProcedure.";
+}

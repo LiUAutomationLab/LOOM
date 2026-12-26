@@ -5,4 +5,6 @@ knowledge Geometry.SheetMetal.FlatPattern {
   works "lays the folded part flat in the plane of its base flange, with the holes and cuts made in its flanges and across its bends";
   notFor "cutting across bends and refolding: use Unfold";
   returns "changed";
+  input fixed "a point on the panel that stays put in the flat";
+  input grain "a click on a straight edge: the flat is turned so that edge runs along X, the grain direction";
 }

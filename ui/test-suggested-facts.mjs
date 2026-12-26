@@ -3,10 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const page = readFileSync(new URL('./src/agentic/ProjectPage.jsx', import.meta.url), 'utf8');
-const section = readFileSync(new URL('./src/agentic/SuggestedFacts.jsx', import.meta.url), 'utf8');
-const link = readFileSync(new URL('./src/chat/FactSuggestions.jsx', import.meta.url), 'utf8');
-const chat = readFileSync(new URL('./src/ChatPanel.jsx', import.meta.url), 'utf8');
+import { readSource } from './testSource.mjs';
+const page = readSource(new URL('./src/agentic/ProjectPage.jsx', import.meta.url), 'utf8');
+const section = readSource(new URL('./src/agentic/SuggestedFacts.jsx', import.meta.url), 'utf8');
+const link = readSource(new URL('./src/chat/FactSuggestions.jsx', import.meta.url), 'utf8');
+const chat = readSource(new URL('./src/ChatPanel.jsx', import.meta.url), 'utf8');
 test('the Project page shows Suggested facts after the remembered facts, and an accepted one refreshes them', () => {
   assert.match(page, /<ProjectNotes project=\{project\} version=\{notesVersion\}[\s\S]*<SuggestedFacts project=\{project\} onAccepted=\{\(\) => setNotesVersion/);
   assert.match(section, /<h3>Suggested facts/);

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 ROOT = Path(__file__).resolve().parents[2] / 'model_library'
 BLOCK = re.compile(r'\r?\n[ \t]*arguments[ \t]*\{[^{}]*\}[ \t]*(?=\r?\n)')
@@ -43,7 +44,7 @@ def implicit_arguments(path: Path, root: Path, source: str) -> tuple[str, bool |
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     write, changed, kept = '--write' in argv, 0, 0
-    for path in sorted(ROOT.rglob('*.mt')):
+    for path in sorted(mt_files(ROOT)):
         source = path.read_bytes().decode('utf-8')   # line ends kept as they are
         shorter, dropped = implicit_arguments(path, ROOT, source)
         if dropped is None:

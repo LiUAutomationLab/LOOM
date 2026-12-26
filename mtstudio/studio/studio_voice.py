@@ -1,36 +1,31 @@
-"""Oscar's voice: text to speech, with two engines that return the same thing (WAV audio) so the page plays either.
+"""The helpers' voice: Gradium's Phonon text-to-speech, run on this computer's CPU by the `ptts` package (Windows, macOS and Linux alike).
 
-  * `phonon`: Ollama's OpenAI-compatible speech endpoint (the Phonon models). Apple Silicon only for now.
-  * `kokoro`: Kokoro-82M on this computer's CPU, Windows included (studio_voice_kokoro.py).
+Phonon (https://gradium.ai/phonon) is a small speech model; `ptts` (https://github.com/gradium-ai/xn-ptts, Apache-2.0) runs it without PyTorch.
+The model used is gradium/phonon-31m-en (English, Apache-2.0; the 40M models of other languages, Swedish among them, are CC BY-NC 4.0 and not
+used). On a 20-thread Windows PC it speaks about eight times faster than it plays, and the model loads in under a second once it is on disk.
 
-The rest of this text is about Phonon.
+The model (about 200 MB) and each voice (well under 1 MB) are kept in the Hugging Face cache (~/.cache/huggingface/hub). This module never
+downloads the model by itself: `status` says when it is missing, and a person runs `python -m mtstudio.studio.studio_voice --install` (setup.ps1
+offers it) to fetch it with the helpers' voices. A voice picked later in Preferences is fetched the first time it speaks, as `ptts` does.
 
-Ollama 0.40.9 and later serve `POST /v1/audio/speech` for a model with the `speech` capability, such as `phonon`
-(https://ollama.com/library/phonon). The request is JSON, the reply is binary audio (16-bit mono 24 kHz WAV). Chat and completion
-requests to a speech model are refused by Ollama, so this is the only route to its audio.
-
-This module never downloads or installs a model. `status` says what is missing and how to fix it; `speak` turns text into WAV bytes.
-The address must be this PC or a private network, as for the chat model, and what is spoken is only text the page sends, cleaned of
-markdown and code and cut at a sentence, so no code, link or long passage is read aloud.
+What is spoken is only text the page sends, cleaned of markdown and code and cut at a sentence, so no code, link or long passage is read aloud.
 """
 from __future__ import annotations
 
-import json
+import importlib.util
+import io
+import os
 import re
-import time
-import urllib.error
-import urllib.request
+import threading
+import wave
+from pathlib import Path
 
-from mtstudio.studio import studio_voice_kokoro as kokoro
-
-DEFAULT_URL = 'http://127.0.0.1:11434'   # Ollama on this PC; the chat model's machine often runs an older Ollama without speech
-DEFAULT_MODEL = 'phonon'
+ENGINE = 'phonon'
 DEFAULT_VOICE = 'default'
-MIN_VERSION = (0, 40, 9)                 # the first Ollama release with /v1/audio/speech
-SPEECH_LIMIT = 600                       # characters spoken at most; Ollama's own limit is 4,096
-MAX_AUDIO = 12 * 1024 * 1024
-STATUS_SECONDS = 20
-_status_cache: dict = {}
+HELPER_VOICES = ('Edwin', 'Easton', 'Preston', 'Tilly')   # Oscar, Aref, Mehdi, Hamideh (ui/src/help/personas.js); fetched by --install
+SPEECH_LIMIT = 600   # characters spoken at most
+_lock = threading.Lock()
+_loaded: dict = {}
 
 
 def spoken_text(text: str, limit: int = SPEECH_LIMIT) -> str:
@@ -52,120 +47,122 @@ def spoken_text(text: str, limit: int = SPEECH_LIMIT) -> str:
     return cut[:end + 1] if end > limit * 0.4 else cut.rsplit(' ', 1)[0] + '…'
 
 
-def _base(url: str | None) -> str:
-    from mtstudio.studio.chat.model import normalise_host
-    return normalise_host(url or DEFAULT_URL)
+def installed() -> bool:
+    return importlib.util.find_spec('ptts') is not None
 
 
-def _version(text: str) -> tuple:
-    return tuple(int(part) for part in (re.findall(r'\d+', text or '') + ['0', '0', '0'])[:3])
+def _hub() -> Path:
+    """The Hugging Face cache, where ptts keeps the model and the voices."""
+    if os.environ.get('HF_HUB_CACHE'):
+        return Path(os.environ['HF_HUB_CACHE'])
+    return Path(os.environ.get('HF_HOME') or Path.home() / '.cache' / 'huggingface') / 'hub'
 
 
-def _get(url: str, body: dict | None = None, timeout: int = 8) -> dict:
-    data = json.dumps(body).encode('utf-8') if body is not None else None
-    request = urllib.request.Request(url, data=data, headers={'Content-Type': 'application/json'} if data else {})
-    with urllib.request.urlopen(request, timeout=timeout) as response:   # a private-network address only (see _base)
-        return json.load(response)
+def _model_name() -> tuple[str, str]:
+    """('gradium/phonon-31m-en', revision) of the model ptts uses by default."""
+    import ptts
+    found = re.match(r'hf://([^@]+)@?(.*)', ptts.DEFAULT_MODEL)
+    return (found.group(1), found.group(2)) if found else (ptts.DEFAULT_MODEL, '')
 
 
-def _error_text(error: urllib.error.HTTPError) -> str:
-    try:
-        body = json.load(error)
-        message = body.get('error')
-        return (message.get('message') if isinstance(message, dict) else message) or f'HTTP {error.code}'
-    except (ValueError, AttributeError, OSError):
-        return f'HTTP {error.code}'
+def model_present(hub: Path | None = None) -> bool:
+    """Is the model on disk already? Reads the cache folder only, so it never downloads."""
+    name, revision = _model_name()
+    snapshots = (hub or _hub()) / ('models--' + name.replace('/', '--')) / 'snapshots'
+    if revision:
+        return (snapshots / revision).is_dir() and any((snapshots / revision).iterdir())
+    return snapshots.is_dir() and any(snapshots.iterdir())
 
 
-def status(url: str | None = None, model: str | None = None, *, fresh: bool = False) -> dict:
-    """Can this address speak with this model? Says why not, and what to do about it. Never raises for a missing or old Ollama."""
-    model = (model or DEFAULT_MODEL).strip() or DEFAULT_MODEL
-    try:
-        base = _base(url)
-    except ValueError as error:
-        return {'available': False, 'engine': 'phonon', 'url': url or '', 'model': model, 'reason': str(error), 'hint': 'Use this PC or a machine on your own network.'}
-    key = (base, model)
-    cached = _status_cache.get(key)
-    if cached and not fresh and time.monotonic() - cached[0] < STATUS_SECONDS:
-        return cached[1]
-    result = {'available': False, 'engine': 'phonon', 'url': base, 'model': model, 'version': '', 'voices': [], 'reason': '', 'hint': ''}
-    try:
-        result['version'] = str(_get(base + '/api/version').get('version', ''))
-        if _version(result['version']) < MIN_VERSION:
-            result.update(reason=f'Ollama {result["version"]} at {base} is older than 0.40.9, the first version with speech.', hint='Update Ollama on that machine, then pull the model.')
-        else:
-            try:
-                shown = _get(base + '/api/show', {'model': model})
-            except urllib.error.HTTPError as error:
-                text = _error_text(error)
-                result.update(reason=f'{model} is not on the Ollama at {base}.' if 'not found' in text.lower() else f'Ollama refused {model}: {text}',
-                              hint=(f'Run `ollama pull {model}` on that machine. Phonon needs Apple Silicon for now: elsewhere Ollama answers "this model requires MLX support".' if 'not found' in text.lower() else ''))
-            else:
-                if 'speech' not in (shown.get('capabilities') or []):
-                    result.update(reason=f'{model} is not a speech model.', hint='Phonon models are listed at https://ollama.com/library/phonon.')
-                else:
-                    voices = shown.get('voices') or (shown.get('details') or {}).get('voices') or []
-                    result.update(available=True, voices=[str(row) for row in voices][:40])
-    except (urllib.error.URLError, OSError, ValueError) as error:
-        result.update(reason=f'Ollama is not answering at {base}.', hint='Start Ollama there, or set the speech address in Settings, Help and feedback.')
-        result['detail'] = str(getattr(error, 'reason', error))[:120]
-    _status_cache[key] = (time.monotonic(), result)
+def status() -> dict:
+    """Can Phonon speak here? Says what is missing and the command that fixes it. Never loads or downloads anything, so it is cheap."""
+    result = {'available': False, 'engine': ENGINE, 'model': 'Phonon 31M (English)', 'reason': '', 'hint': ''}
+    if not installed():
+        result.update(reason='The ptts package (Phonon) is not installed.', hint='Run: pip install ptts (or run setup.ps1 again).')
+    elif not model_present():
+        result.update(reason='Phonon is installed but its model is not downloaded (about 200 MB).', hint='Run: python -m mtstudio.studio.studio_voice --install')
+    else:
+        result['available'] = True
     return result
 
 
-def statuses(url: str | None = None, model: str | None = None, *, fresh: bool = False) -> dict:
-    """Every engine's status. The top level is Phonon's (what older pages read); `engines` has them all."""
-    phonon = status(url, model, fresh=fresh)
-    return {**phonon, 'engines': {'phonon': phonon, 'kokoro': kokoro.status()}}
+def statuses() -> dict:
+    """The status the page reads: Phonon's at the top level and under `engines` (the browser voice is the page's own)."""
+    phonon = status()
+    return {**phonon, 'engines': {ENGINE: phonon}}
 
 
-def speak(text: str, url: str | None = None, model: str | None = None, voice: str | None = None, engine: str = 'phonon') -> bytes:
-    """WAV bytes of the text spoken by the chosen engine. Raises ValueError with the engine's own reason when it cannot."""
+def _load():
+    """The model, loaded once and reused. Caller holds the lock."""
+    if 'tts' not in _loaded:
+        import ptts
+        _loaded['tts'] = ptts.TTS(lang='en')
+    return _loaded['tts']
+
+
+def wav_bytes(samples, rate: int) -> bytes:
+    """Mono 16-bit WAV from float samples in -1..1."""
+    import numpy as np
+    pcm = (np.clip(np.asarray(samples, dtype='float32').reshape(-1), -1.0, 1.0) * 32767).astype('<i2')
+    buffer = io.BytesIO()
+    with wave.open(buffer, 'wb') as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(int(rate))
+        out.writeframes(pcm.tobytes())
+    return buffer.getvalue()
+
+
+def speak(text: str, voice: str | None = None) -> bytes:
+    """WAV bytes of the text in a Phonon voice (a catalog name such as Edwin, or `default`). Raises ValueError with a plain reason."""
     words = spoken_text(text)
     if not words:
         raise ValueError('There is nothing to say.')
-    if engine == 'kokoro':
-        return kokoro.speak(words, voice)
-    if engine != 'phonon':
-        raise ValueError(f'There is no voice engine {engine!r}: use phonon or kokoro.')
-    base, model = _base(url), (model or DEFAULT_MODEL).strip() or DEFAULT_MODEL
-    body = json.dumps({'model': model, 'input': words, 'voice': (voice or DEFAULT_VOICE).strip() or DEFAULT_VOICE, 'response_format': 'wav'}).encode('utf-8')
-    request = urllib.request.Request(base + '/v1/audio/speech', data=body, headers={'Content-Type': 'application/json'})
-    try:
-        with urllib.request.urlopen(request, timeout=120) as response:   # a private-network address only (see _base)
-            audio = response.read(MAX_AUDIO + 1)
-    except urllib.error.HTTPError as error:
-        raise ValueError(_error_text(error)) from error
-    except (urllib.error.URLError, OSError) as error:
-        raise ValueError(f'Ollama is not answering at {base}.') from error
-    if len(audio) > MAX_AUDIO:
-        raise ValueError('The spoken answer is too long.')
-    if not audio.startswith(b'RIFF'):
-        raise ValueError('Ollama did not return audio.')
-    return audio
+    found = status()
+    if not found['available']:
+        raise ValueError(f'{found["reason"]} {found["hint"]}')
+    voice = (voice or DEFAULT_VOICE).strip() or DEFAULT_VOICE
+    with _lock:
+        tts = _load()
+        try:
+            samples = tts.synth(words, voice=None if voice == DEFAULT_VOICE else voice)
+        except Exception as error:   # noqa: BLE001  (ptts raises its own errors: an unknown voice, a voice that cannot be fetched)
+            raise ValueError(f'Phonon could not speak with the voice {voice!r}: {error}') from error
+        return wav_bytes(samples, tts.sample_rate)
+
+
+def install(progress=print, voices=HELPER_VOICES) -> list[str]:
+    """Download the model and the helpers' voices by loading them once. A person runs this on purpose; nothing else calls it."""
+    progress('Loading Phonon (the first time downloads about 200 MB from Hugging Face)...')
+    with _lock:
+        tts = _load()
+        done = []
+        for name in voices:
+            tts.synth('Hi.', voice=name)
+            done.append(name)
+    return done
 
 
 def main(argv=None) -> int:
-    """`python -m mtstudio.studio.studio_voice --status` shows what can speak; `--install-kokoro` downloads Kokoro's voice files (about 120 MB)."""
+    """`python -m mtstudio.studio.studio_voice --status` says whether Phonon can speak here; `--install` downloads its model and the helpers' voices."""
     import argparse
     parser = argparse.ArgumentParser(description=main.__doc__)
-    parser.add_argument('--status', action='store_true', help='say which engines can speak here, and what is missing')
-    parser.add_argument('--install-kokoro', action='store_true', help='download the Kokoro voice files into output/voices/kokoro')
-    parser.add_argument('--url', default='', help='the Ollama address for Phonon (default: this PC)')
+    parser.add_argument('--status', action='store_true', help='say whether Phonon can speak here, and what is missing')
+    parser.add_argument('--install', action='store_true', help='download the Phonon model and the helpers\' voices')
     args = parser.parse_args(argv)
-    if args.install_kokoro:
-        if not kokoro.installed():
-            print('The kokoro-onnx package is not installed. Run: pip install kokoro-onnx')
+    if args.install:
+        if not installed():
+            print('The ptts package is not installed. Run: pip install ptts')
             return 1
         try:
-            done = kokoro.install()
-        except (ValueError, OSError) as error:
-            print(f'Could not download the Kokoro files: {error}')
+            done = install()
+        except Exception as error:   # noqa: BLE001  (no network, a full disk: said plainly)
+            print(f'Could not download Phonon: {error}')
             return 1
-        print('Kokoro is ready.' if kokoro.files_present() else 'Kokoro files are not complete.', 'Downloaded:', ', '.join(done) or 'nothing new (already there)')
-    if args.status or not args.install_kokoro:
-        for name, row in statuses(args.url or None)['engines'].items():
-            print(f'{name}: ' + ('ready' if row['available'] else f'{row["reason"]} {row["hint"]}'.strip()))
+        print('Phonon is ready. Voices:', ', '.join(done))
+    if args.status or not args.install:
+        row = status()
+        print('phonon: ' + ('ready' if row['available'] else f'{row["reason"]} {row["hint"]}'.strip()))
     return 0
 
 

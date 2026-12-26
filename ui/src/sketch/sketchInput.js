@@ -601,3 +601,17 @@ export const PAIR_KINDS = ['dx', 'dy', 'distance'];
 export const nextPairKind = kind => PAIR_KINDS[(PAIR_KINDS.indexOf(kind) + 1) % PAIR_KINDS.length];
 // What the pair measures as that kind, in metres.
 export const pairMeasure = (a, b, kind) => kind === 'dx' ? Math.abs(b[0] - a[0]) : kind === 'dy' ? Math.abs(b[1] - a[1]) : Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+// The insets of what floats over the drawing `element` right now, read from the page (SketchEditor's clearOf).
+export function clearInsets(element) {
+  if (!element) return null;
+  const box = element.getBoundingClientRect(), rects = [];
+  for (const node of document.body.querySelectorAll('*')) {
+    if (node.contains(element) || node.closest('svg')) continue;
+    const r = node.getBoundingClientRect();
+    if (r.width < 24 || r.height < 16 || r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) continue;
+    const style = getComputedStyle(node);
+    if ((style.position === 'absolute' || style.position === 'fixed' || style.position === 'sticky') && style.visibility !== 'hidden' && Number(style.opacity) > 0.05) rects.push(r);
+  }
+  return overlayInsets(box, rects);
+}

@@ -5,6 +5,7 @@ import { BookmarkPlus, Trash2, X } from 'lucide-react';
 import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import { ARGUMENT_TYPES, argumentsProblem, commandNameProblem, detectValues, savePayload, suggestName, withArgument } from './saveCommand.js';
+import { t } from '../i18n/index.js';
 
 // Save as command, in a Chat turn's action row: the person's question as a project command (<project>/harness/commands/<name>.md). The
 // form offers the numbers it finds as typed arguments; the Studio writes the file only from this window and never over one that is there.
@@ -12,8 +13,8 @@ export default function SaveAsCommand({ question, sourcePath, project, taken = [
   const [open, setOpen] = useState(false);
   if (!question || question.startsWith('/')) return null;
   return <>
-    <button type="button" className="mtc-tool" title={project ? 'Save this question as a / command of the project' : 'Open a model of a project to save this as a command'}
-      aria-label="Save as command" disabled={!project} onClick={() => setOpen(true)}><BookmarkPlus size={14} /></button>
+    <button type="button" className="mtc-tool" title={project ? t('Save this question as a / command of the project') : t('Open a model of a project to save this as a command')}
+      aria-label={t('Save as command')} disabled={!project} onClick={() => setOpen(true)}><BookmarkPlus size={14} /></button>
     {open && <SaveCommandForm question={question} sourcePath={sourcePath} project={project} taken={taken} onClose={() => setOpen(false)} onSaved={onSaved} />}
   </>;
 }
@@ -43,36 +44,36 @@ export function SaveCommandForm({ question, sourcePath, project, taken = [], onC
     } catch (failure) { setError(failure.message); } finally { setBusy(false); }
   };
   return createPortal(<div className="mtc-save-cmd-back" onKeyDown={escCloses} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="mtc-pop mtc-save-cmd" role="dialog" aria-label="Save as command">
-      <header><strong>Save as command</strong>
-        <button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={15} /></button></header>
+    <section className="mtc-pop mtc-save-cmd" role="dialog" aria-label={t('Save as command')}>
+      <header><strong>{t('Save as command')}</strong>
+        <button type="button" className="icon-button" title={t('Close')} aria-label={t('Close')} onClick={onClose}><X size={15} /></button></header>
       {saved ? <div className="mtc-save-cmd-done">
-        <p>Saved <code>/{saved.name}</code> in {project}'s harness/commands. Type <code>/{saved.name}</code> in the Chat to use it.</p>
-        <button type="button" className="button primary" onClick={onClose}>Done</button></div> : <>
-        <label>Name <span className="mtc-dim">(typed as /name)</span>
+        <p>{t('Saved')} <code>/{saved.name}</code> in {project}'s harness/commands. Type <code>/{saved.name}</code> {t('in the Chat to use it.')}</p>
+        <button type="button" className="button primary" onClick={onClose}>{t('Done')}</button></div> : <>
+        <label>{t('Name')} <span className="mtc-dim">{t('(typed as /name)')}</span>
           <input value={name} maxLength={40} spellCheck={false} onChange={event => setName(event.target.value.toLowerCase().replace(/\s+/g, '-'))} aria-invalid={Boolean(nameProblem)} /></label>
         {nameProblem && <p className="mtc-save-cmd-problem" role="alert">{nameProblem}</p>}
-        <label>Description <input value={description} maxLength={200} placeholder="One line for the / menu and /help" onChange={event => setDescription(event.target.value)} /></label>
-        <label>Message <textarea rows={4} value={body} onChange={event => setBody(event.target.value)} /></label>
-        <p className="mtc-dim">Use $1, $2 or $ARGUMENTS for the words typed after it. <InfoTip about="the words typed after it">$1 and $2 are the first and second word; $ARGUMENTS is all of them. You can also make them typed arguments below: their values are checked (units, names in the model) before anything is sent.</InfoTip></p>
-        {offered.length > 0 && <div className="mtc-save-cmd-found"><span className="mtc-dim">Found:</span>
-          {offered.map(value => <button type="button" key={`${value.at}-${value.text}`} className="mtc-chip" title={`Make ${value.text} the argument $${value.name} (${value.type}, default ${value.text})`}
+        <label>{t('Description')} <input value={description} maxLength={200} placeholder={t('One line for the / menu and /help')} onChange={event => setDescription(event.target.value)} /></label>
+        <label>{t('Message')} <textarea rows={4} value={body} onChange={event => setBody(event.target.value)} /></label>
+        <p className="mtc-dim">{t('Use $1, $2 or $ARGUMENTS for the words typed after it.')} <InfoTip about={t('the words typed after it')}>{t('$1 and $2 are the first and second word; $ARGUMENTS is all of them. You can also make them typed arguments below: their values are checked (units, names in the model) before anything is sent.')}</InfoTip></p>
+        {offered.length > 0 && <div className="mtc-save-cmd-found"><span className="mtc-dim">{t('Found:')}</span>
+          {offered.map(value => <button type="button" key={`${value.at}-${value.text}`} className="mtc-chip" title={t('Make {text} the argument ${name} ({type}, default {text2})', { text: value.text, name: value.name, type: value.type, text2: value.text })}
             onClick={() => makeArgument(value)}>{value.text} → ${value.name}</button>)}</div>}
-        {rows.length > 0 && <table className="mtc-save-cmd-args"><thead><tr><th>Argument</th><th>Type</th><th>Default</th><th /></tr></thead><tbody>
+        {rows.length > 0 && <table className="mtc-save-cmd-args"><thead><tr><th>{t('Argument')}</th><th>{t('Type')}</th><th>{t('Default')}</th><th /></tr></thead><tbody>
           {rows.map((row, index) => <tr key={index}>
-            <td><input value={row.name} spellCheck={false} aria-label="Argument name" onChange={event => {
+            <td><input value={row.name} spellCheck={false} aria-label={t('Argument name')} onChange={event => {
               const next = event.target.value.replace(/\W/g, '');
               setBody(current => current.replace(new RegExp(`\\$${row.name}(?!\\w)`, 'g'), `$${next}`)); setRow(index, { name: next });
             }} /></td>
-            <td><select value={row.type} aria-label="Argument type" onChange={event => setRow(index, { type: event.target.value })}>
+            <td><select value={row.type} aria-label={t('Argument type')} onChange={event => setRow(index, { type: event.target.value })}>
               {ARGUMENT_TYPES.map(type => <option key={type} value={type}>{type}</option>)}</select></td>
-            <td><input value={row.default} aria-label="Default" placeholder="none: must be typed" onChange={event => setRow(index, { default: event.target.value })} /></td>
-            <td><button type="button" className="icon-button" title="Not an argument: put the value back" aria-label="Remove argument" onClick={() => removeRow(index)}><Trash2 size={13} /></button></td>
+            <td><input value={row.default} aria-label={t('Default')} placeholder={t('none: must be typed')} onChange={event => setRow(index, { default: event.target.value })} /></td>
+            <td><button type="button" className="icon-button" title={t('Not an argument: put the value back')} aria-label={t('Remove argument')} onClick={() => removeRow(index)}><Trash2 size={13} /></button></td>
           </tr>)}</tbody></table>}
         {rowsProblem && <p className="mtc-save-cmd-problem" role="alert">{rowsProblem}</p>}
         {error && <p className="mtc-save-cmd-problem" role="alert">{error}</p>}
-        <footer><button type="button" className="button" onClick={onClose}>Cancel</button>
-          <button type="button" className="button primary" disabled={busy || Boolean(nameProblem || rowsProblem) || !body.trim()} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></footer>
+        <footer><button type="button" className="button" onClick={onClose}>{t('Cancel')}</button>
+          <button type="button" className="button primary" disabled={busy || Boolean(nameProblem || rowsProblem) || !body.trim()} onClick={save}>{busy ? t('Saving…') : t('Save')}</button></footer>
       </>}
     </section></div>, document.body);
 }

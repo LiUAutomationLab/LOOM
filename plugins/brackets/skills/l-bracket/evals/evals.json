@@ -1,0 +1,7 @@
+{
+  "skill": "l-bracket",
+  "tasks": [
+    {"id": "shelf-brackets", "prompt": "A 600 x 200 x 18 mm shelf on a 600 x 400 x 18 mm wall panel: hold it at a right angle with two L brackets under it, 400 mm apart.", "expect": {"builds": true}, "why": "Places brackets in the inside corner and sizes the legs to the plates."},
+    {"id": "panel-on-base", "prompt": "Fix a 300 x 200 x 10 mm upright panel to a 300 x 150 x 10 mm base plate with one L bracket in the middle.", "expect": {"builds": true}, "why": "Corner on the joint line, not inside a plate."}
+  ]
+}

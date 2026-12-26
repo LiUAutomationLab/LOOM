@@ -14,6 +14,6 @@ knowledge Geometry.Profiles.RoundedRectangleProfile {
   input width "the rectangle size along its u direction";
   input height "the rectangle size along its v direction";
   input cornerRadius "the radius of each rounded corner";
-  input cornerSegments "how many straight pieces approximate each corner arc";
+  input cornerSegments "how many straight pieces stand for each corner in points and in a lofted bend; the profile itself has true arcs";
   aliases { "rounded rectangle"; "slot rectangle"; "rectangle with rounded corners"; }
 }

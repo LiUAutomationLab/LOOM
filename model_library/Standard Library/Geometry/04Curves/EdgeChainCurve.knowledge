@@ -4,5 +4,7 @@ knowledge Geometry.Curves.EdgeChainCurve {
   input at "points on the edges to join, which must meet end to end";
   aliases { "edge chain curve"; "curve from edges"; "extract edges"; }
   works "joins the solid edges nearest the picked points into one curve";
+  input surface "the surface to read, in place of solid";
+  needs "always: solid | surface";
   returns "new";
 }

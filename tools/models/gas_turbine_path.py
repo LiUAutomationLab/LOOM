@@ -2,7 +2,7 @@
 
     python tools/models/gas_turbine_path.py            the tables as text
     python tools/models/gas_turbine_path.py --json     the same as JSON
-    python tools/models/gas_turbine_path.py --mt       writes User Library/GasTurbine/library/GasPath.mt, the table every part reads
+    python tools/models/gas_turbine_path.py --mt       writes User Library/GasTurbine/Parts/Made/GasPath.mt, the table every part reads
 
 Level: first-pass preliminary design (constant gas properties per component, repeating stages, 50 % reaction at mean radius in the
 compressor). Good enough to size annuli, blade heights, angles and counts consistently. It is NOT an aerodynamic design: no losses per
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 R = 287.0
-# --- targets (class figures from public data, see Docs/Specification) and assumptions
+# --- targets (class figures from public data, see Documents/Specification) and assumptions
 POWER = 50.0e6       # W electrical
 RPM = 6600.0
 PR = 20.0
@@ -261,7 +261,7 @@ def blade_root_stress(area, taper, rho):
 def main():
     c = cycle(); cr, cx = compressor(c); tr = turbine(c); st = stations(cr, tr)
     if '--mt' in sys.argv:
-        path = Path(__file__).resolve().parents[2] / 'model_library/User Library/GasTurbine/library/GasPath.mt'
+        path = Path(__file__).resolve().parents[2] / 'model_library/User Library/GasTurbine/Parts/Made/GasPath.mt'
         write_mt(cr, cx, tr, st, path); print(path); return
     if '--json' in sys.argv:
         print(json.dumps(dict(cycle=c, compressor=cr, exit=cx, turbine=tr, stations=st), indent=1)); return

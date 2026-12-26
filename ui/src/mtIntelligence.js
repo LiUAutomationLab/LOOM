@@ -5,13 +5,13 @@ import { extractParameter, formatSource, importedClasses, indexSource, occurrenc
 import { CONSTANTS, KEYWORDS, NAMESPACES, SECTIONS } from './mtLanguage.js';
 import { MATE_WORDS } from './mtLexicon.js';
 import { sectionId } from './mtWords.js';
-import { semanticHighlights } from './mtSemantics.js';
-import { defaultHints, valueHints } from './mtValues.js';
+import { semanticHighlights } from './mtSemanticsView.js';
+import { defaultHints, valueHints } from './mtValuesView.js';
 import { fixedHint } from './fixedHint.js';
-import { partsPortHint } from './assemblyPartsPort.js';
+import { partsPortHint } from './assemblyPartsPortHint.js';
 import { mateCompletions } from './mtMateLines.js';
 import { getValues } from './settings.js';
-import { buildStatus, codeHoverLink } from './mtBuildStatus.js';
+import { buildStatus, codeHoverLink } from './mtBuildStatusView.js';
 import { stickyHeaders } from './mtNavigation.js';
 import { mtPeek } from './mtPeek.js';
 import { isPlacePort } from './placeBindings.js';

@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FILM, cameraAt, filmCode, filmFade, pieceState, scatterOf } from './homeFilm.js';
+import { t } from './i18n/index.js';
 
 // The Start screen's film: the baked triangles of a real model, one group per History step, drawn live. The pieces burst apart as glowing
 // wireframes, drift, and come back in build order, each one turning solid as it lands, while the code that makes each step is written on
@@ -140,14 +141,14 @@ export default function HeroFilm({ film, time, paused, onToggle }) {
   const active = time > FILM.assembleTo ? steps.length - 1 : code.active;
   const intro = time < 3;
   const titleOpacity = time < 2.8 ? Math.min(1, (time - 0.1) / 0.8) * (1 - Math.max(0, (time - 2.0) / 0.8)) : time > FILM.assembleTo + 1.2 ? Math.min(1, (time - FILM.assembleTo - 1.2) / 0.8) * Math.max(0, 1 - (time - 18.5) / 0.9) : 0;
-  return <div className="hero-film" data-time={time.toFixed(1)} data-paused={paused ? 'yes' : 'no'} onClick={onToggle} title={paused ? 'Click to play' : 'Click to pause. Move the mouse to turn the model.'} role="img"
+  return <div className="hero-film" data-time={time.toFixed(1)} data-paused={paused ? 'yes' : 'no'} onClick={onToggle} title={paused ? t('Click to play') : t('Click to pause. Move the mouse to turn the model.')} role="img"
     aria-label={`A film: ${film?.title || 'a model'} falls apart and is put back together piece by piece, with its MT code written on both sides.`}>
     <div className="film-glow" />
     <div className="film-scene" ref={host} />
     <Panel side="left" lines={code.left} />
     <Panel side="right" lines={code.right} />
     <div className="film-title" style={{ opacity: titleOpacity }}>
-      <b>{intro ? film?.title : 'Every line, a part.'}</b><small>{intro ? 'Designed in LOOM' : 'Written as text. Built as a solid.'}</small>
+      <b>{intro ? film?.title : t('Every line, a part.')}</b><small>{intro ? t('Designed in LOOM') : t('Written as text. Built as a solid.')}</small>
     </div>
     <span className="film-label">{active >= 0 && time < FILM.end - 0.8 ? steps[active]?.label : ''}</span>
   </div>;

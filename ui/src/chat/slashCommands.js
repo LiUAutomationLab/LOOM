@@ -32,10 +32,10 @@ export const SLASH_HELP = {
   recap: { hint: '', example: '/recap', about: 'A short recap of this conversation: what was asked, what changed in the model, what is still open.', server: true },
   plan: { hint: '<task>', example: '/plan a bracket 80 × 40 mm with two M6 holes', about: 'The steps only (features, sizes, checks), nothing changed; Build it under the plan makes it.', needsArgs: true },
   mode: { hint: 'ask | draft', example: '/mode draft', about: 'How the Chat\'s changes go in: wait for Apply (ask) or put in the draft (draft).', complete: 'modes' },
-  live: { hint: '<task>', example: '/live a block 40 × 20 × 10 mm with a 6 mm hole through it', about: 'Build or change the open part live: a design agent works in this file’s unsaved draft and the part updates as each feature is added. No proposal; one Undo takes it all back, Stop keeps what is built.', needsArgs: true },
+  live: { hint: '[--plan] <task>', example: '/live a block 40 × 20 × 10 mm with a 6 mm hole through it', about: 'Build or change the open part live: a design agent works in this file’s unsaved draft and the part updates as each feature is added. No proposal; one Undo takes it all back, Stop keeps what is built. With --plan it writes the plan first and builds once you press Build it live.', needsArgs: true },
   proposal: { hint: '<task>', example: '/proposal make it 20% lighter', about: 'Hand the task to a design agent on the open model; it comes back on Agents > Proposals.', needsArgs: true },
   agent: { hint: '<task>', example: '/agent make it 20% lighter', about: 'The same as /proposal.', needsArgs: true },
-  variant: { hint: '<2-3> <task>', example: '/variant 3 a lighter bracket', about: 'Two or three design-agent variants of the task, each its own proposal to compare on Agents > Proposals.', needsArgs: true },
+  variant: { hint: '<2-3> <task>', example: '/variant 3 a lighter bracket', about: 'Two or three design-agent proposals for the task, each from its own angle, to compare on Agents > Proposals.', needsArgs: true },
   undo: { hint: '', example: '/undo', about: 'Take back the last change the Chat put in the draft.' },
   redo: { hint: '', example: '/redo', about: 'Put back the last change /undo (or Go back to here) took back.' },
   new: { hint: '', example: '/new', about: 'Start a new conversation.' },
@@ -46,7 +46,7 @@ export const SLASH_HELP = {
   similar: { hint: '', example: '/similar', about: 'Find where a reusable group can replace similar constructions.' },
   part: { hint: '[description]', example: '/part a bracket with two M6 holes', about: 'Open New MT file on Part, its name and summary from the words; nothing is made until you press Create.' },
   assembly: { hint: '[description]', example: '/assembly a folding table', about: 'Open New MT file on Assembly, its name and summary from the words; nothing is made until you press Create.' },
-  document: { hint: '[description]', example: '/document wing spar specification', about: 'Open New specification in Documents for the open model\'s project, named from the words; nothing is written until you press Create.' },
+  document: { hint: '[description]', example: '/document wing spar specification', about: 'Open New document in Documents for the open model\'s project, named from the words; nothing is written until you press Create.' },
   find: { hint: '<words | output type>', example: '/find fillet edges', about: 'The Standard Library classes that fit the words, or that give an output type such as Solid; click one for /class.', server: true, needsArgs: true, noFile: true },
   class: { hint: '<Name>', example: '/class Box', about: 'A Standard Library class: what it does, its inputs (type, default, required), its outputs and an example from the library.', complete: 'classes', server: true, needsArgs: true, noFile: true },
   material: { hint: '[module] [name]', example: '/material Aluminium 6061', about: 'The open model\'s materials and densities; with a name from the material table, a change to it you apply.', complete: 'materials', server: true },
@@ -293,4 +293,34 @@ export function rewindTo(stack = [], source = '', proposed = '') {
 // The redo list after an undo or a rewind: the undone changes go on it so /redo puts them back oldest first.
 export function addRedo(redo = [], undone = [], limit = 20) {
   return [...redo, ...[...undone].reverse()].slice(-limit);
+}
+
+// The / menu in groups (LD-003): Build, Check, Conversation, Project, Library, then the project's own commands and the skills. With nothing
+// typed after "/", the skills fold into the /skills row ("Skills (38)"), and /agent, the same command as /proposal, is not listed twice.
+export const MENU_GROUPS = ['Build', 'Check', 'Conversation', 'Project', 'Library', 'Project commands', 'Skills'];
+const GROUP_OF = {
+  live: 'Build', plan: 'Build', proposal: 'Build', agent: 'Build', variant: 'Build', param: 'Build', mode: 'Build', undo: 'Build', redo: 'Build',
+  part: 'Build', assembly: 'Build', document: 'Build',
+  check: 'Check', measure: 'Check', diff: 'Check', brief: 'Check', goal: 'Check', clash: 'Check', mates: 'Check', explain: 'Check',
+  new: 'Conversation', room: 'Conversation', context: 'Conversation', compact: 'Conversation', recap: 'Conversation', help: 'Conversation',
+  model: 'Conversation', status: 'Conversation',
+  remember: 'Project', forget: 'Project', memory: 'Project', checkpoint: 'Project', skills: 'Project', 'new-skill': 'Project', 'new-plugin': 'Project',
+  find: 'Library', class: 'Library', material: 'Library', selected: 'Library', inspect: 'Library', methods: 'Library', similar: 'Library',
+};
+
+export function menuGroup(command) {
+  if (command.skill) return 'Skills';
+  if (command.prompt) return 'Project commands';
+  return GROUP_OF[command.name] || 'Conversation';
+}
+
+// The matching commands in group order (stable within a group), each with its group; `query` is what follows "/".
+export function groupedMenu(items = [], query = '') {
+  const typed = String(query || '').length > 0;
+  const skills = items.filter(command => command.skill).length;
+  return items
+    .filter(command => typed || (!command.skill && command.name !== 'agent'))
+    .map((command, index) => ({ command: command.name === 'skills' && !typed && skills ? { ...command, label: `Skills (${skills})` } : command, group: menuGroup(command), index }))
+    .sort((a, b) => MENU_GROUPS.indexOf(a.group) - MENU_GROUPS.indexOf(b.group) || a.index - b.index)
+    .map(({ command, group }) => ({ ...command, group }));
 }

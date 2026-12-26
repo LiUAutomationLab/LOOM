@@ -47,7 +47,7 @@ def warm_after_saved_open(root, relative) -> threading.Event | None:
 
 def _warm(key, root, relative, done, token):
     from mtstudio.language import mt_cancel
-    from mtstudio.language.mt_call_cache import reuse_calls
+    from mtstudio.language.mt_call_cache import inner_calls_only, reuse_calls
     from mtstudio.studio import load_progress
     from mtstudio.studio.studio_source_editing import authored_workspace
     load_progress._current.set(None)           # the open request's load row is finished: this build must not count solids into it
@@ -56,7 +56,7 @@ def _warm(key, root, relative, done, token):
     build = mt_cancel.begin(relative, token)   # library_workspace takes it as the current build; an edit can stop it (wait_for_warmup)
     try:
         from mtstudio.studio.open_parts import window
-        with reuse_calls(True), window():
+        with reuse_calls(True), inner_calls_only(), window():
             authored_workspace(root, relative)
     except Exception:                          # stopped by an edit, or a model that does not build (it says so when it is edited, as before)
         pass

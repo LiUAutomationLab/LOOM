@@ -13,7 +13,7 @@ makes the body, holes and fillets after. Only the base feature changes.
 | Different sections along a path (a horn, a duct that changes shape as it bends) | `Geometry.Solids.SweepSections` | sections drawn square to the path where they apply |
 | Straight run through sections on parallel or turned planes (a duct transition, a hull, a fuselage) | `Geometry.Solids.LoftSketches` | `profiles` = sketch profiles in order, 2 to 64, each on its own plane |
 | Round sections only (a bottle, a tapered tube, a nose cone) | `Geometry.Solids.LoftSolid`, or a revolve | circles in order; a bottle with a round outline is a half-section revolved (skill turned-part) |
-| Sections whose skin must follow rails (a mouse, a handle that swells) | `Geometry.Solids.GuidedLoft` | `profiles` and `guides` touching every section |
+| Smooth sections whose skin must follow rails (a handle that swells); a whole product with a free outside is skill curved-product | `Geometry.Solids.GuidedLoft` | `profiles` and `guides` touching every section |
 | A section swept along a path and added to or cut from a body | `Geometry.Operations.FeatureSweep` (`operation` add / cut), or Sweep with `operation` join / cut and `targets` | |
 | A hollow part (a duct, a bottle) | the solid first, then `Geometry.Operations.ShellSolid` (open faces = the ends), or `wall` on Sweep / ShapedTube | |
 
@@ -35,12 +35,12 @@ makes the body, holes and fillets after. Only the base feature changes.
   circle) are joined by flat strips, `points` of them; leave it at 64, because every later cut gets slower with more.
 - Dimension the sections from parameters (`inputs.inlet`), so the part changes by its sections.
 
-## Check the volume by hand
+## Check the volume
 
-- Sweep of a constant section: section area x path length (lines plus arcs: pi/2 x r for each 90 degree bend).
-- Loft between two similar sections (a frustum): h/3 x (A1 + A2 + sqrt(A1 x A2)); between unlike sections, Simpson's rule
-  h/6 x (A1 + 4 Amid + A2) with Amid the area half way.
-- Revolved shapes: section area x 2 pi x the distance of its centroid from the axis (Pappus).
+- Measure with `geometry.mass`; do not work the volume out by hand.
+- A sweep of one section: the volume grows with the path; lengthen the path and measure again: it should rise in step.
+- A loft: its volume lies between the volumes of prisms of its smallest and largest section over the same height.
+- A revolved shape: `part.shape` gives the box; the volume is less than the cylinder of that box and more than zero at every section.
 
 ## Worked examples
 

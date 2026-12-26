@@ -1,9 +1,8 @@
-// Oscar's voice. Three voices behind one call: the Phonon model (a speech model in Ollama, Apple Silicon for now), Kokoro (a small model
-// that runs on this computer's CPU, Windows included) and the voice built into this browser. Phonon and Kokoro are reached through the Studio
-// server, which returns WAV audio for either. The setting picks one, or Automatic takes the first that can speak. The browser voice is the last
-// resort, so Oscar is never mute; the caller is told why a better voice was not used.
+// The helpers' voice. Two voices behind one call: Phonon, a small speech model the Studio server runs on this computer's CPU (the ptts
+// package, on Windows, macOS and Linux), which returns WAV audio, and the voice built into this browser. The setting picks one. The browser
+// voice is also the last resort, so a helper is never mute; the caller is told why Phonon was not used.
 
-import { browserVoiceFor, phononVoiceFor } from './personas.js';
+import { browserVoiceFor } from './personas.js';
 
 export function spokenText(markdown, limit = 600) {
   let text = String(markdown || '')
@@ -36,24 +35,22 @@ export function stopSpeaking() {
 }
 
 let known = null;   // the last answer to "which voices can speak here?", for a moment
-export async function voiceStatus(options, force = false) {
-  const key = `${options.url}|${options.model}`;
-  if (!force && known && known.key === key && Date.now() - known.at < 20000) return known.value;
-  const query = new URLSearchParams({ url: options.url || '', model: options.model || '', ...(force ? { fresh: '1' } : {}) });
+export async function voiceStatus(force = false) {
+  if (!force && known && Date.now() - known.at < 20000) return known.value;
   let value;
   try {
-    const response = await fetch(`/api/help/voice?${query}`, { headers: { 'X-MT-Transport': 'shared-workspace-v1' } });
+    const response = await fetch('/api/help/voice', { headers: { 'X-MT-Transport': 'shared-workspace-v1' } });
     value = response.ok ? await response.json() : { engines: {}, reason: `The Studio could not check (HTTP ${response.status}).` };
   } catch (failure) { value = { engines: {}, reason: 'The Studio could not be reached.' }; }
-  known = { key, at: Date.now(), value };
+  known = { at: Date.now(), value };
   return value;
 }
 
-/** Which voices to try, in order, and why the ones left out cannot speak. `choice` is auto, phonon, kokoro or browser; `engines` is the
- *  server's status of each. A named voice that cannot speak is left out (not swapped for another): the computer's voice follows, with the reason. */
+/** Which voices to try, in order, and why the ones left out cannot speak. `choice` is phonon or browser (auto and kokoro, the old choices,
+ *  read as phonon); `engines` is the server's status. Phonon when it can speak, then the computer's voice, with the reason when it cannot. */
 export function enginePlan(choice, engines = {}) {
   if (choice === 'browser') return { order: ['browser'], skipped: {} };
-  const wanted = choice === 'phonon' || choice === 'kokoro' ? [choice] : ['phonon', 'kokoro'];
+  const wanted = ['phonon'];
   const can = name => Boolean(engines?.[name]?.available), why = name => [engines?.[name]?.reason, engines?.[name]?.hint].filter(Boolean).join(' ') || `${name} cannot speak here.`;
   return { order: [...wanted.filter(can), 'browser'], skipped: Object.fromEntries(wanted.filter(name => !can(name)).map(name => [name, why(name)])) };
 }
@@ -96,7 +93,7 @@ function browserSpeak(text, { onStart, onEnd }, persona) {
 
 async function engineSpeak(engine, text, options, { onStart, onEnd }, engines = {}, signal, current = () => true) {
   const response = await fetch('/api/help/speak', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MT-Transport': 'shared-workspace-v1' },
-    signal, body: JSON.stringify({ text, engine, url: options.url || '', model: options.model || '', voice: (engine === 'kokoro' ? options.kokoroVoice : options.persona ? phononVoiceFor(options.persona, options.voice, engines.phonon?.voices || []) : options.voice) || '' }) });
+    signal, body: JSON.stringify({ text, engine, voice: options.voice || '' }) });
   if (!response.ok) {
     let message = `HTTP ${response.status}`;
     try { message = (await response.json()).error || message; } catch { /* not JSON */ }
@@ -114,8 +111,8 @@ async function engineSpeak(engine, text, options, { onStart, onEnd }, engines = 
   return true;
 }
 
-/** What Oscar says when he is opened: "Hi!" unless a greeting is typed in Settings. English on purpose: Phonon speaks English, French,
- *  German, Spanish and Portuguese only, and says anything else with the wrong pronunciation. */
+/** What Oscar says when he is opened: "Hi!" unless a greeting is typed in Settings. English on purpose: the Phonon model speaks English
+ *  and says anything else with the wrong pronunciation. */
 export const greeting = (custom, fallback = 'Hi!') => String(custom || '').trim() || fallback;
 
 /** Say an answer with the voice chosen in Settings. Returns { engine, fallback }: the engine that spoke, and, when it was the browser's voice,
@@ -128,7 +125,7 @@ export async function speak(markdown, options = {}, callbacks = {}) {
   pending = abort;
   const reasons = [];
   if ((options.engine || 'auto') !== 'browser') {
-    const engines = (await voiceStatus(options)).engines, plan = enginePlan(options.engine || 'auto', engines);
+    const engines = (await voiceStatus()).engines, plan = enginePlan(options.engine || 'phonon', engines);
     if (!current()) return { engine: 'none', superseded: true };
     reasons.push(...Object.values(plan.skipped));
     for (const engine of plan.order.filter(name => name !== 'browser')) {

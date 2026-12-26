@@ -1,0 +1,7 @@
+knowledge Geometry.Surfaces.MeshFill {
+  input mesh "the mesh with holes";
+  input most "holes longer round than this stay open; 0 fills them all";
+  aliases { "fill holes"; "close holes"; "patch holes"; "repair scan"; "watertight"; }
+  works "closes the holes of a mesh with smooth patches";
+  returns "new";
+}

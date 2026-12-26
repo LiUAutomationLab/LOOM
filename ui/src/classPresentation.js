@@ -33,7 +33,7 @@ const KIND_RULES = [
   ['cut', /BooleanDifference|HoleSolid|HoleAtPoints|Engrave|Groove|DeleteFaces|VolumeSplitter|Split|Trim|Cut(?!om)|HoleWizard|TappedHole|HoleSeries|ThreadOnFace|RemoveBody|CoreCavity|ShutOffMould|SideCore|AnglePin|MouldLifter|WallVent|Knurl|Indent|TopologyOptimise|RemoveSmallSolids|SolidSweep/],
   ['layout', /\.Pipes\.(Port|Cursor|RouteStation|PipeRoute)|CableTravel/],
   ['pattern', /Pattern|Repeat|PlaceOnPath|AlongLines|AtPoints|PlaceSolids/],
-  ['modify', /FaceDistance|Fillet|Chamfer|Draft|Shell|PressPull|Mirror|Rotate|Move|Mate|Lip|Snap|PlaceSolid|PlaceByMatrix|LayOnFace|WrapOnFace|FlexSolid|JunctionBlend|DivideFaces|FaceFrame|RepairSolid|RestrictGeometry|Thicken|Offset|\.Joints\.|ReplaceFace|ReshapeFace|Scale|TranslateSolid|AlignSolid|Explode/],
+  ['modify', /FaceDistance|SkinTexture|Fillet|Chamfer|Draft|Shell|PressPull|Mirror|Rotate|Move|Mate|Lip|Snap|PlaceSolid|PlaceByMatrix|LayOnFace|WrapOnFace|FlexSolid|JunctionBlend|DivideFaces|FaceFrame|RepairSolid|RestrictGeometry|Thicken|Offset|\.Joints\.|ReplaceFace|ReshapeFace|Scale|TranslateSolid|AlignSolid|Explode|CaseHalves|SkinBand/],
   ['add', /\.SheetMetal\.|\.Solids\.|BooleanUnion|BooleanIntersection|\.Boss$|Emboss|\.Rib$|\.Assembly\.|\.Hardware\.|\.Import\.|\.Weldments\.|\.Pipes\.|\.Cables\.|Feature(Extrude|Revolve|Sweep)|\.Web$|\.Rest$|RevolvedRib|Glue|BossPair|LivingHinge|PlyStack|PlyDrape/],
 ];
 
@@ -62,7 +62,7 @@ export const isReferenceModule = module => {
 // Holes and fasteners (the groups below); hole and thread tools are features of the body they cut, never assembly components.
 const HOLES = /\.(HoleSolid|HoleWizard|HoleAtPoints|DishedHole|FlangedHole|IsoTappedHole|IsoHoleSeries|IsoTappedHoleSeries|HoleThroughParts)$/;
 const FASTENERS = /^Geometry\.Hardware\.(FastenerPart|FastenerInHole|FastenersInHoles|IsoScrew|IsoHexBolt|IsoNut|IsoWasher|IsoFastenerStack|IsoFastenerSeries|IsoThreadedRod|StandardPart|TurnedFastener|TurnedFasteners|TurnedFastenersAt)$/;
-const WELDS = /Weld(?!ment)|WeldAtContact|Bead/;
+const WELDS = /Weld(?!ment|ed)|WeldAtContact|Bead/;
 
 // A component of an assembly: a standard component, a fastener, or a part of the project (the server's `part`: a User Library class that
 // makes its own solid, takes none and is not a weld). Without the server's word (an older Studio) a class outside Geometry counts, but not

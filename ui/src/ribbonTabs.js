@@ -9,5 +9,9 @@ export function saveHiddenTabs(storage, hidden) {
   try { if (hidden.length) storage?.setItem(KEY, JSON.stringify(hidden)); else storage?.removeItem(KEY); } catch { /* private window: not remembered */ }
 }
 
+/** The tab asked for before a ribbon was up (window.mtRibbonNext), if this ribbon takes it: a model's ribbon takes any; a page's own ribbon
+ *  (home) only one of its workspace's tabs. So UR monitor and Camera open on the tab their button was on, not on Robot (audit ROB-006). */
+export const askedTab = (home, asked, workspaces) => (asked && (!home || workspaces.find(item => item.id === home)?.tabs.includes(asked)) ? asked : null);
+
 export const visibleTabs = (tabs, hidden = []) => { const shown = tabs.filter(tab => !hidden.includes(tab.id)); return shown.length ? shown : tabs.slice(0, 1); };
 

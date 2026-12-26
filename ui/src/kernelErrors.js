@@ -23,6 +23,14 @@ function wrongSort(body, raw) {
     fix: bodies ? 'Click the body in the 3D view, or choose it from the list in the row.' : CLICKED.test(match[2]) ? 'Click it in the 3D view, or choose it from the list in the row.' : `Type ${takes} in the row.` };
 }
 
+// "f2024: Fillet in ArmrestPadRight: the rounded edges do not meet at 14 corners (up to 0.63 mm apart). Draw ... there. Near (238.3, 73.49, 719) ..."
+// (mtstudio/kernel/loose_corners.py): the part and what is wrong; the step's name and the places go to Details.
+const LOOSE = /^(?:\w+: )?(Fillet|Chamfer)(?: in ([^:]+))?: the (.+ edges do not meet at \d+ corners?) (\(up to [^)]*\))\. (.*?) Near \(/;
+function looseCorners(body, raw) {
+  const match = LOOSE.exec(body);
+  return match && { cause: `${match[2] ? `${match[2]}: the ` : 'The '}${match[3]} ${match[4]}.`, fix: match[5], raw };
+}
+
 const RULES = [
   // Hand-built assembly HA-004 (2026-12-13): a click for an axis that is on a flat face
   [/names no straight edge, circular edge or round face|That face is not round|There is no round hole at the click/i,
@@ -115,6 +123,8 @@ export function explainError(text) {
   const body = raw.replace(RAW_PREFIX, '').replace(KEPT_NOTE, '');
   const sort = wrongSort(body, raw);
   if (sort) return sort;
+  const loose = looseCorners(body, raw);
+  if (loose) return loose;
   for (const [pattern, cause, fix] of RULES) if (pattern.test(body)) return { cause, fix, raw };
   // Anything else that names the kernel: its own words without the kernel's name, and the advice after a colon when it gives one
   // ("Open CASCADE could not thicken the wrapped outline: try a smaller height")

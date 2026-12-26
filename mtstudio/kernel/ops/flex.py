@@ -3,12 +3,15 @@ geometry is in mtstudio.kernel.geometry_deform. docs/implementation-notes/APP_GA
 
 The axis line sets the zone: it runs from the line's start point to its end point, along its direction. Before the start the solid is left as
 it is; past the end it is carried on rigidly, as the end of the zone left it (the trim planes of SolidWorks Flex).
+
+Two more modes need no zone: push moves the skin out (or in) round the places `at`, fading to nothing at `reach`; along lays the body, drawn
+straight along the axis line, along the curve `path` instead (what lay a distance along the line lies that far along the curve).
 """
 from __future__ import annotations
 
 import math
 
-MODES = ('bend', 'twist', 'taper', 'stretch')
+MODES = ('bend', 'twist', 'taper', 'stretch', 'push', 'along')
 
 
 def op_flex(raw):
@@ -16,7 +19,17 @@ def op_flex(raw):
     mode = str(raw.get('mode') or 'bend').strip().lower()
     if mode not in MODES:
         raise ValueError(f"Flex mode must be one of: {', '.join(MODES)}")
+    if mode == 'push':
+        return _carry(_push(raw), raw['solid'])
+    if raw.get('axis') is None:
+        raise ValueError(f'Flex {mode} needs the axis line')
     start, end = _line(raw['axis'], 'axis')
+    if mode == 'along':
+        from mtstudio.kernel.geometry_surface_recipes import curve_recipe
+        if raw.get('path') is None:
+            raise ValueError('Flex along needs the curve to lay the body along (path)')
+        return _carry(native_solid({'op': 'flex_along', 'solid': spec_of(raw['solid']), 'path': curve_recipe(raw['path'], 'path'),
+                                    'start': list(start), 'way': [b - a for a, b in zip(start, end)]}), raw['solid'])
     angle = _num(raw.get('angle', 0.0), 'angle')
     factor = _num(raw.get('factor', 1.0), 'factor')
     if mode in ('bend', 'twist') and abs(angle) < 1e-9:
@@ -48,10 +61,68 @@ def make_flex(s):
     return flex_shape(build_shape(s['solid']), s['mode'], start, axis, 0.0, length, angle=s['angle'], factor=s['factor'], toward=toward)
 
 
+def _push(raw):
+    from mtstudio.kernel.geometry_kernel import _num, _point, native_solid, spec_of
+    places = [list(_point(p, 'at')) for p in raw.get('at') or []]
+    if not places:
+        raise ValueError('Flex push needs the places on the skin to push (at)')
+    reach = _num(raw.get('reach') or 0.03, 'reach', positive=True)
+    distance = _num(raw.get('distance') or 0, 'distance')
+    if abs(distance) < 1e-9:
+        raise ValueError('Flex push needs how far (distance; negative pushes in)')
+    if abs(distance) > reach:
+        raise ValueError('Push it less than the reach, or the skin folds over')
+    return native_solid({'op': 'flex_push', 'solid': spec_of(raw['solid']), 'at': places, 'distance': distance, 'reach': reach})
+
+
+def _checked(solid, size):
+    """A pushed or laid-along body that folded or turned inside out is refused, not handed on."""
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from mtstudio.kernel.geometry_bodies import _volume
+    if not BRepCheck_Analyzer(solid).IsValid():
+        raise ValueError(f'The body folds into itself: {size}')
+    if _volume(solid) <= 0:
+        raise ValueError(f'The body turned inside out: {size}')
+    return solid
+
+
+def make_push(s):
+    from mtstudio.kernel.geometry_curve_shape import _Walker
+    from mtstudio.kernel.geometry_deform import deform_shape, soft_push
+    from mtstudio.kernel.geometry_kernel import build_shape
+    body = build_shape(s['solid'])
+    walker = _Walker(body)
+    fields = []
+    for place in s['at']:
+        spot, normal = walker.nearest(place)[:2]
+        fields.append(soft_push(spot, normal * s['distance'], s['reach']))
+
+    def field(p):
+        return p + sum(one(p) - p for one in fields)
+    spans = int(min(64, max(16, 16 * _size(body) / s['reach'])))      # enough spans inside the reach for the control points to follow the bump
+    return _checked(deform_shape(body, field, spans), 'push it less, or over a longer reach')
+
+
+def _size(shape):
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box)
+    low, high = box.CornerMin(), box.CornerMax()
+    return max(high.X() - low.X(), high.Y() - low.Y(), high.Z() - low.Z())
+
+
+def make_along(s):
+    from mtstudio.kernel.geometry_deform import along_path, deform_shape
+    from mtstudio.kernel.geometry_kernel import build_shape
+    return _checked(deform_shape(build_shape(s['solid']), along_path(s['path'], s['start'], s['way']), 32), 'use a gentler curve or a thinner body')
+
+
+INPUTS = {'solid': 'Solid', 'mode': 'String', 'axis': 'Line', 'angle': 'Angle', 'factor': 'Real', 'nx': 'Real', 'ny': 'Real', 'nz': 'Real',
+          'at': 'List<Point>', 'distance': 'Length', 'reach': 'Length', 'path': 'Curve'}
 KERNEL_OPS = {
-    'flexSolid': ({'solid': 'Solid', 'mode': 'String', 'axis': 'Line', 'angle': 'Angle', 'factor': 'Real', 'nx': 'Real', 'ny': 'Real', 'nz': 'Real'},
-                  {'solid': 'Solid'}, {key: 'inputs.' + key for key in ('solid', 'mode', 'axis', 'angle', 'factor', 'nx', 'ny', 'nz')}, op_flex,
-                  'Flex: bends, twists, tapers or stretches a whole solid along an axis line (the zone is the line from its start to its end)'),
+    'flexSolid': (INPUTS, {'solid': 'Solid'}, {key: 'inputs.' + key for key in INPUTS}, op_flex,
+                  'Flex: bends, twists, tapers or stretches a whole solid along an axis line, pushes its skin out round places, or lays it along a curve'),
 }
 
-BUILDERS = {'p26_flex': make_flex}
+BUILDERS = {'p26_flex': make_flex, 'flex_push': make_push, 'flex_along': make_along}

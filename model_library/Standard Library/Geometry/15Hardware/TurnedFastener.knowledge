@@ -1,5 +1,6 @@
 knowledge Geometry.Hardware.TurnedFastener {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to model one solid of revolution such as a rivet, nut, bush or washer from its outline along an axis.";
   input at "the point where the fastener starts";
   input dx "x component of the direction the fastener runs";
   input dy "y component of the direction the fastener runs";

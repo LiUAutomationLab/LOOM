@@ -5,7 +5,7 @@ search is decided by its two solids, the leg size and the solids to avoid, and n
 (mt_prefetch.prefetch_welds) the pairs it will weld are handed to the native worker processes: each gets the two shapes in Open CASCADE's
 binary format (no operand is rebuilt there) and sends back the beads the same way. The loop then runs as before; a weld whose pair a worker
 has not started yet is searched in this process instead (`take` cancels the waiting job), so this process and the workers all search.
-Nothing here changes what a weld gives: the worker runs the very function this process would (geometry_contact_weld._find_beads), and a
+Nothing here changes what a weld gives: the worker runs the very function this process would (geometry_contact_weld.beads_and_seams), and a
 job that fails is searched again here.
 """
 from __future__ import annotations
@@ -88,7 +88,7 @@ def take(key):
         return None
     COUNTS['used'] += 1
     from mtstudio.kernel.geometry_kernel import _shape_from_bytes
-    return tuple(_shape_from_bytes(data) for data in found)        # read back here, in the build's thread: no OCC work on the pool's threads
+    return tuple((_shape_from_bytes(data), seam) for data, seam in found)        # read back here, in the build's thread: no OCC work on the pool's threads
 
 
 def _search_in_worker(shapes, size):
@@ -97,8 +97,8 @@ def _search_in_worker(shapes, size):
 
 
 def search_bytes(shapes, size):
-    """What a worker runs ('contact' task): the beads between the two shapes, in OCC's binary format."""
+    """What a worker runs ('contact' task): the beads between the two shapes, in OCC's binary format, each with its seam."""
     from mtstudio.kernel import geometry_contact_weld as cw
     from mtstudio.kernel.geometry_kernel import _shape_from_bytes, _shape_to_bytes
     a, b, avoid = _shape_from_bytes(shapes[0]), _shape_from_bytes(shapes[1]), [_shape_from_bytes(x) for x in shapes[2]]
-    return [_shape_to_bytes(bead) for bead in cw.find_beads(a, b, size, avoid)]
+    return [(_shape_to_bytes(bead), seam) for bead, seam in cw.beads_and_seams(a, b, size, avoid)]

@@ -30,7 +30,7 @@ test('the list of files says how each one stands', () => {
 
 test('the tab is in the Agentic workspace and opens its page', () => {
   const map = readFileSync(new URL('./src/commandMap.js', import.meta.url), 'utf8'), screen = readFileSync(new URL('./src/agentic/AgenticWorkspace.jsx', import.meta.url), 'utf8');
-  assert.match(map, /tabs: \['ag_agents', 'ag_trial', 'ag_brief', 'ag_versions'\]/);
+  assert.match(map, /tabs: \['ag_assist', 'ag_agents', 'ag_trial', 'ag_brief', 'ag_versions', 'ag_feedback'\]/);
   assert.match(screen, /ag_trial: 'trial'/);
 });
 

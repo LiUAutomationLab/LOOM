@@ -246,11 +246,50 @@ def _wire_points(wire, face, per_curve=24):
     return points
 
 
+def _whole_circle(wire):
+    """The circle segment of a wire that is one full circle, else None."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepTools import BRepTools_WireExplorer
+    from OCP.GeomAbs import GeomAbs_Circle
+    from mtstudio.kernel.geometry_construct import _xyz
+    explorer = BRepTools_WireExplorer(wire)
+    curve = BRepAdaptor_Curve(explorer.Current())
+    explorer.Next()
+    if explorer.More() or curve.GetType() != GeomAbs_Circle:
+        return None
+    circle = curve.Circle()
+    return {'kind': 'circle', 'center': list(_xyz(circle.Location())), 'radius': circle.Radius()}
+
+
+def op_annular_sector(raw):
+    """A ring sector in the plane x = centre x: true arcs about the centre at the two radii, joined by two straight ends. Angles from +y toward
+    +z. `points` are `segments` + 1 places along each arc, outer arc first."""
+    cx, cy, cz = (float(raw.get(k) or 0.0) for k in ('centerX', 'centerY', 'centerZ'))
+    inner, outer, start, end = (float(raw[k]) for k in ('innerRadius', 'outerRadius', 'startAngle', 'endAngle'))
+    count = int(raw.get('segments') or 16)
+    if not 0 < inner < outer:
+        raise ValueError(f'The inner radius ({inner * 1000:.4g} mm) must be smaller than the outer radius ({outer * 1000:.4g} mm)')
+    if not 0 < end - start < 2 * math.pi - 1e-9:
+        raise ValueError('The end angle must be more than the start angle, by less than 360 degrees')
+    at = lambda r, a: [cx, cy + r * math.cos(a), cz + r * math.sin(a)]
+    turns = [start + (end - start) * k / count for k in range(count + 1)]
+    points = [at(outer, a) for a in turns] + [at(inner, a) for a in reversed(turns)]
+    middle = (start + end) / 2
+    loop = [{'kind': 'arc', 'a': at(outer, start), 'm': at(outer, middle), 'b': at(outer, end)},
+            {'kind': 'line', 'a': at(outer, end), 'b': at(inner, end)},
+            {'kind': 'arc', 'a': at(inner, end), 'm': at(inner, middle), 'b': at(inner, start)},
+            {'kind': 'line', 'a': at(inner, start), 'b': at(outer, start)}]
+    rows = [{'coordinates': p} for p in points]
+    return {'points': rows, 'profile': {'points': rows, 'closed': True, 'representation': 'ring sector', 'loops': [loop], 'normal': [1.0, 0.0, 0.0],
+                                        'samples': [points + points[:1]]}}
+
+
 def op_face_outline(raw):
     """The outline of a flat face picked on a solid (at) as a closed profile on the face's plane, holes and all: the face outline brought
-    into a sketch's place on creation, to extrude, cut or offset straight away (curved edges are followed by short straight pieces). The
-    plane is the face's, its normal out of the solid."""
+    into a sketch's place on creation, to extrude, cut or offset straight away. Its curves are the face's own: an arc stays an arc, a circle a
+    circle, any other curve an exact B-spline. The plane is the face's, its normal out of the solid."""
     from mtstudio.kernel import geometry_construct as gc
+    from mtstudio.kernel.sketch_more import reversed_segment, segments_of_wire
     from mtstudio.kernel.geometry_kernel import _face_wires
     shape = gc.shape_of_input(raw.get('solid'))
     near = _pts(raw, 'at')
@@ -267,10 +306,13 @@ def op_face_outline(raw):
         v = _cross(normal, u)
         flat = [(_dot(p, u), _dot(p, v)) for p in ring]
         area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(flat, flat[1:] + flat[:1]))
+        whole = _whole_circle(wire)
+        segments = [whole] if whole else segments_of_wire(wire)
         if (area > 0) != (index == 0):        # the outer loop counter-clockwise about the normal, holes clockwise
             ring.reverse()
+            segments = [reversed_segment(s) for s in reversed(segments)]
         ring = [[round(c, 12) for c in p] for p in ring]
-        loops.append([{'kind': 'line', 'a': a, 'b': b} for a, b in zip(ring, ring[1:] + ring[:1])])
+        loops.append(segments)
         samples.append(ring + ring[:1])
     first = samples[0][:-1]
     thin = first if len(first) <= 128 else [first[i * len(first) // 128] for i in range(128)]

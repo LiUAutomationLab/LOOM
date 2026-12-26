@@ -1,0 +1,7 @@
+knowledge Robotics.Kinematics.KinematicChain {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "links joined by joints from a base to a tool flange: forward and inverse kinematics, reach, singularities";
+  aliases { "kinematic chain"; "DH parameters"; "forward kinematics"; "inverse kinematics"; "serial chain"; }
+  works "Robotics reads the chain from the model joint steps, not from DH tables; Jog, Reach a point, Poses and Reach envelope work on it";
+  notFor "a whole robot with its payload and base: use Robot";
+}

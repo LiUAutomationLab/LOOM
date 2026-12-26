@@ -32,6 +32,15 @@ def note(page: str, paths) -> None:
             _PAGES.pop(next(iter(_PAGES)))
 
 
+def add(page: str, path: str) -> None:
+    """`page` is opening `path`: said before the page itself says so."""
+    page = str(page or '')[:80]
+    if page:
+        with _LOCK:
+            _, held = _PAGES.pop(page, (0.0, frozenset()))
+            _PAGES[page] = (time.monotonic(), held | {_key(path)})
+
+
 def open_elsewhere(path: str, page: str = '', within: float = KEPT_SECONDS) -> bool:
     """Does a page other than `page` have `path` open? `within`: how many seconds ago it may have said so."""
     wanted, oldest = _key(path), time.monotonic() - within

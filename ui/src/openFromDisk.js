@@ -1,6 +1,6 @@
 // File > Open (Ctrl+O) and dropping .mt files on the window. The browser hands over the text, never a path, so the server
 // (studio_open_file.py) opens the library file that already holds the same text, or copies the file into a new User Library
-// project and opens the copy. Other .mt files picked or dropped with it are its classes and go into the project's library/.
+// project and opens the copy. Other .mt files picked or dropped with it are its classes and go with the project's parts.
 import { api } from './model.js';
 import { supported } from './originalFiles.js';
 
@@ -53,14 +53,14 @@ export async function filesFromDrop(transfer) {
 
 export const hasFiles = transfer => [...(transfer?.types || [])].includes('Files');
 
-// Which of the files is the model: not one in a library/ folder; the one named like its folder, else one that uses its own
-// <Class>.library. classes, else the first. Pure, tested in test-open-from-disk.mjs.
+// Which of the files is the model: not one in a folder for parts (library/, Parts/, Assemblies/); the one named like its folder, else one that uses its own
+// <Class>.library. or <Class>.Parts. classes, else the first. Pure, tested in test-open-from-disk.mjs.
 export function mainIndex(rows) {
-  const outside = rows.map((row, at) => ({ ...row, at })).filter(row => !/(^|\/)library\//i.test(row.path));
+  const outside = rows.map((row, at) => ({ ...row, at })).filter(row => !/(^|\/)(library|parts|assemblies|subassemblies)\//i.test(row.path));
   const pool = outside.length ? outside : rows.map((row, at) => ({ ...row, at }));
   const folderName = row => (row.path.split('/').slice(-2, -1)[0] || '');
   return (pool.find(row => row.class && row.class === folderName(row))
-    || pool.find(row => row.class && row.text.includes(`${row.class}.library.`))
+    || pool.find(row => row.class && new RegExp(`\\b${row.class}\\.(library|Parts|Assemblies|SubAssemblies)\\.`).test(row.text))
     || pool[0]).at;
 }
 

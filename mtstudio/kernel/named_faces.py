@@ -240,7 +240,7 @@ def _edge_entity(rows, words, first, second, name, near):
         out.append({'kind': 'axis', 'p': [(a + b) / 2 for a, b in zip(start, end)], 'd': way, 'r': 0.0, 'surface': 'straight edge'})
     one_way = all(math.dist(row['d'], out[0]['d']) < 1e-6 for row in out)
     if len(out) > 1 and near is None and not one_way:
-        raise ValueError(f'{name} fits {len(out)} edges: write near (x, y, z) after it to say which')
+        raise ValueError(f'{name} fits {len(out)} edges: write near (x mm, y mm, z mm) after it to say which')
     return min(out, key=lambda row: math.dist(row['p'], near)) if near is not None else out[0]
 
 
@@ -272,7 +272,7 @@ def find(solid, name, near=None, part=''):
             raise ValueError(f'{name or "The part"} has {len(fits)} faces: say which, {_there(fits)}')
         if len({said(row).rsplit(".", 1)[0] for row in fits}) == len(fits):
             raise ValueError(f'{name} fits {len(fits)} faces: say which step made it, {_there(fits)}')
-        raise ValueError(f'{name} fits {len(fits)} faces, with their middles at {" and ".join(_place(row) for row in fits[:4])}: write near (x, y, z) after it to say which')
+        raise ValueError(f'{name} fits {len(fits)} faces, with their middles at {" and ".join(_place(row) for row in fits[:4])}: write near (x mm, y mm, z mm) after it to say which')
     else:
         row = max(fits, key=lambda item: item['area_mm2'])
     return {**move_entity(_face_entity(row['face'], row, near), pose), 'maker': row.get('path') or ''}

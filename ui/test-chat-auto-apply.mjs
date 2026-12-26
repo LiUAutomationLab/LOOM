@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { answeredLater, appliedRecord, autoApplyDecision, autoChangeIndex, cardRecord, cardUndo, restoreBeforeOffer, turnKey, withRecord } from './src/chat/autoApply.js';
+import { WAIT_TEXT, answeredLater, appliedRecord, autoApplyDecision, autoChangeIndex, cardRecord, cardUndo, restoreBeforeOffer, turnKey, withRecord } from './src/chat/autoApply.js';
 import { pushChange } from './src/chat/slashCommands.js';
 
 const edit = (extra = {}) => ({ skill: 'propose_edit', result: { ok: true, kind: 'edit', proposed_source: 'MT A { hole }', guards: [], ...extra } });
@@ -16,6 +16,8 @@ test('a change that passed every check goes in by itself only in draft mode, on 
   assert.deepEqual(autoApplyDecision({ ...base, currentSource: 'MT A { width = 40 }' }), { action: 'wait', index: 1, reason: 'changed' },
     'the person edited the draft while the answer was written: that edit is never overwritten');
   assert.deepEqual(autoApplyDecision({ ...base, blocked: true }), { action: 'wait', index: 1, reason: 'blocked' });
+  assert.deepEqual(autoApplyDecision({ ...base, live: true }), { action: 'wait', index: 1, reason: 'live' }, 'a live build is writing the file: the editor would refuse it (CH-005)');
+  assert.ok(WAIT_TEXT.live);
 });
 
 test('only a checked edit of this file without guards goes in by itself', () => {

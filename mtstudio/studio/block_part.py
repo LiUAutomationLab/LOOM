@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+from mtstudio.studio import project_places
 from mtstudio.studio.assembly_levels import _sc
 from mtstudio.studio.new_part import NAME, PART, _millimetres
 
@@ -83,7 +84,7 @@ def from_block(root, source: str, params: dict) -> tuple[str, str, dict]:
     if not copies:
         raise ValueError(f'{", ".join(scaled)} {"is" if len(scaled) == 1 else "are"} drawn at another scale, and a part has one size' if scaled
                          else f'Every copy of {block} has its part' if any(of == block for of, _ in found['copies'].values()) else f'{block} is not used in {sketch}: insert a copy first')
-    relative = '/'.join([*path.split('/')[:2], 'library', f'{name}.mt'])
+    relative = project_places.part_file(root, path.split('/')[1], name)
     target = Path(root) / relative
     cls = relative.removeprefix('User Library/').removesuffix('.mt').replace('/', '.')
     again = target.is_file() and any(step['class'] == cls for step in sc._rows(source).values()) and f'insert shape {block} ' in target.read_text(encoding='utf-8')

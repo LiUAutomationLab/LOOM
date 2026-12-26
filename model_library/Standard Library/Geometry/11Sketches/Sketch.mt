@@ -13,6 +13,7 @@ MT Sketch {
   }
   parameters {
     parameter Plane plane required;
+    parameter Length offset default 0 mm;
     parameter List<Solid> references default [];
     parameter List<Plane> sketches default [];
     parameter List<Curve> curves default [];

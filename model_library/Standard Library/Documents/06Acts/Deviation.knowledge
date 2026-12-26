@@ -1,0 +1,4 @@
+knowledge Documents.Acts.Deviation {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a departure from a requirement is allowed before the work is done, unlike Waiver which accepts it afterwards.";
+}

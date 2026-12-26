@@ -106,13 +106,82 @@ def _blocked(shape, point, direction):
 
 def mold_check(meshes):
     """CSV: part, check, status, detail: the smallest and largest wall against the band, and the faces with no draft or too little."""
+    rows, _ = mold_report(meshes)
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator=chr(10))
+    writer.writerow(['part', 'check', 'status', 'detail'])
+    writer.writerows(rows)
+    return out.getvalue().encode('utf-8')
+
+
+def _tooling_rows(label, mesh, pull, wall_mm, figure, rules):
+    """Gate, flow, parting line and cycle (audit PRD-044), from the part's mesh: rough figures to talk to the toolmaker with.
+    Gate: the centre of the face across the pull (a centre gate on the top or the floor). Flow length: the farthest vertex from it. Parting line: the
+    plane across the pull at the widest section. Cycle: cooling grows with the square of the wall (2 s per mm squared) plus 5 s to open and eject."""
+    import numpy
+    from mtstudio.kernel.geometry_kernel import _vertex_array
+    if not mesh.get('vertices'):
+        return []
+    points = _vertex_array(mesh['vertices']).reshape(-1, 3) * 1000
+    along = points @ numpy.array(pull)
+    top = along.max()
+    cap = points[along > top - 0.05 * max(1e-9, top - along.min())]
+    gate = cap.mean(axis=0)
+    flow = float(numpy.linalg.norm(points - gate, axis=1).max())
+    ratio = flow / max(wall_mm, 1e-9)
+    limit = float(rules.get('flow_ratio_max', 150))
+    levels = numpy.linspace(along.min(), top, 21)
+    def spread(level):
+        near = points[numpy.abs(along - level) <= (top - along.min()) / 40 + 1e-9]
+        if len(near) < 3:
+            return 0.0
+        flat = near - numpy.outer(near @ numpy.array(pull), pull)
+        return float(numpy.ptp(flat, axis=0).max())
+    widest = max(levels, key=spread)
+    seconds = 2.0 * wall_mm ** 2 + 5.0
+    figure.update(gate_mm=[round(float(c), 1) for c in gate], flow_length_mm=round(flow, 1), flow_ratio=round(ratio, 1), flow_ratio_max=limit,
+                  parting_at_mm=round(float(widest), 1), cycle_s=round(seconds, 1))
+    return [[label, 'flow', 'warn' if ratio > limit else 'ok', f'a centre gate at {" ".join(f"{c:.0f}" for c in gate)} mm fills {flow:.0f} mm away: {ratio:.0f} times the {wall_mm:.2f} mm wall'
+             + (f', over the {limit:g} most materials fill (add a gate, or thicken the wall)' if ratio > limit else f' (at most {limit:g})')],
+            [label, 'parting', 'ok', f'parting line across the pull at {widest:.0f} mm along it, where the part is widest'],
+            [label, 'cycle', 'ok', f'about {seconds:.0f} s a shot for a {wall_mm:.2f} mm wall (cooling 2 s per mm squared, plus 5 s); one cavity']]
+
+
+def moulded_kind(mesh):
+    """'plastic' for a part of a polymer material, 'assumed' for a part with no material (checked as if plastic, and said so), '' for any other."""
+    name = mesh.get('material')
+    properties = mesh.get('properties') or {}
+    if isinstance(mesh.get('sheet'), dict) or 'Stock' in properties or 'Plate' in properties:
+        return ''   # sheet metal, frame members and plates are not moulded, whatever their material
+    if not name:
+        return 'assumed'
+    from mtstudio.kernel import materials
+    try:
+        category = materials.get(name).get('category')
+    except ValueError:
+        return 'assumed'
+    return 'plastic' if category in ('polymer', 'elastomer') else ''
+
+
+def mold_report(meshes, marks=None):
+    """(rows, figures): the rows of the CSV, and per part the figures they are written from, as numbers (for agents: plastic.mould)."""
     from mtstudio.kernel.geometry_export import _shapes
     from mtstudio.kernel.geometry_specs import _pack
+    from mtstudio.kernel.geometry_export import without_flats
     pack = _pack('plastic_rules.json')
-    pairs, _ = _shapes(meshes)
-    rows = []
+    pairs, _ = _shapes([mesh for mesh in without_flats(meshes) if 'Weld size' not in (mesh.get('properties') or {})])   # a weld bead is not moulded
+    kinds = [moulded_kind(mesh) for mesh, _ in pairs]
+    if any(kind == '' for kind in kinds) or any('Weld size' in (mesh.get('properties') or {}) for mesh in meshes):
+        kinds = ['' if kind == 'assumed' else kind for kind in kinds]   # a model with metal, sheet or welded parts: a part with no material is not taken for plastic
+    if pairs and not any(kinds):
+        raise ValueError('No part is plastic: the mould check is for moulded plastic parts. Give the part a plastic material (Polypropylene, ABS Plastic ...)')
+    rows, figures = [], {}
     for index, (mesh, shape) in enumerate(pairs):
+        if not kinds[index]:
+            continue   # a metal, wood or glass part is not moulded: it has no draft or wall band to ask about (audit PRD-024)
         label = str(mesh.get('label') or mesh.get('output_port') or f'part {index + 1}')
+        if kinds[index] == 'assumed':
+            label += ' (no material: checked as plastic)'
         rule = str((mesh.get('properties') or {}).get('Plastic rule') or 'default')   # Plastic > Rules > Assign plastic rule names a part's rule
         rules = {**pack['default'], **pack.get(rule, {})}
         pull = [float(c) for c in rules['pull']]
@@ -121,6 +190,7 @@ def mold_check(meshes):
         low_wall, high_wall, minimum_draft = float(rules['wall_min']), float(rules['wall_max']), float(rules['draft_min'])
         junction, rib_ratio = float(rules.get('junction_ratio', 1.5)), float(rules.get('rib_ratio', 0.6))
         walls, none, low, undercuts, side_holes, ribs = [], [], [], 0, 0, []
+        figure = figures.setdefault(label, {'rule': rule, 'wall_band_mm': [low_wall, high_wall], 'pull': pull, 'draft_min_deg': minimum_draft})
         for face in _faces(shape):
             probe = _probe(shape, face)
             if probe is None:
@@ -134,6 +204,8 @@ def mold_check(meshes):
                     way = pull if sum(a * b for a, b in zip(normal, pull)) > 0 else [-c for c in pull]
                     if samples and any(_blocked(shape, [c + w * 1e-6 for c, w in zip(sample, way)], way) for sample in samples):
                         undercuts += 1
+                        if marks is not None:
+                            marks.append((mesh, face, 'warn', 'undercut'))
                 for sample in samples:
                     thickness = _wall(shape, sample, normal)
                     if thickness and not _is_wall_end(shape, sample, normal, thickness):
@@ -155,14 +227,20 @@ def mold_check(meshes):
                 continue   # faces facing along the pull: floors and tops need no draft
             if draft < 0.05:
                 none.append(centre)
+                if marks is not None:      # the faces the check names, for the 3D view (Production audit PRD-026)
+                    marks.append((mesh, face, 'warn', 'no draft'))
             elif draft < minimum_draft - 1e-9:
                 low.append(draft)
+                if marks is not None:
+                    marks.append((mesh, face, 'warn', f'draft {draft:.1f}°'))
         if walls:
             smallest, largest = min(walls, key=lambda w: w[0]), max(walls, key=lambda w: w[0])
             outside = [w for w in walls if w[0] < low_wall - 1e-6 or w[0] > high_wall + 1e-6]
+            figure.update(wall_min=smallest, wall_max=largest, wall_samples=len(walls), walls_outside=len(outside))
             status = 'fail' if smallest[0] < 0.5 * low_wall or largest[0] > 2 * high_wall else 'warn' if outside else 'ok'
             where = lambda w: 'at ' + ' '.join(f'{c * 1000:.0f}' for c in w[1])
             rows.append([label, 'wall', status, f'walls from {smallest[0]:.2f} mm ({where(smallest)}) to {largest[0]:.2f} mm ({where(largest)}); the band is {low_wall:g} to {high_wall:g} mm{f' (rule {rule})' if rule != 'default' else ''}, {len(outside)} of {len(walls)} samples outside it'])
+        figure.update(undercut_faces=undercuts, side_holes=side_holes, no_draft_faces=len(none), low_draft_faces=len(low), least_draft_deg=min(low) if low else None)
         if undercuts or side_holes:
             parts = ([f'{undercuts} face(s) are covered by other material along the pull direction'] if undercuts else []) + ([f'{side_holes} round face(s) lie across the pull direction (a hole or boss from the side)'] if side_holes else [])
             rows.append([label, 'undercut', 'warn', '; '.join(parts) + ': they need a side action or a change of shape'])
@@ -172,6 +250,7 @@ def mold_check(meshes):
             walls_only = [w for w in walls if all(w[0] != r[0] or w[1] != r[1] for r in ribs)]
             typical = sorted(w[0] for w in (walls_only or walls))[len(walls_only or walls) // 2]
             thick = [w for w in walls if w[0] > junction * typical + 1e-6]
+            figure.update(typical_wall_mm=typical, sink_samples=len(thick), sink_at=max(thick, key=lambda w: w[0]) if thick else None, junction_ratio=junction)
             if thick:
                 biggest = max(thick, key=lambda w: w[0])
                 rows.append([label, 'sink', 'warn', f'{len(thick)} of {len(walls)} samples are over {junction:g} times the typical wall of {typical:.2f} mm (the most is {biggest[0]:.2f} mm at ' + ' '.join(f'{c * 1000:.0f}' for c in biggest[1]) + '): a boss or rib joining a wall sinks there'])
@@ -180,6 +259,7 @@ def mold_check(meshes):
         if ribs and walls:
             thickest = max(ribs, key=lambda r: r[0])
             ratio = thickest[0] / typical
+            figure.update(rib=thickest, rib_ratio=ratio, rib_ratio_max=rib_ratio)
             where = ' '.join(f'{c * 1000:.0f}' for c in thickest[1])
             if ratio > rib_ratio + 1e-6:
                 rows.append([label, 'rib', 'warn', f'{len(ribs)} sample(s) lie on a slab inside the cavity (a rib or web); the thickest is {thickest[0]:.2f} mm at {where}, {ratio:.2f} times the typical wall of {typical:.2f} mm; '
@@ -191,10 +271,8 @@ def mold_check(meshes):
             rows.append([label, 'draft', 'warn', '; '.join(parts)])
         else:
             rows.append([label, 'draft', 'ok', f'every side face has at least {minimum_draft:g} degrees of draft along the pull direction {" ".join(f"{c:g}" for c in pull)}'])
+        if walls:
+            rows.extend(_tooling_rows(label, mesh, pull, typical, figure, rules))
     if not rows:
         raise ValueError('The model has no solids to check')
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator=chr(10))
-    writer.writerow(['part', 'check', 'status', 'detail'])
-    writer.writerows(rows)
-    return out.getvalue().encode('utf-8')
+    return rows, figures

@@ -1,0 +1,4 @@
+knowledge Engineering.Aircraft.Engine {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to place one aircraft engine in an architecture, sized by diameter, length and rated thrust, mounted to a Wing.";
+}

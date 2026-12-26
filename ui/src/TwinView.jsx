@@ -6,11 +6,13 @@ import { api } from './model.js';
 import GraphicsProblem, { startsAgain } from './graphicsStart.jsx';
 import SaveStudyButton from './SaveStudyButton.jsx';
 import { ARM_NAMES, JOINT_NAMES, column, jointFrames, origin, toDegrees } from './urKinematics.js';
+import { t } from './i18n/index.js';
 
 // The digital twin of a Universal Robots arm: the arm in 3D, moving as the real controller (or the simulation) reports its joints.
 // The arm is drawn here from the DH lengths, so it follows at the stream's rate without rebuilding the MT model.
 const GREY = 0xd9dde2, BLUE = 0x1f6fb5;
 const POLL_MS = 100, TRAIL = 240, HISTORY = 600;
+const CHART_COLOURS = ['#e5484d', '#f5a524', '#46a758', '#12a594', '#3e63dd', '#ab4aba'];
 
 function placeBetween(mesh, from, to) {
   const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), direction = b.clone().sub(a), length = direction.length();
@@ -89,7 +91,7 @@ function TwinView({ tools = null, modelName = '', sourcePath = '', onRetry }) {
   const recorded = useRef([]), history = useRef([]), chart = useRef(null);
   const arm = useMemo(() => modelArm(tools?.parameters), [tools?.parameters]), armKey = JSON.stringify(arm);
   const canSend = Boolean(tools?.run) && hasJoints(tools?.parameters);
-  const [choice, setChoice] = useState(null), [note, setNote] = useState('');
+  const [choice, setChoice] = useState(null), [note, setNote] = useState(''), [ask, setAsk] = useState('');   // ask: what the bar needs before it can go live (said beside the address box, not under Record)
   const effective = choice === 'model' && !arm ? null : choice ?? (arm ? 'model' : null);   // the open model's own arm when it has one
 
   useEffect(() => {   // the 3D scene
@@ -163,14 +165,34 @@ function TwinView({ tools = null, modelName = '', sourcePath = '', onRetry }) {
   const drawChart = () => {
     const canvas = chart.current;
     if (!canvas) return;
-    const context = canvas.getContext('2d'), { width, height } = canvas, rows = history.current;
+    // Drawn at the size it shows, in screen pixels: a 560 px canvas squeezed into the side column made its scale 3 px high and unreadable
+    const ratio = window.devicePixelRatio || 1, box = canvas.getBoundingClientRect(), width = box.width, height = box.height, rows = history.current;
+    if (!width || !height) return;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
+    const context = canvas.getContext('2d');
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
-    const colours = ['#e5484d', '#f5a524', '#46a758', '#12a594', '#3e63dd', '#ab4aba'];
+    const ink = getComputedStyle(canvas).color || '#888', left = 36, plot = width - left - 4, top = 7, bottom = height - 16;
+    // a half turn each way, or a whole one when a joint goes past it (UR joints turn ±360°)
+    const peak = rows.reduce((most, row) => Math.max(most, ...row.slice(0, 6).map(angle => Math.abs(toDegrees(angle)))), 0);
+    const limit = Math.min(360, Math.max(180, Math.ceil(peak / 90) * 90));
+    const yOf = degrees => (top + bottom) / 2 - degrees / (2 * limit) * (bottom - top);
+    context.font = '10px system-ui, sans-serif'; context.textBaseline = 'middle'; context.textAlign = 'right';
+    for (const degrees of [-limit, 0, limit]) {   // the scale, so a line can be read as an angle (audit ROB-019)
+      const y = yOf(degrees);
+      context.globalAlpha = degrees ? 0.25 : 0.5; context.strokeStyle = ink; context.lineWidth = 1;
+      context.beginPath(); context.moveTo(left, y); context.lineTo(width, y); context.stroke();
+      context.globalAlpha = 0.8; context.fillStyle = ink; context.fillText(`${degrees}°`, left - 4, y);
+    }
+    context.globalAlpha = 0.7; context.textBaseline = 'alphabetic';   // the time along the bottom: the chart keeps the last minute
+    context.textAlign = 'left'; context.fillText(t('1 min ago'), left, height - 3);
+    context.textAlign = 'right'; context.fillText(t('now'), width - 4, height - 3);
+    context.globalAlpha = 1;
     for (let joint = 0; joint < 6; joint += 1) {
       context.beginPath();
-      context.strokeStyle = colours[joint];
+      context.strokeStyle = CHART_COLOURS[joint];
       context.lineWidth = 1.5;
-      rows.forEach((row, index) => { const x = rows.length > 1 ? index / (HISTORY - 1) * width : 0, y = height / 2 - (row[joint] / (2 * Math.PI)) * height * 0.95; if (index) context.lineTo(x, y); else context.moveTo(x, y); });
+      rows.forEach((row, index) => { const x = left + (rows.length > 1 ? index / (HISTORY - 1) * plot : 0), y = yOf(toDegrees(row[joint])); if (index) context.lineTo(x, y); else context.moveTo(x, y); });
       context.stroke();
     }
   };
@@ -190,6 +212,22 @@ function TwinView({ tools = null, modelName = '', sourcePath = '', onRetry }) {
     try { await tools.run('parameter.set', { values }); setNote('The pose is now in the model as q1 to q6 (an unsaved change: Save keeps it).'); } catch (failure) { setNote(failure.message); }
   };
   const connect = () => { try { localStorage.setItem('mt-twin-host', host); } catch { /* private window */ } configure({ source: 'rtde', host }); };
+  const hostBox = useRef(null), act = useRef(null);
+  act.current = command => {
+    setAsk('');
+    if (command === 'sim') { setNote(''); configure({ source: 'sim' }); }
+    else if (command === 'live') {   // with an address it connects; without one it says what is missing and puts the cursor there
+      if (host.trim()) connect();
+      else { setAsk(t('Enter the address of the controller, then choose Connect.')); hostBox.current?.focus(); }
+    } else if (command.startsWith('model:')) { const name = command.slice(6); if (ARM_NAMES.includes(name)) { setChoice(name); configure({ model: name }); } }
+  };
+  useEffect(() => {
+    const onCommand = event => act.current(event.detail?.command || '');
+    window.addEventListener('mt-twin-command', onCommand);
+    const waiting = window.mtTwinRequest;   // the button that opened this page: the page was not there to hear it
+    if (waiting && Date.now() - waiting.at < 5000) { window.mtTwinRequest = null; act.current(waiting.command); }
+    return () => window.removeEventListener('mt-twin-command', onCommand);
+  }, []);
   const toggleRecording = () => {
     if (!recording) recorded.current = { recording: true, rows: [] };
     else recorded.current.recording = false;
@@ -207,58 +245,64 @@ function TwinView({ tools = null, modelName = '', sourcePath = '', onRetry }) {
   };
 
   const live = state?.source === 'rtde';
-  const status = offline ? { tone: 'bad', text: `Studio not answering: ${offline}` }
-    : !state ? { tone: 'idle', text: 'Waiting for the first sample…' }
+  const status = offline ? { tone: 'bad', text: t('Studio not answering: {why}', { why: offline }) }
+    : ask && !host.trim() ? { tone: 'idle', text: ask }
+    : !state ? { tone: 'idle', text: t('Waiting for the first sample…') }
     : state.error ? { tone: 'bad', text: state.error }
-    : live && !state.connected ? { tone: 'idle', text: `Connecting to ${state.host}…` }
-    : { tone: 'good', text: live ? `Live from ${state.host}` : 'Simulation: a made-up motion, no robot needed' };
+    : live && !state.connected ? { tone: 'idle', text: state.retries ? t('Connecting to {host} again (try {n})…', { host: state.host, n: state.retries + 1 }) : t('Connecting to {host}…', { host: state.host }) }
+    : live && state.stale ? { tone: 'bad', text: t('No data from {host} for {seconds} s: the picture shows the last pose it sent', { host: state.host, seconds: format(state.age, 0) }) }
+    : { tone: 'good', text: live ? t('Live from {host}', { host: state.host }) : t('Simulation: a made-up motion, no robot needed') };
+  const reach = state?.arm?.reach, payload = state?.arm?.payload;   // the open model's own arm has no payload figure: the row says what is known (audit ROB-003)
   const q = state?.q;
 
   return <div className="twin">
     <div className="twin-bar">
-      <label>Robot <select value={effective || state?.model || 'UR10e'} onChange={event => { setChoice(event.target.value); if (event.target.value !== 'model') configure({ model: event.target.value }); }}>{arm && <option value="model">This model{modelName ? ` (${modelName})` : ''}</option>}{ARM_NAMES.map(name => <option key={name}>{name}</option>)}</select></label>
-      <div className="twin-source" role="group" aria-label="Data source">
-        <button type="button" className={!live ? 'active' : ''} onClick={() => configure({ source: 'sim' })}><Play size={14} /> Simulation</button>
-        <button type="button" className={live ? 'active' : ''} onClick={connect}><Radio size={14} /> Robot (RTDE)</button>
+      <label>{t('Robot')} <select value={effective || state?.model || 'UR10e'} onChange={event => { setAsk(''); setChoice(event.target.value); if (event.target.value !== 'model') configure({ model: event.target.value }); }}>{arm && <option value="model">{t('This model')}{modelName ? ` (${modelName})` : ''}</option>}{ARM_NAMES.map(name => <option key={name}>{name}</option>)}</select></label>
+      <div className="twin-source" role="group" aria-label={t('Data source')}>
+        <button type="button" className={!live ? 'active' : ''} onClick={() => act.current('sim')}><Play size={14} /> {t('Simulation')}</button>
+        <button type="button" className={live ? 'active' : ''} onClick={() => act.current('live')}><Radio size={14} /> {t('Robot (RTDE)')}</button>
       </div>
-      <input value={host} onChange={event => setHost(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') connect(); }} placeholder="Controller address, e.g. 192.168.0.10" aria-label="Controller address" spellCheck="false" />
-      <button type="button" className="twin-connect" onClick={connect} disabled={!host.trim()}><Plug size={14} /> Connect</button>
+      <input ref={hostBox} value={host} onChange={event => setHost(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') connect(); }} placeholder={t('Controller address, e.g. 192.168.0.10')} aria-label={t('Controller address')} spellCheck="false" />
+      <button type="button" className="twin-connect" onClick={connect} disabled={!host.trim()}><Plug size={14} /> {t('Connect')}</button>
       <span className={`twin-status ${status.tone}`}><Circle size={9} fill="currentColor" /> {status.text}</span>
     </div>
     <div className="twin-body">
-      <div className="twin-canvas" ref={mount} aria-label="Digital twin 3D view">{noGraphics && <GraphicsProblem reason={noGraphics} onRetry={onRetry} />}</div>
+      <div className="twin-canvas" ref={mount} aria-label={t('Digital twin 3D view')}>{noGraphics && <GraphicsProblem reason={noGraphics} onRetry={onRetry} />}</div>
       <aside className="twin-panel">
         <section>
-          <h3>Joints</h3>
+          <h3>{t('Joints')}</h3>
           {JOINT_NAMES.map((name, index) => <div className="twin-joint" key={name}>
             <span>{name}</span><meter min={-360} max={360} value={q ? toDegrees(q[index]) : 0} /><b>{q ? format(toDegrees(q[index])) : '–'}°</b>
           </div>)}
         </section>
         <section>
-          <h3>Tool point</h3>
+          <h3>{t('Tool point')}</h3>
           <div className="twin-grid">{['x', 'y', 'z'].map((axis, index) => <div key={axis}><span>{axis.toUpperCase()}</span><b>{state?.tcp ? format(state.tcp[index] * 1000, 0) : '–'} mm</b></div>)}</div>
         </section>
         <section>
-          <h3>Robot state</h3>
+          <h3>{t('Robot state')}</h3>
           <dl>
-            <dt>Robot mode</dt><dd>{state?.robot_mode ?? '–'}</dd>
-            <dt>Safety</dt><dd className={state?.safety_mode && state.safety_mode !== 'normal' ? 'warn' : ''}>{state?.safety_mode ?? '–'}</dd>
-            <dt>Program</dt><dd>{state?.runtime_state ?? '–'}</dd>
-            <dt>Reach · payload</dt><dd>{state ? `${state.arm.reach} m · ${state.arm.payload} kg` : '–'}</dd>
+            <dt>{t('Robot mode')}</dt><dd>{state?.robot_mode ?? '–'}</dd>
+            <dt>{t('Safety')}</dt><dd className={state?.safety_mode && state.safety_mode !== 'normal' ? 'warn' : ''}>{state?.safety_mode ?? '–'}</dd>
+            <dt>{t('Program')}</dt><dd>{state?.runtime_state ?? '–'}</dd>
+            <dt>{t('Reach')}</dt><dd>{Number.isFinite(reach) ? t('{reach} m', { reach: format(reach, 2) }) : '–'}</dd>
+            {Number.isFinite(payload) && <><dt>{t('Payload')}</dt><dd>{t('{payload} kg', { payload })}</dd></>}
+            {live && <><dt>{t('Data age')}</dt><dd className={`twin-age${state?.stale ? ' stale' : ''}`}>{Number.isFinite(state?.age) ? t('{seconds} s', { seconds: format(state.age, 1) }) : '–'}</dd></>}
           </dl>
         </section>
         <section>
-          <h3>Joint history</h3>
-          <canvas ref={chart} width="560" height="120" className="twin-chart" aria-label="Joint angles over the last seconds" />
+          <h3>{t('Joint history')}</h3>
+          <canvas ref={chart} width="560" height="140" className="twin-chart" aria-label={t('Joint angles over the last minute, in degrees')} />
+          <ul className="twin-legend">{JOINT_NAMES.map((name, index) => <li key={name}><i style={{ background: CHART_COLOURS[index] }} />{name}</li>)}</ul>
         </section>
         <section className="twin-record">
-          <button type="button" onClick={toggleRecording} className={recording ? 'recording' : ''}>{recording ? <><StopIcon size={14} /> Stop recording</> : <><Circle size={14} /> Record</>}</button>
-          <button type="button" onClick={download} disabled={!samples}><Download size={14} /> Save CSV</button>
+          <button type="button" onClick={toggleRecording} className={recording ? 'recording' : ''}>{recording ? <><StopIcon size={14} /> {t('Stop recording')}</> : <><Circle size={14} /> {t('Start recording')}</>}</button>
+          <button type="button" onClick={download} disabled={!samples}><Download size={14} /> {t('Save CSV')}</button>
           <SaveStudyButton workspace="twin" path={sourcePath} project={sourcePath.startsWith('User Library/') ? undefined : 'Robotics'} />
-          <button type="button" onClick={sendPose} disabled={!canSend || !q} title={canSend ? 'Write the current joint angles into the model as q1 to q6' : 'The open model has no q1 to q6 parameters'}><Upload size={14} /> Send pose to model</button>
-          <small>{note || (samples ? `${samples} samples` : 'Records the joint angles as the twin moves.')}</small>
+          <button type="button" onClick={sendPose} disabled={!canSend || !q} title={canSend ? t('Write the current joint angles into the model as q1 to q6') : t('The open model has no q1 to q6 parameters')}><Upload size={14} /> {t('Send pose to model')}</button>
+          <small>{note || (samples ? t('{samples} samples', { samples: samples }) : t('Records the joint angles as the twin moves.'))}</small>
         </section>
-        <p className="twin-note">Read-only: it never moves the robot.</p>
+        <p className="twin-note">{t('Read-only: it never moves the robot.')}</p>
       </aside>
     </div>
   </div>;

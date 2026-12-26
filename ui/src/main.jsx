@@ -9,10 +9,12 @@ import { installSettings } from './applySettings.js';
 import { installWebAccess } from './webAccess.js';
 import { installLensSlide } from './lensSlide.js';
 import { installDialogEscape } from './dialogEscape.js';
+import { installStaleBuild } from './staleBuild.js';
 
 installSettings();
 installWebAccess();
 installLensSlide();   // the view switcher's highlight slides between views
+installStaleBuild();   // a late part of an older build that is gone: reload, not a raw error
 installDialogEscape();   // Esc closes the topmost small window, wherever the keyboard is
 
 ReactDOM.createRoot(document.getElementById('root')).render(

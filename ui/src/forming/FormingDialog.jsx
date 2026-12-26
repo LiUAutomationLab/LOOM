@@ -118,7 +118,7 @@ export default function FormingDialog({ startTab = 'study', study = null, onClos
             <label>Trees<input type="number" min="5" max="300" value={trees} onChange={event => setTrees(+event.target.value)} /></label>
             <label>Nodes per side<input type="number" min="5" max="41" value={grid} onChange={event => setGrid(+event.target.value)} /></label>
             <button type="button" className="primary" onClick={start} disabled={running}>{running ? 'Running…' : result ? 'Run again' : 'Run study'}</button>
-            {result && !running && <SaveStudyButton workspace="forming" project="DielessFolding" />}
+            {result && !running && <SaveStudyButton workspace="forming" />}
           </div>
           {running && <div className="forming-progress" role="status"><i style={{ width: `${Math.round(100 * (state.done || 0) / (state.total || 1))}%` }} /><span>{state.stage} {state.done}/{state.total}</span></div>}
           {state.state === 'error' && <p role="alert" className="three-group-error">{state.message}</p>}

@@ -234,7 +234,7 @@ def revision_table(rows: list[dict]) -> dict | None:
 
 def new_revision(root, source_path: str, change: str = '') -> dict:
     """The next revision of a released drawing, as a draft in a file of its own. `change` names the document that asks for it (a change order)."""
-    from mtstudio.documents.requirements import _set, next_revision
+    from mtstudio.documents.requirements import next_revision, set_descriptor
     root = Path(root).resolve()
     path = root / source_path
     source = path.read_text(encoding='utf-8-sig')
@@ -256,12 +256,10 @@ def new_revision(root, source_path: str, change: str = '') -> dict:
         else:
             end = text.rstrip().rfind('}')
             text = f'{text[:end].rstrip()}\n  document {{\n    {line}\n  }}\n{text[end:]}'
-    start, end = parsed['spans']['descriptor']
-    block = text[start:end]
     for key, value in (('revision', revision), ('status', 'draft'), ('date', json.dumps(date.today().isoformat())), ('approvedBy', '""'), ('supersedes', json.dumps(old))):
-        block = _set(block, key, value)
-    block = re.sub(r'\s*\bcheckedBy\s+"[^"]*"\s*;', '', block)
-    text = text[:start] + block + text[end:]
+        text = set_descriptor(text, key, value)   # by the parser's spans, so a word inside a quoted title is never taken for a key (R2-P06)
+    start, end = parse_document(text)['spans']['descriptor']
+    text = text[:start] + re.sub(r'\s*\bcheckedBy\s+"[^"]*"\s*;', '', text[start:end]) + text[end:]
     name = f'{re.sub(r"_[A-Z0-9]+$", "", parsed["name"])}_{re.sub(r"[^A-Za-z0-9]+", "_", revision)}'
     a, b = parsed['spans']['name']
     text = text[:a] + name + text[b:]

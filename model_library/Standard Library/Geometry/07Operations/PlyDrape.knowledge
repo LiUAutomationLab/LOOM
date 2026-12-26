@@ -9,4 +9,7 @@ knowledge Geometry.Operations.PlyDrape {
   input cell "the size of one cell of the net; 0 gives about 1200 cells";
   input thickness "the thickness of the flat ply";
   aliases { "drape"; "draping"; "flat ply"; "ply flat pattern"; "ply shear"; "fishnet"; "ply book"; }
+  input dx "x of the 0 degree fibre direction";
+  input dy "y of the 0 degree fibre direction";
+  input dz "z of the 0 degree fibre direction";
 }

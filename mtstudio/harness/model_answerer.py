@@ -327,6 +327,26 @@ class _Tracked(urllib.request.HTTPHandler):
         return self.do_open(Connection, req)
 
 
+def call_row(reply: dict) -> dict:
+    """What one model call cost, as Ollama reports it: tokens read and written, seconds for each, and the tokens it did not have to read again
+    ('cached', only when this version of Ollama says so)."""
+    seconds = lambda key: round((reply.get(key) or 0) / 1e9, 2)   # noqa: E731
+    row = {'in': int(reply.get('prompt_eval_count') or 0), 'out': int(reply.get('eval_count') or 0), 'read_s': seconds('prompt_eval_duration'),
+           'write_s': seconds('eval_duration'), 'load_s': seconds('load_duration')}
+    cached = next((reply[key] for key in reply if 'cached' in key and isinstance(reply[key], int)), None)
+    return row if cached is None else {**row, 'cached': cached}
+
+
+READING_CONTEXT = 32768   # tokens: what a drawing, its reader prompt and three rounds of feedback need; more when the model already runs with more
+
+
+def reading_context(endpoint: str, model: str) -> int:
+    """num_ctx for a call that reads a lot: the context the model is loaded with when that is larger, so a capable model keeps its room and is not loaded again."""
+    from mtstudio.harness.loop_aids import _loaded_context
+    base = str(endpoint or '').rstrip('/').removesuffix('/chat').removesuffix('/api').removesuffix('/v1')
+    return max(READING_CONTEXT, _loaded_context(base, model) if base else 0)
+
+
 class OllamaClient:
     """The one HTTP call: Ollama's /api/chat with tools. The address must be this PC or a private network, as for the chat."""
 
@@ -341,7 +361,35 @@ class OllamaClient:
         import threading
         self._open, self._lock = set(), threading.Lock()
 
+    RETRY_PAUSES = (2.0, 6.0)   # a dropped connection is tried again twice, after these pauses (HB-028)
+
     def _post(self, body: dict) -> dict:
+        """One call, tried again after a dropped connection (Ollama restarting, a reset socket): one hiccup no longer fails a whole run.
+        Never after a Stop (abort), a timeout or an answer the server refused. The tokens and time the server reports are added up (HB-029)."""
+        import http.client
+        import time as _time
+        self._aborted = False
+        for attempt in range(len(self.RETRY_PAUSES) + 1):
+            try:
+                reply = self._post_once(body)
+                break
+            except urllib.error.HTTPError:
+                raise
+            except (urllib.error.URLError, ConnectionError, http.client.RemoteDisconnected, http.client.IncompleteRead) as error:
+                if self._aborted or attempt == len(self.RETRY_PAUSES) or isinstance(getattr(error, 'reason', None), TimeoutError):
+                    raise
+                self.dropped_calls = getattr(self, 'dropped_calls', 0) + 1
+                _time.sleep(self.RETRY_PAUSES[attempt])
+        used = getattr(self, 'usage', None) or {'calls': 0, 'tokens_in': 0, 'tokens_out': 0, 'model_seconds': 0.0}   # the same keys as CompatibleClient's
+        used['tokens_in'] += int(reply.get('prompt_eval_count') or 0)
+        used['tokens_out'] += int(reply.get('eval_count') or 0)
+        used['model_seconds'] = round(used.get('model_seconds', 0.0) + (reply.get('total_duration') or 0) / 1e9, 2)
+        used['calls'] += 1
+        self.usage = used
+        self.log = [*getattr(self, 'log', []), call_row(reply)]   # every call of this client, one small row each
+        return reply
+
+    def _post_once(self, body: dict) -> dict:
         request = urllib.request.Request(self.url, data=json.dumps(body).encode('utf-8'), headers={'Content-Type': 'application/json'})
         if not self.abortable:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:   # private-network address only (checked in __init__)
@@ -365,6 +413,7 @@ class OllamaClient:
         a Stop in the Chat or a Cancel on a proposal frees the GPU at once instead of after the answer is written (audit AW-020, CS-023).
         Returns how many were cut."""
         import socket
+        self._aborted = True   # a Stop: the call it cuts is not tried again
         with self._lock:
             open_now = [sock for key in self._open for sock in getattr(self, '_sockets', {}).get(key, ())]
         for sock in open_now:
@@ -449,6 +498,11 @@ class CompatibleClient:
                     time.sleep(min(60, 5 * 2 ** attempt))
                     continue
                 raise RuntimeError(f'{self.model}: HTTP {error.code}: {said}') from None
+            except (urllib.error.URLError, ConnectionError) as error:   # a dropped connection: tried again like a busy server (HB-028)
+                if attempt < self.retries and not isinstance(getattr(error, 'reason', None), TimeoutError):
+                    time.sleep(min(60, 5 * 2 ** attempt))
+                    continue
+                raise
             if reply.get('error'):   # some services answer 200 with an error body
                 if attempt < self.retries:
                     time.sleep(min(60, 5 * 2 ** attempt))

@@ -5,6 +5,7 @@ import FilmButton from '../FilmButton.jsx';
 import { componentsOf, explode, freeName, middleOf, movedStep, posesOf, stepFromDrag, stepMatrix, withoutStep, withStep } from '../explodedViews.js';
 import '../analysisPanel.css';
 import './p6.css';
+import { useFloatingPanel } from '../floatingPanel.jsx';
 
 const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 const AXES = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
@@ -29,6 +30,7 @@ function useComponents() {
 // Assemble > Exploded views: named views of the assembly taken apart, each with its own steps (gap audit AS-140 to AS-142). Only the 3D view
 // moves; what is built, checked and exported stays together. Closing the panel puts the parts back.
 export default function ExplodedPanel({ sourcePath, tools, onClose, fail, target, builtSteps, onBuiltSteps }) {
+  const float = useFloatingPanel('exploded');   // moved by its header, folded to it (floatingPanel.jsx)
   const views = tools.document?.explodedViews || [];
   const [name, setName] = useState(target?.view || views[0]?.name || ''), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(Infinity), [playing, setPlaying] = useState(false), [drag, setDrag] = useState(null), [selected, setSelected] = useState([]);
@@ -84,11 +86,12 @@ export default function ExplodedPanel({ sourcePath, tools, onClose, fail, target
   const change = (index, part) => save(withStep(view, index, { ...view.steps[index], ...part }));
   const missing = step => components.length > 0 && !components.some(body => body.part && step.parts.some(part => part === body.part || part === body.part.split('#')[0]));
 
-  return <aside className="analysis-panel exploded-panel" role="dialog" aria-label="Exploded views">
-    <div className="analysis-heading">
+  return <aside ref={float.ref} style={float.style} className={`analysis-panel exploded-panel ${float.className}`} role="dialog" aria-label="Exploded views">
+    <div className="analysis-heading" {...float.grip}>
       {views.length ? <select aria-label="Exploded view" value={view?.name} onChange={event => { setName(event.target.value); setProgress(Infinity); setPlaying(false); setDrag(null); }}>{views.map(row => <option key={row.name}>{row.name}</option>)}</select> : <strong style={{ flex: 1 }}>Exploded views</strong>}
       <button type="button" className="icon-button" title="New exploded view" aria-label="New exploded view" disabled={busy} onClick={() => create()}><Plus size={15} /></button>
       {view && <button type="button" className="icon-button" title={`Delete ${view.name}`} aria-label={`Delete ${view.name}`} disabled={busy} onClick={() => run('explode.delete', { name: view.name })}><Trash2 size={14} /></button>}
+      {float.foldButton}
       <button type="button" className="icon-button" title="Close and put the parts back" aria-label="Close" onClick={onClose}><X size={15} /></button>
     </div>
     <div className="analysis-body">

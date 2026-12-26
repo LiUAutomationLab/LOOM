@@ -1,0 +1,15 @@
+{
+  "skill": "choose-a-check",
+  "pick": [
+    "Analyse this part.",
+    "Which checks should I run on this bracket?",
+    "Run an analysis on the open model.",
+    "Is there a suitable analysis for this plate?",
+    "Do a stress analysis of the bracket."
+  ],
+  "skip": [
+    "Do any parts collide in this assembly?",
+    "Make a sheet metal bracket with two bends.",
+    "Review this part for manufacture."
+  ]
+}

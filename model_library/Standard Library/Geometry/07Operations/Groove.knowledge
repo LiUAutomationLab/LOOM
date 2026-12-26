@@ -15,4 +15,6 @@ knowledge Geometry.Operations.Groove {
   notFor "a channel on any rim outline: use LipOnRim";
   returns "changed";
   effects "volume down";
+  input at "a click on a face of the solid: the feature goes there instead, square to that face; empty keeps x, y, z (the click is the rectangle's middle)";
+  input spin "turns the rectangle about the clicked face's normal (with at)";
 }

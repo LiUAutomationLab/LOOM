@@ -6,8 +6,9 @@ import { componentPartModule, componentRowItems } from './src/sceneContext.js';
 import { fixedParts } from './src/assemblyTree.js';
 import { toolLabelFor, toolPromptFor } from './src/toolPrompts.js';
 import * as sheet from './src/toolPromptsSheet.js';
+import { readSource } from './testSource.mjs';
 
-const source = name => readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8');
+const source = name => readSource(new URL(`./src/${name}`, import.meta.url), 'utf8');
 
 // Audit AS-003 (2026-12-08): a joint's clicked face showed as Pick(...) text, its relation words were camelCase, and the typed axis stayed listed.
 test('a frame joint pick reads as what was clicked, on which part', () => {
@@ -96,7 +97,7 @@ test('the sheet-metal panels have their own row hints and names', () => {
 test('every sheet hint names an input its class has', () => {
   const library = new URL('../model_library/Standard Library/Geometry/12SheetMetal/', import.meta.url);
   for (const [cls, rows] of [...Object.entries(sheet.PROMPTS), ...Object.entries(sheet.LABELS)]) {
-    const text = readFileSync(new URL(`${cls}.mt`, library), 'utf8');
+    const text = readSource(new URL(`${cls}.mt`, library), 'utf8');
     for (const port of Object.keys(rows)) assert.match(text, new RegExp(`parameter \\S+ ${port}\\b`), `${cls}.${port}`);
   }
 });

@@ -1,6 +1,6 @@
 """Bake the models of the web page (ui/page): real geometry from the kernel, at a few values of one number, small enough for a web page.
 
-    .venv/Scripts/python ui/tools/bake_model_page.py [FirstPlate ToolBox ...]
+    .venv/Scripts/python ui/tools/bake_model_page.py [Table ToolBox ...]
 
 Run it again when one of these models changes. Each model is built once per value of its slider, by the same code the Studio uses. A shape
 that only moves between two values is stored once and placed by a matrix (the kernel's own `placement`), so the page can never show a
@@ -21,15 +21,17 @@ sys.path.insert(0, str(REPO))
 OUT = REPO / 'ui' / 'page' / 'data'
 LIBRARY = REPO / 'model_library'
 
+FILES = {'Table': 'TableAssembly'}   # a model whose file is not named after its project
+
 # name, title, one line, what the slider is called, and its stops: the parameters each stop sets, written as in the file
 MODELS = [
     ('GasTurbine', 'Gas turbine', 'Lift the upper casing off and turn the rotor. Every fourth blade is drawn, every eighth with the casing on.', 'Casing and rotor',
      [{'casing': '"closed"', 'rotorAngle': '0 deg'}, *({'casing': '"open"', 'rotorAngle': f'{a} deg'} for a in range(0, 61, 10))], 1),
-    ('FirstPlate', 'First plate', 'A plate with a row of holes, in about thirty lines.', 'Number of holes', [{'count': str(n)} for n in range(1, 9)], 3),
+    ('Table', 'Table', 'A longer top, and the legs move with it.', 'Table length', [{'tableLength': f'{v} m'} for v in ('1.2', '1.4', '1.6', '1.8', '2.0', '2.2', '2.4')], 2),
     ('ToolBox', 'Tool box', 'The lids turn and the trays swing out on their link arms. The tools ride along.', 'Open the box',
      [{'lidAngle': f'{a} deg', 'openFraction': f} for a, f in ((0, '0'), (35, '0'), (70, '0'), (105, '0'), (105, '0.25'), (105, '0.5'), (105, '0.75'), (105, '1'))], 7),
     ('FoldingScooter', 'Folding scooter', 'One angle folds the column down. The cables are drawn again to follow.', 'Fold angle', [{'foldAngle': f'{a} deg'} for a in range(0, 81, 10)], 0),
-    ('Bicycle', 'Bicycle', 'A longer seat tube makes a bigger frame, and the tubes that meet it follow.', 'Seat tube length', [{'seatLen': f'{v} m'} for v in ('0.48', '0.52', '0.56', '0.60', '0.64')], 2),
+    ('RoadBike', 'Road bike', 'A longer stem moves the handlebar out. The tape, light, bell, hoses and cables follow.', 'Stem length', [{'stemReach': f'{v} m'} for v in ('0.08', '0.09', '0.10', '0.11', '0.12')], 2),
     ('PaperPlane', 'Paper plane', 'One sheet, folded. The wing span is one number.', 'Wing span', [{'span': f'{v} m'} for v in ('0.08', '0.10', '0.12', '0.14', '0.16', '0.18', '0.20')], 2),
 ]
 
@@ -78,7 +80,7 @@ def text(array) -> str:
 def bake(name, title, line, slider, stops, start):
     from mtstudio.kernel.geometry_kernel import shape_of
     from mtstudio.studio.studio_library_workspace import evaluate_library_workspace
-    relative = f'User Library/{name}/{name}.mt'
+    relative = f'User Library/{name}/{FILES.get(name, name)}.mt'
     source = (LIBRARY / relative).read_text(encoding='utf-8')
     shapes, index, states, colours, count = [], {}, [], [], 0
     for values in stops:

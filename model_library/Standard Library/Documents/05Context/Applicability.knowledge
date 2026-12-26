@@ -1,0 +1,4 @@
+knowledge Documents.Context.Applicability {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to say which products, parts, conditions or phases a requirement or rule covers, for example only the left-hand wing assembly.";
+}

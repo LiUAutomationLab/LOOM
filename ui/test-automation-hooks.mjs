@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 
 // 2026-12-09: hooks on Automations workflows (harness/automations.py). before_apply checks a Chat change or a proposal before it goes in:
 // a hook set to block refuses it like a guard (a 'fail' row from /api/harness/guard), one that warns lets it in with the warning shown.
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const page = read('./src/agentic/AutomationsPage.jsx'), chat = read('./src/ChatPanel.jsx');
 
 test('the form offers warn or block for a before-apply hook, and checks only', () => {

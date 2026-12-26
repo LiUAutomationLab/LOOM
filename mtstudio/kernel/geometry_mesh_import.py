@@ -312,6 +312,25 @@ def _triangle_area(a, b, c):
     return 0.5 * math.sqrt(sum(k * k for k in x))
 
 
+def mesh_pieces(triangles):
+    """The triangles split into the pieces that share no vertex (a table written as one STL: its top and four legs), largest first."""
+    parent = {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    for a, b, c in triangles:
+        ra, rb, rc = find(a), find(b), find(c)
+        parent[rb] = ra
+        parent[find(rc)] = ra
+    pieces = {}
+    for triangle in triangles:
+        pieces.setdefault(find(triangle[0]), []).append(triangle)
+    return sorted(pieces.values(), key=len, reverse=True)
+
+
 def open_edges(triangles):
     """How many triangle edges have no neighbour: 0 for a closed (watertight) mesh."""
     count = {}
@@ -432,14 +451,26 @@ def make_mesh_solid(s):
     gaps = open_edges(triangles)
     if gaps:
         raise ValueError(f'The mesh is not closed ({gaps} triangle edges have no neighbour): only a watertight mesh can become a solid')
-    solid = stitched_solid([mesh_shell(vertices, triangles)], s.get('tolerance', kernel_options.SEWING))
-    if s.get('merge', True):
-        unify = ShapeUpgrade_UnifySameDomain(solid, True, True, False)
-        unify.SetLinearTolerance(s.get('tolerance', kernel_options.SEWING))
-        unify.SetAngularTolerance(s.get('angle', 1e-6))
-        unify.Build()
-        solid = unify.Shape()
-    return _single_solid(solid, 'Convert mesh')
+
+    def solid_of(piece):
+        solid = stitched_solid([mesh_shell(vertices, piece)], s.get('tolerance', kernel_options.SEWING))
+        if s.get('merge', True):
+            unify = ShapeUpgrade_UnifySameDomain(solid, True, True, False)
+            unify.SetLinearTolerance(s.get('tolerance', kernel_options.SEWING))
+            unify.SetAngularTolerance(s.get('angle', 1e-6))
+            unify.Build()
+            solid = unify.Shape()
+        return solid
+    if s.get('bodies') == 'all':      # an assembly written as one mesh file: every closed piece a body of its own (audit EXC-005)
+        from OCP.BRep import BRep_Builder
+        from OCP.TopoDS import TopoDS_Compound
+        from mtstudio.kernel.geometry_kernel import _bodies
+        builder, compound = BRep_Builder(), TopoDS_Compound()
+        builder.MakeCompound(compound)
+        for piece in mesh_pieces(triangles):
+            builder.Add(compound, _single_solid(solid_of(piece), 'Convert mesh'))
+        return _bodies(compound, 'Convert mesh')
+    return _single_solid(solid_of(triangles), 'Convert mesh')
 
 
 def op_convert_mesh(raw):
@@ -450,6 +481,11 @@ def op_convert_mesh(raw):
         raise ValueError('Convert mesh works on a mesh: from Insert mesh, Mesh from solid or another mesh tool')
     merge = raw.get('merge', True)
     spec = {'op': 'p2_mesh_solid', 'mesh': recipe, 'merge': bool(merge) if isinstance(merge, bool) else True}
+    bodies = str(raw.get('bodies') or 'one').strip().lower()
+    if bodies not in ('one', 'all'):
+        raise ValueError('bodies must be one (the mesh is one closed piece) or all (every closed piece a body of its own)')
+    if bodies == 'all':
+        spec['bodies'] = 'all'
     angle = raw.get('angle')
     if angle:
         spec['angle'] = _num(angle, 'angle', positive=True)
@@ -531,6 +567,15 @@ def make_import(s):
     from mtstudio.kernel.geometry_surface_edit import stitched_solid
     shape_ = read_shape(library_file(s['path'], tuple(SHAPE_SUFFIXES), 'file'), s.get('unit', 'm'))
     if not _solids(shape_):
+        if s.get('bodies') == 'all':      # an assembly written as faces (IGES often is): every closed piece a body of its own (audit EXC-006)
+            from OCP.BRep import BRep_Builder
+            from OCP.TopoDS import TopoDS_Compound
+            from mtstudio.kernel.geometry_surface_edit import stitched_solids
+            builder, compound = BRep_Builder(), TopoDS_Compound()
+            builder.MakeCompound(compound)
+            for solid in stitched_solids([shape_], s.get('tolerance', kernel_options.SEWING)):
+                builder.Add(compound, solid)
+            return _bodies(compound, 'Import')
         return stitched_solid([shape_], s.get('tolerance', kernel_options.SEWING))
     if s.get('bodies') == 'all':
         return _bodies(_sound_solids(shape_), 'Import')

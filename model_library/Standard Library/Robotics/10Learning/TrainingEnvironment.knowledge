@@ -1,0 +1,7 @@
+knowledge Robotics.Learning.TrainingEnvironment {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "a reinforcement-learning environment of the robot to train elsewhere";
+  aliases { "gym"; "gymnasium"; "reinforcement learning"; "RL environment"; "MuJoCo"; }
+  works "Learning > Training environment writes a Python file and the robot MuJoCo file; it needs only mujoco, gymnasium and numpy where it runs, not LOOM; training is not run in the Studio";
+  notFor "recorded data from a program: use EpisodeDataset";
+}
