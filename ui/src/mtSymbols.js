@@ -417,9 +417,9 @@ export function unknownNames(index) {
   return found.sort((a, b) => a.from - b.from);
 }
 
-// The lists of named sizes of the sketches in `body`, `plate.sizes = [width = 80 mm, half = width / 2]`: [{ from, to, names }]. Their names hold inside the list.
+// The lists of named sizes of the sketches in `body`, `plate.sizes = [width = 80 mm, half = width / 2]`: [{ from, to, names }]. Their names hold inside the list. A size may read a list, `a = radii[i]`.
 function namedSizes(body) {
-  return [...body.matchAll(/(?<!\w)sizes\s*=\s*\[([^\]]*)\]/g)].map(match => ({ from: match.index, to: match.index + match[0].length,
+  return [...body.matchAll(/(?<!\w)sizes\s*=\s*\[((?:[^[\]]|\[[^[\]]*\])*)\]/g)].map(match => ({ from: match.index, to: match.index + match[0].length,
     names: new Set([...match[1].matchAll(/(?:^|,)\s*([A-Za-z_]\w*)\s*=(?!=)/g)].map(name => name[1])) })).filter(list => list.names.size);
 }
 
