@@ -5,15 +5,16 @@ import { ACTION_KINDS, addPick, analysisKindOf, analysisUrl, columnUnit, formatV
 import { buildOverlay, fromScene, legendColor, legendStops, rampColor, toScene } from './src/analysisOverlays.js';
 import { buildRibbon } from './src/commandMap.js';
 
-test('every Inspect command of the panel opens an analysis the server knows', () => {
-  const inspect = buildRibbon([]).find(tab => tab.id === 'inspect');
-  const actions = inspect.panels.flatMap(panel => panel.commands.map(command => command.action));
-  for (const action of Object.keys(ACTION_KINDS)) assert.ok(actions.includes(action), `${action} is on the Inspect tab`);
+test('every Analysis and Model check command of the panel opens an analysis the server knows', () => {
+  const tabs = ['inspect', 'an_check', 'an_surface', 'model_check', 'manage'].map(id => buildRibbon([]).find(tab => tab.id === id));
+  const actions = tabs.flatMap(tab => tab.panels).flatMap(panel => panel.commands.map(command => command.action));
+  const retired = ['inspect:centre-of-mass', 'inspect:contact', 'inspect:proximity'];   // Review audit REV-006, REV-008: opened from another panel or an old shortcut, no button
+  for (const action of Object.keys(ACTION_KINDS).filter(item => !retired.includes(item))) assert.ok(actions.includes(action), `${action} has a button`);
   assert.ok(actions.includes('inspect:history-play'));
   assert.equal(analysisKindOf('inspect:measure'), 'measure');
   assert.equal(analysisKindOf('inspect:centre-of-mass'), 'mass');
   assert.equal(analysisKindOf('inspect:properties'), null);   // the Inspect dialog keeps its own tabs
-  assert.deepEqual(inspect.panels.map(panel => panel.label), ['Measure', 'Check', 'Surface', 'History']);   // Report went to Make (Bill of materials, Drawing): Audit X-003
+  assert.deepEqual(tabs.slice(0, 4).map(tab => tab.panels.map(panel => panel.label)), [['Measure', 'Display'], ['Parts', 'Manufacture', 'Tolerances', 'Shape'], ['Reflection', 'Curvature', 'Structure'], ['Check']]);   // Report went to Make (Bill of materials, Drawing): Audit X-003
 });
 
 test('options go to the server in SI units', () => {

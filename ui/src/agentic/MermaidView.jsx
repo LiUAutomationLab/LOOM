@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
+import { t } from '../i18n/index.js';
 
 // Mermaid is large, so it loads only when a diagram is first drawn. `securityLevel: 'strict'` keeps what a model or a file writes
 // from running script or loading links: the drawing is an SVG of boxes and text.
@@ -41,6 +42,6 @@ export default function MermaidView({ text, className = '', onError }) {
   }, [text, id]);
   return <div className={`mermaid-view ${className}`}>
     {error ? <pre className="mermaid-error" role="alert">{error}</pre> : null}
-    {svg ? <div className="mermaid-svg" dangerouslySetInnerHTML={{ __html: svg }} /> : !error && <p className="mermaid-empty">Nothing to draw yet.</p>}
+    {svg ? <div className="mermaid-svg" dangerouslySetInnerHTML={{ __html: svg }} /> : !error && <p className="mermaid-empty">{t('Nothing to draw yet.')}</p>}
   </div>;
 }

@@ -8,6 +8,7 @@ import PageHead, { PageActions } from './PageHead.jsx';
 import './agentic.css';
 import BriefTab from './BriefTab.jsx';
 import ProposalsTab from './ProposalsTab.jsx';
+import FeedbackTab from './FeedbackTab.jsx';
 import DocumentsTrial from './DocumentsTrial.jsx';
 import useCommand from './useCommand.js';
 import { AgentsList, Models, Skills } from './AgentsPages.jsx';
@@ -17,6 +18,7 @@ import PluginsSettings from '../PluginsSettings.jsx';
 import OutsideAgentsSettings from '../OutsideAgentsSettings.jsx';
 import McpServersCard from './McpServersCard.jsx';
 import { useActive } from '../Slots.jsx';
+import { t } from '../i18n/index.js';
 
 // The Agentic workspace: the harness around LOOM's agents. The chat beside it is one way in; this screen is where runs,
 // proposals, versions, diagrams, skills and models are looked after. Tabs not built yet are shown and labelled Soon, with
@@ -26,6 +28,7 @@ export const AGENTIC_TABS = [
   { id: 'proposals', label: 'Proposals', icon: Inbox, text: 'What agents did, for you to apply or reject.', info: 'What agents and the Chat did in this project, as a list or as a tree of asks. An agent works on a draft and cannot save: you read what it changed and how it measures against the Brief, then apply or reject it.' },
   { id: 'trial', label: 'Documents trial', icon: FileSearch, partial: true, text: 'Drop a document, see its MT file.', info: 'What was kept, what was left out, and what nobody has read yet. Nothing is saved.' },
   { id: 'versions', label: 'Versions', icon: History, text: 'Checkpoints, branches and diffs.' },
+  { id: 'feedback', label: 'Feedback', icon: Bug, text: 'Problems, ideas and missing tools, from you and from agents.', info: 'Reports saved on this computer: by you, by the helper, and drafted by agents for you to save. Read and resolve them, start a skill for a missing tool, choose where reports go, and collect the ones others sent.' },
   { id: 'skills', label: 'Skills', icon: Sparkles, text: 'What agents read before they work.', info: 'What a design agent reads before it works: each skill with its worked examples, and evals that build every example and check it. Below them, the tools of the chat assistant.' },
   { id: 'agents', label: 'Agents', icon: Bot, text: 'The assistants and their limits.', info: 'Every assistant LOOM runs: its one job, its model and why, what it may do and its limits. A model with no score on the agent benchmarks is flagged.' },
   { id: 'project', label: 'Project memory', icon: BookOpen, text: 'What every assistant knows about this project.', info: 'What every assistant knows about this project: your instructions and remembered facts, the Brief and your rules. The Chat and agent runs read it before they propose; the rules are enforced on every change.' },
@@ -40,14 +43,14 @@ const inProject = (sourcePath, project) => (sourcePath || '').startsWith(`User L
 
 function Soon({ tab }) {
   const Icon = tab.icon;
-  return <div className="ag-soon"><Icon size={34} /><h2>{tab.label} <span className="ag-badge soon">Soon</span></h2><p>{tab.text}</p>
-    <p className="ag-muted">Built on the run states (Documents › Diagrams › Agent run states) and on the branches in Versions.</p></div>;
+  return <div className="ag-soon"><Icon size={34} /><h2>{tab.label} <span className="ag-badge soon">{t('Soon')}</span></h2><p>{tab.text}</p>
+    <p className="ag-muted">{t('Built on the run states (Documents › Diagrams › Agent run states) and on the branches in Versions.')}</p></div>;
 }
 
 function ProjectPicker({ projects, project, onChange }) {
-  return <label className="ag-project">Project
+  return <label className="ag-project">{t('Project')}
     <select value={project} onChange={event => onChange(event.target.value)}>
-      {!project && <option value="">Choose…</option>}
+      {!project && <option value="">{t('Choose…')}</option>}
       {projects.map(row => <option key={row.name} value={row.name}>{row.name}{row.tracking ? '' : ' (no history)'}</option>)}
     </select></label>;
 }
@@ -57,18 +60,18 @@ function ModelDiff({ model }) {
   const value = item => item === null || item === undefined ? '—' : String(item);
   return <div className="ag-model-diff">
     <p className="ag-summary">{model.summary}</p>
-    {Object.entries(model.errors || {}).map(([side, message]) => <p key={side} className="ag-warning">The {side} version could not be read as MT: {message}</p>)}
+    {Object.entries(model.errors || {}).map(([side, message]) => <p key={side} className="ag-warning">{t('The {side} version could not be read as MT: {message}', { side: side, message: message })}</p>)}
     {[['added', 'Added', model.added], ['removed', 'Removed', model.removed]].map(([key, title, rows]) => rows.length > 0 && <section key={key}><h4 className={`ag-${key}`}>{title}</h4>
       <ul>{rows.map(row => <li key={row.symbol}><code>{wordOf(row.symbol)}</code> <span className="ag-muted">{row.type || row.kind}</span></li>)}</ul></section>)}
-    {model.changed.length > 0 && <section><h4 className="ag-changed">Changed</h4><ul>{model.changed.map(row => <li key={row.symbol}><code>{wordOf(row.symbol)}</code>
+    {model.changed.length > 0 && <section><h4 className="ag-changed">{t('Changed')}</h4><ul>{model.changed.map(row => <li key={row.symbol}><code>{wordOf(row.symbol)}</code>
       {row.fields.map(field => <div key={field.field} className="ag-change"><span>{field.field}</span><del>{value(field.before)}</del><ins>{value(field.after)}</ins></div>)}</li>)}</ul></section>}
-    {model.bindings.length > 0 && <section><h4 className="ag-changed">Bindings</h4><table className="ag-bindings"><tbody>{model.bindings.map(row => <tr key={row.slot}>
+    {model.bindings.length > 0 && <section><h4 className="ag-changed">{t('Bindings')}</h4><table className="ag-bindings"><tbody>{model.bindings.map(row => <tr key={row.slot}>
       <td><code>{row.slot}</code></td><td><del>{value(row.before)}</del></td><td><ins>{value(row.after)}</ins></td></tr>)}</tbody></table></section>}
   </div>;
 }
 
 function TextDiff({ text }) {
-  if (!text) return <p className="ag-muted">The text is the same.</p>;
+  if (!text) return <p className="ag-muted">{t('The text is the same.')}</p>;
   return <pre className="ag-text-diff">{text.split('\n').map((line, index) => <span key={index} className={line.startsWith('+') && !line.startsWith('+++') ? 'add' : line.startsWith('-') && !line.startsWith('---') ? 'del' : line.startsWith('@@') ? 'hunk' : ''}>{line}{'\n'}</span>)}</pre>;
 }
 
@@ -76,6 +79,12 @@ function Versions({ projects, project, setProject, refreshProjects, sourcePath, 
   const [state, setState] = useState(null), [log, setLog] = useState([]), [selected, setSelected] = useState('working');
   const [file, setFile] = useState(''), [diff, setDiff] = useState(null), [view, setView] = useState('model'), [graph, setGraph] = useState(false), [chart, setChart] = useState('');
   const [message, setMessage] = useState(''), [branch, setBranch] = useState(''), [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState('');   // the history could not be read: say so, never "Reading…" for ever (PG-011)
+  const [more, setMore] = useState(false), [branchMenu, setBranchMenu] = useState(false), [compared, setCompared] = useState(null);   // PG-020, PG-021
+  const older = async () => {   // the next 60 versions
+    try { const page = await api(`/api/versions/history?project=${encodeURIComponent(project)}&skip=${log.length}`); setLog(current => [...current, ...(page.commits || []).filter(row => !current.some(have => have.hash === row.hash))]); setMore(Boolean(page.more)); }
+    catch (failure) { setProblems([failure.message]); }
+  };
   const messageRef = useRef(null), branchRef = useRef(null), latest = useRef({ project });
   latest.current.project = project;
   const load = useCallback(async () => {
@@ -83,10 +92,22 @@ function Versions({ projects, project, setProject, refreshProjects, sourcePath, 
     try {
       const [status, history] = await Promise.all([api(`/api/versions/status?project=${encodeURIComponent(project)}`), api(`/api/versions/history?project=${encodeURIComponent(project)}`)]);
       if (latest.current.project !== project) return;   // the answer for a project that is no longer the one on screen
-      setState(status); setLog(history.commits || []);
-    } catch (failure) { setProblems([failure.message]); }
+      setState(status); setLog(history.commits || []); setMore(Boolean(history.more)); setFailed('');
+    } catch (failure) { if (latest.current.project === project) setFailed(failure.message); setProblems([failure.message]); }
   }, [project, setProblems]);
-  useEffect(() => { setState(null); setLog([]); setSelected('working'); setDiff(null); setFile(''); load(); }, [load]);
+  useEffect(() => { setState(null); setLog([]); setSelected('working'); setDiff(null); setFile(''); setFailed(''); load(); }, [load]);
+  const branchRef2 = useRef(null);
+  useEffect(() => {   // the branch menu closes on Escape and on a click outside it (UI audit 2026-12-19)
+    if (!branchMenu) return undefined;
+    const key = event => { if (event.key === 'Escape') setBranchMenu(false); };
+    const away = event => { if (!branchRef2.current?.contains(event.target)) setBranchMenu(false); };
+    document.addEventListener('keydown', key); document.addEventListener('pointerdown', away);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', away); };
+  }, [branchMenu]);
+  const compare = async name => {   // read only: no notice, no reload of the page
+    try { setCompared(await api('/api/versions/branch-compare', { method: 'POST', body: JSON.stringify({ project, name }) })); setBranchMenu(false); }
+    catch (failure) { setProblems([failure.message]); }
+  };
   useEffect(() => {   // a save elsewhere in the app may have recorded a version
     const refresh = () => load();
     window.addEventListener('mt-versions-changed', refresh);
@@ -129,45 +150,58 @@ function Versions({ projects, project, setProject, refreshProjects, sourcePath, 
     const result = await post('/api/versions/restore', { path: file, revision: selected }, '');
     if (result) onRestoreDraft(`User Library/${project}/${result.path}`, result.source, commit?.short);
   };
-  if (!project) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">Open a model from a User Library project, or choose a project.</p></div>;
-  if (!state) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">Reading the history…</p></div>;
+  if (!project) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions><p className="ag-muted">{t('Open a model from a User Library project, or choose a project.')}</p></div>;
+  if (!state) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions>{failed ? <p className="ag-warning">{t('The history could not be read:')} {failed} <button type="button" className="button" onClick={() => { setFailed(''); load(); }}>{t('Try again')}</button></p> : <p className="ag-muted">{t('Reading the history…')}</p>}</div>;
   if (!state.tracking) return <div className="ag-pane"><PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} /></PageActions>
-    <div className="ag-start"><History size={30} /><h3>Start a version history for {project}</h3>
-      <p>Keeps a version at every save, so you can compare and go back.</p>
-      <button type="button" className="button primary" disabled={busy} onClick={() => post('/api/versions/start', {})}><GitBranch size={15} /> Start history</button> <InfoTip about="the history">It is kept in <code>output/versions</code>, outside the library, so the Studio's own Git folder is not affected. Agents work on their own branches of it, so nothing they do reaches your files until you merge it.</InfoTip></div></div>;
+    <div className="ag-start"><History size={30} /><h3>{t('Start a version history for {project}', { project: project })}</h3>
+      <p>{t('Keeps a version at every save, so you can compare and go back.')}</p>
+      <button type="button" className="button primary" disabled={busy} onClick={() => post('/api/versions/start', {})}><GitBranch size={15} /> {t('Start history')}</button> <InfoTip about={t('the history')}>{t('It is kept in')} <code>output/versions</code>{t(', outside the library, so the Studio\'s own Git folder is not affected. Agents work on drafts: their changes wait on Proposals until you apply them, and each change you apply is saved here as a version.')}</InfoTip></div></div>;
   return <div className="ag-pane ag-versions">
     <PageActions><ProjectPicker projects={projects} project={project} onChange={setProject} />
-      <button type="button" className={`button ${graph ? 'active' : ''}`} aria-pressed={graph} onClick={() => setGraph(value => !value)}><Workflow size={14} /> Graph</button></PageActions>
+      <button type="button" className={`button ${graph ? 'active' : ''}`} aria-pressed={graph} onClick={() => setGraph(value => !value)}><Workflow size={14} /> {t('Graph')}</button></PageActions>
     <div className="ag-bar">
-      {state && <span className="ag-chip"><GitBranch size={13} /> {state.branch} · {state.head}</span>}
-      <span className="ag-chip">{state?.changes?.length || 0} unsaved change{state?.changes?.length === 1 ? '' : 's'} to the history</span>
+      {state && <span className="ag-branch-menu" ref={branchRef2}><button type="button" className="ag-chip" aria-haspopup="menu" aria-expanded={branchMenu} onClick={() => setBranchMenu(value => !value)} title={t('Branches: switch, compare, merge or delete')}><GitBranch size={13} /> {state.branch} · {state.head} ▾</button>
+        {branchMenu && <div className="ag-branch-pop" role="menu">{(state.branches || []).length < 2 && <p className="ag-muted ag-branch-hint">{t('Only {branch} so far. Type a name in the box beside Branch to make one at the selected version.', { branch: state.branch })}</p>}
+          {(state.branches || []).map(row => <div key={row.name} className={`ag-branch-row${row.agent ? ' agent' : ''}`} role="none">
+          <span>{row.current ? '✓ ' : ''}<b>{row.name}</b> <code>{row.head}</code></span>
+          {!row.current && <span className="ag-branch-actions">
+            <button type="button" role="menuitem" className="mtc-link-btn" disabled={busy} onClick={() => { if (state.changes?.length && !window.confirm('There are changes not saved as a version. Save a version first: switching is refused until then.')) return; post('/api/versions/branch-switch', { name: row.name }).then(() => setBranchMenu(false)); }}>{t('Switch')}</button>
+            <button type="button" role="menuitem" className="mtc-link-btn" disabled={busy} onClick={() => compare(row.name)}>{t('Compare')}</button>
+            <button type="button" role="menuitem" className="mtc-link-btn" disabled={busy} onClick={() => { if (window.confirm(`Merge ${row.name} into ${state.branch}?`)) post('/api/versions/branch-merge', { name: row.name }).then(() => setBranchMenu(false)); }}>{t('Merge in')}</button>
+            <button type="button" role="menuitem" className="mtc-link-btn" disabled={busy} onClick={() => { if (window.confirm(`Delete the branch ${row.name}?`)) post('/api/versions/branch-delete', { name: row.name }); }}>{t('Delete')}</button></span>}
+        </div>)}</div>}</span>}
+      <span className="ag-chip">{state?.changes?.length || 0} {t('unsaved change')}{state?.changes?.length === 1 ? '' : 's'} {t('to the history')}</span>
       <form className="ag-inline" onSubmit={event => { event.preventDefault(); post('/api/versions/checkpoint', { message }).then(result => result && setMessage('')); }}>
-        <input ref={messageRef} value={message} onChange={event => setMessage(event.target.value)} placeholder="Describe this version…" aria-label="Version message" />
-        <button type="submit" className="button" disabled={busy || !state?.changes?.length}><Save size={14} /> Save version</button></form>
+        <input ref={messageRef} value={message} onChange={event => setMessage(event.target.value)} placeholder={t('Describe this version…')} aria-label={t('Version message')} />
+        <button type="submit" className="button" disabled={busy || !state?.changes?.length}><Save size={14} /> {t('Save version')}</button></form>
       <form className="ag-inline" onSubmit={event => { event.preventDefault(); post('/api/versions/branch', { name: branch, at: selected === 'working' ? 'HEAD' : selected }).then(result => result && setBranch('')); }}>
-        <input ref={branchRef} value={branch} onChange={event => setBranch(event.target.value)} placeholder="concept-b" aria-label="New branch name" />
-        <button type="submit" className="button" disabled={busy || !branch.trim()} title="Create a branch at the selected version without switching to it"><GitBranch size={14} /> Branch</button></form>
+        <input ref={branchRef} value={branch} onChange={event => setBranch(event.target.value)} placeholder="concept-b" aria-label={t('New branch name')} />
+        <button type="submit" className="button" disabled={busy || !branch.trim()} title={t('Create a branch at the selected version without switching to it')}><GitBranch size={14} /> {t('Branch')}</button></form>
     </div>
     {graph && <div className="ag-graph"><MermaidView text={chart} /></div>}
+    {compared && <div className="ag-compare" role="region" aria-label={t('What {branch} changed', { branch: compared.branch })}><b>{compared.branch}</b> has {compared.ahead} version{compared.ahead === 1 ? '' : 's'} {t('not in')} {state?.branch}{compared.ahead ? <>{t('; since they parted it changed')} {compared.files.length ? compared.files.map(row => `${row.path} (${row.change})`).join(', ') : t('no file')}.
+        {' '}<button type="button" className="mtc-link-btn" disabled={busy} onClick={() => { if (window.confirm(`Merge ${compared.branch} into ${state.branch}?`)) post('/api/versions/branch-merge', { name: compared.branch }).then(result => result && setCompared(null)); }}>{t('Merge it in')}</button></> : t(': there is nothing to merge.')}
+      {' '}<button type="button" className="mtc-link-btn" onClick={() => setCompared(null)}>{t('Close')}</button></div>}
     <div className="ag-columns">
-      <ol className="ag-timeline" aria-label="Versions">
+      <ol className="ag-timeline" aria-label={t('Versions')}>
         <li><button type="button" className={selected === 'working' ? 'selected' : ''} onClick={() => setSelected('working')}><span className="ag-dot working" />
-          <b>Not yet a version</b><small>{state?.changes?.length ? `${state.changes.length} changed file${state.changes.length === 1 ? '' : 's'} on disk` : 'Everything is saved as a version'}</small></button></li>
+          <b>{t('Not yet a version')}</b><small>{state?.changes?.length ? `${state.changes.length} changed file${state.changes.length === 1 ? '' : 's'} on disk` : t('Everything is saved as a version')}</small></button></li>
         {log.map(row => <li key={row.hash}><button type="button" className={selected === row.hash ? 'selected' : ''} onClick={() => setSelected(row.hash)}>
           <span className={`ag-dot ${row.agent ? 'agent' : ''}`} /><b>{row.subject}</b>
           <small><code>{row.short}</code> · {row.author} · {row.ago}</small>
           {row.refs.length > 0 && <span className="ag-refs">{row.refs.map(ref => <em key={ref}>{ref.replace('HEAD -> ', '')}</em>)}</span>}</button></li>)}
+        {more && <li><button type="button" className="mtc-link-btn" onClick={older}>{t('Older versions')}</button></li>}
       </ol>
       <section className="ag-detail">
-        {files.length === 0 ? <p className="ag-muted">{selected === 'working' ? 'Nothing has changed since the last version.' : 'This version changed no files.'}</p> : <>
-          <div className="ag-files" role="tablist" aria-label="Changed files">{files.map(row => <button key={row.path} type="button" role="tab" aria-selected={file === row.path} className={`ag-file ${row.change}`} onClick={() => setFile(row.path)}>{row.path}</button>)}</div>
+        {files.length === 0 ? <p className="ag-muted">{selected === 'working' ? t('Nothing has changed since the last version.') : t('This version changed no files.')}</p> : <>
+          <div className="ag-files" role="tablist" aria-label={t('Changed files')}>{files.map(row => <button key={row.path} type="button" role="tab" aria-selected={file === row.path} className={`ag-file ${row.change}`} onClick={() => setFile(row.path)}>{row.path}</button>)}</div>
           {diff && <>
             <div className="ag-view-switch">
-              {diff.model && <button type="button" className={view === 'model' ? 'active' : ''} onClick={() => setView('model')}><Boxes size={14} /> Model</button>}
-              <button type="button" className={view === 'text' || !diff.model ? 'active' : ''} onClick={() => setView('text')}><GitCommitHorizontal size={14} /> Text</button>
+              {diff.model && <button type="button" className={view === 'model' ? 'active' : ''} onClick={() => setView('model')}><Boxes size={14} /> {t('Model')}</button>}
+              <button type="button" className={view === 'text' || !diff.model ? 'active' : ''} onClick={() => setView('text')}><GitCommitHorizontal size={14} /> {t('Text')}</button>
               {selected !== 'working' && file.endsWith('.mt') && diff.exists?.after && <button type="button" className="ag-restore" disabled={busy || !inProject(sourcePath, project) || inProject(sourcePath, project) !== file}
-                title={inProject(sourcePath, project) === file ? 'Open this version in the editor as an unsaved draft. Nothing is written until you save.' : 'Open this file first to load an older version of it.'}
-                onClick={restore}><Undo2 size={14} /> Open this version as a draft</button>}
+                title={inProject(sourcePath, project) === file ? t('Open this version in the editor as an unsaved draft. Nothing is written until you save.') : t('Open this file first to load an older version of it.')}
+                onClick={restore}><Undo2 size={14} /> {t('Open this version as a draft')}</button>}
             </div>
             {view === 'model' && diff.model ? <ModelDiff model={diff.model} /> : <TextDiff text={diff.text} />}
           </>}
@@ -177,7 +211,7 @@ function Versions({ projects, project, setProject, refreshProjects, sourcePath, 
   </div>;
 }
 
-const PAGE_OF_TAB = { ag_brief: 'brief', ag_versions: 'versions', ag_trial: 'trial', ag_agents: 'proposals' };   // Diagrams moved to Documents, Feedback to Learn (2026-12-08)   // Agents opens on Proposals: the agent runs
+const PAGE_OF_TAB = { ag_brief: 'brief', ag_versions: 'versions', ag_trial: 'trial', ag_feedback: 'feedback', ag_agents: 'proposals' };   // Diagrams moved to Documents (2026-12-08)   // Agents opens on Proposals: the agent runs
 const AGENT_PAGES = ['proposals', 'skills', 'models', 'automations', 'agents', 'project', 'plugins', 'mcp'];
 const tabOfPage = page => AGENT_PAGES.includes(page) ? 'ag_agents' : `ag_${page}`;
 
@@ -187,6 +221,18 @@ export function takePending(now = Date.now()) {
   if (!pending) return null;
   window.__mtAgenticPending = null;
   return now - (pending.at || 0) < 30000 && AGENTIC_TABS.some(row => row.id === pending.tab) ? pending : null;
+}
+
+// Outside agents in three tabs (PG-031): agents that connect to Studio, tools Studio agents may use (MCP servers), other agents in the Chat
+const OUTSIDE_TABS = [['connect', 'Agents that connect to Studio'], ['tools', 'Tools Studio agents may use'], ['chat', 'Other agents in the Chat']];
+function OutsidePage({ shared, Picker, onError }) {
+  const [tab, setTab] = useState(() => sessionStorage.getItem('mt-outside-tab') || 'connect');
+  const pick = id => { setTab(id); sessionStorage.setItem('mt-outside-tab', id); };
+  return <div className="ag-pane ag-extend">
+    <div className="ag-view-switch" role="tablist" aria-label={t('Outside agents')}>{OUTSIDE_TABS.map(([id, label]) =>
+      <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => pick(id)}>{label}</button>)}</div>
+    {tab === 'tools' ? <McpServersCard {...shared} Picker={Picker} onError={onError} /> : <OutsideAgentsSettings onError={onError} part={tab} />}
+  </div>;
 }
 
 export default function AgenticWorkspace({ sourcePath, source, setNotice: notify, setProblems: problems, onRestoreDraft, onLocate, onOpenModel }) {
@@ -245,19 +291,20 @@ export default function AgenticWorkspace({ sourcePath, source, setNotice: notify
   const reportError = useCallback(message => { if (message) setProblems([message]); }, [setProblems]);   // the Preferences pages report '' when all is well again
   return <div className="agentic-workspace-body">
     <PageHead key={active.id} icon={active.icon} title={active.label} text={active.text} info={active.info}
-      badge={active.soon ? <span className="ag-badge soon">Soon</span> : active.partial ? <span className="ag-badge partial">Partly built</span> : null}>
+      badge={active.soon ? <span className="ag-badge soon">{t('Soon')}</span> : active.partial ? <span className="ag-badge partial">{t('Partly built')}</span> : null}>
     <div className="ag-main">
       {active.id === 'versions' ? <Versions {...shared} onRestoreDraft={onRestoreDraft} />
           : active.id === 'trial' ? <DocumentsTrial {...shared} />
           : active.id === 'brief' ? <BriefTab {...shared} Picker={ProjectPicker} />
           : active.id === 'proposals' ? <ProposalsTab {...shared} Picker={ProjectPicker} onLocate={onLocate} onOpenModel={onOpenModel} />
+            : active.id === 'feedback' ? <FeedbackTab setNotice={setNotice} setProblems={setProblems} command={pageCommand} />
             : active.id === 'skills' ? <Skills {...shared} status={status} Picker={ProjectPicker} />
               : active.id === 'models' ? <Models status={status} setNotice={setNotice} />
               : active.id === 'agents' ? <AgentsList {...shared} Picker={ProjectPicker} />
               : active.id === 'project' ? <ProjectPage {...shared} Picker={ProjectPicker} />
               : active.id === 'automations' ? <AutomationsPage {...shared} Picker={ProjectPicker} />
               : active.id === 'plugins' ? <div className="ag-pane ag-extend"><PluginsSettings onError={reportError} command={pageCommand} /></div>
-              : active.id === 'mcp' ? <div className="ag-pane ag-extend"><OutsideAgentsSettings onError={reportError} /><McpServersCard {...shared} Picker={ProjectPicker} onError={reportError} /></div>
+              : active.id === 'mcp' ? <OutsidePage shared={shared} Picker={ProjectPicker} onError={reportError} />
                 : <Soon tab={active} />}
     </div></PageHead>
   </div>;

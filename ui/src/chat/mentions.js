@@ -6,11 +6,12 @@
 import { parameterRows } from './slashCommands.js';
 
 const TOKEN = /(^|[\s(])@([A-Za-z_][\w.-]*)/g;
-export const MENTION_KINDS = ['model', 'module', 'parameter', 'face', 'edge', 'corner'];
+export const MENTION_KINDS = ['model', 'module', 'parameter', 'face', 'edge', 'corner', 'document', 'requirement', 'run', 'class'];
 
 // What can be mentioned, in menu order: parameters, modules, picks, then the other models of the project. Each row is
 // { kind, id, label, detail }; labels are unique (a clash gets the kind after it: "Block.model").
-export function mentionRows({ source = '', models = [], picks = [], sourcePath = '' } = {}) {
+// more (CH-024): { requirements: [{id, title}], runs: [{id, task, status}], classes: [{name, detail}] } from the Studio
+export function mentionRows({ source = '', models = [], picks = [], sourcePath = '', more = {} } = {}) {
   const rows = [], taken = new Set();
   const add = row => {
     let label = row.label;
@@ -35,8 +36,12 @@ export function mentionRows({ source = '', models = [], picks = [], sourcePath =
   for (const model of models) {
     const path = typeof model === 'string' ? model : model?.id;
     if (!path || path === sourcePath) continue;
-    add({ kind: 'model', id: path, label: path.split('/').pop().replace(/\.mt$/, ''), detail: `model ${path.split('/').slice(2).join('/') || path}` });
+    const kind = model?.kind === 'document' ? 'document' : 'model';
+    add({ kind, id: path, label: path.split('/').pop().replace(/\.mt$/, ''), detail: `${kind} ${path.split('/').slice(2).join('/') || path}` });
   }
+  for (const row of more.requirements || []) if (row?.id) add({ kind: 'requirement', id: row.id, label: row.id, detail: `requirement${row.title ? `, ${row.title}` : ''}` });
+  for (const row of more.runs || []) if (row?.id) add({ kind: 'run', id: row.id, label: `run-${String(row.id).replace(/[^\w.-]/g, '').slice(-12).replace(/^[.-]+/, '')}`, detail: `run, ${row.status || ''}: ${row.task || ''}`.slice(0, 120) });
+  for (const row of more.classes || []) if (row?.name && /^[A-Za-z_][\w.-]*$/.test(row.name)) add({ kind: 'class', id: row.name, label: row.name, detail: `class${row.detail ? `, ${row.detail}` : ''}`.slice(0, 120) });
   return rows;
 }
 

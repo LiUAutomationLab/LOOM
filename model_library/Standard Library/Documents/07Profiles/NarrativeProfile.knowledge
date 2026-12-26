@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.NarrativeProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a document that tells and explains, such as a test report or a design description.";
+}

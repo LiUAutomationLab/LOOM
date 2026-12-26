@@ -52,7 +52,7 @@ MT FoldingScooter {
 
     // Deck screws and under-frame rails: one place for the layout, following the deck. The rails' centre lines run 25 mm inside the deck's
     // long edges; four screws down each rail, from 60 mm in from the rear end to 140 mm short of the nose (clear of the neck plate).
-    // Body (library/Body.mt) puts the screws themselves at its own fixed 0.06 m / 0.12 m / +/-0.05 m, the same as these at the default deck.
+    // Body (Parts/Made/Body.mt) puts the screws themselves at its own fixed 0.06 m / 0.12 m / +/-0.05 m, the same as these at the default deck.
     let Length railY = inputs.deckWidth / 2 - 0.025 m;
     let Length screwFirstX = deckX0 + 0.06 m;
     let Length screwPitch = (inputs.deckLength - 0.2 m) / 3;
@@ -222,13 +222,13 @@ MT FoldingScooter {
     for each bead in cornerWeld_3.beads { append bead to frameWeldBeads; }
 
     // Wheels: one class. The rear wheel has cast spokes; the front is a hub motor with a brake disc.
-    module FoldingScooter.library.ScWheel rearWheel;
+    module FoldingScooter.Assemblies.ScWheel rearWheel;
     rearWheel.cx = 0 m;
     rearWheel.cz = inputs.wheelRadius;
     rearWheel.radius = inputs.wheelRadius;
     rearWheel.motor = 0;
     rearWheel.brake = 0;
-    module FoldingScooter.library.ScWheel frontWheel;
+    module FoldingScooter.Assemblies.ScWheel frontWheel;
     frontWheel.cx = inputs.wheelbase;
     frontWheel.cz = inputs.wheelRadius;
     frontWheel.radius = inputs.wheelRadius;
@@ -236,19 +236,19 @@ MT FoldingScooter {
     frontWheel.brake = 1;
 
     // Fork: legs, crown stubs, dropouts and the disc caliper; the neck tube down to the deck; the fixed half of the fold hinge.
-    module FoldingScooter.library.ScFork forkParts;
+    module FoldingScooter.Parts.Made.ScFork forkParts;
     forkParts.ax = inputs.wheelbase;
     forkParts.az = inputs.wheelRadius;
     forkParts.headX = headX;
     forkParts.headZ = headZ;
-    module FoldingScooter.library.FoldHinge hinge;
+    module FoldingScooter.Assemblies.FoldHinge hinge;
     hinge.hx = headX;
     hinge.hz = headZ;
     hinge.tilt = inputs.stemTilt;
     hinge.topX = topX;
     hinge.topZ = topZ;
     // The neck is a weldment: a tube trimmed to the deck, a bolted base plate, a gusset and fillet welds (ScNeck), set back so it clears the front tyre.
-    module FoldingScooter.library.ScNeck neckFrame;
+    module FoldingScooter.Assemblies.ScNeck neckFrame;
     neckFrame.footX = neckFootX;
     neckFrame.footZ = deckTop;
     neckFrame.headX = headX;
@@ -256,12 +256,12 @@ MT FoldingScooter {
     let List<Solid> fork = [];
     for each piece in forkParts.parts { append piece to fork; }
     for each piece in hinge.fixedParts { append piece to fork; }
-    module FoldingScooter.library.Headlight headlight; headlight.hx = headX; headlight.hz = headZ;
+    module FoldingScooter.Parts.Made.Headlight headlight; headlight.hx = headX; headlight.hz = headZ;
     for each piece in headlight.parts { append piece to fork; }
     for each piece in neckFrame.parts { append piece to fork; }
 
     // Column: the stem tube (from the top of the knuckle), the hinge's folding half and the whole cockpit, folded back about the hinge.
-    module FoldingScooter.library.ScCockpit cockpit;
+    module FoldingScooter.Parts.Made.ScCockpit cockpit;
     cockpit.topX = topX;
     cockpit.topZ = topZ;
     cockpit.width = inputs.handlebarWidth;
@@ -292,7 +292,7 @@ MT FoldingScooter {
     // The glands stand on the neck tube's axis, 80 % of the way up it, pointing along it.
     let Length glandX = neckAxisX0 + 0.8 * (headX - neckAxisX0);
     let Length glandZ = neckAxisZ0 + 0.8 * (neckHeadZ - neckAxisZ0);
-    module FoldingScooter.library.ScStrut brakeGlandBody;
+    module FoldingScooter.Parts.Made.ScStrut brakeGlandBody;
     brakeGlandBody.x1 = glandX;
     brakeGlandBody.y1 = 0 m - 0.0142 m;
     brakeGlandBody.z1 = glandZ;
@@ -315,7 +315,7 @@ MT FoldingScooter {
     brakeGland.size = 0.005 m;
     brakeGland.kind = "cable";
     brakeGland.stubLength = 0.03 m;
-    module FoldingScooter.library.ScStrut throttleGlandBody;
+    module FoldingScooter.Parts.Made.ScStrut throttleGlandBody;
     throttleGlandBody.x1 = glandX;
     throttleGlandBody.y1 = 0.0142 m;
     throttleGlandBody.z1 = glandZ;
@@ -371,7 +371,7 @@ MT FoldingScooter {
     throttleClipOther.solid = cockpit.throttleClipPart;
     throttleClipOther.axis = hingeAxis.line;
     throttleClipOther.angle = otherPose;
-    module FoldingScooter.library.ScHingeCable brakeCable;
+    module FoldingScooter.Parts.Made.ScHingeCable brakeCable;
     brakeCable.startPart = brakeEndPosed.solid;
     brakeCable.clipPart = brakeClipPosed.solid;
     brakeCable.endPart = brakeGland.solid;
@@ -383,7 +383,7 @@ MT FoldingScooter {
     brakeCable.cableType = "brake cable 5";
     brakeCable.label = "BRAKE";
     brakeCable.radius = 0.03 m;
-    module FoldingScooter.library.ScHingeCable throttleCable;
+    module FoldingScooter.Parts.Made.ScHingeCable throttleCable;
     throttleCable.startPart = throttleEndPosed.solid;
     throttleCable.clipPart = throttleClipPosed.solid;
     throttleCable.endPart = throttleGland.solid;
@@ -404,17 +404,17 @@ MT FoldingScooter {
     append throttleClipPosed.solid to cableParts;
 
     // Electrics under the deck, and the body hardware around it.
-    module FoldingScooter.library.PowerPack power;
+    module FoldingScooter.Parts.Made.PowerPack power;
     power.x0 = deckX0 + 0.11 m;
     power.z0 = inputs.deckHeight - 0.059 m;
     power.axleX = inputs.wheelbase;
     power.axleZ = inputs.wheelRadius;
     power.deckWidth = inputs.deckWidth;
-    module FoldingScooter.library.Body body;
+    module FoldingScooter.Parts.Made.Body body;
     body.deckX0 = deckX0;
     body.deckTop = deckTop;
     body.axleZ = inputs.wheelRadius;
-    module FoldingScooter.library.Fender fender;
+    module FoldingScooter.Parts.Made.Fender fender;
     fender.cz = inputs.wheelRadius;
     fender.tyreRadius = inputs.wheelRadius;
     fender.deckX0 = deckX0;

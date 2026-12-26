@@ -1,0 +1,7 @@
+knowledge Simulation.Dynamics.MotionStudy {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "parts on joints in motion: drop, sweep a joint, motors, clashes";
+  aliases { "motion study"; "dynamics"; "mechanism simulation"; "joint torque"; }
+  works "Simulation > Motion finds the joints from the model, then MuJoCo steps rigid parts; Sweep gives the torque to hold and to move each joint";
+  notFor "stress in a part: use StaticAnalysis";
+}

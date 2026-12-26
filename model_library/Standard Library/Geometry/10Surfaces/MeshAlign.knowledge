@@ -1,0 +1,7 @@
+knowledge Geometry.Surfaces.MeshAlign {
+  input mesh "the mesh to line up";
+  input rest "set it on the XY plane rather than round the origin";
+  aliases { "align scan"; "line up mesh"; "orient scan"; "straighten scan"; }
+  works "turns a mesh to lie along the axes";
+  returns "new";
+}

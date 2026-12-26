@@ -13,4 +13,12 @@ knowledge Geometry.Operations.TopologyOptimise {
   works "SIMP on a voxel grid: 8-node bricks, a density filter, the optimality-criteria update; the kept cells are joined with manifold3d and smoothed (Taubin)";
   aliases { "topology optimisation"; "generative design"; "lightweight a part"; "find the load path"; "SIMP"; }
   shows { kind cut; why "removes material (no volume effect is stated or measured)"; }
+  input loads2At "a point on each face that carries a second load case; the shape is stiffest for both";
+  input f2x "X of the second load";
+  input f2y "Y of the second load";
+  input f2z "Z of the second load";
+  input symmetry "the axes whose middle plane the shape is mirrored across, such as x or xz; none for no symmetry";
+  input drawDirection "a mould's draw direction such as +z: no undercut that way; none for no limit";
+  input minMember "the thinnest member allowed; 0 for no limit";
+  input stressLimit "the highest von Mises stress allowed, in MPa; 0 for no limit";
 }

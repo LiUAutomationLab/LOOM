@@ -1,0 +1,4 @@
+knowledge Systems.Elements.SystemInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare where two system elements meet and what passes between them: force, energy, material, signal or information.";
+}

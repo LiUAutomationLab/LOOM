@@ -7,6 +7,8 @@ import ChatMarkdown from '../chat/ChatMarkdown.jsx';
 import { SIGN } from '../chat/BuildTimeline.jsx';
 import { pollInterval, subscribe } from '../runEvents.js';
 import { argsText, foldActivity, groupActivity } from './activityFold.js';
+import { everyWhileShown } from '../usePolling.js';
+import { t } from '../i18n/index.js';
 
 /* What an agent is doing, as it does it (harness/run_activity.py): its short notes in order, and between them the tool calls folded into
    one line ("+ 6 tools") that opens on each call in one line: the tool, its arguments, its state and a short result. Live while the run
@@ -29,7 +31,7 @@ function ToolGroup({ calls, open: startOpen }) {
       <span>{open ? '−' : '+'} {calls.length} tool{calls.length === 1 ? '' : 's'}</span>
       {!open && sortsOf(calls).map(look => { const Sign = SIGN[look]; return <i key={look} className={`pr-act-sort is-${look}`}><Sign size={12} aria-hidden="true" /></i>; })}
       {running && <span className="pr-act-now">{running.label || toolName(running.tool)}</span>}
-      {failed > 0 && <small className="pr-act-failed">{failed} failed</small>}
+      {failed > 0 && <small className="pr-act-failed">{t('{failed} failed', { failed: failed })}</small>}
     </button>
     {open && <ol className="pr-act-calls">{calls.map(call => <li key={call.i} className={`is-${call.look || 'read'}`} data-state={call.state} title={`${toolName(call.tool)}${call.result ? `: ${call.result}` : ''}`}>
       {signOf(call)}
@@ -40,6 +42,8 @@ function ToolGroup({ calls, open: startOpen }) {
 }
 
 /** The feed of one run (`id` a run id) or of an outside agent's session (`live-<key>`). `live`: the run still works. */
+const FEED_CAP = 1500;   // run_activity.MAX_EVENTS: past it a working run's feed waits for its end
+
 export default function ActivityFeed({ project, id, live, outside, onRead }) {
   const [events, setEvents] = useState([]);
   const next = useRef(0), busy = useRef(false), current = useRef(id), told = useRef(onRead), again = useRef(false);
@@ -62,15 +66,16 @@ export default function ActivityFeed({ project, id, live, outside, onRead }) {
   useEffect(() => {
     load();
     const off = subscribe(event => { if (event.id === id && 'activity' in event) load(); });
-    const timer = live ? window.setInterval(load, pollInterval(1500, 6000)) : null;
-    return () => { off(); if (timer) window.clearInterval(timer); };
+    const stopTimer = live ? everyWhileShown(load, pollInterval(1500, 6000)) : null;   // not while the page is hidden (SPD-024)
+    return () => { off(); stopTimer?.(); };
   }, [id, live, load]);
   const items = foldActivity(events);
-  if (!items.length) return live ? <section className="pr-activity"><h4>Activity <small className="ag-muted">live</small></h4>
-    <p className="ag-muted">{outside ? 'Waiting for its first call.' : 'Waiting for the model’s first turn.'}</p></section> : null;
+  if (!items.length) return live ? <section className="pr-activity"><h4>{t('Activity')} <small className="ag-muted">live</small></h4>
+    <p className="ag-muted">{outside ? t('Waiting for its first call.') : t('Waiting for the model’s first turn.')}</p></section> : null;
   const groups = groupActivity(items), calls = items.filter(item => item.kind === 'tool').length;
   return <section className="pr-activity" aria-live="off">
-    <h4>Activity <small className="ag-muted">{live ? 'live · ' : ''}{calls} tool call{calls === 1 ? '' : 's'}</small>{outside && <> <InfoTip about="the activity">The notes are what the agent sent with its calls. Studio cannot see its thinking.</InfoTip></>}</h4>
+    <h4>{t('Activity')} <small className="ag-muted">{live ? 'live · ' : ''}{calls} {t('tool call')}{calls === 1 ? '' : 's'}</small>{outside && <> <InfoTip about={t('the activity')}>{t('The notes are what the agent sent with its calls. Studio cannot see its thinking.')}</InfoTip></>}</h4>
+    {live && events.length >= FEED_CAP && <p className="ag-muted pr-feed-paused">{t('Feed paused at')} {FEED_CAP.toLocaleString('en-US')} {t('events: the run goes on, and its last events come when it ends (HB-033).')}</p>}
     <div className="pr-act-feed">{groups.map((group, index) => group.kind === 'tools'
       ? <ToolGroup key={`t${group.calls[0].i}`} calls={group.calls} open={live && index === groups.length - 1} />
       : group.kind === 'thinking' ? <p key={`n${group.i}`} className="pr-act-thinking">{group.text}</p>

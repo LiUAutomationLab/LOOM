@@ -49,10 +49,14 @@ def _unit(word: str | None, default: str | None) -> str | None:
     return units.label(default) if default else ''
 
 
+# 1,000 is a thousand in English and one in Swedish; 2,5 and 0,125 are plain decimal commas. A number that could be either is kept as text.
+THOUSANDS = re.compile(r'(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?![\d.,])')
+
+
 def parse_value(text: str, default_unit: str | None = None) -> dict | None:
     """The typed reading of a cell, or None when it is text. See the module docstring for the three kinds."""
     text = (text or '').strip()
-    if not text:
+    if not text or THOUSANDS.search(text):
         return None
     match = RANGE.match(text)
     if match:
@@ -134,6 +138,7 @@ def expand_axes(table: dict, fail) -> dict:
                 fail(f"The cell {', '.join(combo)} is stated twice")
             stated.setdefault(combo, []).append(statement)
     if rest is not None:
+        table['rest_unused'] = all(combo in stated for combo in combos)   # said as a warning (library.table_issues, DOC-034)
         for combo in combos:
             stated.setdefault(combo, [rest])
     rows = []
@@ -219,7 +224,7 @@ def apply_types(table: dict) -> dict:
     table['column_names'] = [name for name, _ in split]
     table['column_units'] = [unit for _, unit in split]
     for row in table.get('rows', []):
-        for cell, unit in zip(row['cells'], table['column_units']):
+        for cell, unit, name in zip(row['cells'], table['column_units'], table['column_names']):
             quantity = cell.get('quantity')
             if quantity is not None:
                 cell['typed'] = {'kind': 'quantity', 'value': quantity['value'], 'unit': units.label(quantity['unit']) if quantity.get('unit') else (unit or '')}
@@ -227,18 +232,31 @@ def apply_types(table: dict) -> dict:
                 typed = parse_value(cell.get('text', ''), unit)
                 if typed is not None:
                     cell['typed'] = typed
+            if cell.get('typed') and is_difference(name):
+                cell['typed']['difference'] = True
     return table
 
 
+
+def is_difference(name: str | None) -> bool:
+    """A column of temperature differences ('dT', 'ΔT', 'Temperature rise'), not readings: 10 °C there is 10 K, not 283.15 K."""
+    name = (name or '').strip()
+    return bool(name) and bool(re.match(r'^(?:d|Δ|delta\s*)[A-ZΘθ]', name) or re.search(r'\b(?:rise|difference|change|increase|drop)\b', name, re.I))
+
+
+CELSIUS_ZERO = 273.15
+
+
 def to_si(typed: dict) -> dict | None:
-    """The same value in the base unit of its family, for comparing across units. None for a value with no unit."""
-    if not typed.get('unit'):
+    """The same value in the base unit of its family, for comparing across units. None for a value with no unit, and for a formula (it has no value until its variables are given)."""
+    if not typed.get('unit') or typed.get('kind') == 'formula':
         return None
     family = units.family(typed['unit'])
     if family is None:
         return None
     base = next(iter(units.FAMILIES[family]))
-    scale = lambda value: units.convert(value, typed['unit'], base)   # noqa: E731
+    offset = CELSIUS_ZERO if units.normal(typed['unit']) == 'degc' and not typed.get('difference') else 0.0   # a reading of 20 °C is 293.15 K; a difference of 20 °C is 20 K
+    scale = lambda value: units.convert(value, typed['unit'], base) + offset   # noqa: E731
     if typed['kind'] == 'range':
         middle = {'nominal': scale(typed['nominal'])} if 'nominal' in typed else {}
         return {**typed, **middle, 'low': scale(typed['low']), 'high': scale(typed['high']), 'unit': base, 'family': family}

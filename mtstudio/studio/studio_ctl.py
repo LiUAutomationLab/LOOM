@@ -390,6 +390,29 @@ def ui_stale(repo: Path | None = None) -> bool:
     return built.stat().st_mtime < newest_ui_source(repo)
 
 
+ASSETS_KEPT_DAYS = 7
+
+
+def _keep_assets(assets: Path) -> dict[str, tuple]:
+    """The files of the build before this one. A tab opened before a rebuild still asks for its own chunks when it opens the sketch editor or a
+    panel, and they were gone (the user, 2026-12-22: "Failed to fetch dynamically imported module ... SketchEditor-C_uNnppM.js")."""
+    if not assets.is_dir():
+        return {}
+    cutoff = time.time() - ASSETS_KEPT_DAYS * 86400
+    return {item.name: (item.read_bytes(), item.stat().st_mtime) for item in assets.iterdir() if item.is_file() and item.stat().st_mtime >= cutoff}
+
+
+def _restore_assets(assets: Path, earlier: dict[str, tuple]) -> None:
+    """Put back the earlier build's files the new build did not make, for a week from when they were built. A name holds its content (Vite names
+    them by it), so a file of the same name is the same file."""
+    if not assets.is_dir():
+        return
+    for name, (content, built) in earlier.items():
+        if not (assets / name).exists():
+            (assets / name).write_bytes(content)
+            os.utime(assets / name, (built, built))   # its own age: it goes a week after it was built, not after the last rebuild
+
+
 def build_ui(repo: Path | None = None) -> bool:
     repo = repo or REPO
     ui = repo / 'ui'
@@ -398,7 +421,9 @@ def build_ui(repo: Path | None = None) -> bool:
         return False
     fingerprint = ui_source_fingerprint(repo)   # before the build reads the sources: an edit during the build makes it stale
     npm = 'npm.cmd' if WINDOWS else 'npm'
+    earlier = _keep_assets(ui / 'dist' / 'assets')
     result = run([npm, 'run', 'build'], cwd=ui)
+    _restore_assets(ui / 'dist' / 'assets', earlier)
     if result.returncode != 0:
         for line in (result.stderr + result.stdout).strip().splitlines()[-15:]:
             say(f'  {line}')
@@ -798,11 +823,7 @@ def _update(port: int | None, check: bool, dry_run: bool, no_pull: bool, no_buil
     failed = False
     for info in targets:
         target = info['port']
-        library = info.get('library_root') or library_for(follow)
-        if follow:
-            library = library_for(True)
-        elif not same_path(Path(library).parent, REPO):
-            library = str(REPO / 'model_library')
+        library = library_after(info, follow)
         host = info.get('host') or '127.0.0.1'
         running = 'commit' in info
         say('')
@@ -869,6 +890,15 @@ def primary_checkout() -> Path:
     """The main checkout of this repository (the folder that holds the .git directory every worktree shares)."""
     common = git('rev-parse', '--path-format=absolute', '--git-common-dir', check=False)
     return Path(common).parent if common else REPO
+
+
+def library_after(info: dict, follow: bool) -> str:
+    """The library a Studio gets when it is started again: its own when that is no checkout's model_library (a test Studio on a scratch library went
+    on over the real one after an update, 2026-12-17), else this checkout's."""
+    own = Path(str(info.get('library_root') or ''))
+    if info.get('library_root') and own.is_dir() and not (own.name == 'model_library' and (own.parent / 'mtstudio').is_dir()):
+        return str(own)
+    return library_for(follow)
 
 
 def library_for(follow: bool) -> str:

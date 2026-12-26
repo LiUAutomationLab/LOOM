@@ -1,5 +1,6 @@
 knowledge Geometry.SheetMetal.TabsAndSlotsAtPoints {
   source "written with the class by Claude, 2026-12-14; not reviewed by a person";
+  useWhen "Use it to add tabs or cut slots at fixed points in one part, as Tab and slot writes when moved into part files.";
   input solid "the part that gets the tabs or the slots";
   input kind "tabs are added, slots are cut";
   input at "the middle of each tab or slot, where it starts";

@@ -25,5 +25,6 @@ export const redone = draft => draft.future.length ? { ...draft, text: draft.fut
 export const isChanged = draft => Boolean(draft) && draft.text !== draft.saved;
 
 export const keepDraft = (path, draft, drafts = DRAFTS) => { drafts.set(path, draft); return draft; };
+export const draftOf = (path, drafts = DRAFTS) => drafts.get(path) || null;   // the newest text, also typed after a callback was made
 export const dropDraft = (path, drafts = DRAFTS) => { drafts.delete(path); };
 export const changedPaths = (drafts = DRAFTS) => new Set([...drafts].filter(([, draft]) => isChanged(draft)).map(([path]) => path));

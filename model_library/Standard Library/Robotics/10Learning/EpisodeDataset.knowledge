@@ -1,0 +1,7 @@
+knowledge Robotics.Learning.EpisodeDataset {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "data for robot learning made from a program: episodes with the scene moved a little each time";
+  aliases { "episodes"; "dataset"; "imitation learning"; "LeRobot"; "domain randomisation"; }
+  works "Learning > Record episodes plays the station program many times with the scene things moved, and says how far the work may be misplaced before the program fails; the dataset follows the LeRobotDataset v3.0 layout (Parquet with pyarrow, JSON Lines without); not loaded with the lerobot library here";
+  notFor "a place to train a policy: use TrainingEnvironment";
+}

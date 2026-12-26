@@ -23,7 +23,7 @@ first. You propose; the designer decides. Change nothing during a review unless 
 ## DFM: walk the part as the machine would
 
 3. **Tool access**: count the setups (directions a tool comes from) and make each feature reachable from one of them (look
-   with `view_look`; a person sees it in Inspect > Accessibility). Inside corners of milled pockets need the cutter radius; deep
+   with `view_look`; a person sees it in Analysis > Check > Accessibility). Inside corners of milled pockets need the cutter radius; deep
    narrow pockets, deep small holes and undercuts need special tools.
 4. **Process rules**: the process skill holds the numbers (bend radius against thickness, flange length, holes clear of bends, even
    and drafted walls, weld access). Check each against the part; `skill_read manufacturability-review` with `reference=rules` has

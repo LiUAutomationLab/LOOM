@@ -128,13 +128,14 @@ def _parameter_cases(workspace):
 
 
 def preview_reuse(root, index: KnowledgeIndex, payload):
+    from mtstudio.studio.project_places import in_parts
     root = Path(root).resolve()
     project, path, template = payload.get('project'), payload.get('source_path'), payload.get('template_path')
     if not all(isinstance(value, str) for value in (project, path, template)):
         raise ValueError('Choose a project, MT file, and reusable class')
     if not index.has_path(project, path) or not index.has_path(project, template):
         raise ValueError('MT file or reusable class is outside the active project')
-    if not template.startswith(f'User Library/{project}/') or '/library/' not in template:
+    if not template.startswith(f'User Library/{project}/') or not in_parts(template):
         raise ValueError('Choose a reusable class in this project library')
     source = payload.get('source')
     if source is None:

@@ -77,7 +77,16 @@ test('Insert brings files in and changes meshes in a group of their own; the par
   assert.deepEqual(insert.panels.map(panel => panel.label), ['Bring in', 'Change', 'Output']);
   assert.ok(insert.panels[1].commands.every(command => /\.Mesh[A-Z]/.test(command.class)));
   const opens = COMMAND_TABS.flatMap(tab => tab.panels.flatMap(panel => panel.commands)).filter(command => command.action === 'parameters');
-  assert.ok(opens.length >= 9 && opens.every(command => command.label === 'Parameters' && command.icon === 'FunctionSquare'));
+  assert.ok(opens.length >= 5 && opens.every(command => command.label === 'Parameters' && command.icon === 'FunctionSquare'));   // 5 since the copies in Flight and Forming went (2026-12-24)
+});
+
+test('Strength and Thermal are tabs of Analysis and hold only what needs a load or heat; parameters and sweep are in Review', () => {
+  const actions = id => COMMAND_TABS.find(tab => tab.id === id).panels.flatMap(panel => panel.commands).map(command => command.action).filter(Boolean);
+  assert.deepEqual(actions('sim_statics'), ['solid:check', 'large:check', 'buckling:check', 'frame:check', 'fatigue:check']);
+  assert.deepEqual(actions('an_thermal'), ['thermal:check', 'heat-over-time:check', 'thermal-stress:check']);
+  assert.deepEqual(WORKSPACES.find(space => space.id === 'analysis').tabs, ['inspect', 'an_check', 'an_surface', 'sim_statics', 'an_thermal']);
+  assert.ok(actions('inspect').includes('inspect:properties'));
+  assert.ok(actions('manage').includes('parameters') && actions('whatif').includes('parameters:sweep'));
 });
 
 test('a pinned command is on the bar, whatever the group already shows', () => {

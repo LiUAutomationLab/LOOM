@@ -1,7 +1,7 @@
 """Drawing documents in the Studio (MT_DRAWINGS.md phase 2): list, render, create and save `kind Drawing` files.
 
 A drawing's source names its subject model; rendering evaluates that model, projects it on an ISO sheet
-(`drawing_sheet`) and writes SVG or PDF (`drawing_render`). Drawings live in `<project>/Drawings/` and never
+(`drawing_sheet`) and writes SVG or PDF (`drawing_render`). Drawings live in `<project>/Documents/Drawings/` (older projects: `<project>/Drawings/`) and never
 enter the class catalog.
 """
 import functools
@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from mtstudio.language.mt_drawing import DrawingError, is_drawing, new_drawing_source, parse_drawing, resolve_subject
+from mtstudio.language.path_scope import mt_files
 
 FIELD_MAP = {'id': 'drawing.id', 'title': 'drawing.title', 'subtitle': 'drawing.subtitle', 'revision': 'drawing.revision',
              'status': 'drawing.status', 'drawnBy': 'drawing.drawnBy', 'approvedBy': 'drawing.approvedBy', 'date': 'drawing.date',
@@ -54,7 +55,7 @@ def drawing_header(path):
 def list_drawings(root):
     root = Path(root).resolve()
     rows, files = [], None      # the library's files, read once for all the drawings
-    for path in sorted(root.rglob('*.mt')):
+    for path in sorted(mt_files(root)):
         header = drawing_header(path)
         if header is None:
             continue
@@ -285,11 +286,14 @@ def render_drawing(root, source_path=None, source=None, fmt='json', use_kept=Tru
     return reply
 
 
-def drawing_folder(subject_path):
-    """Where new drawings of a model go: the Drawings folder of its project (User Library/<project>/Drawings)."""
+def drawing_folder(root, subject_path):
+    """Where new drawings of a model go: with the project's other documents, in User Library/<project>/Documents/Drawings. A project that already keeps
+    its drawings in a Drawings folder of its own (where they went until 2026-12-23) goes on using that one, so they stay together."""
     parts = Path(subject_path).parts
     if len(parts) >= 3 and parts[0] == 'User Library':
-        return Path(parts[0], parts[1], 'Drawings')
+        project = Path(parts[0], parts[1])
+        own = Path(root) / project / 'Drawings'
+        return project / 'Drawings' if own.is_dir() and any(own.glob('*.mt')) else project / 'Documents' / 'Drawings'
     return Path('User Library', 'Drawings')
 
 
@@ -302,7 +306,7 @@ def new_piping_drawings(root, subject_path):
     from mtstudio.language.mt_written import check_written
     root = Path(root).resolve()
     subject = resolve_subject(root, subject_path)
-    lines, folder = list(lines_of(evaluated_meshes(root, subject)[0])), root / drawing_folder(subject)
+    lines, folder = list(lines_of(evaluated_meshes(root, subject)[0])), root / drawing_folder(root, subject)
     have = set()
     for row in list_drawings(root):
         if row['subject_path'] == subject:
@@ -330,11 +334,11 @@ def new_piping_drawings(root, subject_path):
     return {**made[0], 'made': [row['source_path'] for row in made]}
 
 
-def new_drawing(root, subject_path, name=None, after=None):
+def new_drawing(root, subject_path, name=None, after=None, kind=None):
     """Create a drawing of `subject_path` with the standard views; returns {source_path, source, content_hash}. `after`: a step; the model is drawn as it stood after it."""
     root = Path(root).resolve()
     subject = resolve_subject(root, subject_path)
-    folder = root / drawing_folder(subject)
+    folder = root / drawing_folder(root, subject)
     if name:
         from mtstudio.language.mt_names import check_name
         check_name(name, 'drawing name')
@@ -345,13 +349,15 @@ def new_drawing(root, subject_path, name=None, after=None):
     from mtstudio.studio.drawing_stage import stage_source, staged_drawing
     if after:
         stage_source(root, subject, after)      # refused before a file is made
-    stem = name or f'{Path(subject).stem}Drawing' + (f'_{after}' if after else '')
+    stem = name or f'{Path(subject).stem}' + ('Fabrication' if kind == 'fabrication' else 'Drawing') + (f'_{after}' if after else '')      # kind fabrication: the Fabrication sheet as a drawing (PRD-042)
     path = folder / f'{free_name(folder, stem, ".mt")}.mt'
     subject_text = (root / subject).read_text(encoding='utf-8-sig') if (root / subject).is_file() else ''
     assembly = 'role Assembly' in ' '.join(subject_text.split())      # an assembly gets a general assembly drawing
     from mtstudio.studio.studio_document import document_properties
     settings = document_properties(subject_text) if subject_text else {}      # the file's own choices: the general tolerance (DM-099) and the projection
-    source = new_drawing_source(subject, name=path.stem, assembly=assembly, general=settings.get('general_tolerance'), projection=settings.get('projection'),
+    from mtstudio.language.mt_drawing import fabrication_drawing_source
+    make = fabrication_drawing_source if kind == 'fabrication' else new_drawing_source
+    source = make(subject, name=path.stem, assembly=assembly, general=settings.get('general_tolerance'), projection=settings.get('projection'),
                                 standard=settings.get('drawing_standard'))
     if after:
         source = staged_drawing(source, Path(subject).stem, after)
@@ -371,7 +377,16 @@ def save_drawing(root, source_path, source, expected_hash=None):
     root, path = _inside(root, source_path)
     if not is_drawing(source):
         raise ValueError('This source is not a drawing: its descriptor must say role Document; profile draw;')
+    from mtstudio.documents.library import named_lock
+    with named_lock(str(path)):   # read, check, write: a second save of the same drawing waits (the same lock document saves take)
+        return _save_drawing(root, path, source_path, source, expected_hash)
+
+
+def _save_drawing(root, path, source_path, source, expected_hash):
+    from mtstudio.documents.library import replace_text
     before = path.read_text(encoding='utf-8-sig') if path.exists() else None
+    if before is not None and not is_drawing(before):     # a part, an assembly or a document is never replaced by a drawing save
+        raise ValueError(f'{source_path} is not a drawing, so a drawing is not saved over it.')
     if expected_hash and before is not None and _hash(before) != expected_hash:
         raise ValueError('The drawing changed on disk since it was opened; reload it before saving')
     from mtstudio.studio import studio_drawing_release as releases
@@ -386,8 +401,7 @@ def save_drawing(root, source_path, source, expected_hash=None):
             reason = reply['problems'][0] if reply['problems'] else (redraw['summary'] if redraw else 'the sheet has no dimensions to test')
             raise ValueError(f'Not released: {reason} A released drawing must let someone make the part from it alone.')
         releases.keep(root, source_path, source, reply, {ending: render_drawing(root, source_path, source=source, fmt=ending)[0] for ending in releases.KEPT})
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(source, encoding='utf-8', newline='\n')
+    replace_text(path, source)
     reply = {'source_path': source_path, 'content_hash': _hash(source), 'problems': parsed['problems'], 'warnings': parsed['warnings']}
     if parsed['descriptor'].get('status') == 'released' and not was_released:
         reply['superseded'] = releases.supersede(root, source_path, parsed['descriptor'])

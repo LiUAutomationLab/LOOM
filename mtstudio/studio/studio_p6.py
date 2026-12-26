@@ -1,7 +1,7 @@
 """P6 server side: the rules dialogs (sheet metal and plastic rules), file links of a model (update, break) and the hand-off to a slicer.
 
 Routes (studio_server sends /api/p6/* here):
-    GET  /api/p6/rules?pack=sheet_rules|plastic_rules|frame_profiles     built-in and user rules with the fields the dialog edits
+    GET  /api/p6/rules?pack=sheet_rules|plastic_rules|frame_profiles|shop   built-in and user rules (or shop profiles) with the fields the dialog edits
     POST /api/p6/rules/save {pack, name, values}           add or change a rule in User Library/Specs/<pack>.json (a built-in name is overridden there)
     POST /api/p6/rules/delete {pack, name}                 remove a user rule (a built-in one comes back)
     POST /api/p6/links {source_path, source}               every file the model reads (STEP, DXF, Gerber, drills, placement), with its state
@@ -37,14 +37,24 @@ FIELDS = {
     # the sizes of Structural member (audit TR-016, TR-018); outline: the corners of an own section, x y after x y
     'frame_profiles': [('profile', 'text', None, None), ('width', 'mm', 0.5, 2000), ('height', 'mm', 0.5, 2000), ('wall', 'mm', 0, 100), ('flange', 'mm', 0, 100),
                        ('rootRadius', 'mm', 0, 100), ('toeRadius', 'mm', 0, 100), ('cornerRadius', 'mm', 0, 100), ('outline', 'mm points', None, None), ('standard', 'text', None, None)],
+    # the shop profile the cost, nest, cut plan, kerf DXF and G-code use (audit PRD-013, P2): Production > Shop
+    'shop': [('label', 'text', None, None), ('currency', 'text', None, None), ('usd_rate', 'ratio', 0.0001, 100000), ('quantity', 'count', 1, 10000000),
+             ('material_per_kg', 'money', 0, 100000), ('laser_per_m', 'money', 0, 10000), ('pierce', 'money', 0, 1000), ('bend', 'money', 0, 1000),
+             ('weld_per_m', 'money', 0, 10000), ('saw_cut', 'money', 0, 1000), ('machining_per_h', 'money', 0, 10000), ('removal_cm3_min', 'cm3/min', 0.01, 10000),
+             ('hole_min', 'money', 0, 1000), ('print_per_h', 'money', 0, 10000), ('print_cm3_h', 'cm3/h', 0.01, 100000), ('support_share', 'ratio', 0, 5),
+             ('moulding_per_h', 'money', 0, 10000), ('mould_tool', 'money', 0, 100000000), ('mould_from_quantity', 'count', 1, 100000000), ('runner_share', 'ratio', 0, 5),
+             ('overhead', 'ratio', 0, 10), ('kerf_mm', 'mm', 0, 20), ('saw_kerf_mm', 'mm', 0, 50), ('sheet_mm', 'mm list', 10, 100000), ('bar_mm', 'mm', 100, 100000),
+             ('sheet_max_mm', 'mm', 0, 500), ('laser_max_mm', 'mm', 0, 500), ('laser_wood_max_mm', 'mm', 0, 500), ('waterjet_max_mm', 'mm', 0, 1000),      # what the choices of a process go by
+             ('punch_tools_mm', 'mm list', 0.1, 500), ('punch_max_mm', 'mm', 0, 50), ('punch_least_hole', 'ratio', 0, 10), ('punch_from_holes', 'count', 0, 100000000),
+             ('max_rpm', 'rpm', 100, 200000), ('note', 'text', None, None)],
 }
-REQUIRED = {'sheet_rules': ('material', 'thickness', 'bendRadius', 'kFactor'), 'plastic_rules': ('wall_min', 'wall_max', 'draft_min', 'pull'), 'frame_profiles': ()}
+REQUIRED = {'sheet_rules': ('material', 'thickness', 'bendRadius', 'kFactor'), 'plastic_rules': ('wall_min', 'wall_max', 'draft_min', 'pull'), 'frame_profiles': (), 'shop': ()}
 RULE_CHOICES = {'cornerReliefShape': ['notch', 'round', 'rectangular', 'tear'], 'angleDisplay': ['bend', 'included'], 'profile': ['SHS', 'RHS', 'CHS', 'angle', 'channel', 'I', 'T', 'flat']}
 
 
 def _pack_name(pack):
     if pack not in FIELDS:
-        raise ValueError('pack must be sheet_rules, plastic_rules or frame_profiles')
+        raise ValueError('pack must be sheet_rules, plastic_rules, frame_profiles or shop')
     return pack + '.json'
 
 
@@ -133,6 +143,8 @@ def _clean(pack, values):
         row = _checked('this one', clean)      # a size that cannot be drawn is refused here, not in the next model that uses it
         if row['profile'] == 'custom':
             drawn_section(row)
+    if pack == 'shop' and 'sheet_mm' in clean and len(clean['sheet_mm']) != 2:
+        raise ValueError('sheet_mm must be two numbers: width and length of the stock sheet, for example 1250 2500')
     if pack == 'plastic_rules' and clean['wall_max'] < clean['wall_min']:
         raise ValueError('wall_max must not be under wall_min')
     return clean
@@ -151,6 +163,8 @@ def save_rule(pack, name, values):
     user = _read(path)
     if pack == 'frame_profiles' and (user.get(name) or {}).get('holes') and (values or {}).get('outline'):
         user[name] = {**_clean(pack, values), 'holes': user[name]['holes']}      # the dialog shows no holes: they stay as the file has them
+    elif pack == 'shop':      # the set-up costs and the DXF layer map are not flat fields: they stay as the file has them
+        user[name] = {**{k: v for k, v in (user.get(name) or {}).items() if k in ('setup', 'dxf_layers')}, **_clean(pack, values or {})}
     else:
         user[name] = _clean(pack, values or {})
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -269,6 +283,91 @@ def find_slicer(name=None):
 
 
 SLICER_FORMATS = ('3mf', 'stl')
+SLICE_SECONDS = 180
+
+
+def _console(executable):
+    """PrusaSlicer's console build beside its window build, when there is one: it slices without opening a window and writes to stdout."""
+    path = Path(executable)
+    console = path.with_name(path.stem.replace('-console', '') + '-console' + path.suffix)
+    return str(console) if console.is_file() else str(path)
+
+
+def read_gcode_figures(text):
+    """{time_s, filament_g, filament_mm, layers} from the comments a slicer writes in its G-code: PrusaSlicer ('; estimated printing time (normal
+    mode) = 1h 2m 3s', '; filament used [g] = 12.34') and OrcaSlicer / Bambu Studio ('; model printing time: 1h 2m 3s; total estimated time: ...',
+    '; total filament weight [g] : 12.34'). A figure the G-code does not give is None."""
+    def seconds(words):
+        total, found = 0.0, False
+        for amount, unit in re.findall(r'([0-9.]+)\s*([dhms])', words):
+            total += float(amount) * {'d': 86400, 'h': 3600, 'm': 60, 's': 1}[unit]
+            found = True
+        return total if found else None
+    figures = {'time_s': None, 'filament_g': None, 'filament_mm': None, 'filament_cm3': None, 'layers': None}
+    changes, density = 0, None
+    for line in text.splitlines():
+        if line.startswith(';LAYER_CHANGE'):
+            changes += 1
+            continue
+        if line.startswith('; filament_density ='):     # 0 in PrusaSlicer's default filament: its grams are then 0, not a weight
+            numbers = re.findall(r'[0-9.]+', line.split('=', 1)[1])
+            density = float(numbers[0]) if numbers else None
+            continue
+        low = line.lower()
+        if figures['time_s'] is None and ('estimated printing time (normal mode)' in low or 'total estimated time' in low or 'model printing time' in low):
+            part = low.split('total estimated time')[-1] if 'total estimated time' in low else low.split('=', 1)[-1].split(':', 1)[-1]
+            figures['time_s'] = seconds(part)
+        elif figures['filament_g'] is None and re.search(r'(total )?filament (used|weight) \[g\]', low):
+            value = re.findall(r'[0-9.]+', low.split('[g]', 1)[-1])
+            figures['filament_g'] = sum(float(v) for v in value) if value else None
+        elif figures['filament_cm3'] is None and re.search(r'filament used \[cm3\]', low):
+            value = re.findall(r'[0-9.]+', low.split('[cm3]', 1)[-1])
+            figures['filament_cm3'] = sum(float(v) for v in value) if value else None
+        elif figures['filament_mm'] is None and re.search(r'filament used \[mm\]', low):
+            value = re.findall(r'[0-9.]+', low.split('[mm]', 1)[-1])
+            figures['filament_mm'] = sum(float(v) for v in value) if value else None
+        elif re.match(r';\s*(total layers count|total layer number)', low):
+            value = re.findall(r'[0-9]+', low)
+            figures['layers'] = int(value[-1]) if value else None
+    if figures['layers'] is None and changes:
+        figures['layers'] = changes
+    if density == 0 and not figures['filament_g']:
+        figures['filament_g'] = None      # the profile has no filament density: the page weighs the cm3 with the part's material instead
+    return figures
+
+
+def slice_model(root, source_path, slicer=None, run=None):
+    """Slice the model with the slicer on this machine, from its command line, and read the real print time and filament from the G-code
+    (Production audit PRD-022; the PrusaSlicer, OrcaSlicer and Bambu Studio command lines, with their default settings unless MT_SLICER_CONFIG names a
+    PrusaSlicer .ini or an Orca/Bambu settings file). `run` stands in for subprocess.run in tests."""
+    import subprocess
+    found = find_slicer(slicer)
+    if found is None:
+        raise ValueError('No slicer that slices from the command line was found: install PrusaSlicer (winget install Prusa3D.PrusaSlicer) or OrcaSlicer, or set MT_SLICER')
+    name, executable = found
+    if name == 'Cura':
+        raise ValueError('Cura has no command line for slicing here: use PrusaSlicer or OrcaSlicer, or open the file in Cura')
+    sent = send_to_slicer(root, source_path, launch=False, slicer=name, fmt='3mf')
+    model = Path(sent['file'])
+    gcode = model.with_suffix('.gcode')
+    config = os.environ.get('MT_SLICER_CONFIG')
+    if name == 'PrusaSlicer':
+        command = [_console(executable), '--export-gcode', *(['--load', config] if config else []), '--output', str(gcode), str(model)]
+    else:   # OrcaSlicer and Bambu Studio: --slice 0 slices every plate into --outputdir
+        command = [executable, '--slice', '0', *(['--load-settings', config] if config else []), '--outputdir', str(model.parent), str(model)]
+    try:
+        done = (run or subprocess.run)(command, capture_output=True, text=True, timeout=SLICE_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise ValueError(f'{name} took over {SLICE_SECONDS} s to slice: open the file in it instead')
+    if name != 'PrusaSlicer':
+        made = sorted(model.parent.glob('*.gcode'), key=lambda f: f.stat().st_mtime)
+        gcode = made[-1] if made else gcode
+    if not gcode.is_file():
+        said = ' '.join(((getattr(done, 'stderr', '') or '') + ' ' + (getattr(done, 'stdout', '') or '')).split())[-300:]
+        raise ValueError(f'{name} wrote no G-code' + (f': {said}' if said else ''))
+    figures = read_gcode_figures(gcode.read_text(encoding='utf-8', errors='ignore'))
+    return {**figures, 'slicer': name, 'gcode': str(gcode), 'settings': config or f'{name} defaults',
+            'done': f'{name} sliced {model.name}' + (f': {figures["time_s"] / 3600:.1f} h' if figures['time_s'] else '') + (f', {figures["filament_g"]:.0f} g of filament' if figures['filament_g'] else '')}
 
 
 def send_to_slicer(root, source_path, launch=True, slicer=None, fmt='3mf'):
@@ -281,8 +380,15 @@ def send_to_slicer(root, source_path, launch=True, slicer=None, fmt='3mf'):
     data, filename, _, skipped, warnings = export_model(root, source_path, '3mf' if fmt == '3mf' else 'stlbinary')
     folder = Path(__file__).resolve().parents[2] / 'output' / 'slicer'
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / filename
+    from datetime import datetime
+    stem, dot, suffix = filename.rpartition('.')
+    target = folder / f'{stem}-{datetime.now():%Y%m%d-%H%M%S}.{suffix}'   # each send its own file: a second send (or another person's) never overwrites the one open in the slicer
     target.write_bytes(data)
+    for stale in sorted(folder.glob('*.*'), key=lambda f: f.stat().st_mtime)[:-20]:   # keep the last 20 sends
+        try:
+            stale.unlink()
+        except OSError:
+            pass
     wanted = slicer
     slicer = find_slicer(wanted or None) if launch else None
     if launch and wanted and slicer is None:
@@ -290,7 +396,7 @@ def send_to_slicer(root, source_path, launch=True, slicer=None, fmt='3mf'):
     if slicer:
         subprocess.Popen([slicer[1], str(target)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return {'file': str(target), 'slicer': slicer[0] if slicer else None, 'skipped': skipped, 'warnings': warnings,
-            'done': f'Opened {filename} in {slicer[0]}' if slicer else f'No slicer found on this machine (PrusaSlicer, OrcaSlicer, Bambu Studio, Cura or MT_SLICER): download {filename} and open it in yours'}
+            'done': f'Opened {filename} in {slicer[0]}' if slicer else (f'No slicer found on this machine (PrusaSlicer, OrcaSlicer, Bambu Studio, Cura or MT_SLICER): download {filename} and open it in yours' if launch else f'Download {filename} and open it in your slicer')}
 
 
 def handle_get(root, path, query):
@@ -305,6 +411,8 @@ def handle_get(root, path, query):
 
 
 def handle_post(root, path, payload):
+    if path == '/api/p6/slice':       # the real print time and filament from the slicer's command line (Production audit PRD-022)
+        return slice_model(root, payload['source_path'], payload.get('slicer') or None)
     if path == '/api/p6/rules/save':
         return save_rule(payload.get('pack'), payload.get('name'), payload.get('values'))
     if path == '/api/p6/rules/delete':
@@ -315,6 +423,15 @@ def handle_post(root, path, payload):
     if path == '/api/p6/pipes/lines':        # the line list of a P&ID beside the model, and what differs (TR-115)
         from mtstudio.studio import line_list
         return line_list.posted(root, payload)
+    if path == '/api/p6/build/choose':       # Production > Build: the process a person picked, into the part's MT code
+        from mtstudio.studio import process_choice
+        return process_choice.choose(root, payload)
+    if path == '/api/p6/build/move':         # Production > Build > Work steps: a step up or down, kept in the assembly's descriptor
+        from mtstudio.studio import build_order
+        return build_order.move(root, payload)
+    if path == '/api/p6/build/undo':
+        from mtstudio.studio import process_choice
+        return process_choice.undo(root, payload)
     if path == '/api/p6/links':
         return links(root, payload['source_path'], payload['source'])
     if path == '/api/p6/links/break':

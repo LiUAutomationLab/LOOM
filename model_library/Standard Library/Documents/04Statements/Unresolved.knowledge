@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Unresolved {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when part of a source could not be read, to keep it with a typed reason rather than guess its meaning.";
+}

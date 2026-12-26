@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import InfoTip from './InfoTip.jsx';
 import { PROPERTY_FIELDS, changedProperties } from './documentSettings.js';
 import DialogCard, { joinSummary } from './DialogCard.jsx';
+import { t } from './i18n/index.js';
 
 // Design Properties: who made the model and what it is. They are kept in the file (descriptor, and the class summary for the
 // description), so they travel with it. OK sends only the fields that changed as one command, so Undo takes them back at once;
@@ -27,25 +28,25 @@ export default function DesignPropertiesDialog({ properties = {}, onApply, onClo
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <form className="modal design-properties" role="dialog" aria-modal="true" aria-labelledby="design-properties-title" onSubmit={submit}
       onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose(); }}>
-      <div className="modal-heading"><h2 id="design-properties-title">Design Properties</h2> <InfoTip about="design properties">Kept in this model's file. Description is the class summary shown in the library.</InfoTip>
-        <button type="button" className="icon-button" title="Close" aria-label="Close" disabled={busy} onClick={onClose}><X size={16} /></button></div>
+      <div className="modal-heading"><h2 id="design-properties-title">{t('Design Properties')}</h2> <InfoTip about={t('design properties')}>{t('Kept in this model\'s file. Description is the class summary shown in the library.')}</InfoTip>
+        <button type="button" className="icon-button" title={t('Close')} aria-label={t('Close')} disabled={busy} onClick={onClose}><X size={16} /></button></div>
       <div className="modal-body">
-        <DialogCard title="Identity" remember="design-identity" summary={joinSummary(values.project, values.part_number, values.revision)}>
+        <DialogCard title={t('Identity')} remember="design-identity" summary={joinSummary(values.project, values.part_number, values.revision)}>
           {cell('project', true)}
           <div className="dlg-pair">{cell('part_number')}{cell('revision')}</div>
         </DialogCard>
-        <DialogCard title="People" remember="design-people" summary={joinSummary(values.author, values.organization, values.license)}>
+        <DialogCard title={t('People')} remember="design-people" summary={joinSummary(values.author, values.organization, values.license)}>
           <div className="dlg-pair">{cell('author')}{cell('organization')}</div>
           {cell('license')}
         </DialogCard>
-        <DialogCard title="Description" remember="design-description" summary={values.description.length > 44 ? values.description.slice(0, 44) + '…' : values.description} className="dlg-card-grow">
-          <textarea aria-label="Description" rows={3} maxLength={4096} value={values.description} placeholder="What this model is" onChange={event => set('description', event.target.value)} />
+        <DialogCard title={t('Description')} remember="design-description" summary={values.description.length > 44 ? values.description.slice(0, 44) + '…' : values.description} className="dlg-card-grow">
+          <textarea aria-label={t('Description')} rows={3} maxLength={4096} value={values.description} placeholder={t('What this model is')} onChange={event => set('description', event.target.value)} />
         </DialogCard>
         {error && <p className="three-group-error" role="alert">{error}</p>}
       </div>
       <div className="modal-actions"><span className="dlg-status" aria-live="polite">{changed ? `${changed} field${changed === 1 ? '' : 's'} changed` : ''}</span>
-        <button type="button" className="button" disabled={busy} onClick={onClose}>Cancel</button>
-        <button className="button primary" disabled={busy}>{busy ? 'Applying…' : 'OK'}</button></div>
+        <button type="button" className="button" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
+        <button className="button primary" disabled={busy}>{busy ? t('Applying…') : 'OK'}</button></div>
     </form>
   </div>;
 }

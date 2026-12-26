@@ -1,5 +1,6 @@
 knowledge Geometry.Surfaces.GridSurface {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to make one surface through every point of a measured grid, given row by row, instead of row splines and a loft.";
   input columns "number of points in each row";
   input points "the grid points, row by row";
   aliases { "grid surface"; "surface through points"; "point grid surface"; }

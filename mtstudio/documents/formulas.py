@@ -93,7 +93,7 @@ def resolve(table: dict, fail) -> None:
         for k, cell in enumerate(row['cells'][n:]):
             ast = cell.get('ast')
             text = (cell.get('text') or '').strip()
-            if ast is None and (text in variables or (variables and len(members.get(text, [])) == 1)):   # in a table with variables a bare word that is a variable or a member is that, not a label
+            if ast is None and not cell.get('quoted') and (text in variables or (variables and len(members.get(text, [])) == 1)):   # in a table with variables a bare word that is a variable or a member is that, not a label; a quoted one stays text
                 ast = {'kind': 'ref', 'path': [text]}
             if ast is None:
                 continue

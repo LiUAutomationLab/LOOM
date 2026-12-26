@@ -20,7 +20,7 @@ Read with `skill_read sketching` and `reference=examples`. Every model below and
 ## A loft between two sections (principle 5)
 
 Each section on its own plane, drawn with the same shape tool and the same start corner, so their entities match one to one. The top
-plane is a datum (`OffsetPlane`) at the height, not a face. Volume of a frustum = 60/3 * (2500 + 900 + 1500) = 98000 mm3.
+plane is a datum (`OffsetPlane`) at the height, not a face. `geometry.mass` reads 98000 mm3: between the prisms of the two sections.
 
 ```mt
 // expected volume: 98000 mm3

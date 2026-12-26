@@ -7,7 +7,7 @@ from mtstudio.kernel import kernel_options
 
 import math
 
-from mtstudio.kernel.geometry_surface_recipes import (area, distance, edges_of, face_normal, faces, kind, make, nearest, recipe_of, sewn, shape,
+from mtstudio.kernel.geometry_surface_recipes import (area, distance, edges_of, face_normal, faces, joints, kind, make, nearest, recipe_of, sewn, shape,
                                                       vertex)
 
 
@@ -334,19 +334,49 @@ def op_sew_surfaces(raw):
         raise ValueError('Sew needs at least two surfaces')
     tolerance = _num(raw.get('tolerance') or kernel_options.SEWING, 'tolerance', positive=True)
     recipe = {'kind': 'sew', 'surfaces': [recipe_of(s, 'Sew') for s in surfaces], 'tolerance': tolerance}
-    return {'surface': make(recipe, 'sewn surface')}
+    made = make(recipe, 'sewn surface')
+    said = _left_apart(shape(recipe), tolerance)
+    if said:
+        made = {**made, 'warnings': [*(made.get('warnings') or []), said]}
+    return {'surface': made}
 
 
-def stitched_solid(shapes, tolerance):
-    """Surfaces that close a volume, sewn into a shell and made a solid that faces outwards (BRepBuilderAPI_Sewing + MakeSolid)."""
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid
-    from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.ShapeFix import ShapeFix_Solid
+def _left_apart(sewed, tolerance):
+    """What to say when the surfaces came out of Sew as loose pieces ('' when they are one): the skin looks joined and nothing that needs one skin works on it."""
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.TopAbs import TopAbs_COMPOUND
+    from OCP.TopoDS import TopoDS_Compound, TopoDS_Iterator
+    from mtstudio.kernel.geometry_surface_quality import unique_edges
+    from mtstudio.kernel.geometry_wall import _away
+    pieces, walk = [], TopoDS_Iterator(sewed) if sewed.ShapeType() == TopAbs_COMPOUND else None
+    while walk is not None and walk.More():
+        pieces.append(walk.Value())
+        walk.Next()
+    if len(pieces) < 2:
+        return ''
+    near = None
+    for index, piece in enumerate(pieces[:12]):      # the edge that lies closest to the other pieces along all of its length
+        others, builder = TopoDS_Compound(), BRep_Builder()
+        builder.MakeCompound(others)
+        for other in (p for k, p in enumerate(pieces) if k != index):
+            for face in faces(other):
+                builder.Add(others, face)
+        for edge in unique_edges(piece)[:60]:
+            curve = BRepAdaptor_Curve(edge)
+            a, b = curve.FirstParameter(), curve.LastParameter()
+            gap = max(_away(curve.Value(a + (b - a) * k / 8).Coord(), others) for k in range(9))
+            near = gap if near is None else min(near, gap)
+    said = f'The surfaces did not join: they are {len(pieces)} loose pieces that only look like one skin.'
+    if near is not None and near < 1e-3:
+        return said + f' Two of their edges are up to {near * 1000:.3g} mm apart (tolerance {tolerance * 1000:.3g} mm): build both surfaces from the same curve, or widen the tolerance to {near * 1200:.2g} mm.'
+    return said + ' No edge of one runs along another: check that they meet edge to edge.'
+
+
+def _sewn_shells(shapes, tolerance):
     from OCP.TopAbs import TopAbs_SHELL
     from OCP.TopExp import TopExp_Explorer
-    from OCP.BRep import BRep_Tool
     from mtstudio.kernel.occ_compat import _cast
-    from mtstudio.kernel.geometry_kernel import _single_solid
     sewed = sewn(shapes, tolerance)
     explorer = TopExp_Explorer(sewed, TopAbs_SHELL)
     shells = []
@@ -355,6 +385,40 @@ def stitched_solid(shapes, tolerance):
         explorer.Next()
     if not shells:
         raise ValueError(f'The surfaces leave {_free_edges(sewed)} open edge(s): they do not close a volume (widen the tolerance if the gaps are tiny)')
+    return shells
+
+
+def _shell_solid(shell):
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.ShapeFix import ShapeFix_Solid
+    if not BRep_Tool.IsClosed_s(shell):
+        free = _free_edges(shell)
+        raise ValueError(f'The surfaces leave {free} open edge(s): they do not close a volume (widen the tolerance if the gaps are tiny)')
+    maker = BRepBuilderAPI_MakeSolid(shell)
+    fixer = ShapeFix_Solid(maker.Solid())
+    fixer.Perform()
+    solid = fixer.Solid()
+    if not BRepCheck_Analyzer(solid).IsValid():
+        from mtstudio.kernel.geometry_heal import heal_shape
+        solid = heal_shape(solid)[0]
+    return solid
+
+
+def stitched_solids(shapes, tolerance):
+    """Surfaces that close several volumes (an assembly written as IGES faces), each closed piece made a solid; one open piece refuses them all."""
+    return [_shell_solid(shell) for shell in _sewn_shells(shapes, tolerance)]
+
+
+def stitched_solid(shapes, tolerance):
+    """Surfaces that close a volume, sewn into a shell and made a solid that faces outwards (BRepBuilderAPI_Sewing + MakeSolid)."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.ShapeFix import ShapeFix_Solid
+    from OCP.BRep import BRep_Tool
+    from mtstudio.kernel.geometry_kernel import _single_solid
+    shells = _sewn_shells(shapes, tolerance)
     if len(shells) != 1:
         raise ValueError(f'The surfaces sew into {len(shells)} separate pieces: they must meet edge to edge around one closed volume')
     shell = shells[0]
@@ -624,6 +688,18 @@ def plate_face(constraints, points=(), degree=3, samples=15, iterations=2, toler
 
 @kind('filler')
 def _filler(r):
+    constraints = _filler_joints(r)
+    plate = lambda: plate_face(constraints, r.get('through') or [])
+    if not constraints[0][2]:
+        return plate()
+    from mtstudio.kernel.geometry_surface_hermite import fair_patch
+    from mtstudio.kernel.geometry_surface_joints import best
+    seed = lambda: plate_face([(edge, None, 0) for edge, _, _ in constraints], r.get('through') or [])
+    return best([plate, *(lambda corner=corner: fair_patch(seed(), constraints, r.get('through') or [], corner) for corner in (0.0, 0.04))], constraints)
+
+
+@joints('filler', 'filler surface')
+def _filler_joints(r):
     source = shape(r['surface'])
     loops = free_loops(source)
     if not loops:
@@ -631,8 +707,7 @@ def _filler(r):
     loop = nearest(loops, r['near'])
     order = {'C0': 0, 'G1': 1, 'G2': 2}[r.get('continuity', 'G1')]
     from mtstudio.kernel.geometry_surface_create import as_support
-    constraints = [(*as_support(edge, _owner(edge, source)), order) if order else (edge, None, 0) for edge in _ordered_edges(loop)]
-    return plate_face(constraints, r.get('through') or [])
+    return [(*as_support(edge, _owner(edge, source)), order) if order else (edge, None, 0) for edge in _ordered_edges(loop)]
 
 
 def _ordered_edges(wire):
@@ -660,13 +735,34 @@ def op_surface_filler(raw):
 # ---------------------------------------------------------------- match
 @kind('match')
 def _match(r):
+    from mtstudio.kernel.geometry_surface_create import as_support, picked_edge
+    from mtstudio.kernel.geometry_surface_joints import best
+    own, own_face = picked_edge(shape(r['surface']), r['near'])
+    order, targets = int(r.get('continuity', 'G1')[1]), [as_support(*picked_edge(shape(r['target']), r['near']))]
+    return best(match_ways(own_face, own, targets, order, lambda: _filled_match(r)), [(edge, face, order) for edge, face in targets])
+
+
+def match_ways(own_face, own, targets, order, filled):
+    """The exact strip, then one fitted patch, then (for G1) Open CASCADE's filling, which was 3 to 5 degrees off near the ends and refuses G2 (2026-12-17)."""
+    from mtstudio.kernel.geometry_surface_hermite import match_patch, match_quad
+    return [lambda: match_quad(own_face, own, targets, order), lambda: match_patch(filled(), targets, order)] + ([filled] if order == 1 else [])
+
+
+@joints('match', 'matched surface')
+def _match_joints(r):
+    from mtstudio.kernel.geometry_surface_create import as_support, picked_edge
+    edge, face = as_support(*picked_edge(shape(r['target']), r['near']))
+    return [(edge, face, int(r.get('continuity', 'G1')[1]))]
+
+
+def _filled_match(r):
     """The surface rebuilt so its edge nearest `near` lies on the target's edge nearest it, tangent (G1) or curvature-continuous (G2) to the
     target there. The opposite edges keep their place; the two side edges are bent to reach the new ends; points of the old surface hold its
     shape inside."""
     from OCP.BRepAdaptor import BRepAdaptor_Curve
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
     from OCP.BRepFill import BRepFill_Filling
-    from OCP.GeomAbs import GeomAbs_C0, GeomAbs_G1, GeomAbs_G2
+    from OCP.GeomAbs import GeomAbs_C0, GeomAbs_G1
     from OCP.gp import gp_Pnt, gp_Vec
     from mtstudio.kernel.geometry_surface_create import _edge_ends, picked_edge
     from mtstudio.kernel.geometry_surface_recipes import face_normal
@@ -674,17 +770,13 @@ def _match(r):
     from mtstudio.kernel.geometry_surface_create import as_support
     own, own_face = picked_edge(source, r['near'])
     theirs, their_face = as_support(*picked_edge(target, r['near']))
-    if r.get('continuity') == 'G3':
-        from mtstudio.kernel.geometry_surface_hermite import match_patch, match_quad
-        targets = [(theirs,their_face)]
-        return match_quad(own_face,own,targets) or match_patch(_match({**r, 'continuity':'G1'}),targets)
     a0, a1 = _edge_ends(own)
     b0, b1 = _edge_ends(theirs)
     if math.dist(a0, b1) + math.dist(a1, b0) < math.dist(a0, b0) + math.dist(a1, b1):
         b0, b1 = b1, b0
     shift = {tuple(a0): [q - p for p, q in zip(a0, b0)], tuple(a1): [q - p for p, q in zip(a1, b1)]}
     filling = BRepFill_Filling()
-    filling.Add(theirs, their_face, {'G1': GeomAbs_G1, 'G2': GeomAbs_G2}[r.get('continuity', 'G1')], True)
+    filling.Add(theirs, their_face, GeomAbs_G1, True)
     for edge in edges_of(own_face):
         if edge.IsSame(own):
             continue

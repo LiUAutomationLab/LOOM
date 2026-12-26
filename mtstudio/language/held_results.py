@@ -28,7 +28,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
-HELD_VERSION = 'held-v3'      # v3: finer edges (geometry_kernel.QUALITY_FACTORS); v2: small bodies meshed without the surface check (geometry_kernel.SMALL_BODY)
+HELD_VERSION = 'held-v7'      # v7: face outlines, ring sectors and button heads keep true curves; v6: fillets that meet at shallow corners and on splines (fillet_that_meets); v5: round welds are smooth; v4: weld beads that follow their joint (geometry_bead_path); v3: finer edges (geometry_kernel.QUALITY_FACTORS); v2: small bodies meshed without the surface check (geometry_kernel.SMALL_BODY)
 FOLDER = '.mt-held'
 MAX_ENTRY = 96 * 1024 * 1024      # a held call may be much larger than the in-memory limit (mt_call_cache.MAX_ENTRY)
 # per store (calls, solids) of one project; the oldest results go first past it. 8 GB let every earlier edit's results stay: the ChessSet,

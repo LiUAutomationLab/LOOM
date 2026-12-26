@@ -3,6 +3,7 @@ import { CircleCheck, CircleX, Copy, Info, TriangleAlert, X } from 'lucide-react
 import { PLAIN_TITLE } from './describeProblem.js';
 import { isRoutine } from './noticeStore.js';
 import './notices.css';
+import { everyWhileShown } from '../usePolling.js';
 
 const ICONS = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleX };
 const FOLD_ANIMATION_MS = 260;
@@ -130,8 +131,7 @@ export default function NoticeCenter({ notices, log = [], onDismiss, onFold, onA
   useEffect(() => {   // learn where the ribbon ends while the app is idle, so the first notice after opening a model is placed right at once
     const learn = () => { const box = [...window.document.querySelectorAll('.ribbon')].map(ribbon => ribbon.getBoundingClientRect()).find(b => b.height > 0); if (box) lastRibbonEdge = Math.round(box.bottom); };
     learn();
-    const every = window.setInterval(learn, 2000);
-    return () => window.clearInterval(every);
+    return everyWhileShown(learn, 2000);   // not while the page is hidden (SPD-024)
   }, []);
   useEffect(() => {   // follow the layout while notices show: a new model's workspace can take seconds to mount its ribbon and 3D view
     if (!notices.length) return undefined;
@@ -143,9 +143,9 @@ export default function NoticeCenter({ notices, log = [], onDismiss, onFold, onA
       placeInView(root);
     };
     place();
-    const every = window.setInterval(place, 250);
+    const stopTimer = everyWhileShown(place, 250);
     window.addEventListener('resize', place);
-    return () => { window.clearInterval(every); window.removeEventListener('resize', place); };
+    return () => { stopTimer(); window.removeEventListener('resize', place); };
   }, [notices.length]);
   const pill = notices.filter(isRoutine).at(-1), problem = notices.filter(item => !isRoutine(item)).at(-1);
   const details = id => { openRef.current = true; setFresh(new Set([id])); onSeen?.(); setListOpen(true); };

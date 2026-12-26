@@ -115,9 +115,10 @@ def _frames(claimed_box: list | None, part_box: list, free: bool) -> list[tuple]
 def _evaluate(solids, claims, holes, part_holes, turn, move, own=()) -> dict:
     points = [_apply(turn, move, claim['point']) for claim in claims] + [_apply(turn, move, point) for row in own for point in row['points']]
     probes = part_tools.probe_points(solids, [list(point) for point in points]) if points else []
-    checks = []
+    checks, on_face = [], 0
     for claim, probe in zip(claims, probes):
-        if probe['is'] == 'on a face':   # a point on a face says nothing: left out, not failed
+        if probe['is'] == 'on a face':   # a point on a face says nothing: left out, not failed (but counted: HB-003)
+            on_face += 1
             continue
         checks.append({'feature': claim['feature'], 'point': ', '.join(f'{v:g}' for v in claim['point']), 'expected': claim['expect'], 'got': probe['is'],
                        'ok': probe['is'] == claim['expect']})
@@ -136,7 +137,7 @@ def _evaluate(solids, claims, holes, part_holes, turn, move, own=()) -> dict:
     for hole in paired['extra']:
         checks.append({'feature': f"{hole['diameter_mm']:g} mm hole", 'point': ', '.join(f'{v:g}' for v in hole['at_mm']), 'expected': 'no hole',
                        'got': 'a hole the task does not ask for', 'ok': False})
-    return {'checks': checks, 'held': sum(row['ok'] for row in checks)}
+    return {'checks': checks, 'held': sum(row['ok'] for row in checks), 'on_face': on_face}
 
 
 def _overlaps(claims: list, features: list) -> tuple[list, list]:
@@ -244,7 +245,13 @@ def check(library: Path, source_path: str, task: str, client, *, images: list | 
     seen = look(library, source_path, task, client, images, trace=trace) if (use_look and images and measured['builds']) else None
     if seen:
         problems += seen['problems']
-    return {'verdict': 'fail' if problems else 'pass', 'problems': problems, 'checks': measured['checks'], 'held': measured['held'],
+    on_face = measured.get('on_face', 0)
+    told = len(claims) + len(holes) + len(own)
+    unsure = not problems and told > 0 and on_face * 2 > told   # most of what it said lay on a face, so little was measured: not a pass (HB-003)
+    if unsure:
+        problems_note = f'{told - on_face} of {told} points could be checked ({on_face} lay on a face): not enough to call it a pass.'
+    return {'verdict': 'fail' if problems else 'unknown' if unsure else 'pass', 'problems': problems, 'checks': measured['checks'], 'held': measured['held'],
+            **({'note': problems_note} if unsure else {}), 'on_face': on_face,
             'claims': len(claims) + len(holes), 'skipped': skipped, 'look': seen, 'basis': basis,
             'seconds': round(time.monotonic() - started, 1), 'trace': trace}
 
@@ -282,7 +289,8 @@ def recheck(library: Path, source_path: str, basis: dict) -> dict:
     told = {row['feature'] for row in failed if not row.get('own')}
     failed = [row for row in failed if not (row.get('own') and row['feature'] in told)]   # one problem per feature (1.12's back wall came twice)
     failed.sort(key=lambda row: not row.get('move'))   # a part that is only in the wrong place: say that first, the misses follow from it
-    return {'builds': True, 'held': sum(row['ok'] for row in checks), 'checks': checks, 'problems': [_sentence(row) for row in failed][:12]}
+    return {'builds': True, 'held': sum(row['ok'] for row in checks), 'checks': checks, 'problems': [_sentence(row) for row in failed][:12],
+            'on_face': best.get('on_face', 0)}
 
 
 def _bare(data_url: str) -> str:

@@ -205,21 +205,45 @@ def read_document(path):
     return _parts(document.Main(), XCAFDoc_DocumentTool.ShapeTool_s(document.Main()))
 
 
+def _placed(shape_tool, label, location, seen=()):
+    """(part label, where it stands) for every part under a label: an assembly's components with their places composed, so the four legs of a
+    table that share one part come back four times, each where it stands (read without them, every copy sat at the part's own origin:
+    audit EXC-017)."""
+    from OCP.TDF import TDF_Label
+    if shape_tool.IsReference_s(label):
+        referred = TDF_Label()
+        shape_tool.GetReferredShape_s(label, referred)
+        yield from _placed(shape_tool, referred, location * shape_tool.GetLocation_s(label), seen)
+    elif shape_tool.IsAssembly_s(label):
+        if label.Tag() in seen:
+            return
+        children = label_sequence()
+        shape_tool.GetComponents_s(label, children, False)
+        for i in range(1, children.Length() + 1):
+            yield from _placed(shape_tool, children.Value(i), location, (*seen, label.Tag()))
+    elif shape_tool.IsSimpleShape_s(label):
+        yield label, location
+
+
 def _parts(main, shape_tool):
     from OCP.Quantity import Quantity_Color
     from OCP.TDataStd import TDataStd_Name, TDataStd_NamedData
+    from OCP.TopLoc import TopLoc_Location
     from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_DocumentTool
     color_tool, layer_tool = XCAFDoc_DocumentTool.ColorTool_s(main), XCAFDoc_DocumentTool.LayerTool_s(main)
-    labels = label_sequence()
-    shape_tool.GetShapes(labels)
+    free = label_sequence()
+    shape_tool.GetFreeShapes(free)
+    found = [pair for i in range(1, free.Length() + 1) for pair in _placed(shape_tool, free.Value(i), TopLoc_Location())]
+    if not found:      # a document with no free shape: every simple shape as stored, as before
+        labels = label_sequence()
+        shape_tool.GetShapes(labels)
+        found = [(labels.Value(i), TopLoc_Location()) for i in range(1, labels.Length() + 1)
+                 if not shape_tool.IsAssembly_s(labels.Value(i)) and shape_tool.IsSimpleShape_s(labels.Value(i))]
     parts = []
-    for i in range(1, labels.Length() + 1):
-        label = labels.Value(i)
-        if shape_tool.IsAssembly_s(label) or not shape_tool.IsSimpleShape_s(label):
-            continue
+    for label, location in found:
         name = TDataStd_Name()
         known = label.IsAttribute(TDataStd_Name.GetID_s()) and label.FindAttribute(TDataStd_Name.GetID_s(), name)
-        row = {'name': name.Get().ToExtString() if known else '', 'shape': shape_tool.GetShape_s(label)}
+        row = {'name': name.Get().ToExtString() if known else '', 'shape': shape_tool.GetShape_s(label).Moved(location)}
         color = Quantity_Color()
         if color_tool.GetColor_s(label, XCAFDoc_ColorGen, color):
             row['color'] = [round(color.Red(), 4), round(color.Green(), 4), round(color.Blue(), 4)]
@@ -314,7 +338,7 @@ def annotate_part(main, shape_tool, part, mesh, shape, group, pmi=True):
             attributes.SetString(TCollection_ExtendedString('mt_' + key), TCollection_ExtendedString(f'{mesh[key]:.9g}'))
     if density and isinstance(mesh.get('volume'), (int, float)):
         attributes.SetString(TCollection_ExtendedString('mt_mass_kg'), TCollection_ExtendedString(f"{mesh['volume'] * density:.6g}"))
-    for key, value in (mesh.get('attributes') or {}).items():
+    for key, value in {**(mesh.get('properties') or {}), **(mesh.get('attributes') or {})}.items():      # part number, description, finish ...: what the parts list says
         attributes.SetString(words(key), words(value))
     note = mesh.get('note') or mesh.get('summary')
     if note:              # an XCAF note (kept by the native document) and the same text as an attribute (STEP carries attributes, not XCAF notes)

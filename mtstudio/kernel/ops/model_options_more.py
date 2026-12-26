@@ -106,6 +106,10 @@ KERNEL_OPS = {
                     'A profile made ready to wrap round the cylinder face under it: projected, it lands at its true lengths round the face'),
     'faceOutline': ({'solid': S, 'at': AT}, {'profile': 'ClosedProfile', 'plane': P}, _r('solid', 'at'), _call(M, 'op_face_outline'),
                     "A flat face's outline (holes and all) as a closed profile on its plane: the face outline brought in on creation"),
+    'annularSector': ({'centerX': L, 'centerY': L, 'centerZ': L, 'innerRadius': L, 'outerRadius': L, 'startAngle': A, 'endAngle': A, 'segments': I},
+                      {'points': 'List<Point>', 'profile': 'ClosedProfile'},
+                      _r('centerX', 'centerY', 'centerZ', 'innerRadius', 'outerRadius', 'startAngle', 'endAngle', 'segments'), _call(M, 'op_annular_sector'),
+                      'A ring sector in the plane x = centerX, its two curved sides true arcs'),
 }
 
 PLANE_OPS = ('autoPlane',)      # drawn as a reference plane until something uses it

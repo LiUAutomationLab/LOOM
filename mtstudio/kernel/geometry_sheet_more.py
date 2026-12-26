@@ -553,7 +553,7 @@ def flat_loft(rings, base_origin):
 def _polygon_points(profile, what):
     from mtstudio.kernel.geometry_kernel import _closed_profile, _point
     _closed_profile(profile, what)
-    if profile.get('loops'):
+    if profile.get('loops') and profile.get('representation') != 'rounded polygon':      # that one has its straight pieces in `points`
         raise ValueError(f'A {what} takes closed polygon profiles (straight sides): draw it with a polygon, not with arcs or splines')
     points = [list(_point(p, 'profile')) for p in profile.get('points') or []]
     if len(points) > 1 and math.dist(points[0], points[-1]) <= TOLERANCE:

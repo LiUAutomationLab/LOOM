@@ -5,6 +5,10 @@ import { createLibraryLists } from './libraryLists.js';
 import { modulesPresent } from './moduleCommands.js';
 import { setClassShows } from './classPresentation.js';
 
+// The class lists last loaded, for a file opened later: it starts with them, so its ribbon is there at once. A file waited for the browser to be
+// idle before its ribbon came, and the ribbon arriving moved the dock and the Chat under it 138 px down, during a build too (2026-12-22).
+const known = { catalog: [], symbols: [] };
+
 const libraryLists = createLibraryLists(command => api('/api/library/command', { method: 'POST', body: JSON.stringify({ command }) }).then(result => result.classes || []));
 
 // Talks to POST /api/library/command. `run` sends the current draft source with a command and, when the
@@ -16,24 +20,25 @@ export default function useModuleCommands({ sourcePath, source, editSource, undo
   const sourceNow = useRef(source); sourceNow.current = source;   // the draft as it is now, for a preview that starts from it
   const listed = useRef(null);   // the source whose modules, parameters and document a command reply already gave
   const [modulesFor, setModulesFor] = useState(null);   // the model the module list belongs to: the ribbon tells a model just opened from features just added
-  const [modules, setModules] = useState([]), [parameters, setParameters] = useState([]), [catalog, setCatalog] = useState([]), [symbols, setSymbols] = useState([]);
+  const [modules, setModules] = useState([]), [parameters, setParameters] = useState([]), [catalog, setCatalog] = useState(() => known.catalog), [symbols, setSymbols] = useState(() => known.symbols);
   const listsFor = useRef({});   // the file each list was last read from: code that does not read keeps them, as the 3D view keeps its model (2026-12-13)
   const [fileDoc, setFileDoc] = useState({ units: null, precision: null, properties: {}, views: [] });   // what the file says about itself
   const post = useCallback((command, params = {}, withSource = true, from) => api('/api/library/command', {
     method: 'POST',
-    body: JSON.stringify({ command, params, ...(withSource ? { source_path: sourcePath, source: from ?? source } : {}) }),
-  }), [sourcePath, source]);
+    body: JSON.stringify({ command, params, ...(withSource ? { source_path: sourcePath, source: from ?? sourceNow.current } : {}) }),
+  }), [sourcePath]);   // the draft is read when sent (sourceNow): typing does not make new tools, so the ribbon and every tab do not draw again per key (SPD-032)
   useEffect(() => {
     if (!enabled || !source) { setModules([]); setModulesFor(null); setParameters([]); return undefined; }
     if (source === listed.current) { listed.current = null; return undefined; }   // the command that made this text sent its lists with it (once: an undo back to it asks again)
     let cancelled = false;
     const timer = window.setTimeout(() => {
       const keep = kind => listsFor.current[kind] === sourcePath;
-      const reads = post('module.list').then(result => { if (!cancelled) { listsFor.current.modules = sourcePath; setModules(result.modules || []); setModulesFor(sourcePath); } return true; })
+      // the three lists in one request (draft.lists): a live build changes the draft at every step, and each list read the text again (#16, 2026-12-22)
+      const lists = post('draft.lists');
+      const reads = lists.then(result => { if (!cancelled) { listsFor.current.modules = sourcePath; setModules(result.modules || []); setModulesFor(sourcePath); if (result.document) setFileDoc(result.document); } return true; })
         .catch(() => { if (!cancelled && !keep('modules')) { setModules([]); setModulesFor(null); } return false; });
-      post('document.get').then(result => { if (!cancelled && result.document) setFileDoc(result.document); }).catch(() => {});
-      // text that does not read answers "no parameters" instead of failing: that is told from a file without any by the module list
-      Promise.all([reads, post('parameter.list').then(result => result.parameters || [], () => null)]).then(([read, rows]) => {
+      // text that does not read keeps the parameters it had, when they were this file's
+      Promise.all([reads, lists.then(result => result.parameters || [], () => null)]).then(([read, rows]) => {
         if (cancelled || ((!read || !rows) && keep('parameters'))) return;
         if (read && rows) listsFor.current.parameters = sourcePath;
         setParameters(rows || []);
@@ -53,8 +58,8 @@ export default function useModuleCommands({ sourcePath, source, editSource, undo
       unsubscribe = libraryLists.subscribe(lists => {
         let current = true;
         stop?.(); stop = () => { current = false; };
-        lists.catalog.then(classes => { if (current) { setClassShows(classes); setCatalog(classes); described.current.clear(); } }).catch(() => {});   // how each class shows: the server's word (classPresentation.js)
-        lists.symbols.then(classes => { if (current) setSymbols(classes); }).catch(() => {});
+        lists.catalog.then(classes => { known.catalog = classes; if (current) { setClassShows(classes); setCatalog(classes); described.current.clear(); } }).catch(() => {});   // how each class shows: the server's word (classPresentation.js)
+        lists.symbols.then(classes => { known.symbols = classes; if (current) setSymbols(classes); }).catch(() => {});
       });
     };
     const idle = window.requestIdleCallback ? window.requestIdleCallback(begin, { timeout: 1500 }) : window.setTimeout(begin, 400);
@@ -93,13 +98,21 @@ export default function useModuleCommands({ sourcePath, source, editSource, undo
   // a panel's preview group taken back: only that unconfirmed preview (useModelEditing.revertGroup); without a group, a plain undo
   const revert = useCallback(group => (group && revertGroup ? revertGroup(group) : undo?.()), [undo, revertGroup]);
   const sweep = useCallback(params => post('inspect.sweep', params), [post]);
-  const variantDifference = useCallback(params => post('inspect.variant_difference', params), [post]);   // Explore > Gallery: removed and added between two variants
+  const variantDifference = useCallback(params => post('inspect.variant_difference', params), [post]);
+  const sweepMeasures = useCallback(() => post('inspect.measures', {}), [post]);   // what a sweep, gallery or compare can measure besides volume, mass, size
+  const briefLimits = useCallback(() => post('inspect.brief_limits', {}), [post]);   // the Brief's numeric requirements as limits (EXP-052)
   const pickWords = useCallback((solid, picks) => post('pick.words', { solid, picks }), [post]);   // selector words that name picked faces, if every pick has one
   const pickEdgeWords = useCallback((solid, picks) => post('pick.edge_words', { solid, picks }), [post]);   // `edge:top/normal:-y`: the two faces a picked edge joins
   const pickCornerWords = useCallback((solid, picks) => post('pick.corner_words', { solid, picks }), [post]);   // `corner:top/normal:-x/normal:-y`: the three faces that meet at a picked corner
   // One object per change, not per render: the app stores it, so a new object every render made it re-render forever.
   // After a panel's Cancel the draft is back at once but the module list follows ~250 ms later: a panel opened in that gap guessed a module that is gone ("No module
   // named 'flange2'"). A listed module whose name is nowhere in the draft is left out until the list catches up.
-  const present = useMemo(() => modulesPresent(modules, source), [modules, source]);
-  return useMemo(() => ({ path: sourcePath, activeComponent, setActiveComponent, modules: present, modulesFor, parameters, document: fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, variantDifference, pickWords, pickEdgeWords, pickCornerWords }), [sourcePath, activeComponent, present, modulesFor, parameters, fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, variantDifference, pickWords, pickEdgeWords, pickCornerWords]);
+  const presentWas = useRef(null);   // the same list while typing leaves it the same (SPD-032)
+  const present = useMemo(() => {
+    const next = modulesPresent(modules, source), was = presentWas.current;
+    if (was && was.length === next.length && was.every((row, at) => row === next[at])) return was;
+    presentWas.current = next;
+    return next;
+  }, [modules, source]);
+  return useMemo(() => ({ path: sourcePath, activeComponent, setActiveComponent, modules: present, modulesFor, parameters, document: fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, sweepMeasures, briefLimits, variantDifference, pickWords, pickEdgeWords, pickCornerWords }), [sourcePath, activeComponent, present, modulesFor, parameters, fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, sweepMeasures, briefLimits, variantDifference, pickWords, pickEdgeWords, pickCornerWords]);
 }

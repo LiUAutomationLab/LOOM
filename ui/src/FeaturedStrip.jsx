@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Box } from 'lucide-react';
 import { readThumbnail } from './workspaceMemory.js';
 import './featuredStrip.css';
+import { t } from './i18n/index.js';
 
 const thumbName = path => path.split('/').pop().replace(/\.mt$/, '').replace(/[^A-Za-z0-9_-]/g, '');
 const still = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -17,7 +18,7 @@ function FeaturedCard({ path, title, tag, text, facts, accent, index, onOpen, dr
     <span className="fs-tag">{tag}</span>
     <strong>{title}</strong>
     <span className="fs-swap"><small>{text}</small>
-      <span className="fs-more"><span>{facts}</span><span className="fs-open">Open <ArrowRight size={12} /></span></span></span>
+      <span className="fs-more"><span>{facts}</span><span className="fs-open">{t('Open')} <ArrowRight size={12} /></span></span></span>
   </button>;
 }
 
@@ -73,7 +74,7 @@ export default function FeaturedStrip({ items, onOpen }) {
     };
   }, [items.length]);
   return <div ref={host} className={`fs-strip ${shown ? 'is-in' : ''} ${ends.start ? 'at-start' : ''} ${ends.end ? 'at-end' : ''}`}>
-    <div ref={track} className="fs-track" role="list" aria-label="Featured models">
+    <div ref={track} className="fs-track" role="list" aria-label={t('Featured models')}>
       {items.map(([path, title, tag, text, accent, facts], index) => <div role="listitem" key={path}>
         <FeaturedCard path={path} title={title} tag={tag} text={text} facts={facts} accent={accent} index={index} onOpen={onOpen} dragged={dragged} /></div>)}
     </div>

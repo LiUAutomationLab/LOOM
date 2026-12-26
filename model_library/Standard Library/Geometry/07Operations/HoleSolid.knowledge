@@ -12,4 +12,5 @@ knowledge Geometry.Operations.HoleSolid {
   input depth "how deep, from z downwards; more than the part for a through hole";
   aliases { "drill hole"; "hole at xyz"; "hole from top"; }
   source "aliases and facts drafted by Claude, 2026-12-05; not reviewed by a person";
+  input at "a click on any face of the solid: the hole is drilled there, square into that face, instead of straight down at x, y, z";
 }

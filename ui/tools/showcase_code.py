@@ -15,10 +15,7 @@ INDEX = os.path.join(HERE, '..', 'public', 'showcase', 'index.json')
 MAX_LINE = 62
 
 # Steps whose code is one or two named instances rather than a list of appended solids.
-INSTANCES = {
-    'frame': ['frame'], 'cockpit': ['cockpit'], 'saddle': ['saddle'], 'brakes': ['brakeFront', 'brakeRear'],
-    'accessories': ['accFrame'], 'frontWheel': ['frontWheel'], 'chain': ['chainPath', 'chain0'],
-}
+INSTANCES = {}      # for example 'brakes': ['brakeFront', 'brakeRear']
 
 
 def statements(source):

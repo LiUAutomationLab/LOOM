@@ -15,12 +15,14 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 from mtstudio.harness import brief as briefs
 
 FILE = ('harness', 'lessons.json')
+_LOCK = threading.Lock()
 LIMIT = 200
 SYMBOLS = 12
 
@@ -88,6 +90,11 @@ def add(root, project, pattern: str, reason: str, by: str, run: dict) -> list[di
     """Remember a rejection. The symbols are the ones the rejected run changed."""
     if not str(pattern or '').strip():
         raise ValueError('Say in a sentence what the agent should not propose again.')
+    with _LOCK:   # two rejections at once: read, add and write as one step, so neither lesson is lost (HB-027)
+        return _add(root, project, pattern, reason, by, run)
+
+
+def _add(root, project, pattern: str, reason: str, by: str, run: dict) -> list[dict]:
     rows = read(root, project)
     if len(rows) >= LIMIT:
         raise ValueError(f'A project keeps at most {LIMIT} lessons: remove some first.')
@@ -98,6 +105,11 @@ def add(root, project, pattern: str, reason: str, by: str, run: dict) -> list[di
 
 
 def remove(root, project, lesson_id: str) -> list[dict]:
+    with _LOCK:
+        return _remove(root, project, lesson_id)
+
+
+def _remove(root, project, lesson_id: str) -> list[dict]:
     rows = read(root, project)
     kept = [row for row in rows if row['id'] != lesson_id]
     if len(kept) == len(rows):

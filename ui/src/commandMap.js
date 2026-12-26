@@ -260,6 +260,8 @@ export const COMMAND_TABS = [
       { label: 'Beam', section: 'Ready shapes', icon: 'Frame', class: 'Geometry.Solids.RectBeam', tip: 'Click the edge it runs along (or a round face for its axis), type the width, height and wall (0 gives a solid bar). You get a rectangular beam or tube: frames and weldments.' },
       { label: 'SubD from outline', section: 'Ready shapes', icon: 'Egg', class: 'Geometry.Solids.SubDFromOutline', tip: 'Make an organic solid from a flat outline: give its points in order, the thickness and the plane normal; the cage is made for you and smoothed (a chess knight head, a handle, a leaf).' },
       { label: 'SubD form', section: 'Ready shapes', icon: 'Egg', class: 'Geometry.Solids.SubDSolid', tip: 'Shape an organic solid from a coarse cage of quads that is smoothed (subdivision): give the cage points and its quads, mark edges to keep sharp, and choose how smooth. For figures, heads, animals, handles and smooth housings.' },
+      { label: 'Edit cage', section: 'Ready shapes', icon: 'Egg', action: 'subd:edit-cage', needs: 'Geometry.Solids.SubDSolid', tip: 'Show the cage of a SubD form in the 3D view and shape it by hand: drag its points, edges and faces, insert a loop, crease an edge from 0 to 100 % or mirror it across a plane.', use: 'Use it to shape an organic form by eye: a mouse, a handle, a helmet.' },
+      { label: 'SubD from scan', section: 'Ready shapes', icon: 'Egg', class: 'Geometry.Solids.SubDFromMesh', tip: 'Click a closed scan and say how many cage faces each way. You get a smooth SubD body over it, with its cage to edit by hand.' },
       { label: 'Shaped tube', section: 'Ready shapes', icon: 'Cable', class: 'Geometry.Solids.ShapedTube', tip: 'A tube or bar along a path with an oval, aero, rounded rectangle, rectangle or round section that can change size and shape from start to end: pick the path, choose the section and its width and height (and at the end), and a wall for a hollow tube.' },
       { label: 'Round tube', section: 'Ready shapes', icon: 'Cable', class: 'Geometry.Solids.HollowTube', tip: 'Click the start, then the end (a corner, an edge or a face; a click near a corner takes the corner), then set the outside radius and the wall. You get a straight hollow tube between them: frame tubes, seatposts, pipes. Weldments > Structural member runs tubes along sketch lines.' },
       { label: 'Sheet flange', section: 'Ready shapes', icon: 'FoldVertical', class: 'Geometry.SheetMetal.SheetMetalFlange', tip: 'Click where its corner goes, or click a face to stand it on that face (its flange rises along the face normal); type the thickness, inside bend radius, base length, flange height and width. You get an L-shaped sheet-metal part that unfolds; Sheet Metal > Base flange starts from your own sketch.' },
@@ -288,9 +290,11 @@ export const COMMAND_TABS = [
       { label: 'Split', icon: 'Scissors', group: 'Trim', class: 'Geometry.Operations.SplitSolid', tip: 'Cut a solid by a plane and keep both halves as separate solids.' },
       { label: 'Split by surface', icon: 'Scissors', group: 'Trim', class: 'Geometry.Operations.SplitBySurface', tip: 'Click the solid, then the surfaces to cut with, or a sketch of lines (Sketch it now) swept through it along the sketch plane normal. Every piece is kept.' },
       { label: 'Trim by side', icon: 'Scissors', group: 'Trim', class: 'Geometry.Operations.HalfSpaceTrim', tip: 'Keep the part of a solid on the side of a plane that holds a point: no need to know which way the plane faces.' },
+      { label: 'Grip texture', icon: 'Grid2x2', class: 'Geometry.Operations.SkinTexture', tip: 'Click the skin where the middle of the patch goes. You get evenly spaced dots or ribs that follow the curve, raised or cut.' },
       { label: 'Knurl', icon: 'Grid3x3', class: 'Geometry.Operations.Knurl', tip: 'Straight or diamond knurling on a round face: click the face, set the pitch and depth.' },
       { label: 'Indent', icon: 'Mountain', class: 'Geometry.Operations.Indent', tip: 'Press the shape of one body into another: a pocket, or a dent with a wall for thin plates and shells.' },
       { label: 'Draft', icon: 'Triangle', class: 'Geometry.Operations.DraftFaces', tip: 'Click the part, the faces to tilt, then the neutral plane they tilt about (often the parting plane); type the angle. The part then leaves the mould square to that plane.' },
+      { label: 'Draft wall', icon: 'Triangle', class: 'Geometry.Operations.DraftWall', tip: 'Click a curved part standing on its parting plane, then the plane; type the angle. Where the skin leans too little you get a straight drafted wall down to the plane.' },
       { label: 'Press pull', icon: 'Move3d', class: 'Geometry.Operations.PressPullFaces', key: 'q', tip: 'Click the flat faces to move, then type how far: positive pulls them out and adds material, negative pushes them in; you get the part with those faces moved and their neighbours following.' },
       { label: 'Face distance', icon: 'MoveHorizontal', class: 'Geometry.Operations.FaceDistance', tip: 'Type the size between two parallel faces: the second face moves. For imported bodies.' },
       { label: 'Delete face', icon: 'Minus', class: 'Geometry.Operations.DeleteFaces', tip: 'Remove faces and let the neighbours close the gap: a rounded edge, a hole or a boss taken off.' },
@@ -306,7 +310,7 @@ export const COMMAND_TABS = [
       { label: 'Offset', icon: 'Expand', class: 'Geometry.Operations.OffsetSolid', tip: 'Grow or shrink every face of a solid by a distance: a skin, a clearance, a mould cavity.' },
       { label: 'Scale', group: 'Scale', kind: 'One body', icon: 'Scaling', class: 'Geometry.Operations.ScaleSolid', tip: 'Click the body, type one factor (2 doubles it) and click a point to scale about (empty: its middle). Non-uniform gives a factor per axis.' },
       { label: 'Scale bodies', group: 'Scale', kind: 'Multiple bodies', icon: 'Scaling', class: 'Geometry.Operations.ScaleSolids', tip: 'Click the bodies, type one factor and click a point to scale about (empty: the middle of them all). Non-uniform gives a factor per axis.' },
-      { label: 'Flex', icon: 'Waves', class: 'Geometry.Operations.FlexSolid', tip: 'Bend, twist, taper or stretch a whole body along an axis line: pick the body and the line (the part between its start and end is deformed, the rest is carried along), then choose the mode and the angle or factor.' },
+      { label: 'Flex', icon: 'Waves', class: 'Geometry.Operations.FlexSolid', tip: 'Bend, twist, taper or stretch a whole body along an axis line: pick the body and the line (the part between its start and end is deformed, the rest is carried along), then choose the mode and the angle or factor. Push moves the skin out round places you click; along lays a straight body along a curve.' },
     ] },
     { label: 'Arrange', commands: [
       { label: 'Move', icon: 'Move', group: 'Place', class: 'Geometry.Operations.TranslateSolid', key: 'm', tip: 'Click the body, choose the way (X, Y, Z or an edge you click) and type the distance, or drag the arrow in the 3D view. You get the body in its new place, material kept. Move/Copy also turns and copies.' },
@@ -387,6 +391,12 @@ export const COMMAND_TABS = [
       { label: 'Spiral', icon: 'Waves', class: 'Geometry.Curves.Spiral', idle: true, tip: 'A curve winding from a start radius to an end radius over a number of turns, flat or rising: a path for a clock spring, a scroll or a spiral groove.' },
       { label: 'Curve along edges', icon: 'Link', class: 'Geometry.Curves.EdgeChainCurve', tip: 'Edges of a body you click, joined end to end into one curve: a sweep path, a loft guide or a patch boundary.' },
       { label: 'Iso curve', icon: 'Grid2x2', class: 'Geometry.Curves.IsoCurve', tip: 'Click a point on a face, choose which of its two grid directions the line runs in. You get the curve across the face through that point: a guide curve, or a look at how the surface is laid out.' },
+      { label: 'Two-view curve', icon: 'Spline', class: 'Geometry.Curves.TwoViewCurve', tip: 'Click the side view of a curve, then its top view. You get the one curve in space that looks like both.', use: 'Draw the spine of a handle or the edge of a hull.' },
+      { label: 'Blend curve', icon: 'Merge', class: 'Geometry.Curves.BlendCurve', tip: 'Click two curves. You get a smooth bridge between their nearest ends: tangent (G1) or with the same curvature (G2).' },
+      { label: 'Control curve', icon: 'Spline', class: 'Geometry.Curves.ControlCurve', idle: true, tip: 'Click the control points in order. You get a smooth curve that leans toward them and touches only the first and the last.' },
+      { label: 'Rebuild curve', icon: 'Waves', class: 'Geometry.Curves.RebuildCurve', tip: 'Click a curve with too many points (traced, projected, scanned). You get the same curve with few, even control points, and how far it strays.' },
+      { label: 'Offset on surface', icon: 'Copy', class: 'Geometry.Curves.OffsetOnSurface', tip: 'Click a curve that lies on a curved part, then the part, and type the distance. You get the curve moved sideways over the skin.' },
+      { label: 'Draft curve', icon: 'Triangle', class: 'Geometry.Curves.DraftCurve', tip: 'Click a part and type an angle. You get the line where its skin leans that much to the pull; at 0 it is the parting line.', use: 'Find where a mould should part on a curved housing.' },
       { label: 'Project to surface', icon: 'Scan', class: 'Geometry.Curves.NormalProjectCurve', tip: 'Click the sketch curve, then the face to project onto (it names the solid too). The curve is wrapped onto the face along its normals.' },
       { label: 'Outline', icon: 'SquareDashed', class: 'Geometry.Curves.OutlineProjection', tip: 'Click the solid, then the plane to look square onto. You get its visible edges and silhouette drawn on that plane, to trace or dimension against.' },
       { label: 'Divide curve', icon: 'Waypoints', class: 'Geometry.Curves.DivideCurve', tip: 'Click a curve or edge, type how many equal pieces to divide it into. You get the points between the pieces, both ends included (4 pieces give 5 points).' },
@@ -417,6 +427,7 @@ export const COMMAND_TABS = [
       { label: 'Revolve surface', icon: 'RotateCw', class: 'Geometry.Surfaces.RevolveSurface', tip: 'A surface made by turning an open curve about an axis: a nozzle wall, a dome skin. Click a round face or an edge for the axis.' },
       { label: 'Sweep surface', icon: 'Waypoints', class: 'Geometry.Surfaces.SweepSurface', tip: 'A surface made by sweeping an open curve along a path: a gutter, a duct wall, a trim strip.' },
       { label: 'Boundary surface', icon: 'BoxSelect', class: 'Geometry.Surfaces.BoundarySurface', tip: 'Click the curves round the opening, end to end, then choose how it meets the surfaces next to it: touching, tangent (G1, no crease) or smooth (G2); you get a patch that closes the opening.' },
+      { label: 'Net surface', icon: 'Grid3x3', class: 'Geometry.Surfaces.NetSurface', tip: 'Click the curves that run one way, then the curves that cross them. You get one smooth surface through all of them; its outer edges can run smoothly into the surfaces next to it.' },
       { label: 'Fill surface', icon: 'PaintBucket', class: 'Geometry.Surfaces.FillSurface', tip: 'Click the curves round the opening, one closed loop: a closed sketch (or Sketch it now), or edges as curves. You get a smooth surface across it.' },
       { label: 'Planar face', icon: 'Square', class: 'Geometry.Surfaces.PlanarFace', tip: 'Click a closed sketch or profile that lies flat. You get a flat surface filling the outline, to sew, thicken or trim.' },
       { label: 'Ruled surface', icon: 'Slash', class: 'Geometry.Surfaces.RuledSurface', tip: 'Straight lines from one curve to another: a developable panel, a strake.' },
@@ -427,6 +438,7 @@ export const COMMAND_TABS = [
       { label: 'Bilinear patch', group: 'Patch', kind: 'Four corners', icon: 'Diamond', class: 'Geometry.Surfaces.BilinearPatch', tip: 'Click four corners: a corner, the one beside it, the one on its other side, then the far corner. You get a surface with straight edges between them, twisted if they are not in one plane.' },
       { label: 'Rectangular patch', group: 'Patch', kind: 'Width and depth', icon: 'Grid2x2', class: 'Geometry.Surfaces.RectangularPatch', tip: 'Type the width and depth, and the rises that tilt it or a twist that lifts its far corner. You get a rectangular surface from the origin, for quick panels and tests.' },
       { label: 'Saddle', group: 'Patch', kind: 'Saddle', icon: 'Waves', class: 'Geometry.Surfaces.SaddleSurface', tip: 'Type the width and depth, the height, and how far two opposite corners rise above the other two. You get a saddle-shaped surface, for trying out surface tools.' },
+      { label: 'Control-point patch', group: 'Patch', kind: 'By control points', icon: 'Grid3x3', class: 'Geometry.Surfaces.ControlPointSurface', tip: 'A surface drawn by a grid of control points at the degree you choose (3 is usual): it is pulled toward the points, not through them, so it stays fair. Then use Edit points to drag them.', use: 'Use it for class-A surfaces shaped by a few points: a car side, a phone back.' },
       { label: 'Fit curve', section: 'Convert', icon: 'Spline', class: 'Geometry.Curves.FitCurve', tip: 'Click the measured points in order (corners snap), or choose a list of points. You get a smooth curve within the tolerance of them.' },
       { label: 'Faired curve', section: 'Convert', icon: 'Waves', class: 'Geometry.Curves.FairedCurve', tip: 'Click the start and end points, choose the plane they lie in, set the angle the line leaves each end at (same angles: an arch; opposite: an S). You get a smooth fair curve: hull and fuselage lines.' },
       { label: 'Join curves', section: 'Convert', icon: 'Link', class: 'Geometry.Curves.JoinCurves', tip: 'Curves that meet end to end joined into one B-spline.' },
@@ -444,10 +456,15 @@ export const COMMAND_TABS = [
       { label: 'Stitch', group: 'Stitch', kind: 'Into a solid', icon: 'Combine', class: 'Geometry.Surfaces.StitchSurfaces', tip: 'Click every surface round a volume (top, bottom and sides); you get one closed solid, and a gap is refused. To join surfaces into an open skin instead, use Sew.' },
       { label: 'Sew', group: 'Stitch', kind: 'Into one surface', icon: 'Link', class: 'Geometry.Surfaces.SewSurfaces', tip: 'Click surfaces that share edges; you get them joined into one surface that may stay open, as the panels of a skin. To close surfaces round a volume into a solid, use Stitch.' },
       { label: 'Unstitch', icon: 'Boxes', class: 'Geometry.Surfaces.Unstitch', tip: 'Take a solid apart into its faces, each its own surface.' },
+      { label: 'Mirror surface', icon: 'FlipHorizontal2', class: 'Geometry.Surfaces.MirrorSurface', tip: 'Click a surface, then the mirror plane. You get the other half, sewn to the first when Join is on.', use: 'Draw half of a symmetric product and get the whole.' },
+      { label: 'Move surface', icon: 'Move3d', class: 'Geometry.Surfaces.MoveSurface', tip: 'Click a surface and type how far it goes, turns or grows. You get a moved copy; the original stays.' },
       { label: 'Reverse normal', icon: 'FlipHorizontal2', class: 'Geometry.Surfaces.ReverseNormal', tip: 'The same surface facing the other way, so a thicken or offset goes to the other side.' },
       { label: 'Fair', icon: 'Waves', class: 'Geometry.Surfaces.FairSurface', tip: 'Smooth a surface: rebuilt as a thin plate on its boundary through a few of its own points.' },
       { label: 'Filler', icon: 'PaintBucket', class: 'Geometry.Surfaces.SurfaceFiller', tip: 'Click the surface, then the edge of the hole. You get a patch across the hole, tangent to the surface round it; sew it on next.' },
       { label: 'Match', icon: 'Link2', class: 'Geometry.Surfaces.MatchSurface', tip: 'Click the surface to change, then the surface to match it to; click near the edge that moves, choose tangent or curvature. You get the first surface pulled onto the edge of the second, with no gap or kink.' },
+      { label: 'Rebuild', icon: 'RefreshCw', class: 'Geometry.Surfaces.RebuildSurface', tip: 'Click a surface and choose the degree and how many control points each way: it is rebuilt as a clean, even B-spline, and you see how far it moved (deviation).', use: 'Use it to make an imported or heavy surface light and fair before you shape it.' },
+      { label: 'Merge', icon: 'Merge', class: 'Geometry.Surfaces.MergeSurfaces', tip: 'Click two surfaces that meet along an edge: they become one B-spline surface with no seam; you see how far it moved (deviation).', use: 'Use it to join two patches into one before shaping it by its points.' },
+      { label: 'Edit points', icon: 'Grid3x3', action: 'patch:edit-points', needs: 'Geometry.Surfaces.ControlPointSurface', tip: 'Show the control points of a control-point patch in the 3D view and drag them: one point, a whole row or column, in the screen or along the surface normal.', use: 'Use it to shape a class-A surface by eye.' },
       { label: 'To B-spline', section: 'Convert', icon: 'Spline', class: 'Geometry.Surfaces.ConvertToNurbs', tip: 'Every face of a surface as a B-spline (NURBS) surface; the shape does not change.' },
       { label: 'Convert mesh', section: 'Convert', icon: 'Cuboid', class: 'Geometry.Surfaces.ConvertMesh', tip: 'A watertight mesh from Insert mesh as a solid; triangles in one plane merged into one face.' },
       { label: 'Surface from points', section: 'Convert', icon: 'Scan', class: 'Geometry.Surfaces.PointCloudSurface', tip: 'Click the measured points or choose a list of them; From a points file reads a scan file instead. You get a smooth surface through them.' },
@@ -458,7 +475,7 @@ export const COMMAND_TABS = [
       { label: 'Point and normal', icon: 'Move3d', class: 'Geometry.Surfaces.SurfacePointNormal', tip: 'Click a surface, type u and v (0 to 1 across each way; 0.5 and 0.5 is the middle). You get the point there and the direction square to the surface.' },
       // TG-087 (2026-12-09): Offset triangles is construction data (point pairs and grid places from a sample grid): All modules and this panel's more menu only
     ] },
-    { label: 'Check', shared: { inspect: ['Continuity', 'Zebra', 'Curvature map'] }, commands: [
+    { label: 'Check', shared: { an_surface: ['Continuity', 'Zebra', 'Curvature map'] }, commands: [
     ] },
   ] },
   // Assemble: joints put a part's frame on a parent's and leave it the motion of its type; couplings and motion links move one joint by another's value. Positions,
@@ -527,6 +544,7 @@ export const COMMAND_TABS = [
       { label: 'Path', icon: 'Spline', group: 'Mate', tab: 'Advanced', kind: 'Path: a point along a chain of curves', class: 'Geometry.Joints.PathMate', tip: 'Run a point of the part along a path: click an edge of the path on the other part (a slot rim takes its whole smooth run), or pick curves; then where along it (0 to 1); align turns the part along the path.' },
       { label: 'Universal', icon: 'Move3d', group: 'Mate', tab: 'Mechanical', kind: 'Universal: two crossed hinges', class: 'Geometry.Joints.UniversalJoint', tip: 'A Cardan joint: click the centre on the part, then on the other part. It bends about two crossed axes and passes turning on, as a drive shaft joint.' },
       { label: 'General', icon: 'Move3d', group: 'Mate', tab: 'Mechanical', kind: 'General: choose what is free', class: 'Geometry.Joints.GeneralJoint', tip: 'Tick the ways the part is free: slide along X, Y, Z and turn about X, Y, Z. A ball that also slides is three turns and slide Z.', use: 'Use it when no other joint is free in the right ways: a ball that slides, a gimbal.' },
+      { label: 'Weld parts', icon: 'Flame', class: 'Geometry.Joints.WeldJoint', tip: 'Weld two parts of an assembly: click one part, then the other, and set the leg size. The beads follow every edge where they touch and move with the parts. The parts keep their own files; an assembly welded into one piece is one item in the parts list above it.', use: 'Use it when the parts keep files of their own. For a bead inside one part, use Weld bead.' },
       { label: 'Couple joints', section: 'Couplings', group: 'Coupling', kind: 'Two joints, by clicks', icon: 'Link2', action: 'app:couple-joints', tip: 'Click the joint or part that drives, then the one that follows, and type the teeth, the ratio or the travel. The second moves with the first.', use: 'Use it to make one joint move with another: gears, a belt, two sliders, a rack or a screw.' },
       { label: 'Gear', section: 'Couplings', group: 'Coupling', icon: 'Cog', class: 'Geometry.Joints.GearCoupling', tip: 'A follower gear that turns by the driver\'s angle times the tooth ratio: external the other way, internal or belt the same way. Click the follower bore for its axis.' },
       { label: 'Rack and pinion', section: 'Couplings', group: 'Coupling', icon: 'Cog', class: 'Geometry.Joints.RackPinion', tip: 'A rack that slides by pitch radius times the pinion angle, or a pinion turned by the rack. Click the rack edge it slides along, or the pinion bore.' },
@@ -573,7 +591,7 @@ export const COMMAND_TABS = [
   ] },
   { id: 'insert', label: 'Insert', panels: [
     { label: 'Bring in', columns: 6, commands: [
-      { label: 'Import a file', group: 'Import', icon: 'Upload', action: 'app:import-file', tip: 'Bring in an STL, OBJ, glTF, IGES, BREP or point-cloud file from this computer as a new project: closed ones as solids, others as surfaces.', use: 'Bring in an STL, OBJ, glTF, IGES, BREP or point-cloud file from this computer as a new project.' },
+      { label: 'Import a file', group: 'Import', icon: 'Upload', action: 'app:import', tip: 'Bring in any file from this computer as a new project: a STEP part or assembly (each part exact, joints kept), IGES, BREP, XBF, an STL, OBJ, glTF, PLY or 3MF mesh, or a point cloud. Pick it or drop it; the same as File > Import.', use: 'Use it to bring a CAD, mesh or point-cloud file from this computer into LOOM as a new project; to add a library file to this model as one feature, use the kinds under its arrow.' },
       { label: 'STEP as a feature', group: 'Import', kind: 'STEP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportStep', tip: 'Add a STEP file kept in the model library to this model as one feature: type its path (User Library/Parts/bracket.step), then check its unit. You get the part as a plain body, no feature history, ready for holes and fillets.' },
       { label: 'Insert mesh', group: 'Import', kind: 'Mesh', icon: 'Triangle', class: 'Geometry.Surfaces.InsertMesh', tip: 'Browse for an STL, OBJ or glTF file in the model library, then say its unit; you get the mesh shown as it is. Surface > Convert mesh makes it a solid.' },
       { label: 'Insert point cloud', group: 'Import', kind: 'Point cloud', icon: 'Scan', class: 'Geometry.Surfaces.InsertPointCloud', tip: 'Read a point cloud (x y z per line) from the model library and fit a surface through it.' },
@@ -582,6 +600,7 @@ export const COMMAND_TABS = [
       { label: 'Import surfaces', group: 'Import', kind: 'Surfaces from a file', icon: 'FileInput', class: 'Geometry.Surfaces.ImportSurfaceFile', tip: 'The faces of an IGES, BREP or STEP file as a surface, for models that do not close.' },
       { label: 'Sheet from DXF', icon: 'FileInput', class: 'Geometry.SheetMetal.SheetFromDxf', tip: 'A sheet-metal base flange from a DXF outline.' },
       { label: 'Insert PCB', icon: 'Cpu', class: 'Geometry.Import.PcbFromGerber', tip: 'Browse for the board outline Gerber (Edge.Cuts, GKO or GM1: the one file needed), then if you have them the drill file and the placement CSV; you get the board with its holes and parts as boxes, to design its enclosure round.' },
+      { label: 'Picture plane', icon: 'FileImage', class: 'Geometry.Decals.PicturePlane', tip: 'Choose a photo or drawing, the side it was taken from and its real width. It stands faded in the 3D view; add one each for front, side and top.', use: 'Model a product between pictures of more than one side.' },
       { label: 'Canvas', icon: 'FileImage', class: 'Geometry.Decals.FaceCanvas', tip: 'Lay a picture from the library on a face to model over, drawn faded. Inside a sketch, Sketch > Reference > Canvas puts it under the sketch.' },
       { label: 'Decal', icon: 'Stamp', class: 'Geometry.Decals.SurfaceDecal', tip: 'Print a logo, label or text on a face: pick a point on the face, then give text or an image from the library.' },
       { label: 'Update links', group: 'Links', icon: 'Link2', action: 'manage:links', tip: 'The files this model reads (STEP, DXF, Gerber): see which changed and rebuild from them.', use: 'Use it when the external files this model reads have changed and you need to rebuild the model from them.' },
@@ -591,6 +610,8 @@ export const COMMAND_TABS = [
       { label: 'Mesh from solid', icon: 'Triangle', class: 'Geometry.Surfaces.MeshFromSolid', tip: 'Turn a solid into a closed mesh of triangles, to combine it with other meshes or make it light.' },
       { label: 'Combine meshes', icon: 'Combine', class: 'Geometry.Surfaces.MeshCombine', tip: 'Join, cut or intersect closed meshes: pick the target mesh, the tool meshes and how.' },
       { label: 'Reduce mesh', icon: 'Minus', class: 'Geometry.Surfaces.MeshReduce', tip: 'Make a heavy closed mesh lighter, staying within a tolerance of its shape.' },
+      { label: 'Fill holes', icon: 'PaintBucket', class: 'Geometry.Surfaces.MeshFill', tip: 'Click a scan with holes. You get the holes closed by smooth patches, so the mesh is closed.' },
+      { label: 'Line up mesh', icon: 'Move3d', class: 'Geometry.Surfaces.MeshAlign', tip: 'Click a scan that came in at an odd angle. You get it turned to lie along X, Y and Z, the longest way along X.' },
       { label: 'Smooth mesh', icon: 'Waves', class: 'Geometry.Surfaces.MeshSmooth', tip: 'Smooth a scanned or faceted mesh without shrinking it: choose passes and strength.' },
       { label: 'Remesh', icon: 'Grid3x3', class: 'Geometry.Surfaces.MeshRemesh', tip: 'Split long thin triangles of a closed mesh until no edge is longer than a length.' },
       { label: 'Plane cut mesh', icon: 'Scissors', class: 'Geometry.Surfaces.MeshPlaneCut', tip: 'Cut a closed mesh with a plane and keep one side, capped so it stays closed.' },
@@ -605,12 +626,13 @@ export const COMMAND_TABS = [
       { label: 'Drawing', icon: 'Printer', action: 'export:pdf', tip: 'Download an ISO drawing sheet as PDF: standard views, border and zones, title block and scale. For a full drawing with dimensions, use Documents > Drawing.', use: 'Download a standard ISO drawing sheet as PDF with views and title block, for dimensions use Documents > Drawing.' },
       { label: 'Bill of materials', group: 'Bill of materials', icon: 'FileSpreadsheet', action: 'export:bom', tip: 'Download parts, sizes, volumes and masses as CSV.', use: 'Use it to download parts, sizes, volumes, and masses as CSV; for JSON output with totals, use BOM as JSON.' },
       { label: 'BOM as JSON', group: 'Bill of materials', icon: 'FileSpreadsheet', action: 'export:bomjson', tip: 'Download the bill of materials as JSON: one object per part group, numbers as numbers, and the totals.', use: 'Use it when you need the bill of materials as structured JSON data for software integration, rather than a CSV table.' },
+      { label: 'Divide faces', group: 'Prepare for export', icon: 'Scissors', class: 'Geometry.Operations.DivideFaces', tip: 'Split closed faces at their seams and spline faces at kinks, for older CAD programs and meshers.' },
+      { label: 'Restrict geometry', group: 'Prepare for export', icon: 'Settings2', class: 'Geometry.Operations.RestrictGeometry', tip: 'Convert to B-splines, limit degree and spans, or turn cylinders into revolutions for an exchange partner.' },
       { label: 'Send to slicer', icon: 'Send', action: 'make:slicer', tip: 'Open the model as 3MF in the slicer on this machine (PrusaSlicer, OrcaSlicer, Bambu Studio).', use: 'Use it to open the current model as a 3MF file in a slicer like PrusaSlicer or OrcaSlicer.' },
     ] },
   ] },
   { id: 'drawing_check', label: 'Drawing check', panels: [
     { label: 'Check', commands: [
-      { label: 'Check geometry', icon: 'ShieldCheck', action: 'export:geocheck', tip: 'Test each solid: valid shape, ready for booleans, closed skin, no tiny edges. A solid that fails here is the one that breaks cuts and exports later.', use: 'Run it on a solid to verify it is valid, closed, and ready for booleans before cuts or exports fail.' },
       { label: 'Check again', icon: 'RefreshCw', action: 'drawing:render', tip: 'Draw the sheet again and run the redraw test: can the part be made from this drawing alone?', use: 'Run it to verify the drawing sheet contains all data needed to manufacture the part.' },
       { label: 'Fit sheet', icon: 'Maximize', action: 'drawing:fit', tip: 'Zoom so the whole drawing sheet fits the view.', use: 'Use it to zoom the view so the entire drawing sheet is visible, before running geometry checks or redraw tests.' },
     ] },
@@ -620,7 +642,9 @@ export const COMMAND_TABS = [
       { label: 'Open in Documents', icon: 'PencilLine', action: 'drawing:edit', tip: 'Drawings are changed in Documents > Drawing; Review only checks and signs them off.', use: 'Use it to switch from checking a drawing to editing it in Documents when you need to make changes.' },
     ] },
   ] },
-  { id: 'inspect', label: 'Inspect', panels: [
+  // The Analysis workspace (2026-12-23, the user's choice): the model measured and checked as it is drawn, with no loads and no time; Simulation has those.
+  // Its three tabs were Review > Inspect. The first keeps the id `inspect`, which saved settings and the shared buttons of Design name.
+  { id: 'inspect', label: 'Measure', panels: [
     { label: 'Measure', commands: [
       { label: 'Measure', icon: 'Ruler', action: 'inspect:measure', tip: 'Pick one or two things (vertex, edge, face, body): distance, angle, radius, length and area, from the exact shape.', use: 'Pick it to get exact distance, angle, radius, length, or area between specific geometry elements.' },
       { label: 'Section X', group: 'Section', icon: 'SquareSplitHorizontal', action: 'view:section:x', tip: 'Cut the model across the X axis to see inside it. Display only; the model does not change.', use: 'Use it to view the model\'s interior with a cut perpendicular to the X axis; for a cut at any other angle use Section on plane.' },
@@ -630,54 +654,65 @@ export const COMMAND_TABS = [
       { label: 'Clear section', icon: 'X', action: 'view:section:off', tip: 'Remove the section cut and show the whole model again.', use: 'Select it to remove an active section cut and display the entire model again.' },
       { label: 'Properties', group: 'Mass properties', icon: 'Weight', action: 'inspect:properties', tip: 'Volume, mass, centre of volume and size of the model.', use: 'Use it to check the total volume, mass, and size of the entire model, not per-body inertia or specific distances.' },
       { label: 'Mass properties', group: 'Mass properties', icon: 'Scale', action: 'inspect:mass', tip: 'Per body and for the assembly: mass, centre of mass, inertia, principal moments and axes, radii of gyration.', use: 'Use it to list mass, inertia, and gyration data for a body or assembly, rather than just visualising the centre point.' },
-      { label: 'Centre of mass', group: 'Mass properties', icon: 'Crosshair', action: 'inspect:centre-of-mass', tip: 'Show the centre of mass and the principal axes in the 3D view.', use: 'Use it to visualize the centre of mass and principal axes in the 3D view, rather than reading numerical values.' },
+      { label: 'Stability', icon: 'Anchor', action: 'inspect:stability', tip: 'Check whether the model still stands in this pose: where its centre of mass falls against its footprint.', use: 'Check if the model stands upright in its current pose by comparing its centre of mass to its footprint.' },
     ] },
-    { label: 'Check', commands: [
-      { label: 'Interference', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance, see each one, and accept the ones that are meant to be there.', use: 'Use it to go through overlapping parts one by one; accepted ones (a press fit, a thread) are kept with the project.' },
-      { label: 'Geometry check', icon: 'ShieldCheck', action: 'inspect:geometry', tip: 'Valid shape, closed skin, small and strip faces, tolerances, self-intersection and what each body is made of.', use: 'Run it to verify a single body\'s validity, closed skin, and self-intersections before exporting.' },
-      { label: 'Draft analysis', icon: 'Triangle', action: 'inspect:draft', tip: 'Colour the part by its draft against a pull direction: positive, negative, too little, none.', use: 'Use it to check if a part can be pulled from a mold, colouring faces by their draft angle.' },
-      { label: 'Thickness', icon: 'Layers', action: 'inspect:thickness', tip: 'Colour the part by its wall thickness, with the thinnest wall marked.', use: 'Use it to see wall thickness across a part and identify the thinnest wall.' },
+    { label: 'Display', commands: [
+      { label: 'Colour by value', icon: 'ChartColumn', action: 'inspect:by-value', tip: 'Colour every part by its mass, material, density, volume, area or size.', use: 'Use it to see where the mass sits, or which parts have no material yet.' },
+      { label: 'Component colours', icon: 'Palette', action: 'inspect:components', tip: 'One colour per component, to tell the parts of an assembly apart.', use: 'Use it to assign one colour per component so you can visually distinguish the parts of an assembly.' },
+    ] },
+  ] },
+  { id: 'an_check', label: 'Check', panels: [
+    { label: 'Parts', commands: [
+      { label: 'Interference', icon: 'Scan', action: 'inspect:interference', tip: 'One panel for parts that overlap, touch or sit closer than a clearance, between all parts or set A and set B; see each one and accept the ones that are meant to be there.', use: 'Use it to go through overlapping parts one by one; accepted ones (a press fit, a thread) are kept with the project.' },
       { label: 'Hole alignment', icon: 'CircleDot', action: 'inspect:hole-alignment', tip: 'Holes of neighbouring parts that should line up and do not: how far off, and the move that mends it.', use: 'Use it before bolting parts together, to find holes that are out of line. Imported parts count too.' },
+      { label: 'Compare bodies', icon: 'Combine', action: 'inspect:compare', tip: 'What one body or version has that the other has not: added and removed material, coloured, with volumes.', use: 'Use it to see added and removed material between two versions, with volumes and colours.' },
+    ] },
+    { label: 'Manufacture', commands: [
+      { label: 'Thickness', icon: 'Layers', action: 'inspect:thickness', tip: 'Colour the part by its wall thickness, with the thinnest wall marked.', use: 'Use it to see wall thickness across a part and identify the thinnest wall.' },
+      { label: 'Draft analysis', icon: 'Triangle', action: 'inspect:draft', tip: 'Colour the part by its draft against a pull direction: positive, negative, too little, none.', use: 'Use it to check if a part can be pulled from a mold, colouring faces by their draft angle.' },
+      { label: '3D print check', icon: 'Printer', action: 'inspect:print-check', tip: 'What needs support, what lies on the bed, which walls are too thin, and a better way up.', use: 'Use it before printing a part, to choose which side goes up.' },
+      { label: 'Sheet check', icon: 'ShieldCheck', action: 'inspect:sheet-check', tip: 'Sheet-metal parts against their sheet rule: failing bends drawn as red lines, holes too near a bend or too small as markers.' },   // audit SM-015
+      { label: 'Accessibility', icon: 'Flashlight', action: 'inspect:accessibility', tip: 'Can a tool coming from these directions reach each face? Reached, blocked or facing away.', use: 'Check if a tool can reach each face from specific directions to spot blocked or facing-away areas.' },
+    ] },
+    { label: 'Tolerances', commands: [
       { label: 'Tolerance stack-up', icon: 'ListOrdered', action: 'inspect:stack', tip: 'How the tolerances of a chain of dimensions add up to a gap or a fit: the worst case and the likely range.', use: 'Use it to see whether parts still fit when every dimension is at its limit, and which dimension matters most.' },
       { label: 'Tolerance status', icon: 'Palette', action: 'inspect:tolerance-status', tip: 'Colour each face by its tolerances: fully, partly, or the general tolerance only.', use: 'Use it to see which faces still have no tolerance of their own before the part goes to the shop.' },
-      { label: 'Watched values', icon: 'Gauge', action: 'inspect:watched', tip: 'Keep an eye on a mass, a gap or a wall: it is measured after every change and you are told when it leaves its range.', use: 'Use it for limits you must not cross while you model, such as the mass or the gap between two parts.' },
-      { label: '3D print check', icon: 'Printer', action: 'inspect:print-check', tip: 'What needs support, what lies on the bed, which walls are too thin, and a better way up.', use: 'Use it before printing a part, to choose which side goes up.' },
-      { label: 'Build quality', icon: 'HeartPulse', action: 'inspect:quality', tip: 'How well the model is built: every size is changed a little on a copy, and the steps are read for left-overs, typed numbers and blocks. A score and the worst first.', use: 'Use it before you hand a model over or build on it, to find what breaks or stays behind when a size changes.' },
+    ] },
+    { label: 'Shape', commands: [
+      { label: 'Geometry check', icon: 'ShieldCheck', action: 'inspect:geometry', tip: 'Valid shape, closed skin, small and strip faces, tolerances, self-intersection and what each body is made of.', use: 'Run it to verify a single body\'s validity, closed skin, and self-intersections before exporting.' },
       { label: 'Symmetry', icon: 'FlipHorizontal2', action: 'inspect:symmetry', tip: 'The planes the model is symmetric in, and where it nearly is but is not.', use: 'Use it to find the part or hole that is not the same on both sides.' },
-      { label: 'Colour by value', icon: 'ChartColumn', action: 'inspect:by-value', tip: 'Colour every part by its mass, material, density, volume, area or size.', use: 'Use it to see where the mass sits, or which parts have no material yet.' },
-      { label: 'Check contact', icon: 'Hand', action: 'inspect:contact', tip: 'Which parts touch without overlapping, and over how much area. The contact faces are shown on the part.', use: 'Use it to see which parts touch without overlapping and the contact area, for overlapping parts use Interference.' },
-      { label: 'Proximity', icon: 'MoveHorizontal', action: 'inspect:proximity', tip: 'Parts closer than a distance, found fast on meshes and measured exactly.', use: 'Use it to find parts closer than a set distance, for overlapping parts use Interference, for touching parts use Check contact.' },
-      { label: 'Compare bodies', icon: 'Combine', action: 'inspect:compare', tip: 'What one body or version has that the other has not: added and removed material, coloured, with volumes.', use: 'Use it to see added and removed material between two versions, with volumes and colours.' },
-      { label: 'Accessibility', icon: 'Flashlight', action: 'inspect:accessibility', tip: 'Can a tool coming from these directions reach each face? Reached, blocked or facing away.', use: 'Check if a tool can reach each face from specific directions to spot blocked or facing-away areas.' },
-      { label: 'Component colours', icon: 'Palette', action: 'inspect:components', tip: 'One colour per component, to tell the parts of an assembly apart.', use: 'Use it to assign one colour per component so you can visually distinguish the parts of an assembly.' },
       { label: 'Self-intersection', icon: 'Bug', action: 'inspect:self-intersection', tip: 'Find faces of a body that cross each other: a broken solid that will not export or print properly.', use: 'Use it to find faces of a single body that cross each other, unlike Interference which finds overlapping parts.' },
       { label: 'Repair report', icon: 'Hammer', action: 'inspect:repair', tip: 'What repair would change: validity, tolerances, small faces and small solids, and the module that fixes it.', use: 'Use it after a geometry check to see which specific repair fixes validity, tolerances, or small faces.' },
-      { label: 'Sheet check', icon: 'ShieldCheck', action: 'inspect:sheet-check', tip: 'Sheet-metal parts against their sheet rule: failing bends drawn as red lines, holes too near a bend or too small as markers.' },   // audit SM-015
-      { label: 'Sweep', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild the model across a parameter range and report what fails.', use: 'Run it to rebuild the model across a parameter range and report what fails.' },
     ] },
-    { label: 'Surface', commands: [
+  ] },
+  { id: 'an_surface', label: 'Surface', panels: [
+    { label: 'Reflection', commands: [
       { label: 'Zebra', icon: 'SeparatorVertical', action: 'inspect:zebra', tip: 'Zebra stripes on the exact normals: a kink in the stripes is a kink in the surface.', use: 'Use it to spot kinks in surface normals; for curvature values use Curvature map, for edge continuity use Continuity.' },
-      { label: 'Curvature map', icon: 'Activity', action: 'inspect:curvature', tip: 'Colour the surface by its Gaussian, mean, largest or smallest curvature.', use: 'Use it to see where a surface is flat or curved, unlike Zebra which shows kinks in the normals.' },
-      { label: 'Continuity', icon: 'Tangent', action: 'inspect:continuity', tip: 'How faces meet along each edge: G0 at an angle, G1 tangent, G2 curvature continuous.', use: 'Check how faces meet along an edge to see if they are G0, G1, or G2 continuous.' },
-      { label: 'Curvature comb', icon: 'Spline', action: 'inspect:comb', tip: 'Combs on the curved edges: tooth length is the curvature there.', use: 'Use it to see how curvature changes along a specific edge, unlike Curvature map which colours the whole surface.' },
-      { label: 'Isocurves', icon: 'Grid3x3', action: 'inspect:isocurves', tip: 'Draw each face\'s own u and v grid lines: shows how a surface is built and where it bunches or twists.', use: 'Use it to see how a surface is built and where it bunches or twists, unlike Zebra which shows normal kinks.' },
-      { label: 'Minimum radius', icon: 'Radius', action: 'inspect:min-radius', tip: 'The tightest radius of curvature on the part and where it is; places under a limit (a bend radius, a cutter) in red.', use: 'Check if the tightest bend radius meets a manufacturing limit, highlighting areas that are too sharp in red.' },
       { label: 'Environment map', icon: 'Globe', action: 'inspect:environment', tip: 'A mirror finish that reflects a room: uneven reflections show uneven surfaces.', use: 'Use it to check if a mirror finish reflects evenly, revealing uneven surfaces that other maps might miss.' },
     ] },
-    { label: 'History', commands: [
-      { label: 'Play history', icon: 'Play', action: 'inspect:history-play', tip: 'Replay the build step by step in the 3D view.', use: 'Use it to watch the model build step by step in the 3D view to understand the creation order.' },
-      { label: 'Feature dependents', icon: 'Network', action: 'inspect:dependents', tip: 'What uses a feature and what changes with it, highlighted in the view.', use: 'Use it to see which features depend on a specific one and how they change, rather than reading the full code.' },
-      { label: 'Inspect design', icon: 'ScrollText', action: 'inspect:design', tip: 'The features, their classes and how they depend on each other, with the compact reading of the code.', use: 'Use it to read the feature tree, classes, and dependencies as compact code, rather than replaying steps in the 3D view.' },
+    { label: 'Curvature', commands: [
+      { label: 'Curvature map', icon: 'Activity', action: 'inspect:curvature', tip: 'Colour the surface by its Gaussian, mean, largest or smallest curvature.', use: 'Use it to see where a surface is flat or curved, unlike Zebra which shows kinks in the normals.' },
+      { label: 'Curvature comb', icon: 'Spline', action: 'inspect:comb', tip: 'Combs on the curved edges: tooth length is the curvature there.', use: 'Use it to see how curvature changes along a specific edge, unlike Curvature map which colours the whole surface.' },
+      { label: 'Minimum radius', icon: 'Radius', action: 'inspect:min-radius', tip: 'The tightest radius of curvature on the part and where it is; places under a limit (a bend radius, a cutter) in red.', use: 'Check if the tightest bend radius meets a manufacturing limit, highlighting areas that are too sharp in red.' },
+    ] },
+    { label: 'Structure', commands: [
+      { label: 'Continuity', icon: 'Tangent', action: 'inspect:continuity', tip: 'How faces meet along each edge: G0 at an angle, G1 tangent, G2 curvature continuous.', use: 'Check how faces meet along an edge to see if they are G0, G1, or G2 continuous.' },
+      { label: 'Control points', icon: 'Grid3x3', action: 'inspect:control-points', tip: 'The control points of each free-form face drawn on the part as a net, with its degree, how many points and spans. Click faces to see only theirs.', use: 'Use it to see how a surface is built: few points and a low degree make a smooth, fair surface.' },
+      { label: 'Isocurves', icon: 'Grid3x3', action: 'inspect:isocurves', tip: 'Draw each face\'s own u and v grid lines: shows how a surface is built and where it bunches or twists.', use: 'Use it to see how a surface is built and where it bunches or twists, unlike Zebra which shows normal kinks.' },
+    ] },
+  ] },
+  // Review > Model check: the checks a model is signed off with, beside Drawing check.
+  { id: 'model_check', label: 'Model check', panels: [
+    { label: 'Check', commands: [
+      { label: 'Review checklist', caption: 'Checklist', icon: 'ListChecks', action: 'inspect:checklist', tip: 'Run the checks that apply to this model in one go, each with pass, warn or fail against the project\'s check profile; save a dated report and pin notes to the model.', use: 'Use it before a design review or a release to see in one list whether the model is ready, rather than running each check by hand.' },
+      { label: 'Build quality', icon: 'HeartPulse', action: 'inspect:quality', tip: 'How well the model is built: every size is changed a little on a copy, and the steps are read for left-overs, typed numbers and blocks. A score and the worst first.', use: 'Use it before you hand a model over or build on it, to find what breaks or stays behind when a size changes.' },
+      { label: 'Watched values', icon: 'Gauge', action: 'inspect:watched', tip: 'Keep an eye on a mass, a gap or a wall: it is measured after every change and you are told when it leaves its range.', use: 'Use it for limits you must not cross while you model, such as the mass or the gap between two parts.' },
     ] },
   ] },
   { id: 'manage', label: 'Manage', panels: [
     { label: 'Parameters', commands: [
       { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'The values that drive the model (lengths, angles, counts): change one and every feature that uses it follows. Also sweeps, configurations and the parameter graph.' },
       { label: 'Parameter graph', icon: 'Network', action: 'parameters:graph', tip: 'Which parameter drives which other parameters and modules.', use: 'Use it to see which parameters drive other parameters and modules, rather than editing the values themselves.' },
-      { label: 'Configuration table', caption: 'Config table', group: 'Configuration table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column; preview or apply a row.' },
-      { label: 'Preview configuration', group: 'Configuration table', icon: 'Play', action: 'parameters:table', tip: 'Build a configuration in the 3D view without making it current: Keep it or go Back.', use: 'Use it to check a parameter set in the 3D view before saving it as a named configuration.' },
-      { label: 'Configure', icon: 'SlidersHorizontal', action: 'parameters:configurations', tip: 'Save and apply named sets of parameter values.' },
-      { label: 'Configuration rules', icon: 'ShieldCheck', action: 'parameters:rules', tip: 'Rules every configuration must keep, such as length >= 2 * width; a configuration that breaks one is not applied.', use: 'Set rules every configuration must keep, such as length >= 2 * width, so invalid sets are not applied.' },
     ] },
     { label: 'Materials', commands: [
       { label: 'Material', icon: 'Palette', action: 'manage:material', tip: 'Give a part a physical material: its density, strength and colour.', use: 'Assign physical properties like density and strength to a part for mass or stress calculations, not just visual colour.' },
@@ -721,6 +756,23 @@ export const COMMAND_TABS = [
       { label: 'Preferences', icon: 'Cog', action: 'preferences', tip: 'Settings for the whole app: units, view and mouse, toolbar and panels, sketching, assistant models, and more (Ctrl+,).', use: 'Change global app settings like units, view, mouse, or panels, not the specific design units of the current file.' },
       { label: 'Shortcuts', icon: 'Keyboard', action: 'shortcuts', tip: 'Every keyboard shortcut, searchable, and where to change them.', use: 'Look it up when you need to find or change a keyboard shortcut, rather than adjusting app-wide settings in Preferences.' },
     ] },
+    { label: 'History', commands: [
+      { label: 'Play history', icon: 'Play', action: 'inspect:history-play', tip: 'Replay the build step by step in the 3D view.', use: 'Use it to watch the model build step by step in the 3D view to understand the creation order.' },
+      { label: 'Feature dependents', icon: 'Network', action: 'inspect:dependents', tip: 'What uses a feature and what changes with it, highlighted in the view.', use: 'Use it to see which features depend on a specific one and how they change, rather than reading the full code.' },
+      { label: 'Inspect design', icon: 'ScrollText', action: 'inspect:design', tip: 'The features, their classes and how they depend on each other, with the compact reading of the code.', use: 'Use it to read the feature tree, classes, and dependencies as compact code, rather than replaying steps in the 3D view.' },
+    ] },
+  ] },
+  // Review > What if (the Explore workspace until 2026-12-18; the user moved it here): try values without changing the model. Interference
+  // and Properties are in Analysis, the parameter values on Manage; Configure, the table and the rules moved here; Motion and Flight are Simulation's.
+  { id: 'whatif', label: 'What if', panels: [
+    { label: 'Parameters', commands: [
+      { label: 'Gallery', icon: 'LayoutGrid', action: 'explore:gallery', tip: 'The variants of the model side by side as pictures with their volume, mass and size: several values of one parameter, or every saved configuration. Pick two to compare them in 3D, one over the other.', use: 'Use it to see variants of the model next to each other and compare two in 3D before choosing one.' },
+      { label: 'Sweep', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild the model across a parameter range, or two on a grid: a chart of how its mass, volume, size or any measure follows, and which values fail.', use: 'Run it to rebuild the model across a parameter range and report what fails.' },
+      { label: 'Configure', icon: 'SlidersHorizontal', action: 'parameters:configurations', tip: 'Save and apply named sets of parameter values, and build two or more side by side to compare their volume, mass, size and any measure.', use: 'Use it to save named sets of parameter values and compare them side by side; for a single range check use Sweep.' },
+      { label: 'Configuration table', caption: 'Config table', group: 'Configuration table', icon: 'TableProperties', action: 'parameters:table', tip: 'Every configuration as a row and every parameter as a column; preview or apply a row.' },
+      { label: 'Drive joints', icon: 'Play', action: 'parameters:drive', tip: 'Move a joint with a slider; the model rebuilds when you let go. The window steps aside so the 3D view shows.' },
+      { label: 'Configuration rules', icon: 'ShieldCheck', action: 'parameters:rules', tip: 'Rules every configuration must keep, such as length >= 2 * width; a configuration that breaks one is not applied.', use: 'Set rules every configuration must keep, such as length >= 2 * width, so invalid sets are not applied.' },
+    ] },
   ] },
   { id: 'view', label: 'View', panels: [
     { label: 'Views', columns: 6, commands: [
@@ -735,14 +787,14 @@ export const COMMAND_TABS = [
       { label: 'Bottom', icon: 'Square', action: 'view:bottom', tip: 'Look straight up at the underside of the model.', use: 'Use it to view the underside of the model directly, for the top surface use Top.' },
       { label: 'Save view', icon: 'Camera', action: 'view:save', tip: 'Save the current camera under a name; it appears in the Browser and the Views menu.', use: 'Save the current camera angle under a name to return to it later, rather than just fitting or rotating the view.' },
       { label: 'Named views', icon: 'List', action: 'app:palette:Go to view', tip: 'Go to a saved view: the list of named views (rename or delete them in the Browser under Named Views).', use: 'Use it to jump to a previously saved camera position, rather than setting a new one with Save view.' },
-      { label: 'Home', icon: 'Home', action: 'view:iso', tip: 'Back to the home view: the isometric view with the whole model in sight.', use: 'Use it to reset the camera to the default isometric view with the entire model in sight.' },
     ] },
     { label: 'Style', commands: [
-      { label: 'Shaded and edges', icon: 'Box', action: 'style:shaded-edges', tip: 'Solid colours with the edges drawn: the default look, good for most work.', use: 'Use it for the default view to see solid colours with visible edges, choosing Shaded with hidden edges to see inside.' },
+      { label: 'Shaded and edges', icon: 'Box', action: 'style:shaded-edges', tip: 'Solid colours with the edges drawn: the default look, good for most work.', use: 'Use it for the default view to see solid colours with visible edges, choosing Hidden edges to see inside.' },
       { label: 'Shaded', icon: 'Cuboid', action: 'style:shaded', tip: 'Solid colours without edges: closest to how the part will look.', use: 'Choose it to see the part\'s final appearance with solid colours and no edge lines, unlike the default Shaded and edges.' },
-      { label: 'Wireframe', icon: 'Frame', action: 'style:wireframe', tip: 'Edges only, see-through: find hidden features and check what is behind a face.', use: 'Use it to see through faces and find hidden features, unlike Shaded with hidden edges which keeps the solid shape visible.' },
-      { label: 'Shaded with hidden edges', caption: 'Hidden edges', icon: 'SquareDashed', action: 'style:shaded-hidden', tip: 'Solid colours, with the edges behind faces drawn faint: see the inside layout while keeping the shape.', use: 'Use it to see the inside layout of a solid while keeping the outer shape, unlike Wireframe which shows only edges.' },
+      { label: 'Wireframe', icon: 'Frame', action: 'style:wireframe', tip: 'Edges only, see-through: find hidden features and check what is behind a face.', use: 'Use it to see through faces and find hidden features, unlike Hidden edges which keeps the solid shape visible.' },
+      { label: 'Hidden edges', icon: 'HiddenEdgesIcon', action: 'style:shaded-hidden', tip: 'Solid colours, with the edges behind faces drawn faint: see the inside layout while keeping the shape.', use: 'Use it to see the inside layout of a solid while keeping the outer shape, unlike Wireframe which shows only edges.' },
       { label: 'Hidden line', icon: 'SquareDashed', action: 'style:hidden-line', tip: 'White faces with black visible edges, like a drawing: good for screenshots and checking outlines.', use: 'Choose it for screenshots or checking outlines when you want white faces with black visible edges, like a drawing.' },
+      { label: 'Zebra look', icon: 'SeparatorVertical', action: 'style:zebra', tip: 'A look only, not an analysis: zebra stripes drawn on the model itself: they follow every change as you shape it. A kink in the stripes is a kink in the surface. The stripes are as smooth as the display mesh: set Display quality to Fine, or use Analysis > Surface > Zebra for the exact surface.', use: 'Use it while you shape a smooth form, to see each change in the reflections at once.' },
     ] },
     { label: 'Display', commands: [
       { label: 'Grid', icon: 'Grid3x3', action: 'setting:graphics.grid', tip: 'Show or hide the floor grid; its cell size follows the zoom and is shown in the corner.', use: 'Use it to show or hide the floor grid, which helps gauge distances and alignment while viewing the model.' },
@@ -750,7 +802,29 @@ export const COMMAND_TABS = [
       { label: 'Model sizes', icon: 'Ruler', action: 'dimensions', tip: 'Sizes on the model: the selected feature, all, or none. Each click goes to the next.', use: 'Use it to read and change the sizes of a model on the model itself.' },
       { label: 'Projection', icon: 'Box', action: 'projection', tip: 'Switch between perspective and orthographic.', use: 'Use it to switch the view between perspective and orthographic modes.' },
       { label: 'Theme', icon: 'SunMoon', action: 'theme', tip: 'Switch the look of the app between system, light and dark.', use: 'Use it to change the app interface colours to system, light, or dark mode.' },
-      { label: 'Render', icon: 'Aperture', action: 'view:studio-render', tip: 'Render with environment lighting and soft shadows. Save a PNG, JPEG or OpenEXR at the size you choose.', use: 'Use it to save a final image of your model with soft shadows and environment lighting.' },
+      { label: 'Render', icon: 'Aperture', action: 'view:studio-render', tip: 'Render the model with the light chosen under Light: photo-real, X-ray, Highlight or Flat, on a transparent background if you like. Save a PNG, JPEG or OpenEXR, or keep it as a shot (Documents > Presentations).', use: 'Use it to make a picture of the model for a slide, a poster or a report.' },
+      { label: 'Occlusion', icon: 'Contrast', action: 'setting:graphics.ao', tip: 'Soft contact shadows where parts meet, so the model reads as solid. It costs speed on heavy models.', use: 'Use it to add soft contact shadows where parts meet; for the shadow under the model use Ground shadow.' },
+      { label: 'Helper', /* audit REV-016: about the window, not navigation */ icon: 'Sparkles', action: 'setting:assistant.helpBot', tip: 'Show or hide the helper bot in the corner (Oscar, or whoever you chose). Also in Settings > Help and feedback.', use: 'Use it to show or hide the helper bot in the corner, or to access help and feedback settings.' },
+      { label: 'Ribbon tabs only', icon: 'ArrowUp', action: 'ribbon:tabs-only', tip: 'Fold the ribbon to its tabs; click a tab to open it again.', use: 'Use it to hide the ribbon panels and keep only the tabs visible to maximise your 3D view space.' },
+    ] },
+    // Light (2026-12-19): the Lighting workspace's one tab, folded into View. It sets the light of the 3D view and of Render (`light:<action>`,
+    // lighting.js); Studio is also the reset. Azimuth grows anticlockwise seen from above, so Turn left (-30) turns the light clockwise from above.
+    { label: 'Light', commands: [
+      { label: 'Studio', group: 'Look', icon: 'Lightbulb', action: 'light:preset:studio', tip: 'Even, neutral light from the front left and above. The default: it also puts the light back after any change.', use: 'Choose it for the default, even, neutral lighting, or to undo changes to the light.' },
+      { label: 'Daylight', group: 'Look', icon: 'Sun', action: 'light:preset:daylight', tip: 'Bright, cool light from high up behind the model, with a lot of sky fill.', use: 'Choose it for a bright, cool look with light from high up, unlike the dim blue of Night.' },
+      { label: 'Soft box', group: 'Look', icon: 'CloudSun', action: 'light:preset:soft', tip: 'Gentle light from almost straight above with a lot of fill: few hard shadows.', use: 'Choose this for a scene needing gentle, high fill light with few hard shadows, unlike the low-angle warmth of Dramatic.' },
+      { label: 'Dramatic', group: 'Look', icon: 'Flashlight', action: 'light:preset:dramatic', tip: 'Strong warm light from the front right at a low angle, with little fill.', use: 'Choose it to create a moody, high-contrast look with strong warm light from a low angle.' },
+      { label: 'Night', group: 'Look', icon: 'Moon', action: 'light:preset:night', tip: 'A dim, blue night scene with low light from the front left.', use: 'Choose it to view the model in a dim, blue night scene with low light.' },
+      { label: 'Turn left', group: 'Key light', icon: 'RotateCcw', action: 'light:az:-30', tip: 'Move the key light 30 degrees round the model: clockwise seen from above, so to your left from the Front view.', use: 'Use it to move the key light, and its shadows, round the model.' },
+      { label: 'Turn right', group: 'Key light', icon: 'RotateCw', action: 'light:az:30', tip: 'Move the key light 30 degrees round the model: anticlockwise seen from above, so to your right from the Front view.', use: 'Use it to move the key light, and its shadows, round the model the other way.' },
+      { label: 'Aim at face', group: 'Key light', icon: 'Crosshair', action: 'light:aim', tip: 'Click a face and the key light moves to give it a highlight, as seen from where you are looking now.', use: 'Use it to light a face you want to show off: click it and the key light goes where a shiny face would reflect it.' },
+      { label: 'Raise', group: 'Key light', icon: 'ArrowUp', action: 'light:el:10', tip: 'Lift the key light 10 degrees higher above the horizon.', use: 'Use it to lift the key light higher above the horizon, unlike Lower which brings it closer for longer shadows.' },
+      { label: 'Lower', group: 'Key light', icon: 'ArrowDown', action: 'light:el:-10', tip: 'Bring the key light 10 degrees closer to the horizon, for longer shadows and more relief.', use: 'Use it when you need longer shadows and more relief on the model by lowering the key light angle.' },
+      { label: 'Brighter', group: 'Key light', icon: 'SunMedium', action: 'light:key:0.3', tip: 'Make the key light (the main light) brighter.', use: 'Use it when the model looks too dark and you need to increase the intensity of the main light.' },
+      { label: 'Dimmer', group: 'Key light', icon: 'SunDim', action: 'light:key:-0.3', tip: 'Make the key light (the main light) dimmer.', use: 'Use it when the main light is too bright and you need to reduce its intensity.' },
+      { label: 'More fill', group: 'Fill', icon: 'Plus', action: 'light:ambient:0.3', tip: 'More fill light: the shadowed sides get lighter and the contrast drops.', use: 'Use it when the shadowed sides of your model appear too dark and you need to reduce the contrast.' },
+      { label: 'Less fill', group: 'Fill', icon: 'Minus', action: 'light:ambient:-0.3', tip: 'Darker shadowed sides for more contrast.', use: 'Use it to darken shadowed sides for more contrast, when the scene looks too flat or washed out.' },
+      { label: 'Light settings', caption: 'Settings', icon: 'Settings2', action: 'preferences:lighting', tip: 'Every light setting as a slider (direction, height, brightness, fill, tint), in Preferences > Lighting.', use: 'Use it to set the light to exact values; the buttons beside it move it in steps.' },
     ] },
     { label: 'Navigate', commands: [
       { label: 'Orbit', icon: 'Orbit', action: 'view:nav:orbit', tip: 'The left mouse button turns the view (the usual mapping).', use: 'Select it to rotate the view with the left mouse button; for a fixed pivot use Orbit around a point.' },
@@ -759,8 +833,6 @@ export const COMMAND_TABS = [
       { label: 'Continuous orbit', icon: 'RotateCw', action: 'view:nav:spin', tip: 'Turn the model round and round; a click stops it.', use: 'Use it to spin the model continuously for a quick look; for a precise angle about a pivot use Orbit around a point.' },
       { label: 'Orbit around a point', icon: 'Orbit', action: 'view:precise-orbit', tip: 'Rotate by an exact angle about a model axis through a chosen pivot.', use: 'Use it to rotate the view by a specific angle around a chosen pivot point.' },
       { label: 'Navigation bar', icon: 'SlidersHorizontal', action: 'setting:layout.nav.show', tip: 'Show or hide the view tools at the bottom of the 3D view.', use: 'Use it to show or hide the view tools at the bottom of the 3D view.' },
-      { label: 'Helper', icon: 'Sparkles', action: 'setting:assistant.helpBot', tip: 'Show or hide the helper bot in the corner (Oscar, or whoever you chose). Also in Settings > Help and feedback.', use: 'Use it to show or hide the helper bot in the corner, or to access help and feedback settings.' },
-      { label: 'Ribbon tabs only', icon: 'ArrowUp', action: 'ribbon:tabs-only', tip: 'Fold the ribbon to its tabs; click a tab to open it again.', use: 'Use it to hide the ribbon panels and keep only the tabs visible to maximise your 3D view space.' },
     ] },
     { label: 'Select', commands: [
       { label: 'Faces', icon: 'Square', action: 'setting:select.faces', tip: 'Selection filter: allow or stop picking faces in the 3D view.', use: 'Turn it on to pick faces in the 3D view, or off to stop selecting them.' },
@@ -920,6 +992,7 @@ export const COMMAND_TABS = [
       { label: 'Clip angles', icon: 'CornerDownRight', class: 'Geometry.Weldments.ClipAngleJoint', tip: 'Bolt the web of a beam to a column with two angles: click the end of the beam, then the part it meets.' },
     ] },
     { label: 'Welds', commands: [
+      { label: 'Weld parts', icon: 'Flame', class: 'Geometry.Joints.WeldJoint', tip: 'Weld two parts of an assembly: click one part, then the other, and set the leg size. The beads follow every edge where they touch and move with the parts. The parts keep their own files; an assembly welded into one piece is one item in the parts list above it.', use: 'Use it when the parts keep files of their own. For a bead inside one part, use Weld bead.' },
       { label: 'Weld bead', icon: 'Spline', class: 'Geometry.Weldments.WeldBeadAtFaces', tip: 'A fillet weld in the corner where two parts meet: click the side of the column (or member), then the plate it stands on, and set the leg size. It runs the length the two faces share and is listed in the weld table. (Along a line you give: Weld bead in All modules.)' },
       { label: 'Groove weld', icon: 'Triangle', class: 'Geometry.Weldments.GrooveWeld', tip: "A V or square groove weld between two plates butted edge to edge: pick the seam line, click the plates' top face beside it, set the angle and root gap. Listed in the Weld table by type." },   // audit WD-002
       { label: 'Intermittent weld', icon: 'Waypoints', class: 'Geometry.Weldments.IntermittentWeldAtFaces', tip: 'Short welds at a pitch along the corner where two parts meet (a 50-100 weld): click the two faces, then set the bead length and pitch. As many as fit, centred on the seam; listed in the weld table. (Along a line you give: Intermittent weld in All modules.)' },
@@ -1057,12 +1130,14 @@ export const COMMAND_TABS = [
       { label: 'Lip', icon: 'Frame', class: 'Geometry.Operations.Lip', tip: 'Click the face, where the middle of the rectangle goes, then its size, wall and height. You get a thin wall round the rectangle: the tongue of a lid-and-case joint. Groove is the mating slot.' },
       { label: 'Groove', icon: 'Minus', class: 'Geometry.Operations.Groove', tip: 'Click the face, where the middle of the rectangle goes, then its size, wall and depth (match the Lip). You get a thin channel cut round the rectangle: the slot a Lip fits into.' },
       { label: 'Lip and groove', icon: 'Frame', class: 'Geometry.Operations.LipGroovePair', tip: 'Click the two halves as they stand closed. The lip follows the wall where they touch, and the groove takes its size from the lip.', use: 'Line up a lid and a case with one set of sizes.' },   // TR-132
+      { label: 'Case halves', icon: 'SquareSplitVertical', class: 'Geometry.Operations.CaseHalves', tip: 'Click a closed form, then the plane the halves come apart along, and a parting surface if the seam is curved. You get both halves hollow, with a lip, its groove and the gap along the seam.', use: 'Make a curved product in two shells that fit.' },
       { label: 'Snap hook', icon: 'CornerUpRight', class: 'Geometry.Operations.SnapHook', tip: 'Click the face where the hook stands, at the middle of its base, then its size and catch. You get a cantilever snap-fit arm with a ramped catch, square to that face.' },
       { label: 'Snap groove', icon: 'Minus', class: 'Geometry.Operations.SnapPocket', tip: 'Put the hook in its latched place, then click the wall and the part with the hook. The wall gets a pocket round the catch, with room on every side.' },
     ] },
     { label: 'Change', commands: [
       { label: 'Shell', icon: 'SquareDashed', class: 'Geometry.Operations.ShellSolid', tip: 'Click the part, then the faces to remove as openings, or choose Open (top, bottom or both); type the wall. You get the part hollowed to a uniform wall.' },
       { label: 'Draft', icon: 'Triangle', class: 'Geometry.Operations.DraftFaces', tip: 'Click the part, the faces to tilt, then the neutral plane they tilt about (often the parting plane); type the angle. The part then leaves the mould square to that plane.' },
+      { label: 'Draft wall', icon: 'Triangle', class: 'Geometry.Operations.DraftWall', tip: 'Click a curved part standing on its parting plane, then the plane; type the angle. Where the skin leans too little you get a straight drafted wall down to the plane.' },
       { label: 'Fillet', icon: 'CornerUpRight', class: 'Geometry.Operations.FilletEdges', tip: 'Round edges: the outside radius is the inside radius plus the wall.' },
     ] },
     { label: 'Mould', commands: [
@@ -1097,10 +1172,13 @@ export const COMMAND_TABS = [
     { label: 'Parts', commands: [
       { label: 'Bill of materials', group: 'Bill of materials', icon: 'ClipboardList', action: 'inspect:bom', tip: 'Every part of the model with its size, volume, material and mass, grouped by what is the same: the list to order or make from.' },
       { label: 'Bill (CSV)', group: 'Bill of materials', icon: 'FileSpreadsheet', action: 'export:bom', tip: 'Download the bill of materials as a CSV file for a spreadsheet: part, size, volume, material, mass.', use: 'Choose it to export the parts list as a CSV file for use in a spreadsheet.' },
-      { label: 'Cost estimate', icon: 'Calculator', action: 'export:cost', tip: 'Material, laser cut, bends and welds per line, totalled, at default shop rates, with the stock each part is cut from.', use: 'Use it to see material, laser cut, bend, and weld costs per line and total, based on default shop rates.' },
+      { label: 'Shop and batch', icon: 'Factory', action: 'make:shop', tip: 'The shop (rates, kerf, sheet and bar sizes) and how many products are made: the cost, nest, cut plan, route and G-code are for them.' },
+      { label: 'Preview', icon: 'ScanSearch', action: 'make:preview', tip: 'See an output in the app before you save it: a cost, route, check or list as a table, a nest or decal sheet as a picture, G-code as its toolpath.' },
+      { label: 'Route', icon: 'ListOrdered', action: 'export:route', tip: 'The bill of process as CSV: for each part the operations that make it (laser, bend, saw, mill, print, mould, weld, inspect, pack), the work centre and a time.' },
+      { label: 'Cost estimate', icon: 'Calculator', action: 'export:cost', tip: 'Each part priced by its process (sheet, frame, machined, printed, moulded): material bought, cutting, bends, saw cuts, machining, printing, moulding, welds, set-up and overhead, for the shop and batch chosen.', use: 'Use it to see material, laser cut, bend, and weld costs per line and total, based on default shop rates.' },
       { label: 'Stock size', icon: 'Ruler', class: 'Geometry.Operations.StockSize', tip: 'Click the part, then choose the box (turned with the part, or along X, Y and Z) and any extra on every side; you get its raw stock size, length x width x thickness, recorded for the bill of materials, cost and nesting.' },
       { label: 'Bounding box', icon: 'BoxSelect', class: 'Geometry.Solids.BoundingSolid', tip: 'The smallest box round a part as a solid, turned with it or along the axes.' },
-      { label: 'Fabrication sheet', icon: 'FileImage', action: 'export:fabdrawing', tip: 'An A3 drawing: views, balloons, bill of materials, cut list, welds and flat patterns.', use: 'Generate an A3 drawing with views, balloons, bill of materials, cut list, welds, and flat patterns for fabrication.' },
+      { label: 'Fabrication sheet', icon: 'FileImage', action: 'make:fabdrawing', tip: 'A fabrication drawing of the model, opened in Documents: views, balloons, bill of materials, cut list, welds and flat patterns. Edit, revise and release it like any drawing.', use: 'Make a fabrication drawing (views, balloons, bill of materials, cut list, welds, flat patterns) that can be edited, revised and released.' },
     ] },
     { label: 'Check', commands: [
       { label: 'Shop check', icon: 'ShieldCheck', action: 'export:shopcheck', tip: 'Every check that applies to the model in one table: sheet, weld, mould (plastic parts), hole, route, fit and strength checks, each with its counts of ok, warnings and failures and the first problem. The detail is in each export of its own.', use: 'Use it to see a summary of all sheet, weld, mould, hole, route, and fit check results in one table.' },
@@ -1114,44 +1192,62 @@ export const COMMAND_TABS = [
       { label: '3MF', group: 'Export', icon: 'Download', action: 'export:3mf', tip: 'Download the model as 3MF for 3D printing: millimetres, a part per object, colours per face.', use: 'Choose it to export a 3D print file with colours per face, unlike STL which loses colour.' },
       { label: 'Send to slicer', icon: 'Send', action: 'make:slicer', tip: 'Open the model as 3MF in the slicer on this machine (PrusaSlicer, OrcaSlicer, Bambu Studio or Cura); downloads the 3MF when none is found.' },
       { label: 'Drawing', icon: 'Printer', action: 'export:pdf', tip: 'Download an ISO drawing sheet as PDF: standard views, border and zones, title block and scale. For a full drawing with dimensions, use Documents > Drawing.' },
-      { label: 'Laser kerf DXF', icon: 'FileDown', action: 'export:kerfdxf', tip: 'Flat patterns as cut paths with the kerf (0.2 mm) taken off: outlines offset out, holes in.', use: 'Use it to generate flat pattern cut paths for laser cutting, offsetting outlines out and holes in by the kerf.' },
-      { label: 'Milling G-code', icon: 'Cog', action: 'export:camgcode', tip: '2.5D milling with a 6 mm tool: pockets cleared by offsets and finished on their medial axis, then holes and outline cut outside the part.', use: 'Generate toolpaths for 2.5D milling with a 6 mm tool, including pockets, holes, and outlines.' },
+      { label: 'Laser kerf DXF', icon: 'FileDown', action: 'export:kerfdxf', tip: 'Flat patterns as cut paths with the shop\'s kerf (0.2 mm by default) taken off: outlines offset out, holes in, on the shop\'s layer names.', use: 'Use it to generate flat pattern cut paths for laser cutting, offsetting outlines out and holes in by the kerf.' },
+      { label: 'Milling options', icon: 'Settings2', action: 'make:cam', tip: 'Machine (post), tool, spindle, steps, feeds and holding tabs for the milling G-code, with the toolpath drawn before you save it.' },
+      { label: 'Milling G-code', icon: 'Cog', action: 'export:camgcode', tip: '2.5D milling of the solid parts with the Milling options: tool call and spindle, pockets, holes and outline with ramps, holding tabs and arcs; sheet parts are left to the laser.', use: 'Generate toolpaths for 2.5D milling with a 6 mm tool, including pockets, holes, and outlines.' },
     ] },
   ] },
   // Documents: reading and writing engineering documents, all held as MT (`docs:<page>[:<command>]`); see docs/architecture/MT_DOCUMENTS.md.
-  // Five tabs, by what a person does (step 9, choice A, 2026-12-13). Reading and writing are one page: Document, Code and Split in the top bar choose between them.
-  { id: 'doc_document', label: 'Document', panels: [
-    { label: 'New', columns: 6, commands: [
-      { label: 'Standard', icon: 'Landmark', action: 'docs:new:standard', tip: 'Start a standard: rules that hold for more than one product.' },
-      { label: 'Specification', icon: 'ClipboardList', action: 'docs:new:specification', tip: 'Start a specification: what the product must achieve, checked against its model.' },
-      { label: 'Report', icon: 'ScrollText', action: 'docs:new:report', tip: 'Start a report: what was tested, how, and the results.' },
-      { label: 'Email', icon: 'Mail', action: 'docs:new:email', tip: 'Start an email thread by hand. An email file comes in through Import file.' },
-      { label: 'Note', icon: 'NotebookPen', action: 'docs:new:note', tip: 'Start a note, on notebook paper.' },
-      { label: 'More types', icon: 'Ellipsis', action: 'docs:new', tip: 'Start any type of document, in any project: change orders, drawings, manuals and lists as well.' },
+  // A tab for each family of document types (step 9, proposal D, 2026-12-18): choosing one filters the list on the left, and opening a document goes to its tab.
+  // The Add buttons write ordinary MT text after the chosen line (documents/addUnit.js), so undo, Split and Save work as for typed text.
+  { id: 'doc_all', label: 'All', panels: [
+    { label: 'New', commands: [
+      { label: 'New document', icon: 'FilePlus', action: 'docs:new', tip: 'Start any type of document in any project, or start from a template.' },
     ] },
     { label: 'Bring in', commands: [
       { label: 'Import file', icon: 'FileInput', action: 'docs:library:import', tip: 'Bring in a file: Markdown, text, email, CSV/TSV, XLSX, DOCX, HTML or ReqIF is translated into MT; any other file (a PDF, say) is stored as a record. The raw file is kept as it came, with the MT beside it for people and agents to read.' },
-      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
+    ] },
+    { label: 'Requirements', commands: [
+      { label: 'All requirements', caption: 'Requirements', icon: 'ListChecks', action: 'docs:requirements', tip: 'The requirements of the open document, judged against its model. Import to Brief puts them in the Brief of the project.' },
+      { label: 'Check against model', caption: 'Check', icon: 'ShieldCheck', action: 'docs:requirements:check', tip: 'Judge the requirements of the document against its model with the harness evaluators. The Brief is not changed.', use: 'Run it to verify if your current model meets the requirements defined in the document without altering the brief.' },
+      { label: 'Import to Brief', icon: 'Upload', action: 'docs:requirements:to-brief', tip: 'Put the requirements of the document into the Brief of the project, each citing the document. An agreed one whose limit changed goes back to proposed.', use: 'Use it to move requirements from a document into the project Brief, citing the source.' },
+      { label: 'Open Brief', icon: 'ClipboardList', action: 'agentic:brief', tip: 'Go to the Brief in the Agentic workspace.', use: 'Select it to view the project requirements in the Agentic workspace, rather than importing them from a document.' },
     ] },
     { label: 'This document', commands: [
-      { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit in the document list.' },
-      { label: 'Check against model', icon: 'ShieldCheck', action: 'docs:requirements:check', tip: 'Judge the requirements of the document against its model, in the Requirements tab. The Brief is not changed.' },
-      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing is printed at its true size from the Drawings tab.' },
+      { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit of the open document.' },
+      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
+      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing makes its PDF, which keeps its true size.' },
+      { label: 'Export', icon: 'FileDown', action: 'docs:read:export', tip: 'Download the saved document as PDF, Word, Markdown or HTML, with its values, tables and pictures.' },
+      { label: 'Next revision', icon: 'FilePlus', action: 'docs:read:revise', tip: 'Make the next revision of the open document as a new draft beside it. The one it replaces is marked superseded when the new one is released.' },
     ] },
   ] },
-  { id: 'doc_requirements', label: 'Requirements', panels: [
-    { label: 'Check', commands: [
-      { label: 'Check', icon: 'ShieldCheck', action: 'docs:requirements:check', tip: 'Judge the requirements of the document against its model with the harness evaluators. The Brief is not changed.', use: 'Run it to verify if your current model meets the requirements defined in the document without altering the brief.' },
+  { id: 'doc_standards', label: 'Standards', panels: [
+    { label: 'New', commands: [
+      { label: 'Standard', icon: 'Landmark', action: 'docs:new:standard', tip: 'Start a standard: rules that hold for more than one product.' },
+      { label: 'Specification', icon: 'ClipboardList', action: 'docs:new:specification', tip: 'Start a specification: what the product must achieve, checked against its model.' },
     ] },
-    { label: 'Brief', commands: [
-      { label: 'Import to Brief', icon: 'Upload', action: 'docs:requirements:to-brief', tip: 'Put the requirements of the document into the Brief of the project, each citing the document. An agreed one whose limit changed goes back to proposed.', use: 'Use it to move requirements from a document into the project Brief, citing the source.' },
-      { label: 'Publish revision', icon: 'Send', action: 'docs:requirements:publish', tip: 'Write the agreed Brief requirements that come from no document into the next revision of this specification.', use: 'Use it to save agreed requirements that exist only in the Brief into the next revision of the specification.' },
-      { label: 'Open Brief', icon: 'ClipboardList', action: 'agentic:brief', tip: 'Go to the Brief in the Agentic workspace.', use: 'Select it to view the project requirements in the Agentic workspace, rather than importing them from a document.' },
+    { label: 'Add', commands: [
+      { label: 'Clause', icon: 'Heading', action: 'docs:add:clause', tip: 'A numbered clause with a paragraph, after the section of the line you chose.' },
+      { label: 'Requirement', icon: 'ListChecks', action: 'docs:add:requirement', tip: 'A requirement with the next free anchor, after the line you chose. Write its limit in the code to have it checked.' },
+      { label: 'Applies when', icon: 'Filter', action: 'docs:add:when', tip: 'Say when the chosen line holds: a sentence a person answers, or a comparison with the model.' },
+      { label: 'Table', icon: 'Table2', action: 'docs:add:table', tip: 'A table with two columns and one row, after the line you chose.' },
+    ] },
+    { label: 'Requirements', commands: [
+      { label: 'Check against model', caption: 'Check', icon: 'ShieldCheck', action: 'docs:requirements:check', tip: 'Judge the requirements of the document against its model with the harness evaluators. The Brief is not changed.' },
+      { label: 'Import to Brief', icon: 'Upload', action: 'docs:requirements:to-brief', tip: 'Put the requirements of the document into the Brief of the project, each citing the document.' },
+      { label: 'New revision', icon: 'Send', action: 'docs:requirements:publish', tip: 'Write the agreed Brief requirements that come from no document into the next revision of this specification.' },
+    ] },
+    { label: 'This document', commands: [
+      { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit of the open document.' },
+      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
+      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing makes its PDF, which keeps its true size.' },
+      { label: 'Export', icon: 'FileDown', action: 'docs:read:export', tip: 'Download the saved document as PDF, Word, Markdown or HTML, with its values, tables and pictures.' },
+      { label: 'Next revision', icon: 'FilePlus', action: 'docs:read:revise', tip: 'Make the next revision of the open document as a new draft beside it. The one it replaces is marked superseded when the new one is released.' },
     ] },
   ] },
   { id: 'drawing', label: 'Drawings', panels: [
     { label: 'Drawing', commands: [
-      { label: 'New drawing', icon: 'DraftingCompass', action: 'drawing:new', tip: "A drawing of the open model: an MT file in the project's Drawings folder with the standard views, a title block and notes. Its sheet, scale and views are set in Inspect." },
+      { label: 'New drawing', icon: 'DraftingCompass', action: 'drawing:new', tip: "A drawing of the open model: an MT file in the project's Documents/Drawings folder with the standard views, a title block and notes. Its sheet, scale and views are set in Inspect." },
       { label: 'Pipe isometrics', icon: 'Network', action: 'drawing:piping', tip: 'A piping isometric of every pipe line of the open model: lengths, welds, spool numbers, parts list and cut lengths, one drawing for each line.', use: 'Use it to make the shop drawings of pipe lines.' },
       { label: 'Save', icon: 'Save', action: 'drawing:save', tip: "Save the drawing's source (Ctrl S while the drawing is open)." },
       { label: 'Draw again', icon: 'RefreshCw', action: 'drawing:render', tip: 'Render the sheet again from the source, for example after the model changed.', use: 'Use it to refresh the drawing sheet after the source model changes.' },
@@ -1167,6 +1263,7 @@ export const COMMAND_TABS = [
       { label: 'Size', icon: 'Ruler', action: 'drawing:add:dim', tip: 'Put a size on the sheet: click two corners or centres in one view.' },
       { label: 'Radius', icon: 'Radius', action: 'drawing:add:radius', tip: 'Put the radius of an arc on the sheet: click the arc.' },
       { label: 'Diameter', icon: 'Circle', action: 'drawing:add:diameter', tip: 'Put the diameter of a circle on the sheet: click the circle.' },
+      { label: 'Chamfer', icon: 'Scaling', action: 'drawing:add:chamfer', tip: 'Put the size of a chamfer on the sheet, such as 1 x 45°: click the edge of the chamfer.' },
       { label: 'Datum letter', icon: 'Crosshair', action: 'drawing:add:datum', tip: 'Name a face A, B or C on this sheet.' },
       { label: 'Finish symbol', icon: 'Check', action: 'drawing:add:finish', tip: 'Say how smooth a face must be, on this sheet.' },
       { label: 'Tolerance frame', icon: 'Frame', action: 'drawing:add:gdt', tip: 'Say how flat, round or well placed a face must be, on this sheet.' },
@@ -1191,50 +1288,87 @@ export const COMMAND_TABS = [
       { label: 'Export bill (CSV)', icon: 'FileSpreadsheet', action: 'export:bom', tip: 'Download the bill of materials as a CSV file for a spreadsheet: part, size, volume, material, mass.', use: 'Use it to download the bill of materials as a CSV file for a spreadsheet, containing part, size, volume, material, and mass.' },
     ] },
   ] },
+  { id: 'doc_reports', label: 'Reports', panels: [
+    { label: 'New', commands: [
+      { label: 'Report', icon: 'ScrollText', action: 'docs:new:report', tip: 'Start a report: what was tested, how, and the results. About a model, it names the part with its mass, material and newest shot.' },
+      { label: 'Test plan', icon: 'ListChecks', action: 'docs:new:testplan', tip: 'Start a test plan: the setup, the steps and what makes the test pass.' },
+      { label: 'Inspection report', caption: 'Inspection', icon: 'Ruler', action: 'docs:new:inspection', tip: 'Start an inspection report: each size of the first part made, measured against the drawing.' },
+      { label: 'Design review', icon: 'MessageSquare', action: 'docs:new:review', tip: 'Start a design review: what was reviewed, what was found, and the decision.' },
+    ] },
+    { label: 'Add', commands: [
+      { label: 'Numbered section', icon: 'Heading', action: 'docs:add:section', tip: 'A numbered section with a paragraph, after the section of the line you chose.' },
+      { label: 'Measured value', icon: 'Gauge', action: 'docs:add:value', tip: 'A measured value with the next free anchor. Say in the code which limit it verifies.' },
+      { label: 'Table', icon: 'Table2', action: 'docs:add:table', tip: 'A table with two columns and one row, after the line you chose.' },
+      { label: 'Figure', icon: 'Image', action: 'docs:add:figure', tip: 'A figure with its caption and the picture it shows, from the Figures folder beside the document.' },
+    ] },
+    { label: 'This document', commands: [
+      { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit of the open document.' },
+      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
+      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing makes its PDF, which keeps its true size.' },
+      { label: 'Export', icon: 'FileDown', action: 'docs:read:export', tip: 'Download the saved document as PDF, Word, Markdown or HTML, with its values, tables and pictures.' },
+      { label: 'Next revision', icon: 'FilePlus', action: 'docs:read:revise', tip: 'Make the next revision of the open document as a new draft beside it. The one it replaces is marked superseded when the new one is released.' },
+    ] },
+  ] },
+  { id: 'doc_changes', label: 'Changes', panels: [
+    { label: 'New', commands: [
+      { label: 'Change order', icon: 'FilePen', action: 'docs:new:change', tip: 'Start a change order: what changes, who decided it and from when.' },
+    ] },
+    { label: 'Add', commands: [
+      { label: 'Decision', icon: 'Gavel', action: 'docs:add:decision', tip: 'A decision of the change board: where it applies, who decided, when it was signed and when it takes effect.' },
+      { label: 'New limit', icon: 'Ruler', action: 'docs:add:limit', tip: 'A decision that sets a new limit, with where it applies and from when.' },
+      { label: 'From serial or date', icon: 'CalendarClock', action: 'docs:add:from', tip: 'Say from which serial the chosen line holds, or, on a decision, the day it takes effect.' },
+    ] },
+    { label: 'This document', commands: [
+      { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit of the open document.' },
+      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
+      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing makes its PDF, which keeps its true size.' },
+      { label: 'Export', icon: 'FileDown', action: 'docs:read:export', tip: 'Download the saved document as PDF, Word, Markdown or HTML, with its values, tables and pictures.' },
+      { label: 'Next revision', icon: 'FilePlus', action: 'docs:read:revise', tip: 'Make the next revision of the open document as a new draft beside it. The one it replaces is marked superseded when the new one is released.' },
+    ] },
+  ] },
+  { id: 'doc_messages', label: 'Messages', panels: [
+    { label: 'New', commands: [
+      { label: 'Email', icon: 'Mail', action: 'docs:new:email', tip: 'Start an email thread by hand. An email file comes in through Import file, in the All tab.' },
+      { label: 'Note', icon: 'NotebookPen', action: 'docs:new:note', tip: 'Start a note, on notebook paper.' },
+    ] },
+    { label: 'Add', commands: [
+      { label: 'Answer', icon: 'Reply', action: 'docs:add:answer', tip: 'An answer to the last message: sender and receiver swapped, Re: before the subject.' },
+      { label: 'Proposal', icon: 'MessageSquare', action: 'docs:add:proposal', tip: 'A proposal in the chosen message, quoting it. A mail can only propose: the decision itself belongs in a change order.' },
+      { label: 'Attachment', icon: 'Paperclip', action: 'docs:add:attachment', tip: 'Name a file the message came with. The file itself is brought in with Import file.' },
+    ] },
+    { label: 'This document', commands: [
+      { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit of the open document.' },
+      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
+      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing makes its PDF, which keeps its true size.' },
+      { label: 'Export', icon: 'FileDown', action: 'docs:read:export', tip: 'Download the saved document as PDF, Word, Markdown or HTML, with its values, tables and pictures.' },
+      { label: 'Next revision', icon: 'FilePlus', action: 'docs:read:revise', tip: 'Make the next revision of the open document as a new draft beside it. The one it replaces is marked superseded when the new one is released.' },
+    ] },
+  ] },
+  { id: 'doc_manuals', label: 'Manuals and lists', panels: [
+    { label: 'New', commands: [
+      { label: 'Manual', icon: 'BookOpen', action: 'docs:new:manual', tip: 'Start a manual: steps to follow.' },
+      { label: 'List', icon: 'Table2', action: 'docs:new:list', tip: 'Start a list: a table of items or values.' },
+      { label: 'FMEA', icon: 'TriangleAlert', action: 'docs:new:fmea', tip: 'Start an FMEA: how the design can fail, what that does, and what prevents or finds it.' },
+      { label: 'Datasheet', icon: 'FileSpreadsheet', action: 'docs:new:datasheet', tip: 'Start a datasheet: the properties of a part, as a supplier states them.' },
+    ] },
+    { label: 'Add', commands: [
+      { label: 'Step', icon: 'Footprints', action: 'docs:add:step', tip: 'The next step of the chosen procedure.' },
+      { label: 'Warning', icon: 'TriangleAlert', action: 'docs:add:warning', tip: 'A warning, after the line you chose.' },
+      { label: 'Row', icon: 'Rows3', action: 'docs:add:row', tip: 'An empty row at the end of the chosen table.' },
+      { label: 'Column', icon: 'Columns3', action: 'docs:add:column', tip: 'An empty column at the end of the chosen table, in every row.' },
+    ] },
+    { label: 'This document', commands: [
+      { label: 'Next to review', icon: 'CheckCheck', action: 'docs:read:next', tip: 'Go to the next unit that was extracted and nobody has reviewed yet.', use: 'Use it to move to the next unreviewed unit of the open document.' },
+      { label: 'Search all', icon: 'Search', action: 'docs:library:search', tip: 'Search every document of the project and the shared Standards; each hit names its document, anchor and line.' },
+      { label: 'Print', icon: 'Printer', action: 'docs:read:print', tip: 'Print the page, or keep it as a PDF. A drawing makes its PDF, which keeps its true size.' },
+      { label: 'Export', icon: 'FileDown', action: 'docs:read:export', tip: 'Download the saved document as PDF, Word, Markdown or HTML, with its values, tables and pictures.' },
+      { label: 'Next revision', icon: 'FilePlus', action: 'docs:read:revise', tip: 'Make the next revision of the open document as a new draft beside it. The one it replaces is marked superseded when the new one is released.' },
+    ] },
+  ] },
   { id: 'doc_presentations', label: 'Presentations', panels: [
     { label: 'Shots', commands: [
       { label: 'Render shots', icon: 'Aperture', action: 'render:open', tip: 'Open the Render panel over the 3D view: choose a look (Realistic, X-ray, Highlight, Flat) and a camera, and keep them as shots.', use: 'Use it to make or change the shots of the open model; their pictures are rendered in the 3D view.' },
       { label: 'Read again', icon: 'RefreshCw', action: 'docs:presentations:refresh', tip: 'Read the shot lists and their pictures again, for example after Render all.' },
-    ] },
-  ] },
-  { id: 'explore', label: 'Explore', panels: [
-    { label: 'What if', commands: [
-      { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'The values that drive the model (lengths, angles, counts): change one and every feature that uses it follows. Also sweeps, configurations and the parameter graph.' },
-      { label: 'Gallery', icon: 'LayoutGrid', action: 'explore:gallery', tip: 'The variants of the model side by side as pictures with their volume, mass and size: several values of one parameter, or every saved configuration. Pick two to compare them in 3D, one over the other.', use: 'Use it to see variants of the model next to each other and compare two in 3D before choosing one.' },
-      { label: 'Sweep', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild the model across a parameter range: a chart of how its mass, volume or size follows, and which values fail.' },
-      { label: 'Configurations', icon: 'TableProperties', action: 'parameters:configurations', tip: 'Save and apply named sets of parameter values, and build two or more side by side to compare their volume, mass and size.', use: 'Use it to save named sets of parameter values and compare them side by side; for a single range check use Sweep.' },
-      { label: 'Drive joints', icon: 'Play', action: 'parameters:drive', tip: 'Move a joint with a slider; the model rebuilds when you let go.' },
-    ] },
-    { label: 'Check', commands: [
-      { label: 'Interference', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance.' },
-      { label: 'Properties', icon: 'Weight', action: 'inspect:properties', tip: 'Volume, mass, centre of mass, size and inertia.' },
-    ] },
-    { label: 'Simulate', commands: [
-      { label: 'Motion', icon: 'Activity', action: 'goto:simulation:sim_motion', tip: 'Simulation > Motion: the joints of the model driven and simulated with MuJoCo, with gravity and contact.', use: 'Use it to see how the model moves on its joints under gravity and contact.' },
-      { label: 'Flight', icon: 'Send', action: 'goto:simulation:sim_flight', tip: 'Simulation > Flight: fly the paper plane and see how its balance changes the glide.', use: 'Use it to fly the paper plane and see how the clip and the wing change the glide.' },
-    ] },
-  ] },
-  // Exchange: one Import for any file from this computer and one Export for every format (exchangeModel.js); the library-path readers that
-  // add a file to the open model as one feature sit apart, so nobody has to know which of nine buttons takes their file.
-  { id: 'exchange', label: 'Exchange', panels: [
-    { label: 'Files', commands: [
-      { label: 'Import', icon: 'Upload', action: 'app:import', tip: 'Bring in any file from this computer: a STEP part or assembly (each part exact, joints kept), IGES, BREP, XBF, an STL, OBJ or glTF mesh, or a point cloud. Pick it or drop it; LOOM sends it to the right import.', use: 'Use it to bring any CAD, mesh or point-cloud file from this computer into LOOM as a new project.' },
-      { label: 'Export', icon: 'Download', action: 'app:export', tip: 'Download the model, or only the selected parts, as STEP, STL, IGES, glTF, VRML, BREP or XBF; STL in the unit you choose.', use: 'Use it to save the model or the selected parts in the format another program reads.' },
-      { label: 'Drawing', icon: 'Printer', action: 'export:pdf', tip: 'Download an ISO drawing sheet as PDF: standard views, border and zones, title block and scale. For a full drawing with dimensions, use Documents > Drawing.' },
-      { label: 'Bill (CSV)', icon: 'FileSpreadsheet', action: 'export:bom', tip: 'Download the bill of materials as a CSV file for a spreadsheet: part, size, volume, material, mass.' },
-    ] },
-    { label: 'Into this model', commands: [
-      { label: 'STEP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportStep', tip: 'Add a STEP file kept in the model library to this model as one feature: type its path (User Library/Parts/bracket.step), then check its unit. You get the part as a plain body, no feature history, ready for holes and fillets.' },
-      { label: 'IGES as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportIges', tip: 'A solid from an IGES file in the model library, added to this model; surface models are sewn closed.' },
-      { label: 'BREP as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportBrep', tip: 'Type the path of a .brep file kept in the model library, then check its unit. You get the solid in it as a plain body, ready for holes, fillets and cuts.' },
-      { label: 'XBF as a feature', icon: 'FileInput', class: 'Geometry.Import.ImportDocument', tip: 'The parts of a LOOM native document (.xbf) in the model library, added to this model.' },
-      { label: 'Surfaces', icon: 'FileInput', class: 'Geometry.Surfaces.ImportSurfaceFile', tip: 'The faces of an IGES, BREP or STEP file in the model library as a surface.' },
-      { label: 'Mesh', icon: 'Triangle', class: 'Geometry.Surfaces.InsertMesh', tip: 'Browse for an STL, OBJ or glTF file in the model library, then say its unit; you get the mesh shown as it is (Convert mesh makes it a solid).' },
-      { label: 'Point cloud', icon: 'Scan', class: 'Geometry.Surfaces.InsertPointCloud', tip: 'Fit a surface through a point cloud file in the model library.' },
-    ] },
-    { label: 'Prepare', commands: [
-      { label: 'Divide faces', icon: 'Scissors', class: 'Geometry.Operations.DivideFaces', tip: 'Split closed faces at their seams and spline faces at kinks, for older CAD programs and meshers.' },
-      { label: 'Restrict geometry', icon: 'Settings2', class: 'Geometry.Operations.RestrictGeometry', tip: 'Convert to B-splines, limit degree and spans, or turn cylinders into revolutions for an exchange partner.' },
     ] },
   ] },
   { id: 'learn', label: 'Learn', panels: [
@@ -1253,90 +1387,149 @@ export const COMMAND_TABS = [
       { label: 'Command search', icon: 'Search', action: 'app:palette', tip: 'Find any command, or type a command id with JSON values (Ctrl+K).', use: 'Use it to find any command or type a command ID with JSON values, rather than looking up keyboard shortcuts.' },
     ] },
   ] },
-  // Simulation: analyses of the model as it stands. Statics is real; what is not built yet is marked planned, like Explore does.
-  { id: 'sim_statics', label: 'Statics', panels: [
-    { label: 'Balance', commands: [
-      { label: 'Stability', icon: 'Anchor', action: 'inspect:stability', tip: 'Check whether the model still stands in this pose: where its centre of mass falls against its footprint.', use: 'Check if the model stands upright in its current pose by comparing its centre of mass to its footprint.' },
-      { label: 'Mass and balance', icon: 'Weight', action: 'inspect:properties', tip: 'Mass, centre of mass, size and moments of inertia of the model or a selected part.', use: 'Use it to find the mass, centre of mass, and moments of inertia of a model or selected part.' },
-    ] },
-    { label: 'Contact', commands: [
-      { label: 'Interference', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance.' },
-    ] },
-    { label: 'What if', commands: [
-      { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'The values that drive the model (lengths, angles, counts): change one and every feature that uses it follows. Also sweeps, configurations and the parameter graph.' },
-      { label: 'Sweep', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild across a parameter range and report what fails.' },
-    ] },
-    { label: 'Planned', commands: [
-      { label: 'Stress', icon: 'Activity', planned: true, tip: 'Stress and deflection under load. Planned.' },
-      { label: 'Flow', icon: 'Waves', planned: true, tip: 'Airflow and fluid analysis. Planned.' },
+  // Analysis (2026-12-24): will it hold, and how warm does it get? One state of the model, worked out. Strength keeps the id of the old Statics tab,
+  // so saved ribbon choices hold. Mass is in Measure, Parameters in Review > Manage (and Design > Solid), Sweep in Review > What if.
+  { id: 'sim_statics', label: 'Strength', panels: [
+    { label: 'Strength', columns: 6, commands: [
+      { label: 'Solid stress', icon: 'Box', action: 'solid:check', tip: 'Stress, movement and natural frequency of solid parts under supports and loads on their faces, by finite elements: quickly on small cubes, or on a mesh fitted to the exact shape.', use: 'Use it on a solid part (a bracket, a plate, a shaft): pick the faces it is held by and the faces the load is on, then run.' },
+      { label: 'Bending and yielding', icon: 'Spline', action: 'large:check', tip: 'Bends a solid part as far as the load takes it, puts the load on in steps and takes it off again: where the metal yields, movement against load, and the shape that stays. One solid part, no contact. With only a yield strength known, the metal does not harden.', use: 'Use it when a part bends visibly or Solid stress says it yields: pick the faces it is held by and the faces the load is on, then run. It takes minutes and needs Gmsh and CalculiX.' },
+      { label: 'Buckling', icon: 'FoldVertical', action: 'buckling:check', tip: 'How many times this load a solid part can take before it suddenly folds, the shapes it folds to, and whether it yields first. One solid part, no contact. Real parts fold below this ideal load.', use: 'Use it on a slender or thin part that is pressed: pick the faces it is held by and the faces the load is on, then run. For a frame of members use Frame check. It needs Gmsh and CalculiX.' },
+      { label: 'Frame check', icon: 'Activity', action: 'frame:check', tip: 'Supports and loads on a weldment frame: stress in each member, how far it bends, and the load that would buckle it, drawn on the model.', use: 'Use it on a frame of weldment members to see whether it holds a load: pick supports and loads, check Ready to run?, then run.' },
+      { label: 'Fatigue', icon: 'Repeat', action: 'fatigue:check', tip: 'How long a part lasts under a load that repeats: Solid stress with the load going from nothing to full and back (or one way then the other), by the stress-life curve and the Goodman line. Frame check has the same option.', use: 'Use it on a part loaded again and again (a pedal crank, a bracket on a vibrating machine): set the cycles it must last, then run.' },
     ] },
   ] },
-  // Flight: throw the open model as a glider. The flight is stepped through time on the server (mtstudio/flight/glide.py): forward, up-down and pitch.
-  { id: 'sim_flight', label: 'Flight', panels: [
-    { label: 'Plane', commands: [
-      { label: 'Paper plane', icon: 'Triangle', action: 'flight:example', tip: 'Open the example: a paper dart folded from one A4 sheet, with a paper clip on its nose.', use: 'Open it to load the A4 paper dart example with a nose clip, then adjust its geometry in Setup.' },
-      { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'Length, span, dihedral, and where the paper clip sits: the clip moves the centre of mass.', use: 'Set the plane\'s length, span, and clip position to adjust its centre of mass before running a flight simulation.' },
+  { id: 'an_thermal', label: 'Thermal', panels: [
+    { label: 'Heat', commands: [
+      { label: 'Temperature', icon: 'Sun', action: 'thermal:check', tip: 'Steady temperatures in solid parts: faces held at a temperature, heat put in, cooling to the air, by conduction on a mesh of small cubes.', use: 'Use it on a part that gets warm (a heat sink, a motor mount, a housing): hold a face at a temperature or cool it to the air, add the heat, then run.' },
+      { label: 'Heat over time', icon: 'Timer', action: 'heat-over-time:check', tip: 'How one solid part warms up or cools down over time: the temperature of the hottest, the coldest and a picked point, the colours played over time, and how long until a point reaches a temperature. One material, no radiation, no contact, no stress.', use: 'Use it to see how long a part takes to get warm or cool down: pick the heat as in Temperature, give the start temperature and the time, pick a point to follow, then run. It needs Gmsh and CalculiX, and a specific heat in the material library.' },
+      { label: 'Thermal stress', icon: 'Flame', action: 'thermal-stress:check', tip: 'Steady temperatures in one solid part, then how much it moves and how much stress comes from its expansion, with loads if you want. It tells the stress from heat and from loads apart. One material, no heating up over time, no radiation, no contact.', use: 'Use it on a part that is held and gets warm or cold: pick the faces that hold it and the heat, give the temperature at which it is free of stress, then run. It needs Gmsh and CalculiX, and an expansion coefficient in the material library.' },
+    ] },
+  ] },
+  // Simulation: what the model does over time, with general tools only: a model to try them on is opened from the library, not from a button.
+  // Kinematics (2026-12-24) is how it moves, with no mass and no force: by hand (tryit/TryItPanel.jsx, only the picture moves), over time
+  // (motion/KinematicsPanel.jsx, the model rebuilt at each frame) and what runs into what. Dynamics is what mass and forces do: the open model as
+  // rigid bodies on joints, stepped by MuJoCo on the server (mtstudio/motion); the joints are found from its own angle and length parameters.
+  // `optional` names the setting that shows a group (off by default; the + after the tabs, or Preferences > Layout): Flight throws the open model
+  // as a glider (mtstudio/flight/glide.py), and is of use to few models.
+  { id: 'sim_kinematics', label: 'Kinematics', panels: [
+    { label: 'By hand', commands: [
+      { label: 'Live explode', icon: 'Boxes', action: 'motion:try:explode', tip: 'Take the open model apart with one slider while you turn the view: first its sub-assemblies, then their parts. It needs no mates and no saved view, and the model file does not change.', use: 'Use it to look inside an assembly; for a saved exploded view with its own steps, use Exploded views in Assemble.' },
+      { label: 'Move the parts', icon: 'Hand', action: 'motion:try:move', tip: 'Move the product by hand: drag a part or a slider and it follows at once, within its limits. Movements are found from the angles and lengths that place parts.', use: 'Use it to try how a product moves; for torque, use Sweep a joint, and for parts that run into each other, Clashes.' },
+      { label: 'Put back', icon: 'RotateCcw', action: 'motion:try:reset', tip: 'Put every part back where the model has it.' },
+    ] },
+    { label: 'Over time', commands: [
+      { label: 'Graphs', icon: 'ChartLine', action: 'motion:graphs', tip: 'Position, speed and acceleration over time while a joint moves out and back, or several joints follow a timeline: of the driven joint, of a point you pick, or of how a part turns. Save the numbers as CSV.', use: 'Use it to see how fast a part of a mechanism goes; for the torque it takes, use Sweep a joint in Dynamics.' },
+      { label: 'Traced path', icon: 'Spline', action: 'motion:path', tip: 'Pick a point on a part and see the line it draws in the 3D view while the joints move, with how far and how fast it goes.', use: 'Use it to see where a point of a mechanism goes, for example the end of an arm or a link.' },
+      { label: 'Swept space', icon: 'Box', action: 'motion:swept', tip: 'The space one part covers over the motion, shown as a see-through shape, with its volume and the parts it runs into, also between two frames.', use: 'Use it to see how much room a moving part needs; to test every joint and every part at once, use Clashes.' },
+    ] },
+    { label: 'Interference', commands: [
+      { label: 'Clashes', group: 'Interference', kind: 'Across the range of every joint', icon: 'Crosshair', action: 'motion:clashes', tip: 'Rebuild the saved model with every joint at points across its range and list what runs into what: moving parts and cables against the rest, screw threads and chain on teeth left out, and any pose the model cannot be built in.', use: 'Use it to find interference anywhere in the motion of a mechanism, for example cables or a fork through the frame as the bars turn.' },
+      { label: 'Part contact', group: 'Interference', kind: 'One joint, frame by frame', icon: 'Combine', action: 'parameters:study', tip: 'Drive one joint and see which parts touch or run into each other at each frame, every touch and overlap listed, and scrub the frames in 3D (exact shapes; the MuJoCo runs still collide with the floor only).', use: 'Use it to check which parts touch or collide during a joint\'s motion, unlike Drop which tests static stability.' },
+    ] },
+  ] },
+  { id: 'sim_motion', label: 'Dynamics', panels: [
+    { label: 'Study', commands: [
+      { label: 'Drop', icon: 'ArrowDownToLine', action: 'motion:drop', tip: 'Let the open model go just above a floor with its joints free: does it stand, roll or fall over, and how hard does it land?', use: 'Use it to test if a model stands, rolls, or falls when dropped onto a floor.' },
+      { label: 'Sweep a joint', icon: 'RotateCw', action: 'motion:sweep', tip: 'Hold the base and drive one joint across its range: the torque each joint needs while it moves and when it is held still.', use: 'Use it to find the torque each joint needs while moving or held still, for contact checks use Part contact.' },
+      { label: 'Motor', icon: 'Gauge', action: 'motion:motors', tip: 'Drive one joint with a motor at a speed and a torque limit: does it get there, how much torque does it give, and which parts touch on the way.', use: 'Use it to see whether a motor of a given torque can move a joint; for the torque a joint needs, use Sweep a joint.' },
       { label: 'Mass and balance', icon: 'Weight', action: 'inspect:properties', tip: 'Mass, centre of mass, size and moments of inertia of the model or a selected part.' },
     ] },
-    { label: 'Fly', commands: [
-      { label: 'Play flight', icon: 'Play', action: 'flight:play', tip: 'Throw the open model and watch it fly in the 3D view: set the throw speed and angle and how far the trailing edge is bent up.', use: 'Use it to visualize how the open model flies, adjusting throw speed, angle, and trailing edge bend.' },
+    { label: 'Forces', commands: [
+      { label: 'Joint forces', icon: 'Activity', action: 'motion:forces', tip: 'The full force and torque each joint carries over time, in the directions of the world or of the joint, with the largest value and its time, and the torque and power of the motors. Save the numbers as CSV.', use: 'Use it to size a pin, a bearing or a motor; for the torque to hold each joint still, use Sweep a joint.' },
+      { label: 'Loads', icon: 'ArrowDownToLine', action: 'motion:loads', tip: 'Put a force or a torque on a point you pick, all the time or for a span of time, in a fixed direction or turning with the part. Then run Joint forces.', use: 'Use it for what pushes on a mechanism from outside: a hand, a weight, a cutting force.' },
+      { label: 'Springs and dampers', icon: 'Spline', action: 'motion:springs', tip: 'Put a spring or a damper between two points you pick, or in a joint, and friction in a joint. You give the values: what is left empty is zero.', use: 'Use it for a mechanism that is held, returned or slowed by a spring or a damper.' },
     ] },
-    { label: 'Planned', commands: [
-      { label: 'Wind', icon: 'Waves', planned: true, tip: 'Head wind, tail wind and gusts. Planned.' },
+    { label: 'Flight', optional: 'layout.tool.flight', commands: [
+      { label: 'Play flight', icon: 'Play', action: 'flight:play', tip: 'Throw the open model and watch it fly in the 3D view: set the throw speed and angle and how far the trailing edge is bent up.', use: 'Use it to visualize how the open model flies, adjusting throw speed, angle, and trailing edge bend.' },
       { label: 'Turns', icon: 'RotateCw', planned: true, tip: 'Roll and yaw, so a bent wing tip makes the plane turn. Planned.' },
       { label: 'Longest glide', icon: 'Target', planned: true, tip: 'Hand the flight distance to Optimise, to search for the best span, clip position and throw. Planned.' },
     ] },
   ] },
-  // Motion: the open model as rigid bodies on joints, stepped by MuJoCo on the server (mtstudio/motion). The joints are found from the model's
-  // own angle and length parameters (a parameter that turns or slides parts rigidly is a joint), so any posed assembly works without new markup.
-  { id: 'sim_motion', label: 'Motion', panels: [
-    { label: 'Examples', commands: [
-      { label: 'Bicycle', icon: 'Bike', action: 'motion:example-bicycle', tip: 'Open the bicycle: steering, both wheels, cranks with pedals that stay level, and the seat post are its joints.', use: 'Open a pre-built bicycle model with steering, wheels, cranks, and seat post joints to test motion.' },
-            { label: 'UR10e robot', icon: 'Bot', action: 'motion:example-ur10e', tip: 'Open the UR10e six-axis robot, built from parts measured off the real one, with the link masses Universal Robots publishes (33.5 kg in all). Sweep the shoulder to see the 121 N m it takes to hold the arm stretched out, against a 330 N m joint.', use: 'Open it to study the six-axis arm\'s motion, link masses, and shoulder torque limits.' },
-      { label: 'Human arm', icon: 'Hand', action: 'motion:example-arm', tip: 'Open an adult arm on a torso: three shoulder angles, elbow, forearm turn and two at the wrist, each in its normal range, with segment masses from body measurements. Sweep the shoulder to see the 10 N m it takes to hold the arm out in front.', use: 'Use it to model human arm motion and shoulder torque, for robot or bicycle mechanisms use their respective examples.' },
-    ] },
-    { label: 'Run', commands: [
-      { label: 'Drop', icon: 'ArrowDownToLine', action: 'motion:drop', tip: 'Let the open model go just above a floor with its joints free: does it stand, roll or fall over, and how hard does it land?', use: 'Use it to test if a model stands, rolls, or falls when dropped onto a floor.' },
-      { label: 'Sweep a joint', icon: 'RotateCw', action: 'motion:sweep', tip: 'Hold the base and drive one joint across its range: the torque each joint needs while it moves and when it is held still.', use: 'Use it to find the torque each joint needs while moving or held still, for contact checks use Part contact.' },
-      { label: 'Mass and balance', icon: 'Weight', action: 'inspect:properties', tip: 'Mass, centre of mass, size and moments of inertia of the model or a selected part.' },
-      { label: 'Clashes', group: 'Interference', kind: 'Across the range of every joint', icon: 'Crosshair', action: 'motion:clashes', tip: 'Rebuild the saved model with every joint at points across its range and list what runs into what: moving parts and cables against the rest, screw threads and chain on teeth left out, and any pose the model cannot be built in.', use: 'Use it to find interference anywhere in the motion of a mechanism, for example cables or a fork through the frame as the bars turn.' },
-      { label: 'Part contact', group: 'Interference', kind: 'One joint, frame by frame', icon: 'Combine', action: 'parameters:study', tip: 'Drive one joint and see which parts touch or run into each other at each frame, every touch and overlap listed, and scrub the frames in 3D (exact shapes; the MuJoCo runs still collide with the floor only).', use: 'Use it to check which parts touch or collide during a joint\'s motion, unlike Drop which tests static stability.' },
-    ] },
-    { label: 'Planned', commands: [
-      { label: 'Motors', icon: 'Gauge', planned: true, tip: 'Drive a joint with a motor of a given torque and speed, and see whether it keeps up. Planned.' },
+  // Production (Production audit 2026-12-18, P1): getting the model made. Prepare sets the shop and batch and shows what it costs and the route;
+  // Cut holds the sheet and frame outputs, Machine the milling and laser files, Print the 3D print files. Review > Make keeps the same outputs.
+  // Build (2026-12-24): the whole product in one table, before the outputs by stage
+  { id: 'prod_build', label: 'Build', panels: [
+    { label: 'Product', commands: [
+      { label: 'Product table', icon: 'Table2', action: 'make:build', tip: 'Every different part of the product: how many, made or bought, its material, how it is made and what it is cut from. A part with no clear process asks you to choose.', use: 'Start here when you want to make a product: see what to make, what to buy and what is still open.' },
+      { label: 'Shopping list', icon: 'ShoppingCart', action: 'make:preview', target: { format: 'buy', from: 'build' }, tip: 'What to buy for the batch: sheets, bars, blocks, material and bought parts. The stock sizes are compared, and the one that buys the least material is on the list.', use: 'Use it before you order: check how full each sheet is and which sizes were compared.' },
+      { label: 'Work steps', icon: 'ListChecks', action: 'make:steps', tip: 'What to do, in order, and with which tools: first each part made, then how the parts go together, with the screws and welds of the model. Move a step up or down to change the order.', use: 'Use it to make the first one, or to write a work instruction. Where the model does not say how a part is held, the step says so.' },
+      { label: 'Shop and batch', icon: 'Factory', action: 'make:shop', tip: 'The shop and how many products are made: the counts, sheets and bars are for them.' },
     ] },
   ] },
-  // Forming: the dieless folding case study (User Library/DielessFolding, after Kheirandish, Jonsson and Tarkian, Production Engineering 20:37, 2026).
-  // What exists today is the model, its parameters and the sampling in Optimise; the time-dependent surrogate is planned and says so.
-  { id: 'sim_forming', label: 'Forming', panels: [
-    { label: 'Process', commands: [
-      { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'Sheet size and thickness, crease-wheel drop, and the left and right cone speeds (deg/s).' },
-      { label: 'Play fold', icon: 'Play', action: 'forming:play', tip: 'Watch the wheel drop, the cones turn and the sheet fold in the 3D view, with a time slider. Open DielessFolding first.', use: 'Use it to watch the sheet fold in the 3D view with a time slider after opening DielessFolding.' },
+  { id: 'prod_prepare', label: 'Prepare', panels: [
+    { label: 'Shop', commands: [
+      { label: 'Shop and batch', icon: 'Factory', action: 'make:shop', tip: 'The shop (rates, kerf, sheet and bar sizes) and how many products are made: the cost, nest, cut plan, route and G-code are for them.' },
+      { label: 'Shop profiles', icon: 'TableProperties', action: 'rules:shop', tip: 'The shops\' rates and sizes (User Library/Specs/shop.json): add your own, or change one.' },
+    ] },
+    { label: 'Plan', commands: [
+      { label: 'Preview', icon: 'ScanSearch', action: 'make:preview', tip: 'See an output in the app before you save it: a cost, route, check or list as a table, a nest or decal sheet as a picture, G-code as its toolpath.' },
+      { label: 'Cost', icon: 'Calculator', action: 'make:preview', target: { format: 'cost' }, tip: 'What each part costs to make by its process, for the shop and batch, shown as a table you can save.' },
+      { label: 'Route', icon: 'ListOrdered', action: 'make:preview', target: { format: 'route' }, tip: 'The operations that make each part, in order, with the work centre and a time: the traveller for the shop floor.' },
+      { label: 'Work orders', icon: 'CalendarClock', action: 'make:preview', target: { format: 'workorders' }, tip: 'One work order per part and one for the product, each operation planned on its work centre in the shop\'s shift: who waits for what, and when the batch is done.' },
+      { label: 'Traveller', icon: 'Printer', action: 'export:traveller', tip: 'A page per work order to print and send with the parts: operations, planned times and boxes to sign each one off.' },
+      { label: 'Fabrication drawing', icon: 'FileImage', action: 'make:fabdrawing', tip: 'A fabrication drawing of the model, opened in Documents: views, balloons, bill of materials, cut list, welds and flat patterns, to edit, revise and release.' },
+      { label: 'Bill of materials', icon: 'ClipboardList', action: 'inspect:bom', tip: 'Every part with its size, material and mass, grouped by what is the same.' },
+      { label: 'Footprint', icon: 'Leaf', action: 'make:preview', target: { format: 'lca' }, tip: 'kg CO2e of making the material of each part, from the materials library; parts with no material are named.' },
+    ] },
+    { label: 'Check', commands: [
+      { label: 'Shop check', icon: 'ShieldCheck', action: 'make:preview', target: { format: 'shopcheck' }, tip: 'Every check that applies, with what fails (cannot be made as it is) and what warns (costly or risky), and the parts with no material.' },
+      { label: 'Mould check', icon: 'Scan', action: 'make:preview', target: { format: 'moldcheck' }, tip: 'Plastic parts: wall, draft, undercuts, sink, ribs, gate and flow length, parting line and cycle time.' },
+      { label: 'Radius check', icon: 'Radius', action: 'make:preview', target: { format: 'radiuscheck' }, tip: 'The smallest radius of every part and each bend\'s inside radius against its thickness.' },
+    ] },
+  ] },
+  { id: 'prod_cut', label: 'Cut', panels: [
+    { label: 'Sheet', commands: [
+      { label: 'Flat pattern DXF', icon: 'FileDown', action: 'export:dxf', tip: 'Every sheet-metal part laid flat as a DXF in millimetres, on the shop\'s layer names.' },
+      { label: 'Laser kerf DXF', icon: 'FileDown', action: 'export:kerfdxf', tip: 'Flat patterns as cut paths with the shop\'s kerf taken off.' },
+      { label: 'Nest', icon: 'Grid2x2', action: 'make:preview', target: { format: 'nest' }, tip: 'The batch\'s flat patterns packed onto the shop\'s stock sheets, shown before you save it.' },
+      { label: 'Sheet cut list', icon: 'TableProperties', action: 'make:preview', target: { format: 'sheetlist' }, tip: 'Each sheet part: blank size, cut length, pierces, bends, flat area and mass.' },
+      { label: 'Bend table', icon: 'TableProperties', action: 'make:preview', target: { format: 'bends' }, tip: 'Each bend: direction, angle, radius, allowance and deduction.' },
+    ] },
+    { label: 'Frame', commands: [
+      { label: 'Cut list', icon: 'TableProperties', action: 'make:preview', target: { format: 'cutlist' }, tip: 'Frame members: stock, cut length, end cuts, quantity and mass.' },
+      { label: 'Cut plan', icon: 'Scissors', action: 'make:preview', target: { format: 'cutplan' }, tip: 'The bars to buy for the batch: the cuts on each bar, the saw kerf and what is left.' },
+      { label: 'Weld table', icon: 'ClipboardList', action: 'make:preview', target: { format: 'weldtable' }, tip: 'Every weld bead: size, length, process and quantity.' },
+    ] },
+    // Forming: dieless sheet folding (after Kheirandish, Jonsson and Tarkian, Production Engineering 20:37, 2026), shown when it is turned on
+    { label: 'Forming', optional: 'layout.tool.forming', commands: [
       { label: 'Time steps', icon: 'Timer', action: 'forming:predict', tip: 'The five snapshots t = 0, 0.1, 1, 2, 3 s of the forming run: see the sheet at each.', use: 'Use it to inspect the sheet geometry at specific instants (0, 0.1, 1, 2, 3 s) during the forming run.' },
-    ] },
-    { label: 'Training data', commands: [
       { label: 'Sample speeds', icon: 'Dices', action: 'forming:study', tip: 'Spread cases over the cone speeds (Latin hypercube; the paper uses 75) and run the stand-in simulator on each.', use: 'Use it to generate training data by sampling cone speeds and running the stand-in simulator on each case.' },
-      { label: 'FEM results', icon: 'Database', planned: true, tip: 'Load nodal displacements from LS-DYNA runs instead of the stand-in simulator. Planned.' },
-    ] },
-    { label: 'Surrogate', commands: [
       { label: 'Random forest', icon: 'TreeDeciduous', action: 'forming:study', tip: 'Train a random forest from node position, time and cone speeds to the X, Y, Z displacement.', use: 'Train a random forest from node position, time and cone speeds to predict X, Y, Z displacement.' },
       { label: 'Predict shape', icon: 'ChartLine', action: 'forming:predict', tip: 'Move the cone speeds and see the predicted sheet at any time step, in milliseconds.', use: 'Use it to see the predicted sheet shape at any time step while adjusting cone speeds.' },
       { label: 'Compare', icon: 'ChartScatter', action: 'forming:compare', tip: 'Predicted against simulated displacement for cases the forest never saw.', use: 'Use it to check how well the model predicts displacement for cases the forest never saw.' },
       { label: 'Accuracy', icon: 'Gauge', action: 'forming:accuracy', tip: 'Normalised RMSE per direction and time step, and which inputs the forest relies on.', use: 'Check the normalised RMSE per direction and time step to see which inputs the forest relies on.' },
+      { label: 'FEM results', icon: 'Database', planned: true, tip: 'Load nodal displacements from LS-DYNA runs instead of the stand-in simulator. Planned.' },
+    ] },
+  ] },
+  { id: 'prod_machine', label: 'Machine', panels: [
+    { label: 'Milling', commands: [
+      { label: 'Milling options', icon: 'Settings2', action: 'make:cam', tip: 'Machine (post), tool, spindle, steps, feeds and holding tabs, with the toolpath drawn before you save it.' },
+      { label: 'Milling G-code', icon: 'Cog', action: 'export:camgcode', tip: '2.5D milling G-code of the solid parts with the Milling options.' },
+      { label: 'Stock size', icon: 'Ruler', class: 'Geometry.Operations.StockSize', tip: 'Click the part, then choose the box and any extra on every side; you get its raw stock.' },
+    ] },
+  ] },
+  { id: 'prod_print', label: 'Print', panels: [
+    { label: '3D print', commands: [
+      { label: '3D print', icon: 'Printer', action: 'make:print', tip: 'The print file of the solid parts (flat patterns left out), the material and a rough time, then STL, 3MF or the slicer.' },
+      { label: 'Print check', icon: 'Scan', action: 'inspect:print-check', tip: 'What needs support, what lies on the bed, which walls are too thin, and a better way up.' },
+      { label: 'Send to slicer', icon: 'Send', action: 'make:slicer', tip: 'Open the model as 3MF or STL in the slicer on this machine; downloads it when none is found.' },
+      { label: '3MF', icon: 'Download', action: 'export:3mf', tip: 'The solid parts as 3MF: millimetres, a part per object, colours per face.' },
+    ] },
+  ] },
+  // Production > Decals: logos, labels and text printed on faces, and the list the print shop needs.
+  { id: 'prod_decals', label: 'Decals', context: ['Geometry.Decals.SurfaceDecal', 'Geometry.Decals.FaceCanvas'], panels: [
+    { label: 'Artwork', commands: [
+      { label: 'Decal', icon: 'Stamp', class: 'Geometry.Decals.SurfaceDecal', tip: 'Print a logo, label or text on a face: pick a point on the face, then give text:... or an image from the library, and the printed size. The body does not change.' },
+      { label: 'Picture plane', icon: 'FileImage', class: 'Geometry.Decals.PicturePlane', tip: 'Choose a photo or drawing, the side it was taken from and its real width. It stands faded in the 3D view; add one each for front, side and top.', use: 'Model a product between pictures of more than one side.' },
+      { label: 'Face canvas', icon: 'FileImage', class: 'Geometry.Decals.FaceCanvas', tip: 'Lay a picture from the library on a face to model over (a canvas outside a sketch): drawn faded on the face, never printed or listed as a decal.' },
+    ] },
+    { label: 'Output', commands: [
+      { label: 'Artwork sheet', icon: 'FileImage', action: 'export:decalsheet', tip: 'Every decal\'s artwork at its printed size on one SVG sheet (1 unit = 1 mm), with its part, size, colours and print method.' },
+      { label: 'Decal list', icon: 'ClipboardList', action: 'export:decals', tip: 'Every decal as CSV for the print shop: part, artwork, printed size, place on the part and rotation.', use: 'Use it to export a CSV of all decals with their part, artwork, size, placement, and rotation for the print shop.' },
     ] },
   ] },
   // Production > Packaging: container design for packaging-free and reusable systems (after Jimenez Romanillos et al., 2024-2026, Linkoping:
   // consumers need standard sizes that fit a portion, low effort to carry and refill, and an LCA before any intervention is pushed).
-  // What exists today is the model, its sizes and the checks; reuse and footprint analyses are planned and say so.
-  { id: 'prod_decals', label: 'Decals', context: ['Geometry.Decals.SurfaceDecal', 'Geometry.Decals.FaceCanvas'], panels: [
-    { label: 'Artwork', commands: [
-      { label: 'Decal', icon: 'Stamp', class: 'Geometry.Decals.SurfaceDecal', tip: 'Print a logo, label or text on a face: pick a point on the face, then give text:... or an image from the library, and the printed size. The body does not change.' },
-      { label: 'Face canvas', icon: 'FileImage', class: 'Geometry.Decals.FaceCanvas', tip: 'Lay a picture from the library on a face to model over (a canvas outside a sketch): drawn faded on the face, never printed or listed as a decal.' },
-    ] },
-    { label: 'Output', commands: [
-      { label: 'Decal list', icon: 'ClipboardList', action: 'export:decals', tip: 'Every decal as CSV for the print shop: part, artwork, printed size, place on the part and rotation.', use: 'Use it to export a CSV of all decals with their part, artwork, size, placement, and rotation for the print shop.' },
-    ] },
-  ] },
   { id: 'prod_packaging', label: 'Packaging', panels: [
     { label: 'Container', commands: [
       { label: 'Parameters', icon: 'FunctionSquare', action: 'parameters', tip: 'Container size, wall thickness, lid and material: the dimensions that set capacity and mass.' },
@@ -1347,53 +1540,143 @@ export const COMMAND_TABS = [
       { label: 'Mass and volume', icon: 'Weight', action: 'inspect:properties', tip: 'Empty mass and material volume of the container, to compare against what it holds.', use: 'Check the empty mass and material volume of a container to compare against what it holds.' },
       { label: 'Lid and fit', icon: 'Scan', action: 'inspect:interference', tip: 'Find parts that overlap or sit closer than a clearance, such as a lid on its body or a stack of containers.', use: 'Check if a lid overlaps its body or sits closer than a set clearance.' },
     ] },
-    { label: 'Planned', commands: [
-      { label: 'Portion fit', icon: 'Boxes', planned: true, tip: 'Match container sizes to the portions people actually buy, so refilling does not mean over-buying. Planned.' },
-      { label: 'Reuse cycles', icon: 'Repeat', planned: true, tip: 'How many refills or returns until a reusable container beats single-use packaging. Planned.' },
-      { label: 'Stacking', icon: 'Layers', planned: true, tip: 'Stack, nest and pallet efficiency for transport and shelves. Planned.' },
+    { label: 'Use', commands: [
+      { label: 'Capacity', icon: 'Package', action: 'packaging:container', target: { focus: 'capacity' }, tip: 'How much the container holds, from its shape less its material, with its outside size.' },
+      { label: 'Portion fit', icon: 'Boxes', action: 'packaging:container', target: { focus: 'portions' }, tip: 'Give the portions people buy (ml): which fit, and how full each leaves the container.' },
+      { label: 'Stacking', icon: 'Layers', action: 'packaging:container', target: { focus: 'stacking' }, tip: 'How many containers go on a pallet, upright, in the better of the two turns, nesting if they nest.' },
+      { label: 'Reuse cycles', icon: 'Repeat', action: 'packaging:lca', tip: 'How many uses until the reusable container beats single-use packaging: the LCA with its pay-back.' },
     ] },
     // LCA: Jimenez Romanillos et al. find packaging-free shopping is not automatically greener; trip distance, reuse count and food waste decide it.
     { label: 'LCA', commands: [
       { label: 'LCA', icon: 'Scale', action: 'packaging:lca', tip: 'Screening footprint per use from the model\'s mass and material: reusable container against single-use, with reuse count, washing, trip distance and food waste. Shows when reuse pays back.', use: 'Use it to compare the environmental footprint of reusable versus single-use packaging, showing when reuse pays back.' },
     ] },
   ] },
-  // Robotics: joints and poses, built on mates. Reach point and Trace drive and follow a tool point; the reach envelope and animation are planned.
-  { id: 'robo_joints', label: 'Joints', panels: [
-    { label: 'Move', commands: [
-      { label: 'Drive joints', icon: 'Play', action: 'parameters:drive', tip: 'Move a joint with a slider; the model rebuilds when you let go.' },
-      { label: 'Poses', icon: 'TableProperties', action: 'parameters:configurations', tip: 'Save and apply named sets of joint values.', use: 'Use it to save and apply named sets of joint values for quick recall.' },
-      { label: 'Sweep a joint', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild across a joint range and report what fails.', use: 'Use it to check if a robot can move through a joint range without collisions before committing to a path.' },
-      { label: 'Reach point', icon: 'Target', action: 'parameters:reach', tip: 'Drive the joints so the tool point (a point output) reaches a target, within their stops.' },
-      { label: 'Trace', icon: 'Spline', action: 'parameters:trace', tip: 'The path the tool point takes while a joint moves.', use: 'Use it to see the path the tool point takes while a joint moves.' },
+  // Robotics (redesigned 2026-12-19, docs/audits/ROBOTICS_AUDIT_2026-12-19.md): nine tabs, one for each kind of robot work. Every `robot:<page>` button
+  // opens a page of the Robotics panel (robotics/RoboticsPanel.jsx) on the open model; the server side is mtstudio/robotics. The panel moves the
+  // picture only. The Parameters group keeps the tools that change the model itself.
+  { id: 'robo_robot', label: 'Robot', panels: [
+    { label: 'Set up', columns: 6, commands: [
+      { label: 'Overview', icon: 'Bot', action: 'robot:overview', tip: 'What the open model is as a robot: its joints with their ranges, its arms and reach, its mass, and what is saved for it.' },
+      { label: 'Tool point', icon: 'Crosshair', action: 'robot:tool', tip: 'Where the tool does its work, measured from the end of the arm, and the payload it carries.' },
+      { label: 'Joint limits', icon: 'Gauge', action: 'robot:limits', tip: 'How fast each joint may turn, how hard it may speed up and how much load its drive takes.' },
+      { label: 'Scene', icon: 'Boxes', action: 'robot:scene', tip: 'The floor and the things around the robot: tables, fixtures and parts to pick up. Paths go around them.' },
+      { label: 'Collision pairs', icon: 'Combine', action: 'robot:pairs', tip: 'Which parts are checked against each other, and which pairs are left out because they always touch.' },
     ] },
-    { label: 'Check this pose', commands: [
+    { label: 'Bring in', commands: [
+      { label: 'Import robot', icon: 'FileInput', action: 'robot:import', tip: 'Bring a robot in from a URDF or MuJoCo file as an MT model with the same links, joints and stops.' },
+      { label: 'UR10e', icon: 'Cog', action: 'robot:example:ur10e', tip: 'Open the UR10e six-axis arm from the library: 1300 mm reach, 12.5 kg payload.' },
+      { label: 'YuMi', icon: 'Hand', action: 'robot:example:yumi', tip: 'Open the two-arm YuMi from the library: seven joints in each arm.' },
+    ] },
+    { label: 'Check', commands: [
       { label: 'Interference', icon: 'Scan', action: 'inspect:interference', tip: 'Do any parts collide or come too close in this pose?' },
       { label: 'Stability', icon: 'Anchor', action: 'inspect:stability', tip: 'Check whether the model still stands in this pose: where its centre of mass falls against its footprint.' },
+      { label: 'Mass and balance', icon: 'Weight', action: 'inspect:properties', tip: 'Mass, centre of mass, size and moments of inertia of the model or a selected part.' },
     ] },
-    { label: 'Planned', commands: [
-      { label: 'Reach', icon: 'Crosshair', planned: true, tip: 'The space a tool point can reach over the joint ranges. Planned.' },
-      { label: 'Animation', icon: 'Clapperboard', planned: true, tip: 'Play the joints through their motion. Planned.' },
-    ] },
-  ] },
-  // Digital twin: the arm follows a simulation or a real controller.
-  { id: 'robo_twin', label: 'Digital twin', panels: [
-    { label: 'Twin', commands: [
-      { label: 'Open twin', icon: 'Radio', action: 'twin:open', tip: 'Show the robot in 3D, moving as the simulation or the real controller reports its joints.', use: 'Use it to visualize the robot moving in 3D based on simulation or real controller joint data.' },
-      { label: 'Simulate', icon: 'Play', action: 'twin:sim', tip: 'Move the twin with a made-up motion: no robot needed.', use: 'Use it to move the digital twin with a made-up motion when no real robot is connected.' },
-      { label: 'Live robot', icon: 'Plug', action: 'twin:live', tip: 'Follow a real UR controller or URSim over RTDE (read-only). Enter its address in the twin.', use: 'Connect to a real UR controller or URSim over RTDE to follow its live state, instead of using a made-up motion.' },
-    ] },
-    { label: 'Robot', commands: [
-      { label: 'UR10e', icon: 'Cog', action: 'twin:model:UR10e', tip: 'The UR10e: 1300 mm reach, 12.5 kg payload.', use: 'Select it to add a 12.5 kg payload robot with 1300 mm reach to your digital twin.' },
-      { label: 'UR15', icon: 'Cog', action: 'twin:model:UR15', tip: 'The UR15: 1300 mm reach, 15 kg payload.', use: 'Select it to add a 15 kg payload robot with 1300 mm reach to your digital twin.' },
+    { label: 'Output', commands: [
+      { label: 'URDF', icon: 'FileDown', action: 'robot:describe:urdf', tip: 'The robot written as URDF with its meshes, for ROS, MoveIt and most simulators.' },
+      { label: 'MJCF', icon: 'FileDown', action: 'robot:describe:mjcf', tip: 'The robot written as a MuJoCo model, with motors on its joints.' },
+      { label: 'SDF', icon: 'FileDown', action: 'robot:describe:sdf', tip: 'The robot written as SDF, for Gazebo.' },
+      { label: 'ROS 2 package', icon: 'Package', action: 'robot:describe:ros2', tip: 'A ROS 2 description package: the URDF, its meshes and a launch file that shows it.' },
     ] },
   ] },
-  // Camera vision: what a depth camera sees of the model, or of the real robot cell.
-  { id: 'robo_camera', label: 'Camera vision', panels: [
+  { id: 'robo_kin', label: 'Kinematics', panels: [
+    { label: 'Move', columns: 6, commands: [
+      { label: 'Jog joints', icon: 'Move3d', action: 'robot:jog', tip: 'Move each joint with a slider and see the robot follow at once, with where the tool is, how freely it can move and what it runs into.' },
+      { label: 'Reach a point', icon: 'Target', action: 'robot:reach', tip: 'Give a point and a direction for the tool: the joints are worked out, within their stops and clear of everything, or you are told why not.' },
+      { label: 'Poses', icon: 'TableProperties', action: 'robot:poses', tip: 'Named joint positions of this robot: where a program starts, waits and parks.' },
+    ] },
+    { label: 'Parameters', commands: [
+      { label: 'Drive joints', icon: 'Play', action: 'parameters:drive', tip: 'Change a joint parameter of the model with a slider; the model rebuilds when you let go.' },
+      { label: 'Configurations', icon: 'SlidersHorizontal', action: 'parameters:configurations', tip: 'Save and apply named sets of the model\'s parameter values.' },
+      { label: 'Sweep a joint', icon: 'Waves', action: 'parameters:sweep', tip: 'Rebuild the model across a joint range and report the values where it does not build.' },
+      { label: 'Trace', icon: 'Spline', action: 'parameters:trace', tip: 'The path a point output of the model takes while a joint moves.' },
+    ] },
+    { label: 'Check', commands: [
+      { label: 'Reach envelope', icon: 'Orbit', action: 'robot:envelope', tip: 'Where the tool point can get to, as a cloud of dots, with the volume and the share of positions that run into something.' },
+      { label: 'Reach on a surface', icon: 'Grid3x3', action: 'robot:plane', tip: 'Which points of a level surface, such as a table top, the tool can reach with the tool turned the way you choose.' },
+    ] },
+  ] },
+  { id: 'robo_manip', label: 'Manipulation', panels: [
+    { label: 'Plan', columns: 6, commands: [
+      { label: 'Targets', icon: 'MapPin', action: 'robot:targets', tip: 'Points in the cell where the tool works. Check that every one is reached, and see the robot at each.' },
+      { label: 'Path around', icon: 'Waypoints', action: 'robot:path', tip: 'A move to a pose or target that goes around everything in the scene and around the robot itself.' },
+      { label: 'Straight move', icon: 'MoveUpRight', action: 'robot:linear', tip: 'The tool point goes in a straight line to a target, as for a weld seam or the last bit down onto a part.' },
+      { label: 'Pick and place', icon: 'Hand', action: 'robot:pick', tip: 'Write a program that takes a thing of the scene from above, carries it around what is in the way and sets it down.' },
+      { label: 'Grasps', icon: 'Merge', action: 'robot:grasps', tip: 'Ways a two-finger gripper can take hold of a thing: pairs of opposite faces the fingers fit over, best first.' },
+    ] },
+    { label: 'Set up', commands: [
+      { label: 'Scene', icon: 'Boxes', action: 'robot:scene', tip: 'The floor and the things around the robot: tables, fixtures and parts to pick up. Paths go around them.' },
+      { label: 'Tool point', icon: 'Crosshair', action: 'robot:tool', tip: 'Where the tool does its work, measured from the end of the arm, and the payload it carries.' },
+    ] },
+  ] },
+  { id: 'robo_program', label: 'Programs', panels: [
+    { label: 'Program', columns: 6, commands: [
+      { label: 'Program', icon: 'ListOrdered', action: 'robot:program', tip: 'A list of steps over the saved poses, targets and things: moves, the gripper, waits. Run it offline to see it and to find what stops it.' },
+      { label: 'Timing', icon: 'Timer', action: 'robot:timing', tip: 'How long a move through saved poses takes when every joint keeps inside its speed and speeding-up limits.' },
+      { label: 'Pick and place', icon: 'Hand', action: 'robot:pick', tip: 'Write a program that takes a thing of the scene from above, carries it around what is in the way and sets it down.' },
+    ] },
+    { label: 'Arrange', commands: [
+      { label: 'Base placement', icon: 'LocateFixed', action: 'robot:base', tip: 'Where the robot could stand so that it reaches every target: places on a grid, scored by how many targets each reaches.' },
+      { label: 'Safety distance', icon: 'ShieldCheck', action: 'robot:safety', tip: 'How far a light curtain, scanner or two-hand station must stand from the danger so the robot has stopped in time (ISO 13855).' },
+    ] },
+    { label: 'Output', commands: [
+      { label: 'URScript', icon: 'FileDown', action: 'robot:code:urscript', tip: 'The program written for a Universal Robots controller.' },
+      { label: 'RAPID', icon: 'FileDown', action: 'robot:code:rapid', tip: 'The program written as an ABB RAPID module.' },
+      { label: 'KRL', icon: 'FileDown', action: 'robot:code:krl', tip: 'The program written as KUKA .src and .dat files.' },
+      { label: 'Joint table', icon: 'FileSpreadsheet', action: 'robot:code:csv', tip: 'The run as a CSV table: every joint value against time.' },
+    ] },
+  ] },
+  { id: 'robo_nav', label: 'Navigation', panels: [
+    { label: 'Floor', columns: 6, commands: [
+      { label: 'Floor map', icon: 'Grid2x2', action: 'robot:map', tip: 'The floor as a mobile robot sees it: a grid where a square is taken when a part of the model or the scene stands in it.' },
+      { label: 'Floor route', icon: 'Waypoints', action: 'robot:route', tip: 'A way across the floor for a round robot of a given size, or a round of stops in the best order, then driven to see the time it takes.' },
+      { label: 'Hall example', icon: 'Factory', action: 'robot:example:hall', tip: 'Open a small workshop hall from the library to try the floor map and routes on.' },
+    ] },
+    { label: 'Output', commands: [
+      { label: 'Nav2 map', icon: 'FileDown', action: 'robot:navexport', tip: 'The floor map as the picture and settings file ROS 2 Nav2 loads.' },
+      { label: 'Mobile base', icon: 'Bot', action: 'robot:describe:urdf', tip: 'The open model written as URDF, for the robot description Nav2 and the simulators need.' },
+    ] },
+  ] },
+  { id: 'robo_control', label: 'Control', panels: [
+    { label: 'Check', columns: 6, commands: [
+      { label: 'Holding loads', icon: 'Weight', action: 'robot:holding', tip: 'What each joint must hold against gravity in the pose the robot stands in, against its load limit.' },
+      { label: 'Worst pose', icon: 'TriangleAlert', action: 'robot:holding:worst', tip: 'The largest holding load on each joint over many poses: the figure to size a drive or a brake by.' },
+      { label: 'Tracking', icon: 'Activity', action: 'robot:track', tip: 'A program driven by joint controllers in a physics run: how closely the joints follow and whether a drive runs out of load.' },
+      { label: 'Joint limits', icon: 'Gauge', action: 'robot:limits', tip: 'How fast each joint may turn, how hard it may speed up and how much load its drive takes.' },
+    ] },
+  ] },
+  { id: 'robo_sense', label: 'Sensing', panels: [
+    { label: 'Sensors', columns: 6, commands: [
+      { label: 'Sensors', icon: 'Radio', action: 'robot:sensors', tip: 'The sensors of the cell or of the robot: laser scanners, depth cameras and inertial units, each with its place and turn.' },
+      { label: 'Laser scan', icon: 'Scan', action: 'robot:lidar', tip: 'What a laser scanner measures from where it stands: the distance along every ray, and what each ray hits.' },
+      { label: 'Depth picture', icon: 'Aperture', action: 'robot:depth', tip: 'What a depth camera sees: the distance at every pixel, the things in view, and the camera figures a vision program needs.' },
+      { label: 'Inertial unit', icon: 'Compass', action: 'robot:imu', tip: 'What an inertial unit fixed to a part reads while a program runs: the push it feels and how fast it turns.' },
+      { label: 'Hand-eye', icon: 'ScanSearch', action: 'robot:handeye', tip: 'Where a camera sits, worked out from a few robot poses and where the camera saw a marker at each.' },
+    ] },
     { label: 'Camera', commands: [
-      { label: 'Open camera', icon: 'Camera', action: 'camera:open', tip: 'See the open model through a RealSense-style depth camera: colour, depth and the parts in view.', use: 'Use it to view the open model through a simulated depth camera, showing colour, depth, and parts in view.' },
-      { label: 'Virtual', icon: 'Scan', action: 'camera:source:virtual', tip: 'A simulated depth camera in the model: colour, depth and ground-truth detections.', use: 'Use it to simulate a depth camera in the model for testing, rather than viewing a real physical camera.' },
-      { label: 'Webcam', icon: 'Video', action: 'camera:source:webcam', tip: 'A real camera on this computer. A RealSense shows up as its colour camera.', use: 'Use it to connect a physical camera attached to this computer, such as a RealSense, for live vision.' },
-      { label: 'Stream', icon: 'Globe', action: 'camera:source:stream', tip: 'An MJPEG stream from a camera on the network, such as the Jetson.', use: 'Use it to view a live MJPEG stream from a network camera like a Jetson, not a local webcam or virtual camera.' },
+      { label: 'Open camera', icon: 'Camera', action: 'camera:open', tip: 'See the open model through a RealSense-style depth camera: colour, depth and the parts in view.' },
+      { label: 'Virtual', icon: 'Cuboid', action: 'camera:source:virtual', tip: 'A simulated depth camera in the model: colour, depth and ground-truth detections.' },
+      { label: 'Webcam', icon: 'Video', action: 'camera:source:webcam', tip: 'A real camera on this computer. A RealSense shows up as its colour camera.' },
+      { label: 'Stream', icon: 'Globe', action: 'camera:source:stream', tip: 'An MJPEG stream from a camera on the network, such as the Jetson.' },
+    ] },
+  ] },
+  { id: 'robo_twin', label: 'Digital twin', panels: [
+    { label: 'Links', columns: 6, commands: [
+      { label: 'Live link', icon: 'Radio', action: 'robot:live', tip: 'The open model moves as its source moves: a program of the station, a ROS 2 robot or a Universal Robots controller. It only reads.' },
+      { label: 'ROS 2 bridge', icon: 'Network', action: 'robot:ros', tip: 'Check a ROS 2 robot\'s joints against the model through rosbridge, and hand a program over as a trajectory. Sending asks first.' },
+    ] },
+    { label: 'Twin', commands: [
+      { label: 'UR monitor', icon: 'Gauge', action: 'twin:open', tip: 'A Universal Robots arm with its joint values, tool pose and joint history, following a made-up motion or a real controller.' },
+      { label: 'Simulate', icon: 'Play', action: 'twin:sim', tip: 'Move the monitor\'s arm with a made-up motion: no robot needed.' },
+      { label: 'Live robot', icon: 'Plug', action: 'twin:live', tip: 'Follow a real UR controller or URSim over RTDE (read-only). Enter its address in the monitor.' },
+      { label: 'UR10e', group: 'Monitor arm', kind: 'UR10e', icon: 'Cog', action: 'twin:model:UR10e', tip: 'The UR10e: 1300 mm reach, 12.5 kg payload.' },
+      { label: 'UR15', group: 'Monitor arm', kind: 'UR15', icon: 'Cog', action: 'twin:model:UR15', tip: 'The UR15: 1300 mm reach, 15 kg payload.' },
+    ] },
+  ] },
+  { id: 'robo_learn', label: 'Learning', panels: [
+    { label: 'Train', columns: 6, commands: [
+      { label: 'Record episodes', icon: 'Database', action: 'robot:episodes', tip: 'Try a program many times with the things of the scene moved a little, record every try, and write the tries as a LeRobot dataset.' },
+      { label: 'Training environment', icon: 'GraduationCap', action: 'robot:gym', tip: 'A Gymnasium environment for this arm with its MuJoCo model: the arm learns to bring the tool point to goals it can reach.' },
     ] },
   ] },
   // Agents comes first in the Agentic workspace: agent runs on drafts (Proposals), the skills and the model behind them.
@@ -1494,44 +1777,12 @@ export const COMMAND_TABS = [
   { id: 'ag_act', label: 'Ask to set up', panels: [
     { label: 'Optimisation', commands: [
       { label: 'Topology', icon: 'Network', class: 'Geometry.Operations.TopologyOptimise', tip: 'The stiffest shape inside a design space that keeps a share of it: pick the design space, the faces held, the faces loaded and the load direction.' },
-      { label: 'Minimise mass', icon: 'Weight', action: 'agent:draft:Set up an optimisation that minimises mass. Vary the main dimensions by 25 percent either side and keep the overall height no lower than it is now.', tip: 'Draft a request to minimise mass; edit it, then send.', use: 'Choose it when the sole goal is reducing weight, unlike Trade-off for competing goals or My own for custom descriptions.' },
-      { label: 'Trade-off', icon: 'Scale', action: 'agent:draft:Set up an optimisation that minimises mass and maximises the overall length together. Vary the main dimensions by 25 percent either side.', tip: 'Draft a request for two competing goals.', use: 'Use it when you need to balance two competing goals, unlike Minimise mass or My own which handle single or custom goals.' },
+      { label: 'Minimise mass', icon: 'Weight', action: 'agent:draft:Set up an optimisation that minimises mass. Vary the main dimensions by 25 percent either side and keep the overall height no lower than it is now. If the model has no material, its mass is 0: say so and give it one first.', tip: 'Draft a request to minimise mass; edit it, then send.', use: 'Choose it when the sole goal is reducing weight, unlike Trade-off for competing goals or My own for custom descriptions.' },
+      { label: 'Trade-off', icon: 'Scale', action: 'agent:draft:Set up an optimisation that trades the least mass against the most strength: minimise mass and maximise the smallest safety margin from the structure check (or the stiffness, if the model has no load). Vary the main dimensions by 25 percent either side.', tip: 'Draft a request for two competing goals.', use: 'Use it when you need to balance two competing goals, unlike Minimise mass or My own which handle single or custom goals.' },
       { label: 'My own', icon: 'Target', action: 'agent:draft:Set up an optimisation that ', tip: 'Describe the goal and limits in your own words.', use: 'Use it when you have a specific optimisation goal not covered by Minimise mass or Trade-off.' },
     ] },
     { label: 'Then', commands: [
       { label: 'Open the study', icon: 'Target', action: 'goto:optimise:opt_study', tip: 'Go to the Study tab to review and run a saved study.', use: 'Use it to review and run a saved study in the Optimise workspace.' },
-    ] },
-  ] },
-  // Lighting: aim a key light, choose a look. The buttons change the Lighting settings (`light:<action>`, see lighting.js).
-  { id: 'light_scene', label: 'Scene', panels: [
-    { label: 'Looks', commands: [
-      { label: 'Studio', icon: 'Lightbulb', action: 'light:preset:studio', tip: 'Even, neutral light from the front left. The default.', use: 'Choose it for the default, even, neutral lighting from the front left when you need a standard view.' },
-      { label: 'Daylight', icon: 'Sun', action: 'light:preset:daylight', tip: 'A scene lit like daylight: bright, cool light from high up.', use: 'Choose it for a bright, cool look with light from high up, unlike the dim blue of Night.' },
-      { label: 'Soft box', icon: 'CloudSun', action: 'light:preset:soft', tip: 'Gentle light from above with a lot of fill: few hard shadows.', use: 'Choose this for a scene needing gentle, high fill light with few hard shadows, unlike the low-angle warmth of Dramatic.' },
-      { label: 'Dramatic', icon: 'Flashlight', action: 'light:preset:dramatic', tip: 'Strong warm light from a low angle with little fill.', use: 'Choose it to create a moody, high-contrast look with strong warm light from a low angle.' },
-      { label: 'Night', icon: 'Moon', action: 'light:preset:night', tip: 'A dim, blue night scene with low light.', use: 'Choose it to view the model in a dim, blue night scene with low light.' },
-    ] },
-    { label: 'Key light', commands: [
-      { label: 'Turn left', icon: 'RotateCcw', action: 'light:az:-30', tip: 'Move the light 30 degrees anticlockwise around the model.', use: 'Use it to rotate the key light 30 degrees anticlockwise around the model.' },
-      { label: 'Turn right', icon: 'RotateCw', action: 'light:az:30', tip: 'Move the light 30 degrees clockwise around the model.', use: 'Use it to rotate the key light 30 degrees clockwise around the model to change the shadow direction.' },
-      { label: 'Raise', icon: 'ArrowUp', action: 'light:el:10', tip: 'Lift the light higher above the horizon.', use: 'Use it to lift the key light higher above the horizon, unlike Lower which brings it closer for longer shadows.' },
-      { label: 'Lower', icon: 'ArrowDown', action: 'light:el:-10', tip: 'Bring the light closer to the horizon for longer shadows and more relief.', use: 'Use it when you need longer shadows and more relief on the model by lowering the key light angle.' },
-      { label: 'Brighter', icon: 'SunMedium', action: 'light:key:0.3', tip: 'Make the key light (the main light) brighter.', use: 'Use it when the model looks too dark and you need to increase the intensity of the main light.' },
-      { label: 'Dimmer', icon: 'SunDim', action: 'light:key:-0.3', tip: 'Make the key light (the main light) dimmer.', use: 'Use it when the main light is too bright and you need to reduce its intensity.' },
-    ] },
-    { label: 'Render', commands: [
-      { label: 'Render', icon: 'Aperture', action: 'view:studio-render', tip: 'Render the model with these lights: photo-real, X-ray, Highlight or Flat, on a transparent background if you like. Save it or keep it as a shot.', use: 'Use it to make a picture of the model for a slide, a poster or a report.' },
-      { label: 'Presentations', icon: 'Images', action: 'docs:presentations', tip: "The project's shots and their pictures, in Documents > Presentations: copy one onto a slide or open the folder." },
-    ] },
-    { label: 'Fill and shadows', commands: [
-      { label: 'More fill', icon: 'Plus', action: 'light:ambient:0.3', tip: 'More fill light: the shadowed sides get lighter and the contrast drops.', use: 'Use it when the shadowed sides of your model appear too dark and you need to reduce the contrast.' },
-      { label: 'Less fill', icon: 'Minus', action: 'light:ambient:-0.3', tip: 'Darker shadowed sides for more contrast.', use: 'Use it to darken shadowed sides for more contrast, when the scene looks too flat or washed out.' },
-      { label: 'Ground shadow', icon: 'Layers', action: 'setting:graphics.groundShadow', tip: 'Show or hide the soft shadow under the model, which helps read how high things sit.' },
-      { label: 'Occlusion', icon: 'Contrast', action: 'setting:graphics.ao', tip: 'Soft contact shadows where parts meet.', use: 'Use it to add soft contact shadows where parts meet, for the shadow under the model use Ground shadow.' },
-    ] },
-    { label: 'Settings', commands: [
-      { label: 'Sliders', icon: 'Settings2', action: 'preferences:lighting', tip: 'Every light setting as a slider, in Preferences.', use: 'Use it to adjust individual light settings in Preferences; for restoring the default look use Reset.' },
-      { label: 'Reset', icon: 'RotateCcw', action: 'light:reset', tip: 'Put the lights back to the Studio look.', use: 'Select it to restore the default lighting look after you have changed settings in the Sliders.' },
     ] },
   ] },
   // Optimise: search a model's design space (modeFRONTIER-style). The commands only talk to the Optimise screen: `opt:<name>`.
@@ -1549,13 +1800,13 @@ export const COMMAND_TABS = [
     ] },
     { label: 'Search', commands: [
       { label: 'DOE', icon: 'FlaskConical', action: 'opt:section:doe', tip: 'Design of experiments: how the first designs are sampled.', use: 'Select it to define how initial designs are sampled when running a study without an optimisation algorithm.' },
-      { label: 'Optimiser', icon: 'Cpu', action: 'opt:section:algorithm', tip: 'NSGA-II, response surface + verify, simplex, random search, or none for a DOE-only study.', use: 'Use it to find the best parameter values from a completed design of experiments study.' },
+      { label: 'Optimiser', icon: 'Cpu', action: 'opt:section:algorithm', tip: 'Automatic, NSGA-II, response surface + verify, simplex, CMA-ES, gradient (SLSQP), random search, or none for a DOE-only study.', use: 'Use it to find the best parameter values from a completed design of experiments study.' },
     ] },
   ] },
   { id: 'opt_run', label: 'Run', panels: [
     { label: 'Execute', commands: [
       { label: 'Run', icon: 'Play', action: 'opt:run', tip: 'Run the DOE, then the optimiser (if one is chosen). Every design rebuilds the model.', use: 'Press it to start the design of experiments and optimisation process, rebuilding the model for every design.' },
-      { label: 'Cancel', icon: 'Square', action: 'opt:cancel', tip: 'Stop the optimisation run after the design being built now.', use: 'Stop the optimisation run after the current design is built, instead of letting it continue to the next one.' },
+      { label: 'Stop', icon: 'Square', action: 'opt:cancel', tip: 'Stop the run: the design being built ends at once, and every design made is kept. Continue it later.', use: 'Stop the optimisation run after the current design is built, instead of letting it continue to the next one.' },
     ] },
     { label: 'Best design', commands: [
       { label: 'Select best', icon: 'Trophy', action: 'opt:best', tip: 'Select the best feasible design found so far.', use: 'Use it during an optimisation run to pick the best feasible design found so far, before applying it to the model.' },
@@ -1568,7 +1819,11 @@ export const COMMAND_TABS = [
     ] },
     { label: 'Charts', commands: [
       { label: 'Scatter', icon: 'ScatterChart', action: 'opt:view:scatter', tip: 'Any response against any other, with the Pareto front highlighted.', use: 'Use it to see the trade-off between two responses and identify the best compromise solutions.' },
-      { label: 'Parallel', icon: 'Parentheses', action: 'opt:view:parallel', tip: 'All inputs and outputs on parallel axes; click an axis to filter.', use: 'Use it to see how inputs and outputs align on parallel axes, filtering by a specific axis.' },
+      { label: 'Scatter matrix', icon: 'Grid3x3', action: 'opt:view:matrix', tip: 'Every pair of variables and goals at once: see which pairs trade off.', use: 'Use it to see every pair of columns at once before picking two for Scatter.' },
+      { label: 'Parallel', icon: 'Parentheses', action: 'opt:view:parallel', tip: 'All inputs and outputs on parallel axes; drag along an axis to keep a range.', use: 'Use it to see how inputs and outputs align on parallel axes, filtering by a specific axis.' },
+      { label: '3D trade-off', icon: 'Box', action: 'opt:view:pareto3d', tip: 'Three goals (or variables) at once in 3D: drag to turn it.', use: 'Use it when a study has three goals, to see the front as a surface rather than in pairs.' },
+      { label: 'Groups', icon: 'Boxes', action: 'opt:view:groups', tip: 'The designs in groups that are alike (k-means): each group with its size, typical values and best design.', use: 'Use it to find distinct families of good designs before choosing one.' },
+      { label: 'Map (SOM)', icon: 'LayoutGrid', action: 'opt:view:som', tip: 'A self-organising map: the designs laid out by likeness, with one small map per variable and goal.', use: 'Use it to see where on the map light, stiff or feasible designs live, and which variables go with them.' },
       { label: 'History', icon: 'LineChart', action: 'opt:view:history', tip: 'How the objective improved over the run.', use: 'Use it to see how the objective improved over the run, for input-response relationships use Scatter.' },
       { label: 'Correlation', icon: 'Grid3x3', action: 'opt:view:correlation', tip: 'Which inputs drive which responses, as a coloured table: find the parameters that matter.', use: 'Use it to see which inputs drive which responses in a coloured table, for ranking variables by explained variance use Sensitivity.' },
       { label: 'Sensitivity', icon: 'Gauge', action: 'opt:view:sensitivity', tip: 'Variables ranked by how much of a response they explain, with main-effect curves.', use: 'Use it to rank variables by how much they explain a response, for a table of which inputs drive which responses use Correlation.' },
@@ -1578,6 +1833,7 @@ export const COMMAND_TABS = [
     ] },
     { label: 'Export', commands: [
       { label: 'Export CSV', icon: 'FileSpreadsheet', action: 'opt:export:csv', tip: 'Download every design with its inputs and responses as CSV.', use: 'Use it to download every design with its inputs and responses as a CSV file for external analysis.' },
+      { label: 'Report document', icon: 'FileText', action: 'opt:export:document', tip: "Write a report into the project's Documents (MT): the problem, the method, the best designs for your weights, and every limit.", use: 'Use it to keep the result with the project as a document others can read.' },
       { label: 'Report', icon: 'Printer', action: 'opt:export:report', tip: 'Download a report of the run as a web page: problem, method, best design, Pareto front, sensitivity. Print it to PDF.', use: 'Use it to download a web page summary of the run, including the best design and Pareto front, for printing to PDF.' },
     ] },
   ] },
@@ -1592,7 +1848,7 @@ export function buildRibbon(catalog = []) {
     ...tab,
     panels: tab.panels.map(panel => ({
       ...panel,
-      commands: panel.commands.filter(command => command.action || command.planned || known.has(command.class)).map(command => ({ ...command, entry: known.get(command.class) })),
+      commands: panel.commands.filter(command => (command.action && (!command.needs || known.has(command.needs))) || command.planned || known.has(command.class)).map(command => ({ ...command, entry: known.get(command.class) })),   // needs: an action that works on one class shows with it
     })).filter(panel => panel.commands.length),
   })).filter(tab => tab.panels.some(panel => panel.commands.some(command => !command.shared)));   // a tab with only another tab's buttons left is empty
 }
@@ -1621,6 +1877,7 @@ export const contextTabs = (modules = []) => COMMAND_TABS.filter(tab => tab.cont
 // The file's sheet metal rules (Document Settings) start every sheet metal feature: its thickness and bend radius inputs.
 const SHEET_RULES = { thickness: 'sheet_thickness', bendRadius: 'bend_radius', kFactor: 'k_factor' };
 
+const WELD_JOINT = 'Geometry.Joints.WeldJoint';
 export function prefillBindings(entry, suggestions = [], document = null) {
   if (!entry) return {};
   const used = new Map(), values = { ...startsWith(entry) };
@@ -1645,6 +1902,7 @@ export function prefillBindings(entry, suggestions = [], document = null) {
   for (const input of entry.inputs || []) {
     if (!input.required || values[input.name]) continue;
     if (input.type === 'Point' || input.type === 'List<Point>') continue;   // see above: clicked, not guessed
+    if (entry.class === WELD_JOINT && /^solids[AB]$/.test(input.name)) continue;      // the two parts of a weld are clicked
     const line = lineRoute(entry, input, suggestions);
     if (line) { values[input.name] = line; continue; }
     if (!mayGuess(entry, input) || input === sole) continue;   // a meaning-bearing plane, surface or body: a click (insertGuesses.js, TG re-check batches A and C)
@@ -1712,6 +1970,7 @@ export function selectionBindings(entry, selected = [], suggestions = []) {
   const solids = [...new Set(selected)].map(name => suggestions.find(item => item.type === 'Solid' && item.text.startsWith(`${name}.`))?.text).filter(Boolean);
   const inputs = entry?.inputs || [], single = inputs.filter(input => input.type === 'Solid'), list = inputs.find(input => input.type === 'List<Solid>');
   if (solids.length < 2 || !list) return {};
+  if (entry.class === WELD_JOINT) return solids.length === 2 ? { solidsA: `[${solids[0]}]`, solidsB: `[${solids[1]}]` } : {};      // two parts selected, then Weld parts
   const values = {};
   single.forEach((input, index) => { if (solids[index]) values[input.name] = solids[index]; });
   const rest = solids.slice(single.length);
@@ -1784,33 +2043,39 @@ export function guessedBindings(entry, suggestions = [], document = null, select
 export const WORKSPACES = [
   // Design holds everything a part or assembly is modelled with, as SolidCraft's one Design workspace does. All its tabs show; `optional` are the
   // process tabs, grouped apart in the + menu beside the tabs, where any tab can be hidden.
-  { id: 'design', label: 'Design', tabs: ['sketch', 'model', 'geometry', 'surface', 'assemble', 'insert', 'sheetmetal', 'weldments', 'plastic', 'threads', 'drilling', 'pipes', 'cables'], optional: ['sheetmetal', 'weldments', 'plastic', 'threads', 'drilling', 'pipes', 'cables'] },
-  // Make (checks, flat patterns, cut lists, bills) reads the model and reports, like Inspect: it sits in Review, not in a workspace of its own
-  { id: 'review', label: 'Review', tabs: ['inspect', 'make', 'manage', 'view', 'drawing_check', 'ag_assist'] },
-  { id: 'explore', label: 'Explore', tabs: ['explore'] },
-  { id: 'documents', label: 'Documents', tabs: ['doc_document', 'doc_requirements', 'drawing', 'ag_diagrams', 'doc_presentations'] },
-  { id: 'exchange', label: 'Exchange', tabs: ['exchange'] },
-  { id: 'learn', label: 'Learn', tabs: ['learn', 'ag_feedback'] },   // Feedback is about LOOM itself: it opens in a window (FeedbackWindow.jsx)
-  { id: 'lighting', label: 'Lighting', tabs: ['light_scene'] },
-  { id: 'simulation', label: 'Simulation', tabs: ['sim_statics', 'sim_flight', 'sim_motion', 'sim_forming'] },
-  { id: 'production', label: 'Production', tabs: ['prod_packaging', 'prod_decals'] },
-  { id: 'robotics', label: 'Robotics', tabs: ['robo_joints', 'robo_twin', 'robo_camera'] },
-  { id: 'optimise', label: 'Optimise', tabs: ['ag_act', 'opt_study', 'opt_run', 'opt_results'] },
-  // Agentic is last: it is a different kind of work (AI agents acting on the model), not another stage of the design
-  { id: 'agentic', label: 'Agentic', tabs: ['ag_agents', 'ag_trial', 'ag_brief', 'ag_versions'] },   // the agents, their runs and the project they work on; Ask is in Review, Set up in Optimise
+  // The workspace menu (2026-12-19, the user's choice E): Agentic first, then the workspaces in the order a product goes through them, then Learn;
+  // `group` puts a plain divider between the three (no headings).
+  // Exchange was dissolved on 2026-12-19 (docs/audits/EXCHANGE_AUDIT_2026-12-19.md): Import and Export are in the File menu and Design > Insert,
+  // whose Bring in group already had every 'as a feature' reader; Divide faces and Restrict geometry moved to Insert > Output.
+  // Make (checks, flat patterns, cut lists, bills) reads the model and reports, like Analysis: it stays in Review; Production holds the same outputs by stage
+  { id: 'agentic', group: 'agents', label: 'Agentic', tabs: ['ag_assist', 'ag_agents', 'ag_trial', 'ag_brief', 'ag_versions', 'ag_feedback'] },   // the agents, their runs and the project they work on; Ask (the chat's questions about the open model) is here too since 2026-12-19; Set up is in Optimise
+  { id: 'design', group: 'work', label: 'Design', tabs: ['sketch', 'model', 'geometry', 'surface', 'assemble', 'insert', 'sheetmetal', 'weldments', 'plastic', 'threads', 'drilling', 'pipes', 'cables'], optional: ['sheetmetal', 'weldments', 'plastic', 'threads', 'drilling', 'pipes', 'cables'] },
+  // Analysis (2026-12-23): measuring and checking the model, right after Design, and since 2026-12-24 its strength and heat too; Review signs it off, Simulation moves it
+  { id: 'analysis', group: 'work', label: 'Analysis', tabs: ['inspect', 'an_check', 'an_surface', 'sim_statics', 'an_thermal'] },
+  { id: 'review', group: 'work', label: 'Review', tabs: ['model_check', 'drawing_check', 'make', 'manage', 'whatif', 'view'] },
+  { id: 'simulation', group: 'work', label: 'Simulation', tabs: ['sim_kinematics', 'sim_motion'] },
+  { id: 'optimise', group: 'work', label: 'Optimise', tabs: ['ag_act', 'opt_study', 'opt_run', 'opt_results'] },
+  { id: 'robotics', group: 'work', label: 'Robotics', tabs: ['robo_robot', 'robo_kin', 'robo_manip', 'robo_program', 'robo_nav', 'robo_control', 'robo_sense', 'robo_twin', 'robo_learn'] },
+  { id: 'production', group: 'work', label: 'Production', tabs: ['prod_build', 'prod_prepare', 'prod_cut', 'prod_machine', 'prod_print', 'prod_packaging', 'prod_decals'] },
+  { id: 'documents', group: 'work', label: 'Documents', tabs: ['doc_all', 'doc_standards', 'drawing', 'doc_reports', 'doc_changes', 'doc_messages', 'doc_manuals', 'ag_diagrams', 'doc_presentations'] },
+  { id: 'learn', group: 'learn', label: 'Learn', tabs: ['learn'] },
 ];
 
 
 
 // The process tab (Sheet, Weldments ...) a model has just gained: a feature of that kind added to the model already open. A model just opened,
 // the app starting, or the list of another model is not a gain: the ribbon then stays where the person left it. (Every load of a sheet-metal
-// part used to count as a gain, so opening one, or starting the app with one open, threw the person out of Explore or Exchange into Design.)
+// part used to count as a gain, so opening one, or starting the app with one open, threw the person out of the workspace they were in into Design.)
 // It only brings a tab of the workspace in front: a gained tab of another workspace waits there; the workspace never changes on its own.
 export function gainedTab(before, now, workspaceId) {
   if (!before?.path || !now?.path || before.path !== now.path) return null;
   const mine = WORKSPACES.find(item => item.id === workspaceId)?.tabs || [];
   return (now.tabs || []).find(id => !(before.tabs || []).includes(id) && mine.includes(id)) || null;
 }
+
+// The groups that show only when their setting is on (off by default): [{ setting, label, tab, space }], for the + menu, Preferences and the search.
+export const OPTIONAL_TOOLS = COMMAND_TABS.flatMap(tab => tab.panels.filter(panel => panel.optional).map(panel => ({ setting: panel.optional, label: panel.label, tab: tab.id, space: WORKSPACES.find(item => item.tabs.includes(tab.id))?.id })));
+export const withOptionalTools = (tabs, settings = {}) => tabs.map(tab => (tab.panels.some(panel => panel.optional) ? { ...tab, panels: tab.panels.filter(panel => !panel.optional || settings[panel.optional] === true) } : tab));
 
 export const workspaceOf = tabId => WORKSPACES.find(item => item.tabs.includes(tabId))?.id;
 export const workspaceTabs = (workspaceId, tabs) => {
@@ -1847,9 +2112,9 @@ const PALETTE_ACTIONS = /^(parameters:|inspect:|manage:|export:|pipes:|style:|ru
 export function ribbonActions() {
   const seen = new Set(), out = [];
   for (const tab of COMMAND_TABS) for (const panel of tab.panels || []) for (const command of panel.commands || []) {
-    const action = command.action;
-    if (!action || !PALETTE_ACTIONS.test(action) || action === 'export:sketchdxf' || seen.has(action)) continue;
-    seen.add(action); out.push({ action, label: command.label, tab: tab.label, panel: panel.label, tip: command.tip });
+    const action = command.action, key = command.target ? `${action}:${JSON.stringify(command.target)}` : action;   // one Preview action, many outputs: each its own row
+    if (!action || !PALETTE_ACTIONS.test(action) || action === 'export:sketchdxf' || seen.has(key)) continue;
+    seen.add(key); out.push({ action, label: command.label, tab: tab.label, panel: panel.label, tip: command.tip, ...(command.target ? { target: command.target, key } : {}) });
   }
   return out;
 }

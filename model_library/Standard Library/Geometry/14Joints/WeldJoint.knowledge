@@ -1,0 +1,17 @@
+knowledge Geometry.Joints.WeldJoint {
+  source "drafted by Claude with the class, 2026-12-23; not reviewed by a person";
+  input solidsA "the bodies of one part";
+  input solidsB "the bodies of the part it is welded to";
+  input size "weld leg size";
+  input process "welding process, such as MAG, MIG, TIG, MMA or Laser";
+  input avoid "bodies the beads must not cut into; beads that would are left out";
+  input material "material of the weld beads";
+  input colour "display colour of the beads; empty uses the weld colour of the view";
+  input simple "draws a thin line in place of the bead; its size, length and mass stay in the weld table";
+  aliases { "weld joint"; "weld two parts"; "welded assembly"; "weldment"; }
+  works "holds two touching parts together and lays fillet beads round the edges where they touch; moves nothing";
+  leaves "nothing is moved or freed: the weld holds two parts together where the mates put them";
+  frames "none: the two parts, each with all its bodies; the edges where they touch are found";
+  notFor "putting a part in place: mate it first; beads inside one part: use Weld at contact";
+  returns "new";
+}

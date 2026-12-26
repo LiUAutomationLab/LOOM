@@ -1053,7 +1053,8 @@ def weld_bead(raw):
     elif offset > 0:
         raise ValueError('offset needs a segment length: give the bead its length, or leave offset at 0 for a bead along the whole line')
     length = math.dist(start, end)
-    solid = native_solid({'op': 'weld', 'start': start, 'end': end, 'a': side_a, 'b': side_b, 'size': size})
+    solid = native_solid({'op': 'weld', 'start': start, 'end': end, 'a': side_a, 'b': side_b, 'size': size, **({'cuts': raw['cuts']} if raw.get('cuts') else {})})
+    solid['weld_seam'] = [[start, end]]          # where it runs, for the thin line the 3D view can draw instead
     solid['properties'] = {'Weld size': f'{_mm(size)} mm', 'Weld length': f'{length * 1000:.1f} mm',
                            'Process': str(raw.get('process') or 'MAG').strip() or 'MAG'}
     material = str(raw.get('material') or '').strip()
@@ -1123,10 +1124,26 @@ def _weld_seam(raw, size):
     return start, end, leg_a, leg_b
 
 
-def _seam_bead(raw, start, end, leg_a, leg_b, size, segment=0.0, offset=0.0):
+def _end_cuts(raw, start, end, leg_a, leg_b, size):
+    """How far each leg tip is drawn back at the two ends of a bead between clicked faces, so it stops at the edge of the part (a gusset's
+    sloping side): [[along face A, along face B] at the start, the same at the end], or None when both ends are square."""
+    from mtstudio.kernel.geometry_bead_path import Run, trim
+    from mtstudio.kernel.geometry_kernel import build_shape, spec_of
+    if not raw.get('faceA') or not raw.get('faceB'):
+        return None
+    solid, other = raw['solid'], raw.get('other') or raw['solid']
+    face_a, face_b = _clicked_flat_face(solid, raw['faceA'], 'faceA', 'a fillet weld')[3], _clicked_flat_face(other, raw['faceB'], 'faceB', 'a fillet weld')[3]
+    run = Run(start, end, size, leg_a, leg_b, face_b, face_a, build_shape(spec_of(other)), build_shape(spec_of(solid)))
+    for at in (0, 1):
+        trim(run, at)
+    cuts = [[round(run.cut.get((at, leg), 0.0), 9) for leg in ('out', 'up')] for at in (0, 1)]
+    return cuts if any(cut for end_cuts in cuts for cut in end_cuts) else None
+
+
+def _seam_bead(raw, start, end, leg_a, leg_b, size, segment=0.0, offset=0.0, cuts=None):
     def as_point(p): return {'coordinates': list(p)}
     return weld_bead({'path': {'startPoint': as_point(start), 'endPoint': as_point(end)}, 'sideA': as_point(_add(start, leg_a)), 'sideB': as_point(_add(start, leg_b)),
-                      'size': size, 'segment': segment, 'offset': offset, 'process': raw.get('process', 'MAG'), 'material': raw.get('material', 'Steel')})
+                      'size': size, 'segment': segment, 'offset': offset, 'process': raw.get('process', 'MAG'), 'material': raw.get('material', 'Steel'), 'cuts': cuts})
 
 
 def _split_bead(raw, start, end, leg_a, leg_b, size, pieces):
@@ -1134,6 +1151,8 @@ def _split_bead(raw, start, end, leg_a, leg_b, size, pieces):
     from mtstudio.kernel.geometry_kernel import native_solid, op_assign_material
     runs = [[round(low, 9), round(high, 9)] for low, high in pieces]
     solid = native_solid({'op': 'weld', 'start': list(start), 'end': list(end), 'a': list(leg_a), 'b': list(leg_b), 'size': size, 'runs': runs})
+    along = _unit(_sub(end, start))
+    solid['weld_seam'] = [[_add(start, _mul(low, along)), _add(start, _mul(high, along))] for low, high in pieces]
     solid['properties'] = {'Weld size': f'{_mm(size)} mm', 'Weld length': f'{sum(h - l for l, h in pieces) * 1000:.1f} mm',
                            'Process': str(raw.get('process') or 'MAG').strip() or 'MAG',
                            'Weld runs': ' + '.join(f'{(h - l) * 1000:.1f}' for l, h in pieces) + ' mm'}
@@ -1152,7 +1171,7 @@ def weld_bead_at_faces(raw):
     pieces = _weld_pieces(raw, start, end, leg_a, leg_b, size)
     length = math.dist(start, end)
     if pieces == [(0.0, length)]:
-        return _seam_bead(raw, start, end, leg_a, leg_b, size)
+        return _seam_bead(raw, start, end, leg_a, leg_b, size, cuts=_end_cuts(raw, start, end, leg_a, leg_b, size))
     if not pieces:
         raise ValueError('The whole seam lies inside bodies listed in avoid: there is nothing left to weld there')
     if len(pieces) == 1:
@@ -1211,6 +1230,13 @@ def _make_weld(s):
             builder.Add(compound, _make_weld({**s, 'runs': None, 'start': _add(s['start'], _mul(low, direction)), 'end': _add(s['start'], _mul(high, direction))}))
         return compound
     start, size = s['start'], s['size']
+    if s.get('cuts'):       # ends cut back to the edge of the part
+        from mtstudio.kernel.geometry_bead_path import Run, solid
+        run = Run(start, s['end'], size, s['a'], s['b'])
+        run.cut = {(at, leg): s['cuts'][at][k] for at in (0, 1) for k, leg in enumerate(('out', 'up'))}
+        made = solid([run], [(0, True)])
+        if made is not None:
+            return made
     polygon = BRepBuilderAPI_MakePolygon()
     for p in (start, _add(start, _mul(size, s['a'])), _add(start, _mul(size, s['b']))):
         polygon.Add(gp_Pnt(*p))
@@ -1333,11 +1359,9 @@ def weld_check(meshes):
     return out.getvalue().encode('utf-8')
 
 
-def cut_plan(meshes):
-    """CSV: the bars to buy. Members of the same stock, stock length and kerf are cut from bars of that length, longest first into the first bar with room
-    (each cut takes its length and the saw kerf), with the cuts on each bar, what is left of it, and the bars and waste per stock."""
-    import csv
-    import io
+def bar_plan(meshes, quantity=1):
+    """{(stock, bar length mm, kerf mm): (bars, used mm, [(cuts, load)])}: the bars to buy for `quantity` products. Members of the same stock, stock
+    length and kerf are cut from bars of that length, longest first into the first bar with room (each cut takes its length and the saw kerf)."""
     groups = {}
     for mesh in meshes:
         properties = mesh.get('properties') or {}
@@ -1345,13 +1369,10 @@ def cut_plan(meshes):
             continue      # a plate is not sawn from a bar
         number = lambda text, default: float(str(text).split()[0]) if text else default
         key = (properties['Stock'], number(properties.get('Stock length'), 6000.0), number(properties.get('Kerf'), 3.0))
-        groups.setdefault(key, []).append(number(properties['Cut length'], 0.0))
+        groups.setdefault(key, []).extend([number(properties['Cut length'], 0.0)] * max(1, int(quantity)))
     if not groups:
         raise ValueError('The model has no frame members: add some with Weldments > Structural member')
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator=chr(10))
-    writer.writerow(['stock', 'stock_length_mm', 'bar', 'cuts_mm', 'used_mm', 'offcut_mm'])
-    summary = []
+    plans = {}
     for (stock, bar_length, kerf), cuts in sorted(groups.items()):
         bars = []   # each: the cuts and the length they and their kerfs take
         for cut in sorted(cuts, reverse=True):
@@ -1363,13 +1384,86 @@ def cut_plan(meshes):
                 bars.append(bar)
             bar[0].append(cut)
             bar[1] += cut + kerf
+        better = fewest_bars(cuts, bar_length, kerf, len(bars))
+        plans[(stock, bar_length, kerf)] = (len(better or bars), sum(cuts), better or bars)
+    return plans
+
+
+def fewest_bars(cuts, bar_length, kerf, first_fit, patterns_max=20000, seconds=5.0):
+    """The cutting-stock problem solved exactly: the fewest bars that give every cut, as [[cuts], load], or None when first fit (longest first) is
+    already as few as can be, or the problem is too big to solve here. Every way of cutting one bar (a pattern) is listed, and an integer programme
+    (HiGHS, through scipy.optimize.milp) picks how many bars to cut each way. First fit is never more than 22 % above the fewest, but on a batch of
+    long members that is a bar or more to buy."""
+    import math
+    need = {}
+    for cut in cuts:
+        need[cut] = need.get(cut, 0) + 1
+    lengths = sorted(need, reverse=True)
+    if first_fit <= math.ceil(sum(cut + kerf for cut in cuts) / bar_length - 1e-9):
+        return None      # first fit already reaches the bound: no plan has fewer bars
+    patterns = []
+
+    def grow(index, room, counts):
+        if len(patterns) > patterns_max:
+            return
+        if index == len(lengths):
+            if any(counts):
+                patterns.append(tuple(counts))
+            return
+        size = lengths[index] + kerf
+        most = min(need[lengths[index]], int((room + 1e-9) // size))
+        for many in range(most, -1, -1):
+            counts.append(many)
+            grow(index + 1, room - many * size, counts)
+            counts.pop()
+    grow(0, bar_length, [])
+    if not patterns or len(patterns) > patterns_max:
+        return None
+    try:
+        import numpy
+        from scipy.optimize import Bounds, LinearConstraint, milp
+    except ImportError:
+        return None
+    table = numpy.array(patterns, dtype=float).T          # one row per cut length, one column per pattern
+    demand = numpy.array([need[length] for length in lengths], dtype=float)
+    found = milp(c=numpy.ones(len(patterns)), constraints=LinearConstraint(table, lb=demand, ub=numpy.inf),
+                 integrality=numpy.ones(len(patterns)), bounds=Bounds(0, numpy.inf), options={'time_limit': seconds})
+    if found.x is None:
+        return None
+    left = dict(need)
+    bars = []
+    for column, times in enumerate(numpy.round(found.x).astype(int)):
+        for _ in range(times):
+            taken = []
+            for length, many in zip(lengths, patterns[column]):
+                give = min(many, left[length])     # a pattern that gives more than is left gives only what is needed
+                taken += [length] * give
+                left[length] -= give
+            if taken:
+                bars.append([taken, sum(cut + kerf for cut in taken)])
+    if any(left.values()) or len(bars) >= first_fit:
+        return None
+    return sorted(bars, key=lambda bar: -bar[1])
+
+
+def cut_plan(meshes, quantity=1):
+    """CSV: the bars to buy (bar_plan), with the cuts on each bar, what is left of it, and the bars, saw kerf and offcut per stock."""
+    import csv
+    import io
+    plans = bar_plan(meshes, quantity)
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator=chr(10))
+    writer.writerow(['stock', 'stock_length_mm', 'bar', 'cuts_mm', 'used_mm', 'offcut_mm'])
+    summary = []
+    for (stock, bar_length, kerf), (count, used_all, bars) in plans.items():
         for number, (taken, load) in enumerate(bars, 1):
-            used = sum(taken)
-            writer.writerow([stock, f'{bar_length:g}', number, ' + '.join(f'{cut:g}' for cut in taken), f'{used:g}', f'{bar_length - load:g}'])
-        used_all = sum(cuts)
-        summary.append((stock, bar_length, len(bars), len(bars) * bar_length - used_all, len(bars) * bar_length))
-    for stock, bar_length, count, waste, bought in summary:
-        writer.writerow(['TOTAL', stock, f'{count} bars of {bar_length:g} mm', '', f'{bought - waste:g}', f'{waste:g} ({waste / bought * 100:.1f}% of the stock bought)'])
+            writer.writerow([stock, f'{bar_length:g}', number, ' + '.join(f'{cut:g}' for cut in taken), f'{sum(taken):g}', f'{bar_length - load:g}'])
+        offcut = sum(bar_length - load for _, load in bars)       # what is left of the bars: the kerfs are neither used nor left (audit PRD-027)
+        summary.append((stock, bar_length, count, used_all, offcut, count * bar_length))
+    for stock, bar_length, count, used, offcut, bought in summary:
+        writer.writerow(['TOTAL', stock, f'{count} bars of {bar_length:g} mm', '', f'{used:g}', f'{offcut:g} ({offcut / bought * 100:.1f}% of the stock bought; saw kerf {bought - used - offcut:g} mm)'])
+    if quantity > 1:
+        writer.writerow([f'# For {int(quantity)} products.'])
     writer.writerow(['# Each cut takes its length and the saw kerf from the bar; the offcut is what is left. Members are cut longest first into the first bar with room.'])
     return out.getvalue().encode('utf-8')
 

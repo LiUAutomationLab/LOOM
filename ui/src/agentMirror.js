@@ -37,7 +37,7 @@ export function windowCamera(position, target, heightM, projection) {
   return { target_mm: sceneToModel(target), direction: sceneToModel(d.map(v => v / length), 1), up: [0, 0, 1], height_mm: heightM * 1000, projection };
 }
 
-export function attachAgentMirror({ THREE, scene, getCamera, controls, perspective, animateTo, section, onSection, wake, meshes, viewHeight, isActive, sourcePath, selected, onStatus, fetcher = window.fetch.bind(window) }) {
+export function attachAgentMirror({ THREE, scene, getCamera, controls, perspective, animateTo, section, onSection, wake, meshes, viewHeight, isActive, sourcePath, selected, onStatus, onLight, fetcher = window.fetch.bind(window) }) {
   const layer = new THREE.Group();
   layer.renderOrder = 45;
   scene.add(layer);
@@ -107,6 +107,7 @@ export function attachAgentMirror({ THREE, scene, getCamera, controls, perspecti
     const here = !view.source_path || !sourcePath() || view.source_path === sourcePath();
     onStatus?.({ following, note: view.note, who: view.who, elsewhere: here ? '' : view.source_path });
     if (!here) return;          // the agent looks at another model: say so, move nothing
+    if ('light' in view) onLight?.(view.light);   // view_light: the window takes the agent's lighting.* values (null: back to Studio)
     userMoved = false;
     const pose = cameraPose(view.camera, perspective.fov);
     const fitted = besidePanels(pose);

@@ -1,0 +1,7 @@
+knowledge Simulation.Idealisation.Mesh {
+  source "drafted by Claude for the Simulation audit (SIM-035, SIM-048), 2026-12-19; not reviewed by a person";
+  useWhen "how finely a part or frame is cut up for a solver";
+  aliases { "mesh"; "element size"; "discretisation"; }
+  works "Frame check cuts each member in pieces (segments); Solid stress (solver Quick) and Thermal fill the part with cubes of one size (about 9000 unless a size is given); Solid stress (solver Fitted) meshes the exact solid in curved ten-node tetrahedra, smaller at small radii, on two sizes; a saved study keeps its Mesh (elementType beam or solid, targetSize the cube or element size, order 1 for beams and cubes, 2 for fitted)";
+  notFor "a mesh to export or 3D print: use File > Export";
+}

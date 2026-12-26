@@ -1,14 +1,16 @@
 """Response surfaces: cheap models fitted to a run's designs so the space can be explored without rebuilding geometry.
 
-Two fits, chosen per response by leave-one-out error: a quadratic polynomial (smooth, few designs needed)
-and a Gaussian RBF interpolant (follows curvature the quadratic cannot). Inputs are scaled to the unit cube.
+Three fits, chosen per response by leave-one-out error: a quadratic polynomial (smooth, few designs needed),
+a Gaussian RBF interpolant (follows curvature the quadratic cannot) and a Gaussian process (Kriging), which also
+says how sure it is at each point, so a search can build where the surface is unsure and a map can shade where
+it is guessing (OPT-037). Inputs are scaled to the unit cube.
 """
 import itertools
 import math
 
 import numpy as np
 
-METHODS = {'auto', 'quadratic', 'rbf'}
+METHODS = {'auto', 'quadratic', 'rbf', 'gp'}
 
 
 def _scale(study):
@@ -82,6 +84,41 @@ class _Rbf:
         return self.mean + _rbf_kernel(x, self.x, self.width) @ self.alpha
 
 
+class _Gp:
+    """Gaussian process with a squared-exponential kernel: the width and the noise chosen by the likelihood of the designs."""
+    name = 'gp'
+
+    def __init__(self, x, y):
+        self.mean, self.scale = float(y.mean()), float(y.std()) or 1.0
+        z = (y - self.mean) / self.scale
+        best = None
+        for width in (0.1, 0.18, 0.3, 0.5, 0.8, 1.3):
+            for noise in (1e-6, 1e-4, 1e-2):
+                k = _rbf_kernel(x, x, width) + noise * np.eye(len(x))
+                try:
+                    chol = np.linalg.cholesky(k)
+                except np.linalg.LinAlgError:
+                    continue
+                alpha = np.linalg.solve(chol.T, np.linalg.solve(chol, z))
+                likelihood = -0.5 * z @ alpha - np.log(np.diag(chol)).sum()
+                if best is None or likelihood > best[0]:
+                    best = (likelihood, width, noise, chol, alpha)
+        if best is None:
+            raise ValueError('Gaussian process fit failed: the designs are too close together')
+        _, self.width, self.noise, self.chol, self.alpha = best
+        self.x = x
+        inverse = np.linalg.inv(self.chol @ self.chol.T)
+        self.loo = self.scale * (inverse @ z) / np.clip(np.diag(inverse), 1e-12, None)   # closed-form leave-one-out residuals
+
+    def predict(self, x):
+        return self.mean + self.scale * (_rbf_kernel(x, self.x, self.width) @ self.alpha)
+
+    def std(self, x):
+        k = _rbf_kernel(x, self.x, self.width)
+        v = np.linalg.solve(self.chol, k.T)
+        return self.scale * np.sqrt(np.maximum(1.0 + self.noise - (v ** 2).sum(axis=0), 0.0))
+
+
 class Surrogate:
     """One fitted model per response. Build with ``fit``; ``predict`` takes rows of variable values."""
 
@@ -91,6 +128,11 @@ class Surrogate:
     def predict(self, rows):
         x = _unit(self.study, rows)
         return {name: model.predict(x).tolist() for name, model in self.models.items()}
+
+    def uncertainty(self, rows):
+        """One standard deviation per row for each response fitted by a Gaussian process (the others say nothing about it)."""
+        x = _unit(self.study, rows)
+        return {name: model.std(x).tolist() for name, model in self.models.items() if hasattr(model, 'std')}
 
 
 def fit(study, designs, method='auto'):
@@ -120,6 +162,12 @@ def fit(study, designs, method='auto'):
             except ValueError:
                 if method == 'rbf':
                     raise
+        if method in ('auto', 'gp'):
+            try:
+                candidates.append(_Gp(x, y))
+            except ValueError:
+                if method == 'gp':
+                    raise
         best = min(candidates, key=lambda m: float(np.sqrt(np.mean(m.loo ** 2))))
         fitted = best.predict(x)
         ss_res, ss_tot = float(((y - fitted) ** 2).sum()), float(((y - y.mean()) ** 2).sum())
@@ -144,3 +192,34 @@ def grid(study, x_name, y_name, fixed, size=25):
             point = {**fixed, x_name: float(xv), y_name: float(yv)}
             rows.append([point[v['name']] for v in study['variables']])
     return rows, xs.tolist(), ys.tolist()
+
+
+def sobol_indices(model, study, samples=512, seed=0):
+    """How much of each response's spread each variable causes, from the fitted surface (OPT-041): the first-order index (that variable
+    alone) and the total index (with its interactions), by Saltelli sampling with the Jansen estimators. {response: {variable: {first, total}}}."""
+    names = [v['name'] for v in study['variables']]
+    d = len(names)
+    rng = np.random.default_rng(seed)
+    low, high = _scale(study)
+    a, b = rng.random((samples, d)), rng.random((samples, d))
+    rows = [low + a * (high - low), low + b * (high - low)]
+    for i in range(d):
+        mixed = a.copy()
+        mixed[:, i] = b[:, i]
+        rows.append(low + mixed * (high - low))
+    flat = np.vstack(rows)
+    predicted = model.predict(flat.tolist())
+    out = {}
+    for response, values in predicted.items():
+        values = np.array(values).reshape(d + 2, samples)
+        fa, fb = values[0], values[1]
+        variance = float(np.var(np.concatenate([fa, fb])))
+        if variance <= 0:
+            continue
+        out[response] = {}
+        for i, name in enumerate(names):
+            fab = values[2 + i]
+            first = float(np.mean(fb * (fab - fa)) / variance)
+            total = float(0.5 * np.mean((fa - fab) ** 2) / variance)
+            out[response][name] = {'first': max(0.0, min(1.0, first)), 'total': max(0.0, min(1.0, total))}
+    return out

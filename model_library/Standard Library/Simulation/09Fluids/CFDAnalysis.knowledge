@@ -1,0 +1,7 @@
+knowledge Simulation.Fluids.CFDAnalysis {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "a fluid flow solve; a declaration only, no solver in the app (planned, as an OpenFOAM export)";
+  aliases { "cfd"; "computational fluid dynamics"; "flow simulation"; }
+  works "nothing runs it yet: it records what such a study would need";
+  notFor "a paper plane or glider: use FlightPerformance";
+}

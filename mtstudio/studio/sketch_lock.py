@@ -28,7 +28,7 @@ def lock(root, source: str, params: dict) -> tuple[str, str, dict]:
     if not inputs.get('plane'):
         raise ValueError(f'{name} did not build, so there is nothing to keep')
     inputs, _ = spread(inputs)
-    plane = framed(inputs['plane'], inputs.get('origin'), inputs.get('horizontal'))
+    plane = framed(inputs['plane'], inputs.get('origin'), inputs.get('horizontal'), inputs.get('offset'))
     entities = [str(text) for text in inputs.get('entities') or []]
     held = ['plane ' + _numbers([*plane['origin'], *plane['normal'], *plane_basis(plane['normal'], plane.get('xDirection'))[0]])]
     for text in entities:

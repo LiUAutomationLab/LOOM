@@ -1,0 +1,4 @@
+knowledge Mechatronics.Control.Controller {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare a PLC, microcontroller, robot controller or PC that reads signals and gives commands, with its cycle time.";
+}

@@ -1,0 +1,7 @@
+knowledge Simulation.Structural.StaticAnalysis {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "stress, deflection and safety factor under steady loads";
+  aliases { "static analysis"; "stress analysis"; "strength check"; "frame check"; "solid stress"; }
+  works "method frame: beam theory on weldment members (Frame check, structure.frame); method finite element: solid parts (Solid stress, structure.solid)";
+  notFor "moving parts and joint torques: use MotionStudy";
+}

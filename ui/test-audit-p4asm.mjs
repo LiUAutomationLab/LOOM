@@ -51,17 +51,13 @@ test('AS-022: the explode step list orders, renumbers and reads its values', asy
   assert.match(dialog, /mt-select-feature', \{ detail: \{ name, part: true \} \}/);
 });
 
-// TG-107: a contact set is one list of parts; the older first-part row is optional and never guessed
+// TG-107: a contact set is one list of parts (the older first-part row was retired on 2026-12-22)
 test('TG-107: New contact set asks for the parts only', async () => {
-  const { mayGuess } = await import('./src/insertGuesses.js');
-  const entry = { class: 'Geometry.Joints.ContactSet', inputs: [{ name: 'solid', type: 'Solid' }, { name: 'solids', type: 'List<Solid>', required: true }] };
-  assert.equal(mayGuess(entry, entry.inputs[0]), false, 'the first-part row is not filled from the newest body');
   assert.equal(toolLabelFor('Geometry.Joints.ContactSet', 'solids'), 'Parts');
-  assert.match(toolPromptFor('Geometry.Joints.ContactSet', 'solid'), /^Not needed/);
-  const describe = { parameters: [{ name: 'solid', type: 'Solid' }, { name: 'solids', type: 'List<Solid>', required: true }] };
+  const describe = { parameters: [{ name: 'solids', type: 'List<Solid>', required: true }] };
   assert.deepEqual(missingRequired(describe, { solids: '[a.solid, b.solid]' }), [], 'the list alone is enough');
   const mt = readFileSync(new URL('../model_library/Standard Library/Geometry/14Joints/ContactSet.mt', import.meta.url), 'utf8');
-  assert.match(mt, /parameter Solid solid optional;/);
+  assert.doesNotMatch(mt, /parameter Solid solid/);
   assert.match(mt, /parameter List<Solid> solids required;/);
 });
 

@@ -3,6 +3,8 @@ import { Box, ChevronDown, Clock, Command, Compass, CornerDownLeft, Eye, FileTex
 import TablerIcon from './TablerIcon.jsx';
 import { libraryIconFor } from './libraryIcons.js';
 import { PALETTE_TIP, chipRows, filterCommands, highlightPieces, inScope as scopeHas, isModel, kindRows, readRecents, rememberRecent, scopeLabel, sectionRows, suggestCommands, visibleId } from './commandSearch.js';
+import { t } from './i18n/index.js';
+import { reveal } from './reveal.js';
 
 // A small picture per kind of command, so the list can be read at a glance.
 const GROUP_ICONS = { Navigate: Compass, File: FileText, View: Eye, Model: Box, '3D view': Move3d, Sketch: PencilRuler, Settings, Recent: Clock };
@@ -34,7 +36,7 @@ export default function CommandPalette({ commands, extra, onClose, initialQuery 
   const order = layout.order;
   useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => { setIndex(0); }, [query, scope]);
-  useEffect(() => { list.current?.querySelector('li.active')?.scrollIntoView({ block: 'nearest' }); }, [index, layout]);
+  useEffect(() => { reveal(list.current?.querySelector('li.active'), { block: 'nearest' }); }, [index, layout]);
   const run = command => { if (!command) return; setRecents(rememberRecent(window.localStorage, command.id)); onClose(); command.run(); };
   // Ctrl+Enter (or Ctrl/Shift-click) runs the command and keeps the palette open, for running several in a row
   const runKeep = command => { if (!command) return; setRecents(rememberRecent(window.localStorage, command.id)); setRan(command.label); command.run(); window.setTimeout(() => input.current?.focus(), 0); };
@@ -63,31 +65,31 @@ export default function CommandPalette({ commands, extra, onClose, initialQuery 
     </li>;
   };
   return <div className="modal-backdrop palette-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div className="palette" role="dialog" aria-modal="true" aria-label={t('Command palette')}>
       <div className="palette-input"><Search size={16} />
-        <input ref={input} aria-label="Search commands" placeholder="Search commands and models" value={query} onChange={event => setQuery(event.target.value)} onKeyDown={keydown} />
-        {query && <button type="button" className="palette-clear" aria-label="Clear the search" onClick={() => { setQuery(''); input.current?.focus(); }}>clear</button>}
-        <kbd className="palette-esc">Esc</kbd></div>
-      {groups.length > 0 && <div className="palette-scopes" role="group" aria-label="Show only">
-        <button type="button" className={scope ? '' : 'active'} aria-pressed={!scope} onClick={() => { setScope(''); setMoreOpen(false); input.current?.focus(); }}>All</button>
+        <input ref={input} aria-label={t('Search commands')} placeholder={t('Search commands and models')} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={keydown} />
+        {query && <button type="button" className="palette-clear" aria-label={t('Clear the search')} onClick={() => { setQuery(''); input.current?.focus(); }}>clear</button>}
+        <kbd className="palette-esc">{t('Esc')}</kbd></div>
+      {groups.length > 0 && <div className="palette-scopes" role="group" aria-label={t('Show only')}>
+        <button type="button" className={scope ? '' : 'active'} aria-pressed={!scope} onClick={() => { setScope(''); setMoreOpen(false); input.current?.focus(); }}>{t('All')}</button>
         {chips.front.map(name => <button type="button" key={name} className={scope === name ? 'active' : ''} aria-pressed={scope === name} onClick={() => { setScope(scope === name ? '' : name); setMoreOpen(false); input.current?.focus(); }}>{scopeLabel(name)}</button>)}
         {chips.more.length > 0 && <span className="palette-more">
-          <button type="button" className={chips.more.includes(scope) ? 'active' : ''} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}>{chips.more.includes(scope) ? scope : 'More'}<ChevronDown size={12} aria-hidden="true" /></button>
+          <button type="button" className={chips.more.includes(scope) ? 'active' : ''} aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}>{chips.more.includes(scope) ? scope : t('More')}<ChevronDown size={12} aria-hidden="true" /></button>
           {moreOpen && <div className="palette-more-menu" role="menu">{chips.more.map(name => <button type="button" role="menuitemradio" aria-checked={scope === name} key={name} className={scope === name ? 'active' : ''} onClick={() => { setScope(scope === name ? '' : name); setMoreOpen(false); input.current?.focus(); }}>{name}</button>)}</div>}
         </span>}
       </div>}
       <div className="palette-body">
-        <ul role="listbox" aria-label="Commands" ref={list}>{layout.rows.length ? layout.rows.map((row, i) => row.head
+        <ul role="listbox" aria-label={t('Commands')} ref={list}>{layout.rows.length ? layout.rows.map((row, i) => row.head
           ? <li key={`head:${row.head}:${i}`} role="presentation" className="palette-head" title={row.head}>{groupLabel(row.head)}</li>
-          : option(row.command)) : <li className="palette-empty">{scope ? `Nothing matches in ${scopeLabel(scope)}` : 'Nothing matches'}</li>}</ul>
+          : option(row.command)) : <li className="palette-empty">{scope ? t('Nothing matches in {value}', { value: scopeLabel(scope) }) : t('Nothing matches')}</li>}</ul>
         <Preview command={order[index]} keys={order[index] && !isModel(order[index]) ? keysFor(order[index]) : []} onRun={run} onRunKeep={runKeep} />
       </div>
-      {!found.length && guesses.length > 0 && !scope && <p className="palette-tip" role="status">No exact match. Did you mean one of these?</p>}
+      {!found.length && guesses.length > 0 && !scope && <p className="palette-tip" role="status">{t('No exact match. Did you mean one of these?')}</p>}
       <div className="palette-foot" aria-hidden="true">
-        <span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>Tab</kbd> group</span>
-        <b title={`Ctrl+Enter runs and keeps the palette open; → fills the box with the highlighted name. ${PALETTE_TIP}`}>{order.length} {order.length === 1 ? 'result' : 'results'}{scope ? ` in ${scopeLabel(scope)}` : ''}</b>
+        <span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>{t('Tab')}</kbd> group</span>
+        <b title={t('Ctrl+Enter runs and keeps the palette open; → fills the box with the highlighted name. {PALETTE_TIP}', { PALETTE_TIP: PALETTE_TIP })}>{order.length} {order.length === 1 ? 'result' : 'results'}{scope ? ` in ${scopeLabel(scope)}` : ''}</b>
       </div>
-      {ran && <p className="palette-tip" role="status">Ran {ran}. The palette stays open: Esc closes it.</p>}
+      {ran && <p className="palette-tip" role="status">{t('Ran {ran}. The palette stays open: Esc closes it.', { ran: ran })}</p>}
     </div>
   </div>;
 }
@@ -101,15 +103,15 @@ export function Preview({ command, keys, onRun, onRunKeep }) {
   return <aside className="palette-preview" aria-live="polite">
     <strong>{command.label}</strong>
     {command.group && <small className="palette-preview-group">{String(command.group).replaceAll(' / ', ' › ').replaceAll(' · ', ' › ')}</small>}
-    {help ? <p>{help}</p> : <p className="palette-preview-none">No description yet.</p>}
+    {help ? <p>{help}</p> : <p className="palette-preview-none">{t('No description yet.')}</p>}
     <dl>
-      {keys.length > 0 && <><dt>Keys</dt><dd>{keys.map(key => <kbd key={key} className="palette-keys">{key}</kbd>)}</dd></>}
-      {id && <><dt>Id</dt><dd><code>{id}</code></dd></>}
-      {command.detail && <><dt>Kind</dt><dd>{command.detail}</dd></>}
+      {keys.length > 0 && <><dt>{t('Keys')}</dt><dd>{keys.map(key => <kbd key={key} className="palette-keys">{key}</kbd>)}</dd></>}
+      {id && <><dt>{t('Id')}</dt><dd><code>{id}</code></dd></>}
+      {command.detail && <><dt>{t('Kind')}</dt><dd>{command.detail}</dd></>}
     </dl>
     <div className="palette-preview-run">
-      <button type="button" onClick={() => onRun(command)}>{model ? 'Open' : 'Run'}<kbd>↵</kbd></button>
-      <button type="button" className="quiet" title="Run and keep the palette open" onClick={() => onRunKeep(command)}>Keep open<kbd>Ctrl ↵</kbd></button>
+      <button type="button" onClick={() => onRun(command)}>{model ? t('Open') : t('Run')}<kbd>↵</kbd></button>
+      <button type="button" className="quiet" title={t('Run and keep the palette open')} onClick={() => onRunKeep(command)}>{t('Keep open')}<kbd>{t('Ctrl ↵')}</kbd></button>
     </div>
   </aside>;
 }

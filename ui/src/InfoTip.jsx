@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState
 import { Info } from 'lucide-react';
 import { placeTip } from './infoTipPlace.js';
 import './infoTip.css';
+import { t } from './i18n/index.js';
 
 // The one info icon of the app: a long explanation waits behind it, so a panel shows labels, values and what to do next, and nothing else.
 // A click, Enter or Space opens it; Escape, a click elsewhere or the icon again closes it. `about` names it for a screen reader.
@@ -60,7 +61,7 @@ export default function InfoTip({ about, children, hover, size = 13, className =
   const keepClick = event => { event.stopPropagation(); if (!event.target.closest('a, button')) event.preventDefault(); };
   const keepKey = event => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation(); };
   return <span className={`info-tip ${className}`} ref={wrap} onClick={keepClick} onKeyDown={keepKey}>
-    <button type="button" ref={button} className="info-tip-button" aria-label={about ? `About ${about}` : 'More about this'} aria-expanded={open} aria-controls={open ? id : undefined}
+    <button type="button" ref={button} className="info-tip-button" aria-label={about ? t('About {about}', { about: about }) : t('More about this')} aria-expanded={open} aria-controls={open ? id : undefined}
       title={hover} onClick={() => setOpen(value => !value)}><Info size={size} aria-hidden="true" /></button>
     {open && <span ref={pop} id={id} popover="manual" role="note" className="info-tip-pop">{children}</span>}
   </span>;

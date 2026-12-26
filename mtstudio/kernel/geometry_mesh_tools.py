@@ -38,6 +38,8 @@ def _mesh_cached(key):
         return tuple(map(tuple, vertices.tolist())), tuple(map(tuple, triangles.tolist()))
     if kind == 'mesh_op':
         inputs = [mesh_of(r) for r in recipe['inputs']]
+        if recipe['op'] not in OPERATIONS:      # the scan tools add theirs (geometry_scan_tools)
+            from mtstudio.kernel import geometry_scan_tools  # noqa: F401
         vertices, triangles = OPERATIONS[recipe['op']](inputs, recipe)
         return tuple(map(tuple, np.asarray(vertices, float).tolist())), tuple(map(tuple, np.asarray(triangles, int).tolist()))
     raise ValueError(f'Not a mesh: {kind!r}')

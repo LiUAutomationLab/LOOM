@@ -2,6 +2,7 @@
 // jumping. One highlight per switcher sits behind the buttons and takes the active button's own fill, border and corners (whatever theme
 // and place styles it), and the active button itself goes clear while the highlight is there. Nothing in the switcher's React code changes:
 // this watches for switchers, so it works wherever one is drawn. Reduced motion (system or Preferences) makes it jump as before.
+import { everyWhileShown } from './usePolling.js';
 
 const SWITCH = '.lens-switch.compact';
 const LOOK = ['backgroundColor', 'backgroundImage', 'boxShadow', 'borderRadius', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'];
@@ -44,6 +45,6 @@ function watch(sw) {
 export function installLensSlide() {
   const scan = () => document.querySelectorAll(SWITCH).forEach(watch);
   scan();
-  window.setInterval(scan, 1000);   // a switcher drawn later (another workspace, a reopened window) is picked up within a second
+  everyWhileShown(scan, 1000);   // a switcher drawn later (another workspace, a reopened window) is picked up within a second; not while the page is hidden (SPD-024)
   window.addEventListener('resize', () => document.querySelectorAll(SWITCH).forEach(sw => place(sw)));
 }

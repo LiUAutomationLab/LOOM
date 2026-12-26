@@ -44,7 +44,7 @@
 .forming-clock { margin-left: auto; align-self: center; font: 12px ui-monospace, Consolas, monospace; color: var(--sc-dim); }
 
 /* The playback card floats over the 3D view, in the node-card look. */
-.fold-player { position: fixed; z-index: 55; left: 16px; bottom: 44px; width: min(300px, calc(100vw - 32px)); overflow: hidden; border: 1px solid var(--sc-border); border-radius: 10px;
+.fold-player { position: fixed; z-index: 55; left: max(16px, min(var(--browser-right, 0px) + 8px, 100vw - 326px)); bottom: 116px;   /* beside the Browser, which is open in Simulation, and above the view toolbar */ width: min(300px, calc(100vw - 32px)); overflow: hidden; border: 1px solid var(--sc-border); border-radius: 10px;
   background: var(--sc-panel); color: var(--sc-text); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); font-size: 12.5px; }
 .fold-player header { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-bottom: 1px solid var(--sc-border);
   background: color-mix(in srgb, var(--sc-accent) 14%, var(--sc-panel)); }

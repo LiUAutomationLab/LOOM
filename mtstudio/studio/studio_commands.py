@@ -29,6 +29,7 @@ from mtstudio.language.mt_place import PORTS as PLACE_PORTS, is_place_port
 from mtstudio.language.mt_source_document import mask, sections, statements
 from mtstudio.language.mt_words import every_parameter_is_an_input, inputs_now, word
 from mtstudio.studio.studio_body_editing import parse_expression
+from mtstudio.language.path_scope import mt_files
 
 NAME = re.compile(r'^[A-Za-z_]\w*$')
 SUPPRESSED = re.compile(r'/\*@suppressed (\w+) (\{[^\n]*?\}) ::(.*?)\*/', re.S)
@@ -207,6 +208,9 @@ def _references(source: str, name: str, rows: dict) -> dict[str, list[tuple[int,
 
 
 # ------------------------------------------------------------------ library knowledge
+_NO_MT_FOLDERS = {'.mt-held', '.mt-cache', '__pycache__', '.git'}     # caches beside the models: never an .mt file in them
+
+
 def _library_signature(root: Path) -> tuple:
     """A digest of (relative path, size, modified time) of every .mt file. The file count and newest time used before missed a rename
     or a move (same count, and a rename keeps the time), so the class lists kept the old name. About as fast: 25 ms for 900 files.
@@ -215,7 +219,7 @@ def _library_signature(root: Path) -> tuple:
     import os
     digest, count, base = hashlib.sha256(), 0, str(root)
     for folder, folders, files in os.walk(base):
-        folders.sort()
+        folders[:] = sorted(name for name in folders if name not in _NO_MT_FOLDERS)   # held results hold thousands of files and no .mt (SPD-017)
         for name in sorted(files):
             if not name.endswith('.mt'):
                 continue
@@ -393,6 +397,7 @@ def list_modules(source: str) -> list[dict]:
     exposed = _exposed_names(source)
     modules = [{'name': name, 'class': row['class'], 'line': row['line'], 'suppressed': False, 'exposed': name in exposed,
                 **({'mate_line': source[slice(*row['span'])]} if row.get('mate_line') else {}),
+                **({'weld_line': source[slice(*row['span'])]} if row.get('weld_line') else {}),
                 'bindings': row.get('binding_texts') or {port: source[start:end] for port, (start, end) in row['binding_spans'].items()}} for name, row in rows.items()]
     repeated = _repeated(source)
     for row in modules:
@@ -432,7 +437,7 @@ SHORT_NAMES = {
     'circle': ('CircleProfile',),
     'flange': ('BaseFlange', 'EdgeFlange', 'MiterFlange', 'SheetMetalFlange'),
     'bend': ('SketchedBend',),
-    'weld': ('WeldBead', 'WeldAtContact', 'ContactWeldBead', 'IntermittentWeld', 'WeldBeadAtFaces', 'IntermittentWeldAtFaces'),
+    'weld': ('WeldBead', 'WeldJoint', 'WeldAtContact', 'ContactWeldBead', 'IntermittentWeld', 'WeldBeadAtFaces', 'IntermittentWeldAtFaces'),
     'member': ('StructuralMember', 'FrameMember'),
     'material': ('AssignMaterial',),
     'sketch3d': ('Sketch3D',),
@@ -1357,6 +1362,9 @@ def insert_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
         changed, as_one = insert_as_line(root, str(params['framePicks']), changed, name)
         if as_one:
             name, retargeted, note = as_one, False, ''
+    if class_name == 'Geometry.Joints.WeldJoint':      # weld tube to plate size 4 mm;
+        from mtstudio.studio.weld_line_text import as_weld_line
+        changed, _ = as_weld_line(changed, name)
     if not params.get('keepOutputs') and not params.get('after'):
         changed, first = fix_first(root, source, changed, name)
         note += first
@@ -1449,6 +1457,12 @@ def edit_module(root: Path, source: str, params: dict) -> tuple[str, str, dict]:
         if in_words:
             return changed, f"Edited {params['name']}", {}
         source, row = changed, _row(changed, params['name'])
+    if row.get('weld_line') and bindings:
+        from mtstudio.studio.weld_line_text import edit_weld
+        unknown = sorted(set(bindings) - known)
+        if unknown:
+            raise ValueError(_no_input(row['class'], unknown[0], sorted(known), params['name']))
+        return edit_weld(source, params['name'], bindings), f"Edited {params['name']}", {}
     expose = params.get('expose')      # True shows the module's result in 3D (a model output), False stops drawing it
     if not bindings and expose is None:
         if switched:
@@ -1542,6 +1556,9 @@ def rename_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
     if (_rows(source).get(old) or {}).get('mate_line'):
         from mtstudio.studio.mate_line_text import renamed
         source = renamed(source, old, new)
+    if (_rows(source).get(old) or {}).get('weld_line'):
+        from mtstudio.studio.weld_line_text import named_weld
+        source = named_weld(source, old, new)
     section = _algorithm(source)
     masked = mask(source)
     pattern = re.compile(r'(?<![\w.])' + re.escape(old) + r'\b')
@@ -2254,6 +2271,9 @@ def delete_module(root: Path, source: str, params: dict) -> tuple[str, str, dict
     if any(row.get('mate_line') for row in _rows(source).values()):
         from mtstudio.studio.mate_line_text import keep_names
         changed = keep_names(source, changed, params['name'])
+    if any(row.get('weld_line') for row in _rows(source).values()):
+        from mtstudio.studio.weld_line_text import keep_weld_names
+        changed = keep_weld_names(source, changed, params['name'])
     if not params.get('absorbed'):
         return changed, note, meta
     absorbed = _absorbed(source, changed)
@@ -2651,13 +2671,27 @@ def _input_users(source: str, name: str) -> list[str]:
     return users
 
 
+def _domain_texts(row: dict) -> dict:
+    """{'domain': ['1 mm', '100 mm']} for a parameter with a numeric domain [low, high], so a sweep starts inside it (EXP-005, EXP-007); else {}."""
+    domain = row.get('domain') or {}
+    def number(item):      # 40 mm, or -360 deg (a unary minus)
+        if item.get('kind') == 'unary' and item.get('operator') == '-' and (item.get('operand') or {}).get('kind') == 'number':
+            item = {**item['operand'], 'value': -item['operand']['value']}
+        return item if item.get('kind') == 'number' else None
+    items = [number(item) for item in (domain.get('items') or [])] if domain.get('kind') == 'list' else []
+    if len(items) != 2 or None in items:
+        return {}
+    text = lambda item: f"{item['value']:g}{' ' + item['unit'] if item.get('unit') else ''}"
+    return {'domain': [text(items[0]), text(items[1])]}
+
+
 def list_parameters(source: str) -> list[dict]:
     try:
         rows = _config_rows(source)
         from mtstudio.studio.parameter_tools import details
         more = details(source)      # value, note, tolerance and limits (DM-070, DM-071, DM-095)
         return [{'name': row['name'], 'type': row['type'], 'default': row['default'], 'required': row['required'],
-                 'users': _input_users(source, row['name']), **more.get(row['name'], {})} for row in rows]
+                 'users': _input_users(source, row['name']), **_domain_texts(row), **more.get(row['name'], {})} for row in rows]
     except ValueError:
         return []
 
@@ -3034,6 +3068,20 @@ def commit_sketch(root: Path, source: str, params: dict) -> tuple[str, str, dict
         return text[:at] + f'\n    output List<Curve> {label} source steps.{name}.included;\n' + text[at:]
 
     if params.get('name'):
+        from mtstudio.studio.list_text import merged_list, number_pairs, quoted, values
+        row = _row(source, params['name'])
+        old = {port: source[a:b] for port, (a, b) in row.get('binding_spans', {}).items()}
+        statements_now = values(old.get('entities'))      # only the entries that changed are written: the comments and the layout of the list stay
+        entity_text = merged_list(old.get('entities'), quoted(entities), entity_text)
+        moved = lambda port, sign, items, text: text and merged_list(old.get(port), items, text, number_pairs(statements_now, entities, sign))
+        dimension_text, angle_text = moved('dimensions', '#', dimensions, dimension_text), moved('angles', '@', angles, angle_text)
+        if linked.get('counts'):
+            linked['counts'] = moved('counts', '%', counts, linked['counts'])
+        if linked.get('sizes'):
+            linked['sizes'] = merged_list(old.get('sizes'), sizes, linked['sizes'])
+        for key in ('references', 'sketches', 'curves', 'axes', 'marks'):
+            if linked.get(key):
+                linked[key] = merged_list(old.get(key), params[key], linked[key])
         changed, _, _ = edit_module(root, source, {'name': params['name'], 'bindings': {'entities': entity_text, 'dimensions': dimension_text, 'angles': angle_text, **linked}})
         changed = _sizes_first(changed, params['name'])
         return with_included_edges(changed, params['name']), f"Updated sketch {params['name']}", {'name': params['name']}
@@ -3144,9 +3192,11 @@ def _shape_rows(meshes: list) -> list:
              'vertices': [[round(c, 5) for c in v] for v in m['vertices']]} for m in meshes if m.get('vertices') and m.get('triangles')]
 
 
-def _measure(root: Path, relative: str, trial: str, entry: dict, shapes: bool = False) -> dict:
+def _measure(root: Path, relative: str, trial: str, entry: dict, shapes: bool = False, measures=()) -> dict:
     """Build `trial` (the model's text with changed values) and add to `entry` what it made: ok, solids, volume (m3), size (m), mass (kg, from
-    the bodies with a material) and seconds; or ok False and the error."""
+    the bodies with a material; `weighed` says how many of the solids have one), warnings, the `measures` asked for (evaluator outputs, see
+    sweep_measures) and seconds; or ok False and the error. A model that builds with a warning (a forgotten size, an over-defined sketch) is
+    ok: the warning travels with the row (audit EXP-001; every variant of such a model used to say "does not build")."""
     import time
     from mtstudio.studio.studio_library_workspace import evaluate_library_workspace
     began = time.perf_counter()
@@ -3154,22 +3204,107 @@ def _measure(root: Path, relative: str, trial: str, entry: dict, shapes: bool = 
     try:
         result = evaluate_library_workspace(root, {'source_path': relative, 'source': trial, 'parameter_values': {}})
         meshes = result['wireframe'].get('meshes', [])
-        if result['warnings']:
-            entry['error'] = '; '.join(result['warnings'])[:300]
+        if result.get('evaluation_error'):
+            entry['error'] = ('; '.join(result.get('warnings') or []) or str(result['evaluation_error']))[:300]
         else:
             entry.update(ok=True, solids=len(meshes), volume=sum(m.get('volume', 0) for m in meshes))
+            if result.get('warnings'):
+                entry['warnings'] = [str(text)[:200] for text in result['warnings'][:5]]
             bounds = [m['bounds'] for m in meshes if m.get('bounds')]
             if bounds:
                 entry['size'] = [max(b[i + 3] for b in bounds) - min(b[i] for b in bounds) for i in range(3)]
             weighed = [m for m in meshes if m.get('density')]
-            if weighed:      # kg, from the bodies that have a material (the sweep chart can plot mass); `weighed` says how many of them
-                entry.update(mass=sum(m.get('volume', 0) * m['density'] for m in weighed), weighed=len(weighed))
+            entry['weighed'] = len(weighed)      # the mass is of these bodies only: a screen says "3 of 7 bodies" when it is fewer (EXP-008)
+            if weighed:
+                entry['mass'] = sum(m.get('volume', 0) * m['density'] for m in weighed)
+            if measures:
+                entry['measures'] = _run_measures(root, relative, trial, result, measures)
             if shapes:
                 entry['meshes'] = _shape_rows(meshes)
     except ValueError as error:
         entry['error'] = str(error)[:300]
     entry['seconds'] = round(time.perf_counter() - began, 2)
     return entry
+
+
+def sweep_measures() -> list[dict]:
+    """What a sweep, a gallery or a compare can show besides volume, mass and size: every number an evaluator gives that needs no arguments
+    of its own (all have defaults), as {id: 'evaluator:quantity', label, unit, evaluator, seconds} (audit EXP-050)."""
+    from mtstudio.harness import builtin, evaluators  # noqa: F401  (builtin registers the evaluators)
+    out = []
+    for row in evaluators.catalog():
+        if any('default' not in spec for spec in row['args'].values()) or 'drawing' in row['requires']:
+            continue
+        for item in row['outputs']:
+            if item['kind'] == 'number':
+                out.append({'id': f"{row['id']}:{item['quantity']}", 'label': f"{row['label']}: {item['quantity'].replace('_', ' ')}", 'unit': item['unit'],
+                            'evaluator': row['id'], 'description': item['description'], 'seconds': row['cost'].get('seconds', 0)})
+    return out
+
+
+def brief_limits(root: Path, payload: dict) -> dict:
+    """The Brief's numeric requirements a sweep, gallery or compare can show (EXP-052): those whose check is a measure of sweep_measures
+    (an evaluator output that needs no arguments), with the limit in that measure's unit. {'limits': [{id, title, measure, op, limit,
+    limit_high?, unit, priority}], 'skipped': [{id, why}]}. A model outside a project has no Brief: empty lists."""
+    from mtstudio.harness import brief as briefs, units
+    parts = str(payload.get('source_path') or '').split('/')
+    project = parts[1] if len(parts) > 2 and parts[0] == 'User Library' else ''
+    if not project:
+        return {'limits': [], 'skipped': []}
+    try:
+        found = briefs.read(Path(root), project)
+    except (OSError, ValueError):
+        return {'limits': [], 'skipped': []}
+    measures = {row['id']: row for row in sweep_measures()}
+    limits, skipped = [], []
+    for row in (found.get('brief') or found).get('requirements') or []:
+        check = row.get('check') or {}
+        if row.get('hidden') or row.get('op') not in briefs.NUMERIC or not check.get('evaluator'):
+            continue
+        key = f"{check['evaluator']}:{check.get('quantity') or row.get('quantity')}"
+        if check.get('args'):
+            skipped.append({'id': row['id'], 'why': 'its check needs arguments'})
+            continue
+        if key not in measures:
+            skipped.append({'id': row['id'], 'why': f'{key} is not a measure a sweep can take'})
+            continue
+        unit = measures[key]['unit']
+        try:
+            to = (lambda value: units.convert(value, row.get('unit'), unit)) if row.get('unit') and unit and units.family(row.get('unit')) else (lambda value: value)
+            item = {'id': row['id'], 'title': row.get('title', ''), 'measure': key, 'op': row['op'], 'limit': to(row['limit']), 'unit': unit, 'priority': row.get('priority', 'must')}
+            if row['op'] == 'between':
+                item['limit_high'] = to(row['limit_high'])
+        except (ValueError, TypeError, KeyError) as error:
+            skipped.append({'id': row['id'], 'why': f'its unit does not match the measure: {error}'})
+            continue
+        limits.append(item)
+    return {'limits': limits, 'skipped': skipped}
+
+
+def _run_measures(root: Path, relative: str, trial: str, result: dict, wanted) -> dict:
+    """The evaluator outputs `wanted` ('geometry.stability:tip_angle', ...) of a variant already built: one evaluator context over that build,
+    so it is not built again. {id: {value, unit, status}} or {id: {error}}."""
+    from mtstudio.harness import builtin, evaluators  # noqa: F401
+    wireframe = result.get('wireframe') or {}
+
+    def load(context):
+        context.port_results, context.program_trace = wireframe.get('port_results'), wireframe.get('program_trace')
+        return wireframe.get('meshes', []), result.get('warnings', [])
+    context = evaluators.Context(root, relative, loader=load, source=trial)
+    out, by_evaluator = {}, {}
+    for key in list(wanted)[:6]:
+        evaluator, _, quantity = str(key).partition(':')
+        by_evaluator.setdefault(evaluator, []).append((key, quantity))
+    for evaluator, keys in by_evaluator.items():
+        try:
+            rows = {row['quantity']: row for row in evaluators.run(evaluator, context, {})}
+        except Exception as error:   # noqa: BLE001  one measure failing never fails the variant
+            out.update({key: {'error': str(error)[:200]} for key, _ in keys})
+            continue
+        for key, quantity in keys:
+            row = rows.get(quantity)
+            out[key] = {'value': row.get('value'), 'unit': row.get('unit', ''), 'status': row.get('status', '')} if row else {'error': f'{evaluator} gave no {quantity}'}
+    return out
 
 
 def variant_source(root: Path, source: str, variant: dict) -> str:
@@ -3181,12 +3316,14 @@ def variant_source(root: Path, source: str, variant: dict) -> str:
         from mtstudio.studio.studio_configurations import KEY, apply_configuration, configurations_of
         if any(row['name'] == name for row in configurations_of(source)[KEY]):
             return apply_configuration(root, source, {'name': name})[0]
+        if not variant.get('values'):      # renamed or deleted: building the plain model would show its figures as this one's (EXP-009)
+            raise ValueError(f'No configuration named {name}')
     known = {r['name'] for r in _config_rows(source)}
     trial = source
     for parameter, value in (variant.get('values') or {}).items():
         if parameter not in known:
             raise ValueError(f'No parameter named {parameter}')
-        trial = _declare(trial, parameter, '', str(value))
+        trial = _declare(trial, parameter, '', _sweep_text(str(value), ''))
     return trial
 
 
@@ -3195,7 +3332,7 @@ DIFFERENCE_BODIES = 40
 
 
 def variant_difference(root: Path, payload: dict) -> dict:
-    """Explore > Gallery > Compare in 3D: the exact material removed and added going from variant `a` to variant `b` (each {parameter: value
+    """Review > What if > Gallery > Compare in 3D: the exact material removed and added going from variant `a` to variant `b` (each {parameter: value
     text}), as the Optimise preview gets it: {'difference': {'exact', 'removed', 'added', 'not_compared'} or {'exact': False, 'why'}}."""
     import threading
     from mtstudio.kernel.preview_difference import difference
@@ -3205,27 +3342,84 @@ def variant_difference(root: Path, payload: dict) -> dict:
     def rows(variant):
         trial = variant_source(root, source, variant if isinstance(variant, dict) and ('configuration' in variant or 'values' in variant) else {'values': variant or {}})
         return (authored_workspace(Path(root), relative, trial).get('wireframe') or {}).get('meshes') or []
-    before, after = rows(params.get('a')), rows(params.get('b'))
+    before, after = [_with_build(row) for row in rows(params.get('a'))], [_with_build(row) for row in rows(params.get('b'))]
     built = lambda items: [row for row in items if row.get('build')]
     found = {}
     worker = threading.Thread(target=lambda: found.update(difference(relative, built(before), built(after), max_bodies=DIFFERENCE_BODIES, budget=DIFFERENCE_SECONDS - 2)), daemon=True)
     worker.start()
     worker.join(DIFFERENCE_SECONDS)
     result = found if not worker.is_alive() and found else {'exact': False, 'why': f'the comparison took longer than {DIFFERENCE_SECONDS} s'}
-    return {'difference': {**result, 'not_compared': max(len(before) - len(built(before)), len(after) - len(built(after)))}}
+    # a body without a recorded build (a pattern or mirror instance) cannot be made exact again; one that is the same in both variants
+    # (same place and size) has nothing to colour, so only the ones that moved or changed are named as not compared (EXP-023)
+    place = lambda row: (row.get('instance_path') or row.get('id'), tuple(round(float(v), 6) for v in _flat(row.get('bounds'))))
+    unbuilt_before = [place(row) for row in before if not row.get('build')]
+    unbuilt_after = [place(row) for row in after if not row.get('build')]
+    changed = max(len([key for key in unbuilt_after if key not in unbuilt_before]), len([key for key in unbuilt_before if key not in unbuilt_after]))   # a moved leg once, not as gone + new
+    return {'difference': {**result, 'not_compared': changed, 'same_instances': len(unbuilt_after) - len([key for key in unbuilt_after if key not in unbuilt_before])}}
+
+
+def _with_build(row: dict) -> dict:
+    """A body with no recorded build that the kernel can still make again from what the row says: a pattern or line copy drawn as a
+    flat-capped cylinder (the legs of SimpleTable) is a cylinder from axis_start to axis_end, and a sphere (a truss joint) a sphere about
+    its centre, so they can be coloured too (EXP-023). These are the only bodies the library draws without a recorded build (survey 2026-12-19)."""
+    if row.get('build'):
+        return row
+    radius = row.get('radius')
+    if row.get('representation') == 'sphere':      # SpheresAtPoints (the joints of a truss): a sphere about its centre
+        centre = row.get('center')
+        if isinstance(centre, list) and len(centre) == 3 and isinstance(radius, (int, float)) and radius > 0:
+            return {**row, 'build': {'op': 'sphere', 'center': [float(v) for v in centre], 'radius': float(radius)}}
+        return row
+    if row.get('representation') != 'flat-capped cylinder':
+        return row
+    start, end = row.get('axis_start'), row.get('axis_end')
+    if not (isinstance(start, list) and isinstance(end, list) and len(start) == len(end) == 3 and isinstance(radius, (int, float)) and radius > 0):
+        return row
+    return {**row, 'build': {'op': 'cylinder', 'start': [float(v) for v in start], 'end': [float(v) for v in end], 'radius': float(radius)}}
+
+
+def _flat(value) -> list:
+    """[1, 2, 3, 4, 5, 6] from bounds given as a flat list or as [[min], [max]] or {min, max}; [] when there are none."""
+    if isinstance(value, dict):
+        return _flat([value.get('min'), value.get('max')])
+    if isinstance(value, (list, tuple)):
+        return [v for item in value for v in (_flat(item) if isinstance(item, (list, tuple, dict)) else [item]) if isinstance(v, (int, float))]
+    return []
+
+
+def _sweep_text(value: str, unit: str) -> str:
+    """A swept value as MT reads it: a bare number takes the parameter's unit; ° is written deg (MT has no ° token, and "10 °" used to be
+    built as "10 ° deg", EXP-004)."""
+    text = re.sub(r'\s*°', ' deg', str(value)).strip()
+    return text if re.search(r'[A-Za-z]', text) or not unit else f'{text} {unit}'
+
+
+def _refusal(row: dict, text: str, trial: str) -> str:
+    """Why a value cannot be the parameter's at all ('' when it can): not a whole number for an Integer, outside the domain. Such a value is
+    refused before building, and the screens show it apart from a model that fails to build (EXP-007)."""
+    found = re.fullmatch(r'\s*(-?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([A-Za-z]+)?\s*', text)
+    if row.get('type') == 'Integer' and found and float(found[1]) != int(float(found[1])):
+        return f"{row['name']} is a whole number"
+    try:
+        parse_descriptor(trial)
+    except ValueError as error:
+        message = str(error)
+        return re.sub(r'^Line \d+: |\s*\(column \d+\)$', '', message)[:200]
+    return ''
 
 
 def sweep_parameter(root: Path, payload: dict) -> dict:
     """Rebuild the model at several values of one parameter and report what holds at each. With `sets` ([{name, values: {parameter: text}}],
     the saved configurations) it builds each set instead, for the side-by-side comparison: {'sets': [{name, ok, volume, size, mass, ...}]}.
-    With `meshes` every row or set also carries its solids to draw (Explore > Gallery)."""
+    With `meshes` every row or set also carries its solids to draw (the gallery); `measures` (ids from sweep_measures) adds evaluator outputs.
+    A value the parameter cannot take is `refused` (not built). The screens ask for one value at a time, so they can show progress and stop."""
     source, relative, params = payload['source'], payload['source_path'], payload.get('params') or {}
-    shapes = bool(params.get('meshes'))      # Explore > Gallery draws each variant: send its solids too
+    shapes = bool(params.get('meshes'))      # the gallery draws each variant: send its solids too
+    measures = [str(key) for key in params.get('measures') or []][:6]
     if 'sets' in params:
         sets = params['sets'] or []
         if not 1 <= len(sets) <= 12:
             raise ValueError('Compare between 1 and 12 configurations')
-        known = {r['name'] for r in _config_rows(source)}
         out = []
         for item in sets:
             entry = {'name': str(item.get('name') or ''), **{key: item[key] for key in ('configuration', 'values') if key in item}}   # what makes it, for Apply and the difference
@@ -3234,14 +3428,14 @@ def sweep_parameter(root: Path, payload: dict) -> dict:
             except ValueError as error:      # a value that does not read, a parameter or feature gone: that set fails, the others still build
                 out.append({**entry, 'ok': False, 'error': str(error)[:300]})
                 continue
-            out.append(_measure(root, relative, trial, entry, shapes))
+            out.append(_measure(root, relative, trial, entry, shapes, measures))
         return {'sets': out}
     name = params['parameter']
     row = next((r for r in _config_rows(source) if r['name'] == name), None)
     if not row or row['default'] is None:
         raise ValueError(f"No parameter named '{name}' with a default to sweep")
-    found = re.fullmatch(r'\s*-?[\d.]+(?:[eE][-+]?\d+)?\s*([A-Za-z]+)?\s*', row['default'])
-    unit = (found[1] or '') if found else ''
+    found = re.fullmatch(r'\s*-?[\d.]+(?:[eE][-+]?\d+)?\s*([A-Za-z°]+)?\s*', row['default'])
+    unit = (found[1] or '').replace('°', 'deg') if found else ''
     if 'values' in params:
         values = [str(v) for v in params['values']]
     else:
@@ -3249,18 +3443,24 @@ def sweep_parameter(root: Path, payload: dict) -> dict:
         if not 2 <= steps <= 41:
             raise ValueError('steps must be between 2 and 41')
         values = [f'{low + (high - low) * i / (steps - 1):.6g}' for i in range(steps)]
+        if row.get('type') == 'Integer':      # a count is swept in whole numbers, each once (EXP-003)
+            values = list(dict.fromkeys(str(round(float(v))) for v in values))
     if not 1 <= len(values) <= 41:
         raise ValueError('Give between 1 and 41 values')
     rows = []
     for value in values:
-        text = value if re.search(r'[A-Za-z]', value) or not unit else f'{value} {unit}'
+        text = _sweep_text(value, unit)
         try:
             trial = _declare(source, name, '', text)
+            refused = _refusal(row, text, trial)
         except ValueError as error:
-            rows.append({'value': text, 'ok': False, 'error': str(error)[:300], 'seconds': 0})
+            trial, refused = None, str(error)[:300]
+        if refused:
+            rows.append({'value': text, 'ok': False, 'refused': True, 'error': refused, 'seconds': 0})
             continue
-        rows.append(_measure(root, relative, trial, {'value': text}, shapes))
-    return {'parameter': name, 'rows': rows, 'failed': sum(1 for r in rows if not r['ok'])}
+        rows.append(_measure(root, relative, trial, {'value': text}, shapes, measures))
+    return {'parameter': name, 'rows': rows, 'failed': sum(1 for r in rows if not r['ok'] and not r.get('refused')),
+            'refused': sum(1 for r in rows if r.get('refused'))}
 
 
 # ------------------------------------------------------------------ catalog for the ribbon
@@ -3307,7 +3507,7 @@ def _with_outputs(root: Path, modules: list[dict]) -> list[dict]:
 
 
 SOLID_TYPES = ('Solid', 'List<Solid>')
-WELD_WORDS = re.compile(r'Weld(?!ment)|Bead', re.I)
+WELD_WORDS = re.compile(r'Weld(?!ment|ed)|Bead', re.I)
 PASS_THROUGH = re.compile(r'\.(AssignMaterial|BodyAppearance|SetProperty|AssignPlasticRule|FaceAppearance|SurfaceFinish|DatumFeature|GeometricTolerance)$')
 
 
@@ -3327,7 +3527,7 @@ def _class_facts(root: str, signature: tuple) -> dict:
         solid_in = any(row['type'] in SOLID_TYPES for row in (method.get('method_signature') or {}).get('geometry_inputs', [])) or \
             any(row['type'] in SOLID_TYPES for row in method.get('parameters', []))
         user = method.get('source_path', '').startswith('User Library/')
-        weld = bool(WELD_WORDS.search(name.split('.')[-1])) or any(WELD_WORDS.search(row['name']) for row in outs)
+        weld = bool(WELD_WORDS.search(name.split('.')[-1])) or all(WELD_WORDS.search(row['name']) for row in outs if row['type'] in SOLID_TYPES)   # a welded part may also give its welds
         builds_on = _builds_on(Path(root), method, methods)
         shows = _shows(method, root)
         if builds_on in methods:                       # a project class takes the colour of the standard class that makes its body
@@ -3408,7 +3608,7 @@ def _library_symbols(root: str, signature: tuple) -> tuple[dict, ...]:
     # files the method catalog leaves out (interfaces, for one) are still valid module classes: list them by path, without ports
     root = Path(root)
     taken = {row['source_path'] for row in rows.values()}
-    for path in sorted(root.rglob('*.mt')):
+    for path in sorted(mt_files(root)):
         relative = path.relative_to(root).as_posix()
         if relative in taken:
             continue
@@ -3419,7 +3619,7 @@ def _library_symbols(root: str, signature: tuple) -> tuple[dict, ...]:
     return tuple(sorted(rows.values(), key=lambda row: row['class']))
 
 from mtstudio.studio.studio_document import clear_layout, delete_view, document_properties, save_view, set_component_order, set_uncut, set_layout, set_binder, set_display, set_favourites, set_fixed, set_folders, set_lightweight, set_rollback, set_freeze, set_properties, set_tags
-from mtstudio.studio.studio_configurations import apply_configuration, save_configurations
+from mtstudio.studio.studio_configurations import apply_configuration, combine_configurations, save_configurations
 from mtstudio.studio import exploded_views
 from mtstudio.studio.component_marks import set_one_line, set_reference, set_unlisted
 
@@ -3438,6 +3638,7 @@ COMMANDS = {
     'module.describe': ('Inputs, defaults and outputs of an MT class', 'class: qualified class name', None),
     'part.bounds': ('The extent of a part of the library as it builds with its defaults, in its own coordinates (metres)', 'class: qualified class name', None),
     'module.list': ('Modules of the steps section, in source order, with suppressed ones', '', None),
+    'draft.lists': ('The module list, the parameter list and the file\'s own settings at once: what the editor reads after every change', '', None),
     'component.node': ('One component node: its part file (the class it is) and its transform (its placement), read as one', 'name', None),   # AS-014 round 3
     'assembly.mates': ('The assembly read as parts and mates: each part fixed, mated, in context, in its hole, placed or free (with loop counts), each mate with what it joins, how its target frame is given and the motion it leaves, the parts list, and what to change (skills/assembly-mating)', '', None),
     'module.catalog': ('Insertable classes of the geometry library, grouped for the ribbon', '', None),
@@ -3454,7 +3655,7 @@ COMMANDS = {
     'module.expand': ('The reverse of tidy: split a merged hole list into one module per point, and write each inline Pick(...) as a point module', 'name?: one module (default: all)', expand_source),
     'module.tidy': ('Move picked-point modules inline, then merge chains of identical holes', '', tidy_source),
     'module.edit': ('Change, add or remove (null) input bindings, or show/hide the result in 3D', 'name; bindings?: {input: expression | null}; expose?: true | false; class?: another class to switch to first (Multiple radius); line?: its line, when several modules share the name', edit_module),
-    'module.mate': ('Mate two parts with one line of MT: fix, hinge, slide or mate, with a face of each part by its side (top, bottom, front, back, left, right, round, wall)', 'line, such as fix lid.bottom on box.top;', _add_mate_line),
+    'module.mate': ('Mate two parts with one line of MT: fix, hinge, slide or mate, with a face of each part by its side (top, bottom, front, back, left, right, round, wall)', 'line, such as fix lid.bottom on box.top; or weld rib to plate size 3 mm;', _add_mate_line),
     'module.mate_lines': ('Write the mates as lines: each mate of the file, or the one named, as one line of MT (hinge door.pin in frame.barrel;) when the parts stay where they are', 'name?: one mate', _write_mate_lines),
     'module.mate_long': ('Write a mate line in its long form, as a module with its inputs', 'name', _write_mate_long),
     'module.rename': ('Rename a module and every reference to it', 'name; new_name', rename_module),
@@ -3502,6 +3703,8 @@ COMMANDS = {
     'configuration.save': ('Write the configuration table (and its rules) into the file: rows of parameter values, suppressed features, materials and appearances',
                            'rows?: [{name, values?: {parameter: expression}, features?: {module: true (suppressed) | false}, materials?: {module: material}, appearances?: {module: colour}}]; rules?: [{rule, enabled?}]',
                            save_configurations),
+    'configuration.combine': ('Save the configuration inputs (lists and checks, each option setting several cells) and write every combination into the configuration table (rows made by hand stay)',
+                              'inputs?: [{name, kind: list | check, options: [{name, values?, features?, materials?, appearances?}]}] (the saved ones when left out)', combine_configurations),
     'configuration.apply': ('Make a configuration of the file current: its parameter values, suppressed features, materials and appearances in one step', 'name', apply_configuration),
     'output.remove': ('Remove an output from the signature; the module that makes it stays', 'name', remove_output),
     'module.extract': ('Move modules into a new reusable class and put one instance of it in their place', 'class_name; names: [module, ...]', extract_module_class),
@@ -3516,8 +3719,10 @@ COMMANDS = {
     'size.on_drawing': ('Place a length of the model first on its drawing, or stop doing so', 'name: module.input, or a parameter; on?: boolean', _mark_size),
     'size.parameter': ('Make one size of a step a parameter it reads (a mate limit that differs between configurations)', 'module; field', make_parameter),
     'parameter.delete': ('Delete a parameter nothing uses', 'name', delete_parameter),
-    'inspect.sweep': ('Rebuild at several values of a parameter and report what holds', 'parameter; from, to, steps? | values: [..]', None),
-    'inspect.variant_difference': ('The exact material removed and added between two variants (Explore > Gallery)', 'a, b: {parameter: value} or {configuration: name} or {values: {...}}', None),
+    'inspect.sweep': ('Rebuild at several values of a parameter (or several configurations) and report what holds', 'parameter; from, to, steps? | values: [..] | sets: [..]; meshes?; measures?: [evaluator:quantity]', None),
+    'inspect.brief_limits': ('The Brief\'s numeric requirements as limits on a sweep, gallery or compare, in each measure\'s unit', '', None),
+    'inspect.measures': ('What a sweep can show besides volume, mass and size: the evaluator outputs that need no arguments', '', None),
+    'inspect.variant_difference': ('The exact material removed and added between two variants (Review > Gallery)', 'a, b: {parameter: value} or {configuration: name} or {values: {...}}', None),
 }
 
 # Assemble > Position, Motion and Contact (positions, reach point, motion study and trace, contact sets): mtstudio/motion/assembly_study.py
@@ -3526,6 +3731,9 @@ COMMANDS.update({**_ASSEMBLY_EDITS, **{key: (row[0], row[1], None) for key, row 
 # Find limits, several joints driven in one run, a motion study as a table, contact checks without the pairs meant to touch (P13): mtstudio/motion/assembly_options_p13.py
 from mtstudio.motion.assembly_options_p13 import READ_COMMANDS as _P13_READS  # noqa: E402
 COMMANDS.update({key: (row[0], row[1], None) for key, row in _P13_READS.items()})
+
+from mtstudio.motion.kinematics import READ_COMMANDS as _KINEMATICS_READS  # noqa: E402
+COMMANDS.update({key: (row[0], row[1], None) for key, row in _KINEMATICS_READS.items()})
 # Drag a part through its mates, stopping at contact (audit AS-017): mtstudio/motion/part_drag.py
 from mtstudio.motion.part_drag import EDIT_COMMANDS as _DRAG_EDITS, READ_COMMANDS as _DRAG_READS  # noqa: E402
 COMMANDS.update({**_DRAG_EDITS, **{key: (row[0], row[1], None) for key, row in _DRAG_READS.items()}})
@@ -3582,6 +3790,12 @@ def run_command(root: Path, payload: dict, for_window: bool = False) -> dict:
     source = payload['source']
     if command == 'module.list':
         return {'modules': _with_outputs(root, list_modules(source))}
+    if command == 'draft.lists':      # one request after each change instead of three, each reading the text again: a live build changes it every step (#16, 2026-12-22)
+        try:
+            document = document_properties(source, root)
+        except (ValueError, KeyError):
+            document = None
+        return {'modules': _with_outputs(root, list_modules(source)), 'parameters': list_parameters(source), 'document': document}
     if command == 'assembly.mates':
         from mtstudio.harness.assembly_evaluators import mate_record
         from mtstudio.studio.assembly_mates import build_findings, built_record, findings
@@ -3614,6 +3828,10 @@ def run_command(root: Path, payload: dict, for_window: bool = False) -> dict:
         return history_upto(root, source, params)
     if command == 'inspect.sweep':
         return sweep_parameter(root, payload)
+    if command == 'inspect.measures':
+        return {'measures': sweep_measures()}
+    if command == 'inspect.brief_limits':
+        return brief_limits(root, payload)
     if command == 'inspect.variant_difference':
         return variant_difference(root, payload)
     if command == 'pick.words':
@@ -3625,6 +3843,8 @@ def run_command(root: Path, payload: dict, for_window: bool = False) -> dict:
     if command == 'pick.corner_words':
         from mtstudio.studio.studio_pick_words import pick_corner_words
         return pick_corner_words(root, source, payload['source_path'], params)
+    if command in _KINEMATICS_READS:
+        return _KINEMATICS_READS[command][2](root, payload)
     if command in _P13_READS:
         return _P13_READS[command][2](root, payload)
     if command in _ASSEMBLY_READS:

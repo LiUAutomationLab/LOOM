@@ -1,0 +1,4 @@
+knowledge Documents.Types.Design.WiringSchematic {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to document a product's wires, connectors and signals, such as a harness for a motor and sensors.";
+}

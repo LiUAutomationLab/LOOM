@@ -31,8 +31,8 @@ With the housing at +/-0.05: spread 0.17, gap 0.03 to 0.37: it holds.
 
 ## Root-sum-square (statistical)
 
-RSS spread = sqrt(sum of the squares of the link tolerances). For the table above: sqrt(0.10^2 + 0.05^2 + 0.05^2 + 0.02^2) =
-sqrt(0.0154) = 0.124. It assumes many parts made in a centred, independent process; with few links or few parts it is optimistic.
+The `tolerance.stack` evaluator gives the statistical spread beside the worst case; do not work it out by hand. For the table above
+it is 0.124, well under the worst case. It assumes many parts made in a centred, independent process; with few links or few parts it is optimistic.
 Use it only when the designer accepts that a few assemblies in many thousands may not fit, and say which method you used.
 
 ## In MT

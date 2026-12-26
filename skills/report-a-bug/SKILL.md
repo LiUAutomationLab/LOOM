@@ -41,7 +41,7 @@ happened, what was expected, the steps. Only what the person said or a tool show
 file paths and anything private.
 
 The draft shows as a card. The person checks it, changes it, picks what goes with it and presses **Save report**. You cannot save it,
-and you must never say it is saved or sent. A saved report stays on this computer until the person shares it from Learn > Feedback. If
+and you must never say it is saved or sent. A saved report stays on this computer until the person shares it from Agentic > Feedback. If
 they answer "yes" in words, tell them to press Save report on the card.
 
 ## When you meet it yourself

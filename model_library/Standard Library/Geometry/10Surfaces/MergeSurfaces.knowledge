@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.MergeSurfaces {
+  source "written with the class by Claude, 2026-12-18; not reviewed by a person";
+  input first "one surface (one face)";
+  input second "the surface that meets it along an edge";
+  input degree "degree both ways, 1 to 7";
+  input points "control points across both surfaces";
+  input tolerance "how far apart the shared edges may be";
+  aliases { "merge surfaces"; "join two surfaces into one"; "merge patches"; "remove a seam"; }
+  works "one B-spline fitted by least squares to the points of both surfaces, laid side by side across the edge they share; its deviation output is the largest distance from the two originals";
+  returns "new";
+}

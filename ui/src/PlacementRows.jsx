@@ -9,6 +9,7 @@ import InfoTip from './InfoTip.jsx';
 import { coordinateTriple, coordinatesOf, lengthTriplesFor, nextCoordinateRow, PLANE_VECTORS, planeOfVectors, planeVectorClass, pointsOutputFor, SERIES_LEADS, leadBindings } from './clickPlacement.js';
 import { alongEdge, arrowBody, axisUnit, chooseDirection, readTriple, readWay, reversed, setDistance, shownKey, tripleChoices, wayChoices, wayValues } from './lengthDirection.js';
 import { lengthMetres, lengthText } from './moduleCommands.js';
+import { t } from './i18n/index.js';
 
 const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 const defaultsOf = info => Object.fromEntries((info?.parameters || []).map(row => [row.name, row.default]));
@@ -114,19 +115,19 @@ export default function PlacementRows({ cls, info, values, setValues, active, se
     return <div className="step-row inline direction" data-step={`direction-${index}`} key={triple.fields[0]} onFocus={() => setFocus(index)}>
       <div className="step-head static"><span className="step-dot">⇄</span><span className="step-name">{triple.label}</span>
         <span className="mf-direction">
-          <select aria-label={`${triple.label}: which way`} title="Which way: along X, Y or Z, or along an edge you click in the 3D view. The arrow in the view drags the distance; a click on it turns it round."
+          <select aria-label={t('{label}: which way', { label: triple.label })} title={t('Which way: along X, Y or Z, or along an edge you click in the 3D view. The arrow in the view drags the distance; a click on it turns it round.')}
             value={edgeFor === index ? 'edge' : custom ? 'custom' : shownKey(now)} onChange={event => choose(event.target.value)}>
             {(triple.way ? wayChoices(now) : tripleChoices(now)).map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
           </select>
-          {!custom && now.unit && <button type="button" className="module-word" title="Turn it the other way" onClick={() => { setFocus(index); setValues(previous => ({ ...previous, ...turn(reading(triple, previous)) })); }}>Reverse</button>}
+          {!custom && now.unit && <button type="button" className="module-word" title={t('Turn it the other way')} onClick={() => { setFocus(index); setValues(previous => ({ ...previous, ...turn(reading(triple, previous)) })); }}>{t('Reverse')}</button>}
         </span></div>
       {!custom && !triple.way && <div className="step-head static"><span className="step-dot" /><span className="step-name">{triple.distance}</span>
-        <DistanceBox label={`${triple.distance} in ${units}`} metres={now.distance ?? 0} units={units} decimals={decimals}
+        <DistanceBox label={t('{distance} in {units}', { distance: triple.distance, units: units })} metres={now.distance ?? 0} units={units} decimals={decimals}
           onCommit={metres => { setFocus(index); setValues(previous => ({ ...previous, ...setDistance(triple.fields, readTriple(triple.fields, previous, defaults, units), metres, display) })); }} /></div>}
       {custom && <div className="step-head static"><span className="step-dot" /><span className="step-name">{triple.fields.join(', ')}</span>
-        <span className="mf-direction">{triple.fields.map(name => <input key={name} aria-label={`${name} expression`} className="mf-distance" value={values[name] ?? ''} placeholder={String(defaults[name] ?? '')} spellCheck={false}
+        <span className="mf-direction">{triple.fields.map(name => <input key={name} aria-label={t('{name} expression', { name: name })} className="mf-distance" value={values[name] ?? ''} placeholder={String(defaults[name] ?? '')} spellCheck={false}
           onChange={event => setValues(previous => ({ ...previous, [name]: event.target.value }))} />)}</span></div>}
-      {edgeFor === index && <p className="step-hint inline-hint">{triple.way ? <>Click a straight edge or a face. <InfoTip about="the direction">The way runs along the edge, or out of the face: the end face of a pipe for the header, its side for a branch.</InfoTip></> : <>Click a straight edge. <InfoTip about="the direction">The way runs along the edge, from the end nearer its start.</InfoTip></>}</p>}
+      {edgeFor === index && <p className="step-hint inline-hint">{triple.way ? <>{t('Click a straight edge or a face.')} <InfoTip about={t('the direction')}>{t('The way runs along the edge, or out of the face: the end face of a pipe for the header, its side for a branch.')}</InfoTip></> : <>{t('Click a straight edge.')} <InfoTip about={t('the direction')}>{t('The way runs along the edge, from the end nearer its start.')}</InfoTip></>}</p>}
     </div>;
   });
 
@@ -134,14 +135,14 @@ export default function PlacementRows({ cls, info, values, setValues, active, se
   const points = inserting && pointsOutputFor(cls);
   return <>
     {rows}
-    {plane && <div className="step-row inline direction" data-step="lies-in"><div className="step-head static"><span className="step-dot">▭</span><span className="step-name">Lies in</span>
-      <span className="mf-direction"><select aria-label="Plane the rectangle lies in" title="The plane the width and height run in: XY is flat, XZ and YZ stand up. Other: the u and v directions under More." value={plane}
+    {plane && <div className="step-row inline direction" data-step="lies-in"><div className="step-head static"><span className="step-dot">▭</span><span className="step-name">{t('Lies in')}</span>
+      <span className="mf-direction"><select aria-label={t('Plane the rectangle lies in')} title={t('The plane the width and height run in: XY is flat, XZ and YZ stand up. Other: the u and v directions under More.')} value={plane}
         onChange={event => { const chosen = PLANE_VECTORS[event.target.value]; if (chosen) setValues(previous => ({ ...previous, ...chosen })); }}>
         {Object.keys(PLANE_VECTORS).map(key => <option key={key} value={key}>{key}</option>)}
-        <option value="other" disabled={plane !== 'other'}>Other (u, v under More)</option></select></span></div></div>}
-    {points && <div className="step-row inline direction" data-step="then"><div className="step-head static"><span className="step-dot">→</span><span className="step-name">Then</span>
+        <option value="other" disabled={plane !== 'other'}>{t('Other (u, v under More)')}</option></select></span></div></div>}
+    {points && <div className="step-row inline direction" data-step="then"><div className="step-head static"><span className="step-dot">→</span><span className="step-name">{t('Then')}</span>
       <span className="mf-direction">{SERIES_LEADS.map(lead => <button type="button" key={lead.class} className="module-word" title={lead.title}
         onClick={event => { pendingLead = { class: lead.class, from: cls, at: Date.now() }; event.currentTarget.form?.requestSubmit(); }}>{lead.label}</button>)}</span></div>
-      <p className="step-hint inline-hint">Points only: Then inserts them and adds a hole or fastener.</p></div>}
+      <p className="step-hint inline-hint">{t('Points only: Then inserts them and adds a hole or fastener.')}</p></div>}
   </>;
 }

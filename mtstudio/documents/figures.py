@@ -12,7 +12,10 @@ A point named `item_1` is printed as a numbered ring, with a line to the point `
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
+import os
 import math
 import re
 from html import escape
@@ -25,6 +28,30 @@ PICTURES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.
 WIDE, TALL, FONT = 430, 300, 13      # the largest a sketch is drawn, and the height of its letters, in points of the page
 MM = {'mm': 1.0, 'cm': 10.0, 'm': 1000.0, 'in': 25.4, 'ft': 304.8}
 LENGTH = re.compile(r'(-?[\d.]+)\s*(mm|cm|m|in|ft)$')
+
+
+def file_issues(root: Path, relative: str, parsed: dict) -> list[dict]:
+    """A figure whose file is missing, outside the project or of a kind not shown: said when the document is read, not only when it is
+    shown or exported (R2-F09)."""
+    rows = []
+    document = Path(root).resolve() / relative
+    parts = Path(relative).parts
+    home = (Path(root).resolve() / Path(*parts[:2 if parts and parts[0] == library.USER else 1])).resolve()
+    for unit in parsed['units']:
+        named = unit.get('from') if unit['kind'] == 'figure' else None
+        if not named or '(' in named:
+            continue
+        path = (document.parent / named).resolve()
+        if '\\' in named or not path.is_relative_to(home):
+            message = f"Figure {unit['anchor']} names a file outside its project: {named}."
+        elif path.suffix.lower() not in {*PICTURES, '.mt'}:
+            message = f"Figure {unit['anchor']}: {path.suffix or 'this kind of file'} is not shown as a figure."
+        elif not path.is_file():
+            message = f"Figure {unit['anchor']}: the file {named} is missing."
+        else:
+            continue
+        rows.append({'level': 'warning', 'kind': 'figure', 'anchor': unit['anchor'], 'line': (unit.get('locator') or {}).get('mt_line'), 'message': message})
+    return rows
 
 
 def _file(root: Path, relative: str, anchor: str) -> tuple[Path, dict]:
@@ -88,7 +115,7 @@ def _model(source: str) -> tuple[list[str], list[tuple[float, str]]]:
     sizes = []
     given = re.search(r'\.dimensions\s*=\s*\[(.*?)\]\s*;', source, re.S)
     for text in filter(None, (part.strip() for part in (given.group(1) if given else '').split(','))):
-        name, plain = text.removeprefix('inputs.'), LENGTH.fullmatch(text)
+        name, plain = text.removeprefix('inputs.').removeprefix('parameters.'), LENGTH.fullmatch(text)
         if name in named:
             sizes.append((named[name] / 1000, name))
         elif plain:
@@ -184,3 +211,74 @@ def _drawn(row: dict, at) -> str:
         tx, ty = (tx + wide / 2 + 5, ty) if abs(uy) > abs(ux) else (tx, ty - FONT)
     name = f' data-letter="{escape(row["text"], quote=True)}"' if row['letter'] else ''
     return f'<g class="fig-letter"{name}>{"".join(parts)}<rect class="fig-back" x="{tx - wide / 2:.2f}" y="{ty - FONT * .65:.2f}" width="{wide:.2f}" height="{FONT * 1.3:.2f}"/><text x="{tx:.2f}" y="{ty + FONT * .35:.2f}">{words}</text></g>'
+
+
+# ----- choosing a figure's picture (DOC-057) -----
+
+MAX_PICTURE = 15 * 1024 * 1024
+PICTURE_NAME = re.compile(r'[^A-Za-z0-9._-]+')
+
+
+def _home(root: Path, relative: str) -> tuple[Path, Path]:
+    """(the document's folder, its project folder)."""
+    document = library.safe_path(root, relative)
+    parts = Path(relative).parts
+    if parts[0] != library.USER or len(parts) < 3:
+        raise ValueError('Pictures are chosen for documents in a project of the User Library.')
+    return document.parent, (Path(root).resolve() / parts[0] / parts[1]).resolve()
+
+
+def choices(root: Path, relative: str) -> dict:
+    """The pictures a figure of this document can show: those in its Figures folder and the shots in its project's Presentations.
+    `from` is written as the figure says it: relative to the document's folder."""
+    folder, home = _home(root, relative)
+    rows = []
+    for group, base in (('Figures', folder / 'Figures'), ('Presentations', home / 'Presentations')):
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob('*')):
+            if path.is_file() and path.suffix.lower() in PICTURES and path.resolve().is_relative_to(home):
+                rows.append({'group': group, 'name': path.name, 'from': Path(os.path.relpath(path, folder)).as_posix(), 'bytes': path.stat().st_size})
+            if len(rows) >= 400:
+                break
+    return {'path': relative, 'pictures': rows}
+
+
+def keep_picture(root: Path, relative: str, name: str, data: str) -> dict:
+    """Write a picture given by the person (an upload, or the 3D view) into the document's Figures folder; {from} for the figure.
+    `data`: base64 or a data: URL. The same picture given twice is kept once; another picture of the same name gets -2, -3 ..."""
+    folder, _ = _home(root, relative)
+    if not isinstance(data, str) or not data:
+        raise ValueError('No picture was sent.')
+    if data.startswith('data:'):
+        data = data.split(',', 1)[-1]
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (ValueError, binascii.Error) as error:
+        raise ValueError('The picture could not be read.') from error
+    if len(raw) > MAX_PICTURE:
+        raise ValueError('The picture is larger than 15 MB.')
+    import unicodedata
+    given = Path(str(name or 'picture').replace('\\', '/')).name   # a path gives its last part only
+    given = unicodedata.normalize('NFKD', given).encode('ascii', 'ignore').decode('ascii')   # Bild åäö is Bild-aao, not Bild- (R2-F36)
+    base, ext = os.path.splitext(given)
+    stem, suffix = (PICTURE_NAME.sub('-', base.replace('.', '-')).strip('-') or 'picture'), ext
+    suffix = suffix.lower()
+    kind = 'image/png' if raw[:8] == b'\x89PNG\r\n\x1a\n' else 'image/jpeg' if raw[:3] == b'\xff\xd8\xff' else 'image/svg+xml' if b'<svg' in raw[:2048] else None
+    if kind is None:
+        raise ValueError('A figure shows a PNG, JPEG or SVG picture.')
+    if PICTURES.get(suffix) != kind:   # the name says what the bytes are
+        suffix = {'image/png': '.png', 'image/jpeg': '.jpg', 'image/svg+xml': '.svg'}[kind]
+    target_folder = folder / 'Figures'
+    with library.named_lock(str(target_folder)):
+        target_folder.mkdir(parents=True, exist_ok=True)
+        for number in range(1, 1000):
+            target = target_folder / f"{stem[:60]}{'' if number == 1 else f'-{number}'}{suffix}"
+            if target.is_file() and target.read_bytes() == raw:
+                break
+            if not target.exists():
+                library.replace_bytes(target, raw)
+                break
+        else:
+            raise ValueError('Too many pictures of that name.')
+    return {'path': relative, 'from': f'Figures/{target.name}', 'bytes': len(raw)}

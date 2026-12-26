@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Instruction {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a statement that tells someone what to do, such as one action in a procedure or a maintenance step.";
+}

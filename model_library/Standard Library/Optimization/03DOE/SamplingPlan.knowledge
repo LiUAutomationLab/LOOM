@@ -1,0 +1,6 @@
+knowledge Optimization.DOE.SamplingPlan {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person; SamplingPlan-is-current answer from the user 2026-12-21";
+  useWhen "Use it to set which design points a study runs before or instead of optimising, such as 20 Latin hypercube or Sobol samples.";
+  aliases { "design of experiments"; "DOE"; "sampling"; }
+  works "the one way to choose a study's design points: OptimizationProblem holds one, and Save as study writes it";
+}

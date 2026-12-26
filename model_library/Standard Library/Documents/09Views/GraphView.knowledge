@@ -1,0 +1,4 @@
+knowledge Documents.Views.GraphView {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to see a document's units and their links as a graph, to find what depends on what.";
+}

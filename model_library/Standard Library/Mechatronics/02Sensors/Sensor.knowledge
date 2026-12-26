@@ -1,0 +1,4 @@
+knowledge Mechatronics.Sensors.Sensor {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare an element that measures a quantity, such as position, and gives it as a signal, with its resolution.";
+}

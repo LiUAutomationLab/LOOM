@@ -24,4 +24,5 @@ knowledge Geometry.Weldments.FrameMember {
   works "one member (by index) of the frame StructuralMember builds from a standard section";
   notFor "section you drew: use CustomFrameMember";
   input colour "display colour of the part; empty uses the default";
+  input corners "each joint's own treatment in path order (miter, butt, butt2 or none); an empty entry takes corner";
 }

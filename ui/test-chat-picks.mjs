@@ -32,9 +32,9 @@ test('turns without picks, and things that are not picks, give no chips', () => 
 test('the panel sends the pick, keeps it on the turn, shows it on the question and clears the box', () => {
   assert.match(panel, /const sentPick = givenPick \|\| pick, picks = sentPick \? \[sentPick\] : \[\]; if \(!givenPick\) setPick\(null\);/);   // Ask again sends the turn's own pick
   assert.match(panel, /\.\.\.\(sentPick \? \{ pick: sentPick \} : \{\}\)/);   // the request carries it to the model
-  assert.match(panel, /let partial = \{ question: message, pictures, picks,/);   // live
+  assert.match(panel, /let partial = \{ question: message, pictures, picks, marks,/);   // live
   assert.match(panel, /\{ question: message, pictures, picks, note: sentNote, \.\.\.value/);   // answered (the server's stored form wins)
-  assert.match(panel, /\{ question: message, pictures, picks, note: sentNote, reply: partial\.text/);   // stopped: pictures and note kept too
+  assert.match(panel, /\{ question: message, pictures, picks, marks, note: sentNote, reply: partial\.text/);   // stopped: pictures and note kept too
   assert.match(panel, /if \(sentPick\) setPick\(sentPick\);/);   // a failed send gives it back, as it gives back the pictures
   assert.equal((panel.match(/<PickChips turn=\{(turn|live)\} \/>/g) || []).length, 2);
 });

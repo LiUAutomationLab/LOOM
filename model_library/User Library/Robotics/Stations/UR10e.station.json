@@ -1,0 +1,37 @@
+{
+ "station": 1,
+ "model": "User Library/Robotics/UR10e.mt",
+ "arms": {},
+ "limits": {
+  "q1": {
+   "speed": 120.0
+  },
+  "q2": {
+   "speed": 120.0
+  },
+  "q3": {
+   "speed": 180.0
+  },
+  "q4": {
+   "speed": 180.0
+  },
+  "q5": {
+   "speed": 180.0
+  },
+  "q6": {
+   "speed": 180.0
+  }
+ },
+ "poses": [],
+ "targets": [],
+ "scene": {
+  "floor": null,
+  "objects": [],
+  "attached": []
+ },
+ "programs": [],
+ "sensors": [],
+ "safety": {},
+ "navigation": {},
+ "twin": {}
+}

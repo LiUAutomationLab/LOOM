@@ -1,0 +1,211 @@
+{
+ "station": 1,
+ "model": "User Library/Robotics/YuMiLabCell.mt",
+ "arms": {
+  "left": {
+   "tcp": {
+    "xyz": [
+     0.0,
+     0.0,
+     -0.093
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tool": "Bare flange",
+   "payload_kg": 0.5
+  },
+  "right": {
+   "tcp": {
+    "xyz": [
+     0.0,
+     0.0,
+     -0.093
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "tool": "Bare flange",
+   "payload_kg": 0.5
+  }
+ },
+ "limits": {
+  "leftQ1": {
+   "speed": 180.0
+  },
+  "leftQ2": {
+   "speed": 180.0
+  },
+  "leftQ3": {
+   "speed": 180.0
+  },
+  "leftQ4": {
+   "speed": 180.0
+  },
+  "leftQ5": {
+   "speed": 400.0
+  },
+  "leftQ6": {
+   "speed": 400.0
+  },
+  "leftQ7": {
+   "speed": 400.0
+  },
+  "rightQ1": {
+   "speed": 180.0
+  },
+  "rightQ2": {
+   "speed": 180.0
+  },
+  "rightQ3": {
+   "speed": 180.0
+  },
+  "rightQ4": {
+   "speed": 180.0
+  },
+  "rightQ5": {
+   "speed": 400.0
+  },
+  "rightQ6": {
+   "speed": 400.0
+  },
+  "rightQ7": {
+   "speed": 400.0
+  }
+ },
+ "poses": [
+  {
+   "name": "Hands in front",
+   "values": {
+    "leftQ1": 0.0,
+    "leftQ2": -130.0,
+    "leftQ3": 135.0,
+    "leftQ4": 30.0,
+    "leftQ5": 0.0,
+    "leftQ6": 40.0,
+    "leftQ7": 0.0,
+    "rightQ1": 0.0,
+    "rightQ2": -130.0,
+    "rightQ3": -135.0,
+    "rightQ4": 30.0,
+    "rightQ5": 0.0,
+    "rightQ6": 40.0,
+    "rightQ7": 0.0
+   }
+  },
+  {
+   "name": "Left hand forward",
+   "values": {
+    "leftQ1": 10.0,
+    "leftQ2": -110.0,
+    "leftQ3": 115.0,
+    "leftQ4": 30.0,
+    "leftQ5": 15.0,
+    "leftQ6": 55.0,
+    "leftQ7": 0.0,
+    "rightQ1": 0.0,
+    "rightQ2": -130.0,
+    "rightQ3": -135.0,
+    "rightQ4": 30.0,
+    "rightQ5": 0.0,
+    "rightQ6": 40.0,
+    "rightQ7": 0.0
+   }
+  },
+  {
+   "name": "Right hand forward",
+   "values": {
+    "leftQ1": 0.0,
+    "leftQ2": -130.0,
+    "leftQ3": 135.0,
+    "leftQ4": 30.0,
+    "leftQ5": 0.0,
+    "leftQ6": 40.0,
+    "leftQ7": 0.0,
+    "rightQ1": -10.0,
+    "rightQ2": -110.0,
+    "rightQ3": -115.0,
+    "rightQ4": 30.0,
+    "rightQ5": -15.0,
+    "rightQ6": 55.0,
+    "rightQ7": 0.0
+   }
+  }
+ ],
+ "targets": [],
+ "scene": {
+  "floor": null,
+  "objects": [],
+  "attached": []
+ },
+ "programs": [
+  {
+   "name": "Right arm check",
+   "arm": "right",
+   "steps": [
+    {
+     "do": "gripper",
+     "state": "open"
+    },
+    {
+     "do": "move",
+     "kind": "joint",
+     "to": "Right hand forward"
+    },
+    {
+     "do": "gripper",
+     "state": "close"
+    },
+    {
+     "do": "wait",
+     "seconds": 0.5
+    },
+    {
+     "do": "move",
+     "kind": "joint",
+     "to": "Hands in front"
+    }
+   ],
+   "start": "Hands in front"
+  },
+  {
+   "name": "Left arm check",
+   "arm": "left",
+   "steps": [
+    {
+     "do": "gripper",
+     "state": "open"
+    },
+    {
+     "do": "move",
+     "kind": "joint",
+     "to": "Left hand forward"
+    },
+    {
+     "do": "gripper",
+     "state": "close"
+    },
+    {
+     "do": "wait",
+     "seconds": 0.5
+    },
+    {
+     "do": "move",
+     "kind": "joint",
+     "to": "Hands in front"
+    }
+   ],
+   "start": "Hands in front"
+  }
+ ],
+ "sensors": [],
+ "safety": {},
+ "navigation": {},
+ "twin": {}
+}

@@ -43,6 +43,26 @@ def _turned(outline):
     return BRepPrimAPI_MakeRevol(BRepBuilderAPI_MakeFace(wire.Wire(), True).Face(), gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1))).Shape()
 
 
+def _domed(radius, top, height):
+    """A button head on z = 0, `height` toward -z: its side one true quarter ellipse, square to the bearing face and running smoothly into a flat top
+    of radius `top`."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol
+    from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Elips, gp_Pnt
+    at = lambda x, z: gp_Pnt(x, 0, z)
+    wide = radius - top
+    upright = height >= wide      # an ellipse's X axis is its longer half-axis
+    long_way, turned = (gp_Dir(0, 0, -1), gp_Dir(0, -1, 0)) if upright else (gp_Dir(1, 0, 0), gp_Dir(0, 1, 0))
+    ellipse = gp_Elips(gp_Ax2(at(top, 0), turned, long_way), max(height, wide), min(height, wide))
+    rim, crest = at(radius, 0), at(top, -height)
+    first, last = (crest, rim) if upright else (rim, crest)
+    side = BRepBuilderAPI_MakeEdge(ellipse, first, last).Edge()
+    wire = BRepBuilderAPI_MakeWire()
+    for edge in (BRepBuilderAPI_MakeEdge(at(0, 0), rim).Edge(), side, BRepBuilderAPI_MakeEdge(crest, at(0, -height)).Edge(), BRepBuilderAPI_MakeEdge(at(0, -height), at(0, 0)).Edge()):
+        wire.Add(edge)
+    return BRepPrimAPI_MakeRevol(BRepBuilderAPI_MakeFace(wire.Wire(), True).Face(), gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1))).Shape()
+
+
 def _tube(inside, outside, low, high):
     return _turned([(inside, low), (outside, low), (outside, high), (inside, high)])
 
@@ -201,8 +221,8 @@ def _countersunk(row, length, size):
 def _button(row, length, size):
     dk, k, socket = row
     r, top = float(size[1:]) / 2, 0.3 * dk
-    dome = [(dk / 2 - (dk / 2 - top) * (1 - math.cos(math.pi * i / 16)), -k * math.sin(math.pi * i / 16)) for i in range(9)]
-    return _cut(_turned([(0, length), (r, length), (r, 0), *dome, (0, -k)]), _hex(socket, -k - 1, -0.4 * k))
+    head = _domed(dk / 2, top, k)
+    return _cut(_joined(_turned([(0, length), (r, length), (r, 0), (0, 0)]), head), _hex(socket, -k - 1, -0.4 * k))
 
 
 def _set_screw(row, length, size):

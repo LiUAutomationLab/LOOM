@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 NUMBER = r'(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)'
 STATEMENTS = [
@@ -42,7 +43,7 @@ def main(argv=None) -> int:
     from mtstudio.language.mt_descriptor import parse_descriptor
     changed = 0
     for root in roots:
-        for path in sorted(root.rglob('*.mt')):
+        for path in sorted(mt_files(root)):
             source = path.read_text(encoding='utf-8')
             if '.entities' not in source:
                 continue

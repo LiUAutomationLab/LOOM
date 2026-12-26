@@ -2,8 +2,9 @@
 
 `contact_beads(a, b, size)` finds every flat face of one solid that lies in the plane of a flat face of the other and overlaps it (the
 contact), then runs a fillet bead of leg `size` round the contact's free edge: the edge where one part stops and the other carries on.
-Straight edges give one prism; curved edges (the ellipse a round tube leaves on a plate) are cut into short straight runs, each with
-the directions of the two surfaces at that spot, so the bead follows an inclined tube as well as an upright one.
+Straight edges and the arcs of an upright round wall give one run each, and runs that meet are joined: one bead follows a bend, corners are
+mitred and free ends are cut back to the part's edge (geometry_bead_path). Other curved edges (the ellipse an inclined tube leaves on a
+plate) are cut into short straight runs, each with the directions of the two surfaces at that spot, so the bead follows the tube.
 
 An edge that is the boundary of both contact faces (flush) has no corner to fill and gets no bead.
 
@@ -203,9 +204,11 @@ def contacts(a, b):
     return found
 
 
-def contact_beads(a, b, size, avoid=()):
-    """One shape per free contact edge: the fillet weld of leg `size` between shapes a and b along it, its runs fused. A bead that would cut into a shape in `avoid` (a surface the welder cannot reach past) is left out."""
-    beads, skipped = [], []
+def contact_beads(a, b, size, avoid=(), seams=None):
+    """One shape per free contact edge: the fillet weld of leg `size` between shapes a and b along it, its runs fused. A bead that would cut into a shape in `avoid` (a surface the welder cannot reach past) is left out. `seams`,
+    a list, is given the seam each bead runs along: its points."""
+    from mtstudio.kernel.geometry_bead_path import Run, solid, through
+    beads, skipped = [], []         # beads: (a shape, the points of its seam), or a Run still to be joined to the ones it meets
     for fa, fb, cf, normal_out_of_a in contacts(a, b):
         for edge in _boundary(_wire_of(cf)):                      # the outer boundary only: a bore's inner edge is not welded
             points, straight = _samples(edge, RUNS_PER_CURVE)
@@ -216,7 +219,7 @@ def contact_beads(a, b, size, avoid=()):
                 if straight:                                    # flush on both parts: a seam on the outside (a mitred corner, a butt joint)
                     flush = _flush_bead(a, b, fa, fb, points[0], points[-1], size)
                     if flush is not None and not _obstructed(flush, a, b, avoid):
-                        beads.append(flush)
+                        beads.append((flush, points))
                 continue
             if on_a == on_b:
                 continue                                        # inside both (the bore): no corner to weld
@@ -226,6 +229,14 @@ def contact_beads(a, b, size, avoid=()):
             plate_face = fb if on_a else fa
             runs = [(points[0], points[-1])] if straight else list(zip(points[:-1], points[1:]))
             edge_runs, sections, last_wall = [], [], None
+            laid = None if straight else _arc_run(edge, points, standing, stand_face, plate, plate_face, plate_normal, cf, size)
+            if laid is not None:
+                sampled = [[points[k], _add(points[k], _mul(size, laid.turned(laid.legs[0]['out'], k / (len(points) - 1)))),
+                            _add(points[k], _mul(size, plate_normal))] for k in range(0, len(points), 5)]
+                if not (_clear_inside(sampled, (a, b, *avoid)) or not _obstructed(solid([laid], [(0, True)]), a, b, avoid)):
+                    continue
+                beads.append(laid)
+                continue
             for start, end in runs:
                 mid = [(start[i] + end[i]) / 2 for i in range(3)]
                 tangent = _unit(_sub(end, start))
@@ -250,13 +261,21 @@ def contact_beads(a, b, size, avoid=()):
                 if not straight:                                   # overlap the neighbours by half a run each side so the runs fuse into one piece
                     chord = _sub(end, start)
                     start, end = _sub(start, _mul(0.5, chord)), _add(end, _mul(0.5, chord))
-                edge_runs.append(_prism(start, end, _add(start, leg_u), _add(start, leg_w)))
+                edge_runs.append((start, end, _add(start, leg_u), _add(start, leg_w)))
+                if straight:
+                    laid = Run(start, end, size, out_on_plate, _unit(along_wall), wall, plate_face, standing, plate)
             if not edge_runs:
                 continue
-            try:
-                bead = _fuse(edge_runs)
-            except ValueError:
-                bead = None
+            around = _dot(_sub(points[0], points[-1]), _sub(points[0], points[-1])) < 1e-10
+            smooth = None if straight else _stations(points, sections, size, around)
+            bead = through(smooth, around) if smooth else None
+            if bead is not None:
+                sections = smooth
+            else:
+                try:
+                    bead = _fuse([_prism(*run) for run in edge_runs])
+                except ValueError:
+                    pass
             if bead is None:
                 # the short runs did not fuse into one piece (a bent tube ending at a slant on a plate): loft one bead through their
                 # sections instead, closed when the edge is (RoadBike build: chainstays on the dropouts)
@@ -267,8 +286,71 @@ def contact_beads(a, b, size, avoid=()):
                     continue
             if _obstructed(bead, a, b, avoid, sections):
                 continue                                        # the corner is filled by the other part: a bead here would cut into it
-            beads.append(bead)
-    return beads
+            beads.append(laid or (bead, points))
+    made = _joined(beads)
+    if seams is not None:
+        seams += [seam for _, seam in made]
+    return [shape for shape, _ in made]
+
+
+def _stations(points, sections, size, closed):
+    """The sections of a curved seam at its points, from those of the short runs between them: each leg halfway between its neighbours'."""
+    legs = [[_unit(_sub(section[tip], section[0])) for tip in (1, 2)] for section in sections]
+    out = []
+    for k, at in enumerate(points[:-1] if closed else points):
+        before, after = legs[k - 1] if k or closed else legs[0], legs[k] if k < len(legs) else legs[-1]
+        both = [_add(p, q) for p, q in zip(before, after)]
+        if any(_dot(leg, leg) < 1e-6 for leg in both):
+            return None
+        out.append([at, *(_add(at, _mul(size, _unit(leg))) for leg in both)])
+    return out
+
+
+def _joined(beads):
+    """The beads as (shape, seam), the runs among them joined where they meet; a chain Open CASCADE cannot close is laid run by run."""
+    from mtstudio.kernel.geometry_bead_path import Run, join, seam_of, solid
+    runs = [bead for bead in beads if isinstance(bead, Run)]
+    made = {}
+    for chain in join(runs):
+        whole = solid(runs, chain)
+        for number, link in enumerate(chain):
+            if whole is None:
+                run = runs[link[0]]
+                run.cut = {}
+                made[id(run)] = (solid(runs, [link]), seam_of(runs, [link]))
+            elif number == 0:
+                made[id(runs[link[0]])] = (whole, seam_of(runs, chain))
+    laid = [made.get(id(bead)) if isinstance(bead, Run) else bead for bead in beads]
+    return [row for row in laid if row is not None and row[0] is not None]
+
+
+def _arc_run(edge, points, standing, stand_face, plate, plate_face, plate_normal, contact, size):
+    """The run along an arc where an upright round wall stands on the plate (a round tube, the rounded corner of a square one), or None for
+    any other curve, and for a hollow too tight for the leg."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Cylinder
+    from mtstudio.kernel.geometry_bead_path import Run
+    curve = BRepAdaptor_Curve(edge)
+    if curve.GetType() != GeomAbs_Circle:
+        return None
+    middle = points[len(points) // 2]
+    wall = _wall_face(standing, stand_face, middle)
+    surface = BRepAdaptor_Surface(wall)
+    if surface.GetType() != GeomAbs_Cylinder:
+        return None
+    circle, upright = curve.Circle(), surface.Cylinder().Axis().Direction()
+    axis, centre = circle.Axis().Direction(), circle.Location()
+    axis, centre = [axis.X(), axis.Y(), axis.Z()], [centre.X(), centre.Y(), centre.Z()]
+    if abs(_dot([upright.X(), upright.Y(), upright.Z()], axis)) < 1 - 1e-9 or abs(surface.Cylinder().Radius() - circle.Radius()) > TOLERANCE:
+        return None
+    if _narrow_bore(wall, middle, _outward_normal_at(wall, middle)):
+        return None
+    away = _unit(_sub(middle, centre))
+    side = -1.0 if _inside(contact, _add(middle, _mul(2e-4, away))) else 1.0
+    if side < 0 and circle.Radius() < 1.2 * size:
+        return None
+    return Run(points[0], points[-1], size, _mul(side, _unit(_sub(points[0], centre))), plate_normal, wall, plate_face, standing, plate,
+               (centre, axis, curve.LastParameter() - curve.FirstParameter()))
 
 
 def _on_shape(point, shape, tolerance=2e-5):
@@ -371,7 +453,27 @@ def _chains(runs):
     return chains
 
 
-def _curved_edge_beads(standing, other, size, avoid):
+def _legs(n_o, n_w, t):
+    """The two leg directions of a bead at one place of its seam: along the other part's surface away from the wall, and up the wall away
+    from that surface, both square to the seam `t`. None when one has no length: the wall does not stand along this seam."""
+    on_other = _sub(n_w, _mul(_dot(n_w, n_o), n_o))
+    on_other = _sub(on_other, _mul(_dot(on_other, t), t))
+    up_wall = _sub(n_o, _mul(_dot(n_o, n_w), n_w))
+    up_wall = _sub(up_wall, _mul(_dot(up_wall, t), t))
+    if _dot(on_other, on_other) < 1e-8 or _dot(up_wall, up_wall) < 1e-8:
+        return None
+    return _unit(on_other), _unit(up_wall)
+
+
+def _wall_rises(standing, wall, at, up_wall, size):
+    """Whether the wall goes on from the seam up the bead's leg. A rib pushed into a plate until their undersides are level has its foot's
+    edges on the plate's surface too, but its walls go the other way, into the plate: a bead there would hang on the plate alone."""
+    step = 0.1 * size
+    point = _add(at, _mul(step, up_wall))
+    return _distance(point, wall) < 0.25 * step or _distance(point, standing) < 0.25 * step
+
+
+def _curved_edge_beads(standing, other, size, avoid, found=None):
     """Beads along the edges of `standing` that lie on the surface of `other` at an open corner a torch can reach, one bead per seam."""
     seams = []
     for edge in _edges(standing):
@@ -389,6 +491,9 @@ def _curved_edge_beads(standing, other, size, avoid):
             continue
         n_wall = _outward_normal_at(wall, middle)
         tangent = _unit(_sub(points[min(len(points) - 1, len(points) // 2 + 1)], points[max(0, len(points) // 2 - 1)]))
+        legs = _legs(n_other, n_wall, tangent)
+        if legs is None or not _wall_rises(standing, wall, middle, legs[1], size):
+            continue                                            # the line across a tube's cut end (its seam edge): no wall stands along it
         opening = _sub(_add(n_wall, n_other), _mul(_dot(_add(n_wall, n_other), tangent), tangent))
         if _dot(opening, opening) < 1e-8:
             continue
@@ -399,6 +504,7 @@ def _curved_edge_beads(standing, other, size, avoid):
         if not _seen_from_outside(standing, probe, opening) or _narrow_bore(wall, middle, n_wall):
             continue                                            # inside a bore: the torch cannot reach it
         seams.append(points if not straight else [points[0], points[-1]])
+    from mtstudio.kernel.geometry_bead_path import through
     beads = []
     for stations in _chains(seams):
         # one triangular section at every station (the corner, a leg along the other's surface, a leg up the wall), lofted into one bead
@@ -408,33 +514,31 @@ def _curved_edge_beads(standing, other, size, avoid):
             t = _unit(_sub(ahead, behind))
             # the faces at the last station usually hold at this one too: only search every face when they do not
             face_o = last_o if last_o is not None and _distance(at, last_o) < 1e-4 else _face_at(other, at)
-            wall = None
+            legs, wall = None, None
             if face_o is not None:
                 n_here = _outward_normal_at(face_o, at)
-                if last_w is not None and _distance(at, last_w) < 1e-4 and abs(_dot(_outward_normal_at(last_w, at), n_here)) < 0.995:
-                    wall = last_w
-                else:
+                if last_w is not None and _distance(at, last_w) < 1e-4:
+                    n_w = _outward_normal_at(last_w, at)
+                    if abs(_dot(n_w, n_here)) < 0.995:
+                        wall, legs = last_w, _legs(n_here, n_w, t)
+                if legs is None:                                 # past a corner of the seam the wall is another face
                     wall = _wall_at(standing, at, n_here)
-            if wall is None:
+                    legs = _legs(n_here, _outward_normal_at(wall, at), t) if wall is not None else None
+            if legs is None:
                 sections = []
                 break
             last_o, last_w = face_o, wall
-            n_o, n_w = _outward_normal_at(face_o, at), _outward_normal_at(wall, at)
-            on_other = _sub(n_w, _mul(_dot(n_w, n_o), n_o))          # along the other's surface, away from the wall
-            on_other = _sub(on_other, _mul(_dot(on_other, t), t))
-            up_wall = _sub(n_o, _mul(_dot(n_o, n_w), n_w))           # up the standing wall, away from the other's surface
-            up_wall = _sub(up_wall, _mul(_dot(up_wall, t), t))
-            if _dot(on_other, on_other) < 1e-8 or _dot(up_wall, up_wall) < 1e-8:
-                sections = []
-                break
-            sections.append([at, _add(at, _mul(size, _unit(on_other))), _add(at, _mul(size, _unit(up_wall)))])
+            on_other, up_wall = legs
+            sections.append([at, _add(at, _mul(size, on_other)), _add(at, _mul(size, up_wall))])
         if len(sections) < 2:
             continue
         closed = _dot(_sub(stations[0], stations[-1]), _sub(stations[0], stations[-1])) < 1e-10
-        bead = _loft(sections[:-1] + [sections[0]] if closed else sections)
+        bead = through(sections[:-1] if closed else sections, closed) or _loft(sections[:-1] + [sections[0]] if closed else sections)
         if bead is None or _obstructed(bead, standing, other, avoid, sections):
             continue
         beads.append(bead)
+        if found is not None:
+            found.append(stations)
     return beads
 
 
@@ -469,9 +573,9 @@ def _loft(sections):
     return shape
 
 
-def curved_beads(a, b, size, avoid=()):
+def curved_beads(a, b, size, avoid=(), seams=None):
     """Fillet welds where an edge of one solid lies on a curved face of the other (a coped tube on a tube): either way round."""
-    return _curved_edge_beads(a, b, size, avoid) or _curved_edge_beads(b, a, size, avoid)
+    return _curved_edge_beads(a, b, size, avoid, seams) or _curved_edge_beads(b, a, size, avoid, seams)
 
 
 def _prism_polygon(points, start, end):
@@ -562,7 +666,7 @@ def _pair_key(s):
 
 @lru_cache(maxsize=512)
 def _beads_cached(key):
-    """Every bead between one pair of solids. A model welds each pair once per bead (`index` 0, 1, 2...), and finding the contacts is
+    """Every bead between one pair of solids, each with its seam (beads_and_seams). A model welds each pair once per bead (`index` 0, 1, 2...), and finding the contacts is
     the slow part (a folding scooter's 28 welds took 16 s of every rebuild), so the beads are found once per pair and shared: shapes
     are never changed after they are made."""
     from mtstudio.kernel import weld_prefetch
@@ -572,7 +676,7 @@ def _beads_cached(key):
         return found
     from mtstudio.kernel.geometry_kernel import build_shape
     s = json.loads(key)
-    return find_beads(build_shape(s['a']), build_shape(s['b']), s['size'], [build_shape(x) for x in s['avoid']])
+    return beads_and_seams(build_shape(s['a']), build_shape(s['b']), s['size'], [build_shape(x) for x in s['avoid']])
 
 
 _SEARCHED = set()     # pair keys this process has searched or is searching (weld_prefetch.submit skips them)
@@ -584,8 +688,14 @@ def searched(key):
 
 def find_beads(a, b, size, avoid=()):
     """Every valid bead between shapes a and b: the contact search itself (here, or in a native worker: weld_prefetch)."""
-    found = contact_beads(a, b, size, avoid) or curved_beads(a, b, size, avoid)
-    return tuple(bead for bead in (_valid(bead) for bead in found) if bead is not None)
+    return tuple(bead for bead, _ in beads_and_seams(a, b, size, avoid))
+
+
+def beads_and_seams(a, b, size, avoid=()):
+    """((bead, the points of the seam it runs along), ...) for every valid bead between shapes a and b."""
+    seams = []
+    found = contact_beads(a, b, size, avoid, seams) or curved_beads(a, b, size, avoid, seams)
+    return tuple((_valid(bead), [[round(c, 7) for c in p] for p in seam]) for bead, seam in zip(found, seams, strict=True) if _valid(bead) is not None)
 
 
 def _valid(shape):
@@ -602,16 +712,20 @@ def _valid(shape):
 
 
 @lru_cache(maxsize=512)
-def _bead_volumes(key):
-    """The volume of each bead of a pair (their count is the length), also kept on disk with the built solids, so a model whose welds
+def _bead_seams(key):
+    """The seam of each bead of a pair (their count is the length), also kept on disk with the built solids, so a model whose welds
     were built by an earlier run of the server needs no contact search at all."""
     from mtstudio.kernel.geometry_kernel import _solid_store
     stored = _solid_store().get('contact|' + key)
     if stored is not None:
         return tuple(stored)
-    volumes = tuple(_volume(bead) for bead in _beads_cached(key))
-    _solid_store().put_later('contact|' + key, list(volumes))
-    return volumes
+    seams = tuple(seam for _, seam in _beads_cached(key))
+    _solid_store().put_later('contact|' + key, list(seams))
+    return seams
+
+
+NO_CONTACT = ('The two solids share no contact with a free edge to weld: they must touch face to face (one standing on the other), '
+              'or one must end on the surface of the other (a tube coped onto a tube)')
 
 
 def weld_at_contact(raw):
@@ -622,23 +736,23 @@ def weld_at_contact(raw):
     index = int(_num(raw.get('index', 0), 'index', nonnegative=True))
     avoid = [spec_of(x) for x in (raw.get('avoid') or [])]
     spec = {'op': 'contact_weld', 'a': spec_of(raw['solidA']), 'b': spec_of(raw['solidB']), 'size': size, 'index': index, 'avoid': avoid}
-    volumes = _bead_volumes(_pair_key(spec))
-    if not volumes:
-        raise ValueError('The two solids share no contact with a free edge to weld: they must touch face to face (one standing on the other), '
-                         'or one must end on the surface of the other (a tube coped onto a tube)')
-    if index >= len(volumes):
-        raise ValueError(f'The contact has {len(volumes)} free edge(s): index runs from 0 to {len(volumes) - 1}')
+    seams = _bead_seams(_pair_key(spec))
+    if not seams:
+        raise ValueError(NO_CONTACT)
+    if index >= len(seams):
+        raise ValueError(f'The contact has {len(seams)} free edge(s): index runs from 0 to {len(seams) - 1}')
     solid = native_solid(spec)
-    run = volumes[index] / (0.5 * size * size)
+    run = sum(math.dist(p, q) for p, q in zip(seams[index], seams[index][1:]))
+    solid['weld_seam'] = [seams[index]]
     solid['properties'] = {'Weld size': f'{_mm(size)} mm', 'Weld length': f'{run * 1000:.1f} mm',
                            'Process': str(raw.get('process') or 'MAG').strip() or 'MAG'}
     material = str(raw.get('material') or '').strip()
     bead = op_assign_material({'solid': solid, 'material': material}) if material else solid
-    return {'solid': bead, 'count': len(volumes)}
+    return {'solid': bead, 'count': len(seams)}
 
 
 def make_contact_weld(s):
-    return _beads_cached(_pair_key(s))[s['index']]
+    return _beads_cached(_pair_key(s))[s['index']][0]
 
 
 CLEAR_SECTIONS = 24        # sections of a bead whose inside points are checked before the exact boolean

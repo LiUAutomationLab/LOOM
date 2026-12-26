@@ -70,6 +70,8 @@ import { trimFlipFor, trimFlipped, trimKeptSide } from './trimFlip.js';
 import PlacementRows, { useCoordinateClick } from './PlacementRows.jsx';   // tool guide batch F (2026-12-09)
 import { clickRowRole, originFillText, originWantType } from './clickPlacement.js';
 import { TRADE_NOTES, needsMoreBodies } from './tradeTools.js';
+import { t } from './i18n/index.js';
+import { reveal } from './reveal.js';
 
 // The rows that take a click on a body (axisAt: points on a round face or rim) also stand for the line the origin's X, Y and Z give (axis): a circular pattern about Z.
 const AXIS_LINE_OF = { axisAt: 'axis' };
@@ -85,9 +87,9 @@ function HolePositions({ value, units, decimals, onChange }) {
     const next = moveDirectedPick(value, index, axis, metres);
     if (next !== null) { setProblem(''); onChange(next); }
   };
-  return <div className="hole-positions" role="group" aria-label="Hole positions">
+  return <div className="hole-positions" role="group" aria-label={t('Hole positions')}>
     {picks.map((pick, index) => <div key={index} className="hole-position">
-      <small>Hole {index + 1}</small>
+      <small>{t('Hole')} {index + 1}</small>
       {['X', 'Y', 'Z'].map((label, axis) => {
         const key = `${index}-${axis}`;
         return <label key={label}>{label}<input aria-label={`Hole ${index + 1} ${label}`} value={fields[key] ?? lengthText(pick.point[axis], units, decimals)}
@@ -105,13 +107,13 @@ function EdgeRadii({ at, radii, fallback, onCommit }) {
   const rows = edgeRadiusRows(at, radii, fallback);
   const [fields, setFields] = useState({});
   useEffect(() => { setFields({}); }, [at, radii]);
-  return <div className="edge-radii" role="group" aria-label="Radius of each edge">
-    {rows.map(row => <label key={row.index} className="edge-radius"><small>Edge {row.index + 1}</small>
+  return <div className="edge-radii" role="group" aria-label={t('Radius of each edge')}>
+    {rows.map(row => <label key={row.index} className="edge-radius"><small>{t('Edge')} {row.index + 1}</small>
       <input aria-label={`Edge ${row.index + 1} radius`} value={fields[row.index] ?? row.shown} spellCheck={false}
         onChange={event => setFields(previous => ({ ...previous, [row.index]: event.target.value }))}
         onBlur={event => { if (fields[row.index] !== undefined) onCommit(row.index, event.target.value); }}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); event.currentTarget.blur(); } }} /></label>)}
-    <p className="step-hint">One radius per edge. <InfoTip about="the radii">The boxes beside the edges in the 3D view set them too.</InfoTip></p>
+    <p className="step-hint">{t('One radius per edge.')} <InfoTip about={t('the radii')}>{t('The boxes beside the edges in the 3D view set them too.')}</InfoTip></p>
   </div>;
 }
 
@@ -175,8 +177,8 @@ function BrowseFile({ row, accept, sourcePath, onChosen }) {
     finally { setBusy(false); }
   };
   return <><button type="button" className="module-word mf-browse" disabled={busy || !sourcePath} title={browseTitle(sourcePath, accept)}
-    onClick={() => input.current?.click()}>{busy ? 'Sending…' : 'Browse…'}</button>
-    <input ref={input} type="file" hidden accept={accept} aria-label={`${row.name} file`} onChange={choose} />
+    onClick={() => input.current?.click()}>{busy ? t('Sending…') : t('Browse…')}</button>
+    <input ref={input} type="file" hidden accept={accept} aria-label={t('{name} file', { name: row.name })} onChange={choose} />
     {note && <small className="mf-browse-note" role="status">{note}</small>}</>;
 }
 
@@ -882,7 +884,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const panel = useRef(null), [choicesFor_, setChoicesFor] = useState(null);
   // the step being filled in is kept fully in view, its hint line too (the Distance row's second hint line sat under the buttons, sketch pass 7)
   useEffect(() => {
-    const timer = window.setTimeout(() => panel.current?.querySelector('.step-row.now')?.scrollIntoView({ block: 'nearest' }), 80);
+    const timer = window.setTimeout(() => reveal(panel.current?.querySelector('.step-row.now'), { block: 'nearest' }), 80);
     return () => window.clearTimeout(timer);
   }, [active, module?.class]);
   useEffect(() => {   // another design tab in front hides this panel's pane (checked a few times a second: cheaper than it sounds, and it works while the window is in the background)
@@ -1051,10 +1053,10 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     const echo = row.type === 'Length' && !shown?.value && !shown?.error ? lengthEcho(text, { units, decimals, dual, fractions }) || (fraction ? `= ${fraction}` : null) : null;
     if (!shown && !next.length && !echo) return null;
     return <span className="mf-eval-line">
-      {shown?.value && <small className="mf-eval" role="status" aria-label={`${row.name} value`}>{shown.value}</small>}
-      {echo && <small className="mf-eval" role="status" aria-label={`${row.name} in other units`}>{echo}</small>}
-      {shown?.error && <small className="mf-eval bad" role="status" aria-label={`${row.name} problem`}>{shown.error}</small>}
-      {next.length > 0 && <span className="mf-suggest" role="group" aria-label={`${row.name} suggestions`}>{next.map(item => <button type="button" key={item.label} tabIndex={-1} className="module-word" title={item.note ? `${item.label}: ${item.note}` : item.label}
+      {shown?.value && <small className="mf-eval" role="status" aria-label={t('{name} value', { name: row.name })}>{shown.value}</small>}
+      {echo && <small className="mf-eval" role="status" aria-label={t('{name} in other units', { name: row.name })}>{echo}</small>}
+      {shown?.error && <small className="mf-eval bad" role="status" aria-label={t('{name} problem', { name: row.name })}>{shown.error}</small>}
+      {next.length > 0 && <span className="mf-suggest" role="group" aria-label={t('{name} suggestions', { name: row.name })}>{next.map(item => <button type="button" key={item.label} tabIndex={-1} className="module-word" title={item.note ? `${item.label}: ${item.note}` : item.label}
         onMouseDown={event => event.preventDefault()} onClick={() => setValues(previous => ({ ...previous, [row.name]: item.insert }))}>{item.label}</button>)}</span>}
     </span>;
   };
@@ -1072,18 +1074,18 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const control = row => {
     if (module.class.endsWith('.StandardPart') && row.name === 'family') {
       const families = Object.keys(FAMILY_SIZES);
-      return <><select aria-label="Choose hardware family" value={values.family || '"dowel pin"'}
+      return <><select aria-label={t('Choose hardware family')} value={values.family || '"dowel pin"'}
         onChange={event => setValues({ ...values, ...familyChosen(event.target.value, values.size ?? '"6"') })}>
-        <option value="" disabled>Choose family</option>
+        <option value="" disabled>{t('Choose family')}</option>
         {families.map(family => <option key={family} value={JSON.stringify(family)}>{family}</option>)}
-      </select><input aria-label="family expression" value={values.family || ''} placeholder="Family or parameter"
+      </select><input aria-label={t('family expression')} value={values.family || ''} placeholder={t('Family or parameter')}
         onChange={event => setValues({ ...values, family: event.target.value })} /></>;
     }
     if (module.class.endsWith('.StandardPart') && row.name === 'size' && familySizes(values.family || '"dowel pin"')) {
-      return <><select aria-label="Choose size" value={values.size || '"6"'} onChange={event => setValues({ ...values, size: event.target.value })}>
-        <option value="" disabled>Choose size</option>
+      return <><select aria-label={t('Choose size')} value={values.size || '"6"'} onChange={event => setValues({ ...values, size: event.target.value })}>
+        <option value="" disabled>{t('Choose size')}</option>
         {familySizes(values.family || '"dowel pin"').map(size => <option key={size} value={JSON.stringify(size)}>{size}</option>)}
-      </select><input aria-label="size expression" value={values.size || ''} placeholder="Size or parameter"
+      </select><input aria-label={t('size expression')} value={values.size || ''} placeholder={t('Size or parameter')}
         onChange={event => setValues({ ...values, size: event.target.value })} /></>;
     }
     if (module.class.endsWith('.MateSet') && row.name === 'kinds') {   // one row per mate with its type, not a JSON list box (Audit AS-024)
@@ -1093,7 +1095,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     if (namedMaterial && row.name === 'material') {
       let value = values.material ?? '';
       try { if (value.startsWith('"')) value = JSON.parse(value); } catch { /* allow an incomplete name while typing */ }
-      return <><input aria-label="Material name" list="feature-material-names" value={value} placeholder="Steel"
+      return <><input aria-label={t('Material name')} list="feature-material-names" value={value} placeholder={t('Steel')}
         onFocus={() => setActive(row.name)} onChange={event => setValues(previous => ({ ...previous, material: event.target.value }))} />
         <datalist id="feature-material-names">{materials.map(item => <option key={item.name} value={item.name} />)}</datalist></>;
     }
@@ -1102,21 +1104,21 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     if (perEdgeRow(module.class, row.name) && countPicks(values.at) > 0 && listItems(values[row.name]) !== null)   // a radius box per picked edge (Audit PF-007)
       return <EdgeRadii at={values.at} radii={values[row.name]} fallback={radiusFallback} onCommit={commitEdgeRadius} />;
     const options = suggestions.filter(item => !row.type || item.type === row.type || item.type === `named:${row.type}`), choices = rowChoices(module.class, row);
-    return choices ? <select aria-label={`${row.name} expression`} title={rangeOf(row)} value={values[row.name] ?? ''} onFocus={() => setActive(row.name)}
+    return choices ? <select aria-label={t('{name} expression', { name: row.name })} title={rangeOf(row)} value={values[row.name] ?? ''} onFocus={() => setActive(row.name)}
       onChange={event => setValues(previous => (row.name === 'rule' ? withRule(module.class, { ...previous, rule: event.target.value }) : { ...previous, [row.name]: event.target.value }))}>
       <option value="">{defaultWords(row) || 'choose'}</option>
       {choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
     </select>
-      : <><span className="mf-choice-box"><input aria-label={`${row.name} expression`} title={rangeOf(row)} value={ruleOverride(row) ? '' : values[row.name] ?? ''} readOnly={ruleOverride(row)} spellCheck={false} list={options.length ? `suggest-${row.name}` : undefined}
-        onFocus={event => { setActive(row.name); selectAll(event.target); }} onMouseUp={keepSelection} placeholder={needsEdges && row.name === 'selector' ? 'or a word: all, top ...' : sheetWords(row) ?? zeroWords(module.class, row, values) ?? (row.default ? defaultWords(row, value => (row.type === 'Length' ? restateLength(value, units) : value)) : row.type === 'Length' ? `number in ${units}, or an expression` : 'expression')}
+      : <><span className="mf-choice-box"><input aria-label={t('{name} expression', { name: row.name })} title={rangeOf(row)} value={ruleOverride(row) ? '' : values[row.name] ?? ''} readOnly={ruleOverride(row)} spellCheck={false} list={options.length ? `suggest-${row.name}` : undefined}
+        onFocus={event => { setActive(row.name); selectAll(event.target); }} onMouseUp={keepSelection} placeholder={needsEdges && row.name === 'selector' ? t('or a word: all, top ...') : sheetWords(row) ?? zeroWords(module.class, row, values) ?? (row.default ? defaultWords(row, value => (row.type === 'Length' ? restateLength(value, units) : value)) : row.type === 'Length' ? t('number in {units}, or an expression', { units: units }) : 'expression')}
         onChange={event => { const text = event.target.value; setValues(previous => ({ ...previous, [row.name]: text, ...(inserting ? followedRows(module.class, row.name, text, previous, looked.current) : {}) })); /* Extrude two sides: side 2 follows side 1 until opened (TG-209) */ }} />
       {/* the browser's own list shows only entries matching what is typed, so with a value in the box it opened empty (item 33): this one
           lists every choice (the origin planes XY, YZ, XZ among them) whatever the box holds */}
-      {options.length > 0 && !inlineRow(row) && <button type="button" className="mf-choice-open" aria-label={`Choose ${row.name}`} aria-haspopup="listbox" aria-expanded={choicesFor_ === row.name}
+      {options.length > 0 && !inlineRow(row) && <button type="button" className="mf-choice-open" aria-label={t('Choose {name}', { name: row.name })} aria-haspopup="listbox" aria-expanded={choicesFor_ === row.name}
         onClick={() => setChoicesFor(current => current === row.name ? null : row.name)}>▾</button>}</span>
       {fileAcceptFor(module.class, row.name) && <BrowseFile row={row} accept={fileAcceptFor(module.class, row.name)} sourcePath={sourcePath}
         onChosen={text => { setActive(row.name); setValues(previous => ({ ...previous, [row.name]: text })); }} />}
-      {choicesFor_ === row.name && <div className="mf-choice-list" role="listbox" aria-label={`${row.name} choices`}>{[...options].reverse().map(item => <button type="button" role="option" key={item.text}
+      {choicesFor_ === row.name && <div className="mf-choice-list" role="listbox" aria-label={t('{name} choices', { name: row.name })}>{[...options].reverse().map(item => <button type="button" role="option" key={item.text}
         aria-selected={String(values[row.name] ?? '') === item.text} onClick={() => { setValues(previous => ({ ...previous, [row.name]: item.text })); setChoicesFor(null); }}>
         <b title={item.text}>{valueWords(item.text)}</b>{item.note && <small>{item.note}</small>}</button>)}</div>}
       {options.length > 0 && <datalist id={`suggest-${row.name}`}>{options.map(item => <option key={item.text} value={item.text} label={item.note} />)}</datalist>}</>;
@@ -1126,48 +1128,48 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     const picks = openPickKind(module.class, row, values[row.name]), words = edgeClass && row.name === 'at' ? selectorWords(module.class, 'selector') : null;   // HS-14: any row of clicks reads as a count, not Pick text
     return <div className="step-body">
       {!((picks || framePicked(row)) && pickOnly(row)) && control(row)}
-      {inserting && wantsSketch(row, values, suggestions) && <button type="button" className="module-word" title="Close this panel, draw the profile, and come back here with it when the sketch is finished"
-        onClick={() => window.dispatchEvent(new CustomEvent(SKETCH_FOR_FEATURE, { detail: { class: module.class, values } }))}>Sketch it now</button>}   {/* hands-on HS-08 */}
+      {inserting && wantsSketch(row, values, suggestions) && <button type="button" className="module-word" title={t('Close this panel, draw the profile, and come back here with it when the sketch is finished')}
+        onClick={() => window.dispatchEvent(new CustomEvent(SKETCH_FOR_FEATURE, { detail: { class: module.class, values } }))}>{t('Sketch it now')}</button>}   {/* hands-on HS-08 */}
       {inserting && <LeadButton className={module.class} row={row} values={values} suggestions={suggestions} ports={routePicks.ports} />}   {/* tool guide batch D: Make a pipe route first, Add a port first */}
       {/\.PortIn$/.test(module.class) && row.name === 'name' && <PortNameChoices ports={routePicks.ports} moduleOf={routePicks.moduleOf} solid={values.solid} value={values.name} onChoose={text => setValues(previous => ({ ...previous, name: text }))} />}
       {/\.Cables\.Harness$/.test(module.class) && ['wires', 'segments', 'connectors'].includes(row.name) && <HarnessTableButton values={values} ports={routePicks.ports} moduleOf={routePicks.moduleOf} setValues={setValues} />}
       {/\.Cables\.(Harness|HarnessSegment)$/.test(module.class) && (row.name === 'nodeNames' || row.name === 'segments') && <HarnessBuilder rowName={row.name} values={values} nodes={routePicks.nodes} firstNode={routePicks.firstNode} onFirst={routePicks.setFirstNode} setValues={setValues} />}
       {/* tool guide batch I (2026-12-09): a line, path or curve row gets Sketch it now too, and some rows a lead to the tool that makes their input */}
-      {inserting && !wantsSketch(row, values, suggestions) && sketchRowFor(module.class, row.name) && <button type="button" className="module-word" title="Close this panel, draw the lines in a new sketch, and come back here with them when the sketch is finished"
-        onClick={() => window.dispatchEvent(new CustomEvent(SKETCH_FOR_FEATURE, { detail: { class: module.class, values, row: row.name } }))}>Sketch it now</button>}
+      {inserting && !wantsSketch(row, values, suggestions) && sketchRowFor(module.class, row.name) && <button type="button" className="module-word" title={t('Close this panel, draw the lines in a new sketch, and come back here with them when the sketch is finished')}
+        onClick={() => window.dispatchEvent(new CustomEvent(SKETCH_FOR_FEATURE, { detail: { class: module.class, values, row: row.name } }))}>{t('Sketch it now')}</button>}
       {inserting && makeFirstFor(module.class, row.name, values[row.name], suggestions) && (lead => <button type="button" className="module-word" title={lead.title}
         onClick={() => window.dispatchEvent(new CustomEvent(SKETCH_FOR_FEATURE, { detail: { class: module.class, values, row: row.name, make: lead.class, replace: Boolean(lead.replace), output: lead.output, carry: carriedTo(lead, values, row.name) } }))}>{lead.label}</button>)(makeFirstFor(module.class, row.name, values[row.name], suggestions))}
       {oneOfMissing(module.class, row.name, values) && <p className="step-hint" role="status">{oneOfMissing(module.class, row.name, values)}</p>}
       {exprLine(row)}
       {driverLine(row)}
       {promptLine(row)}{promptTip(row)}
-      {picks && <span className="module-picks" role="group" aria-label={`${row.name} picks`}>
+      {picks && <span className="module-picks" role="group" aria-label={t('{name} picks', { name: row.name })}>
         <small>{pickCountText(row, picks)}</small>
-        {countPicks(values[row.name]) > 0 && <>{pointFieldKind(row.type) !== 'single' && <button type="button" className="module-word" onClick={() => setValues(previous => ({ ...previous, [row.name]: dropLastPick(previous[row.name]), ...droppedIndex(module.class, row.name, previous) }))}>Remove last</button>}
-          <button type="button" className="module-word" onClick={() => setValues(previous => ({ ...previous, [row.name]: '', ...droppedIndex(module.class, row.name, previous, true) }))}>Clear</button></>}
+        {countPicks(values[row.name]) > 0 && <>{pointFieldKind(row.type) !== 'single' && <button type="button" className="module-word" onClick={() => setValues(previous => ({ ...previous, [row.name]: dropLastPick(previous[row.name]), ...droppedIndex(module.class, row.name, previous) }))}>{t('Remove last')}</button>}
+          <button type="button" className="module-word" onClick={() => setValues(previous => ({ ...previous, [row.name]: '', ...droppedIndex(module.class, row.name, previous, true) }))}>{t('Clear')}</button></>}
       </span>}
-      {framePicked(row) && pickOnly(row) && <span className="module-picks" role="group" aria-label={`${row.name} picks`}>
+      {framePicked(row) && pickOnly(row) && <span className="module-picks" role="group" aria-label={t('{name} picks', { name: row.name })}>
         <small>{framePickWords(row)}</small>
         {/* Re-pick empties the point so the next click sets it (the part it filled stays); Clear also forgets what the click landed on */}
-        <button type="button" className="module-word" title="Click another face, hole or edge in the 3D view" onClick={() => { setActive(row.name); setValues(previous => ({ ...previous, [row.name]: '' })); }}>Re-pick</button>
-        <button type="button" className="module-word" onClick={() => setValues(previous => ({ ...previous, [row.name]: '', [pickEntityField(module.class, row.name)]: '' }))}>Clear</button>
+        <button type="button" className="module-word" title={t('Click another face, hole or edge in the 3D view')} onClick={() => { setActive(row.name); setValues(previous => ({ ...previous, [row.name]: '' })); }}>{t('Re-pick')}</button>
+        <button type="button" className="module-word" onClick={() => setValues(previous => ({ ...previous, [row.name]: '', [pickEntityField(module.class, row.name)]: '' }))}>{t('Clear')}</button>
       </span>}
       {row.name === 'entities' && /(?:^|\.)ReferenceSketch$/.test(module.class) && <ReferenceEntities values={values} setValues={setValues} setActive={setActive} />}
       {row.name === 'at' && /(?:^|\.)HoleAtPoints$/.test(module.class) && <HolePositions value={values.at} units={units} decimals={decimals}
         onChange={text => setValues(previous => ({ ...previous, at: text }))} />}
-      {words && <span className="module-words" role="group" aria-label="edge words">
+      {words && <span className="module-words" role="group" aria-label={t('edge words')}>
         {words.filter(word => moreWords || ['all', 'top', 'bottom', 'straight', 'circular', 'holes'].includes(word)).map(word => <button type="button" key={word} className={`module-word${(wordsIn(values.selector) || []).includes(word) ? ' on' : ''}`} title={edgeWordMeaning(word) || undefined}
-          aria-pressed={(wordsIn(values.selector) || []).includes(word)} onClick={() => { const next = toggleWord(values.selector, word); if (next !== null) setValues(previous => ({ ...previous, selector: next })); }}>{word === 'all' ? 'All edges' : word}</button>)}
+          aria-pressed={(wordsIn(values.selector) || []).includes(word)} onClick={() => { const next = toggleWord(values.selector, word); if (next !== null) setValues(previous => ({ ...previous, selector: next })); }}>{word === 'all' ? t('All edges') : word}</button>)}
         <button type="button" className="module-word" onClick={() => setMoreWords(open => !open)}>{moreWords ? 'less' : 'more'}</button>
       </span>}
-      {selectorWords(module.class, row.name) && <span className="module-words" role="group" aria-label={`${row.name} words`}>
+      {selectorWords(module.class, row.name) && <span className="module-words" role="group" aria-label={t('{name} words', { name: row.name })}>
         {selectorWords(module.class, row.name).map(word => <button type="button" key={word} className={`module-word${(wordsIn(values[row.name]) || []).includes(word) ? ' on' : ''}`}
           aria-pressed={(wordsIn(values[row.name]) || []).includes(word)} onClick={() => { const next = toggleWord(values[row.name], word); if (next !== null) setValues(previous => ({ ...previous, [row.name]: next })); }}>{word}</button>)}
       </span>}
       {row.name === 'at' && (rule || swapped) && <span className="module-rule" role="status">
         {swapped
-          ? <>Written as the rule <code>{swapped.words.join(', ')}</code>. <button type="button" className="module-word" onClick={usePicks}>Use picks again</button></>
-          : <>These picks can be written as a rule: <code>{rule.words.join(', ')}</code> ({rule.words.map(word => rule.meanings?.[word] || word).join('; ')}). A rule names every face that fits it, now and after later changes. <button type="button" className="module-word" onClick={useRule}>Use rule instead</button></>}
+          ? <>{t('Written as the rule')} <code>{swapped.words.join(', ')}</code>. <button type="button" className="module-word" onClick={usePicks}>{t('Use picks again')}</button></>
+          : <>{t('These picks can be written as a rule:')} <code>{rule.words.join(', ')}</code> ({rule.words.map(word => rule.meanings?.[word] || word).join('; ')}{t('). A rule names every face that fits it, now and after later changes.')} <button type="button" className="module-word" onClick={useRule}>{t('Use rule instead')}</button></>}
       </span>}
     </div>;
   };
@@ -1176,7 +1178,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const stepRow = (row, number) => {
     const open = active === row.name, filled = hasValue(row) || chosenWords(row).length > 0, short = missing.includes(row.name) || (row.name === 'at' && missing.includes('edges'));
     const guess = guessedRow(row) && !open;
-    const dot = <span className="step-dot" title={guess ? 'Filled in for you from the model: check it' : recalledRows.current.has(row.name) && values[row.name] !== undefined ? 'The value the last one was given' : undefined}>{guess ? '?' : filled && !open ? <Check size={10} /> : number || ''}</span>;
+    const dot = <span className="step-dot" title={guess ? t('Filled in for you from the model: check it') : recalledRows.current.has(row.name) && values[row.name] !== undefined ? t('The value the last one was given') : undefined}>{guess ? '?' : filled && !open ? <Check size={10} /> : number || ''}</span>;
     if (inlineRow(row)) {   // the value is on the row itself: click it and type, or Tab to it; no stepping needed
       return <div className={`step-row inline${open ? ' now' : guess ? ' guessed' : filled ? ' done' : ''}${short && !open ? ' is-missing' : ''}`} key={row.name} data-step={row.name}>
         <div className="step-head static">{dot}
@@ -1188,8 +1190,8 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     }
     return <div className={`step-row${open ? ' now' : guess ? ' guessed' : filled ? ' done' : ''}${short && !open ? ' is-missing' : ''}`} key={row.name} data-step={row.name}>
       <button type="button" className="step-head" aria-expanded={open} onClick={() => setActive(row.name)}>
-        {dot}<span className="step-name">{labelOf(row)}{row.required && !filled && !instead(row, values) && <b title="Required"> *</b>}</span>
-        {!open && <span className="step-value">{summaryOf(row)}{guess && <em className="step-guess" title="Filled in from the model, not chosen by you. Check it.">guessed</em>}</span>}
+        {dot}<span className="step-name">{labelOf(row)}{row.required && !filled && !instead(row, values) && <b title={t('Required')}> *</b>}</span>
+        {!open && <span className="step-value">{summaryOf(row)}{guess && <em className="step-guess" title={t('Filled in from the model, not chosen by you. Check it.')}>guessed</em>}</span>}
       </button>
       {open && stepBody(row)}
     </div>;
@@ -1198,7 +1200,7 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
   const mateTool = isClickMate(module.class);
   const kindRow = inserting && kinds.length > 1 && onKind && <div className="step-row inline kind" data-step="kind">
     <div className="step-head static"><span className="step-dot">≡</span><span className="step-name">{toolRowName(kinds, info?.parameters)}</span>
-      {kinds.some(kind => kind.tab) ? <MateKindTabs kinds={kinds} cls={module.class} values={values} onKind={onKind} /> : <select aria-label="Kind" value={module.class} onChange={event => onKind(event.target.value, values)}>
+      {kinds.some(kind => kind.tab) ? <MateKindTabs kinds={kinds} cls={module.class} values={values} onKind={onKind} /> : <select aria-label={t('Kind')} value={module.class} onChange={event => onKind(event.target.value, values)}>
         {kinds.map(kind => <option key={kind.class} value={kind.class}>{kind.label}</option>)}
       </select>}</div>
   </div>;
@@ -1209,35 +1211,35 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
         if (event.key === 'Escape' && !busy) onCancel();
         else if (event.key === 'Enter' && !event.shiftKey && /^(INPUT|SELECT)$/.test(event.target.tagName) && event.target.type !== 'checkbox' && !event.target.closest('.module-name')) { event.preventDefault(); goNext(event); }
       }}>
-      <div className="modal-heading"><h2 id="module-form-title"><span className="module-verb">{inserting ? 'Insert' : 'Edit'}</span> {inserting ? spaced(shortClass(module.class)) : module.name} <small>{inserting ? module.class.split('.').slice(1, -1).join(' · ') : spaced(shortClass(module.class))}</small></h2>
-        <button type="button" className="icon-button" title="Close" aria-label="Close" disabled={busy} onClick={onCancel}><X size={16} /></button></div>
+      <div className="modal-heading"><h2 id="module-form-title"><span className="module-verb">{inserting ? t('Insert') : t('Edit')}</span> {inserting ? spaced(shortClass(module.class)) : module.name} <small>{inserting ? module.class.split('.').slice(1, -1).join(' · ') : spaced(shortClass(module.class))}</small></h2>
+        <button type="button" className="icon-button" title={t('Close')} aria-label={t('Close')} disabled={busy} onClick={onCancel}><X size={16} /></button></div>
       <div className="modal-body">
-        {inserting && !info && !error && <p className="module-summary" role="status">Loading inputs…</p>}
-        {guide && <div className="guide-bar" role="status" aria-label="Guided selection"><b>{guide.text}</b>
+        {inserting && !info && !error && <p className="module-summary" role="status">{t('Loading inputs…')}</p>}
+        {guide && <div className="guide-bar" role="status" aria-label={t('Guided selection')}><b>{guide.text}</b>
           {firstHint && <span className="guide-warn">{firstHint}</span>}
           {steps.some(row => isSelectRow(row, picksOf(row))) && <span className="guide-taken">{taken.map(item => <button type="button" key={item.name} className="guide-chip" title={`${labelOf(item)}: ${bodyWords(item.text, suggestions) || valueWords(item.text)}. Click to take it out.`}
             onClick={() => { setValues(previous => ({ ...previous, [item.name]: '' })); setActive(item.name); }}><span>{labelOf(item)}: {framePicked(item) ? framePickWords(item) : bodyWords(item.text, suggestions) || valueWords(item.text)}</span> ×</button>)}</span>}
         </div>}
         <div className="step-list">
           {info && (hasEndControls(controls) || dirSpec) && <div className="step-row inline direction" data-step="direction">
-            <div className="step-head static"><span className="step-dot">⇄</span><span className="step-name">{dirSpec || controls.reverse || controls.direction ? 'Direction' : 'Result'}</span>
+            <div className="step-head static"><span className="step-dot">⇄</span><span className="step-name">{dirSpec || controls.reverse || controls.direction ? t('Direction') : t('Result')}</span>
               <span className="mf-direction">
-                {dirSpec && <select aria-label="Direction to go along" title="Which way it goes: square to the sketch or a plane, along an edge, or along an axis. Reverse turns it." value={dirKey}
+                {dirSpec && <select aria-label={t('Direction to go along')} title={t('Which way it goes: square to the sketch or a plane, along an edge, or along an axis. Reverse turns it.')} value={dirKey}
                   onChange={event => { const key = event.target.value; looked.current.add('direction'); setValues(previous => ({ ...previous, ...applyDirection(dirSpec, key, previous) }));
                     const next = key === 'plane' ? dirSpec.plane : key === 'line' ? dirSpec.axisAt : key === 'custom' ? dirSpec.fields[0] : null;
                     if (next) setActive(next); }}>
                   {directionChoices(dirSpec, values).map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
                 </select>}
-                {controls.reverse && <button type="button" className={`module-word${isReversed(values[controls.reverse]) ? ' on' : ''}`} aria-pressed={isReversed(values[controls.reverse])} title="Turn the feature the other way"
-                  onClick={() => setValues(previous => ({ ...previous, [controls.reverse]: reverseValue(previous[controls.reverse]) }))}>Reverse</button>}
-                {controls.direction && <select aria-label="Direction" value={values[controls.direction] ?? ''} onChange={event => setValues(previous => ({ ...previous, [controls.direction]: event.target.value }))}>
+                {controls.reverse && <button type="button" className={`module-word${isReversed(values[controls.reverse]) ? ' on' : ''}`} aria-pressed={isReversed(values[controls.reverse])} title={t('Turn the feature the other way')}
+                  onClick={() => setValues(previous => ({ ...previous, [controls.reverse]: reverseValue(previous[controls.reverse]) }))}>{t('Reverse')}</button>}
+                {controls.direction && <select aria-label={t('Direction')} value={values[controls.direction] ?? ''} onChange={event => setValues(previous => ({ ...previous, [controls.direction]: event.target.value }))}>
                   <option value="">{defaultWords((info.parameters || []).find(row => row.name === controls.direction)) || 'default'}</option>
                   {choicesFor((info.parameters || []).find(row => row.name === controls.direction)).map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
                 </select>}
-                {controls.merge && operationChoices(info.parameters || []).length > 0 && <select aria-label="Operation" title="New body, join it to the bodies, cut it out of them, or keep only what it shares with them (Audit PF-001)" value={`"${operationWord(values[controls.merge])}"`}
+                {controls.merge && operationChoices(info.parameters || []).length > 0 && <select aria-label={t('Operation')} title={t('New body, join it to the bodies, cut it out of them, or keep only what it shares with them (Audit PF-001)')} value={`"${operationWord(values[controls.merge])}"`}
                   onChange={event => setValues(previous => operationValues(previous, operationWord(event.target.value), mergeTarget.current, (info.parameters || []).some(row => row.name === 'targets')))}>
                   {operationChoices(info.parameters || []).map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>}
-                {controls.merge && !operationChoices(info.parameters || []).length && <label className="mf-merge" title="Join the result to the body it touches instead of leaving a separate one"><input type="checkbox" aria-label="Merge result" checked={isMerged(values[controls.merge])}
+                {controls.merge && !operationChoices(info.parameters || []).length && <label className="mf-merge" title={t('Join the result to the body it touches instead of leaving a separate one')}><input type="checkbox" aria-label={t('Merge result')} checked={isMerged(values[controls.merge])}
                   onChange={event => setValues(previous => {
                     const on = event.target.checked, next = { ...previous, [controls.merge]: mergeValue(on, previous[controls.merge]) };
                     if ((info.parameters || []).some(row => row.name === 'targets')) {
@@ -1245,40 +1247,40 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
                       else if (!on && isMerged(previous[controls.merge])) next.targets = '';
                     }
                     return next;
-                  })} /> Merge result</label>}
+                  })} /> {t('Merge result')}</label>}
               </span></div>
           </div>}
           {!mateTool && kindRow}
           {takesFavourites(module.class) && <HoleFavourites values={values} onValues={setValues} />}   {/* Audit PF-006: Hole Wizard favourites */}
           {onKind && radiusToggleFor(module.class) && <div className="step-row inline radius-toggle" data-step="multiple-radius">   {/* Audit PF-007: Multiple radius as a tick of the Fillet panel */}
             <div className="step-head static"><span className="step-dot">R</span>
-              <label className="mf-merge" title="Give each picked edge its own radius, in one fillet so the blends meet at shared corners"><input type="checkbox" aria-label="Multiple radius" checked={radiusToggleFor(module.class).on}
+              <label className="mf-merge" title={t('Give each picked edge its own radius, in one fillet so the blends meet at shared corners')}><input type="checkbox" aria-label={t('Multiple radius')} checked={radiusToggleFor(module.class).on}
                 onChange={() => onKind(radiusToggleFor(module.class).other, carryRadius(module.class, values))} /> {radiusToggleFor(module.class).label}</label></div>
           </div>}
-          {inserting && info?.component && <fieldset className="component-placement"><legend>Component placement</legend>
-            {info.configurations?.length > 0 && <label><span>Configuration</span><select value={configuration} onChange={event => setConfiguration(event.target.value)}>
-              <option value="">Current model</option>{info.configurations.map(id => <option key={id}>{id}</option>)}</select></label>}
+          {inserting && info?.component && <fieldset className="component-placement"><legend>{t('Component placement')}</legend>
+            {info.configurations?.length > 0 && <label><span>{t('Configuration')}</span><select value={configuration} onChange={event => setConfiguration(event.target.value)}>
+              <option value="">{t('Current model')}</option>{info.configurations.map(id => <option key={id}>{id}</option>)}</select></label>}
             {Object.entries({ dx: 'X offset', dy: 'Y offset', dz: 'Z offset', angle: 'Rotation about Z' }).map(([key, label]) =>
-              <label key={key}><span>{label}</span><input value={placement[key] || ''} placeholder={key === 'angle' ? '0 deg' : '0 mm'}
-                title={key === 'angle' ? 'Type the turn, or drag the ring round the arc in the 3D view (steps of 5 degrees; Alt for single degrees)' : `Type the offset, or drag the arrow along ${key.slice(1).toUpperCase()} in the 3D view`}
+              <label key={key}><span>{label}</span><input value={placement[key] || ''} placeholder={key === 'angle' ? t('0 deg') : t('0 mm')}
+                title={key === 'angle' ? t('Type the turn, or drag the ring round the arc in the 3D view (steps of 5 degrees; Alt for single degrees)') : t('Type the offset, or drag the arrow along {value} in the 3D view', { value: key.slice(1).toUpperCase() })}
                 onFocus={() => { setActive(''); setPlaceOnFace(false); setPlaceFocus(key); }}
                 onChange={event => setPlacement(old => ({ ...old, [key]: event.target.value }))} /></label>)}
-            <button type="button" className="module-word" aria-pressed={placeOnFace} title="Click a face of the assembly in the 3D view: the part's origin goes there"
-              onClick={() => { setActive(''); setPlaceFocus(''); setPlaceOnFace(on => !on); }}>{placeOnFace ? 'Click a face in the 3D view...' : 'Place on a face'}</button>
+            <button type="button" className="module-word" aria-pressed={placeOnFace} title={t('Click a face of the assembly in the 3D view: the part\'s origin goes there')}
+              onClick={() => { setActive(''); setPlaceFocus(''); setPlaceOnFace(on => !on); }}>{placeOnFace ? t('Click a face in the 3D view...') : t('Place on a face')}</button>
           </fieldset>}
-          {inserting && module.class === 'Geometry.Assembly.Component' && <label><input type="checkbox" checked={activate} onChange={event => setActivate(event.target.checked)} /> Activate component after creation</label>}
+          {inserting && module.class === 'Geometry.Assembly.Component' && <label><input type="checkbox" checked={activate} onChange={event => setActivate(event.target.checked)} /> {t('Activate component after creation')}</label>}
           {classGroups ? layoutRows(module.class, shownSteps).map(({ group, rows: inGroup }) => {
             const number = row => (steps.includes(row) ? drawnSteps.indexOf(row) + 1 : null);
             if (!group) return inGroup.map(row => stepRow(row, number(row)));
             const on = classGroupOn(group, valueOf, tickedGroups), open = on && !closedGroups.has(group.id);
             return <div className={`step-group${on ? ' on' : ''}`} key={group.id} data-group={group.id} role="group" aria-label={group.label}>
               <div className="step-group-head">
-                {group.toggle ? <label title={`${group.label}: tick to use it`}><input type="checkbox" aria-label={group.label} checked={on} onChange={event => {
+                {group.toggle ? <label title={t('{label}: tick to use it', { label: group.label })}><input type="checkbox" aria-label={group.label} checked={on} onChange={event => {
                   const ticked = event.target.checked;
                   setTickedGroups(previous => { const next = new Set(previous); if (ticked) next.add(group.id); else next.delete(group.id); return next; });
                   setValues(previous => toggledValues(group, ticked, previous));
                 }} /> {group.label}</label> : <span>{group.label}</span>}
-                {on && <button type="button" className="icon-button step-group-fold" aria-expanded={open} title={open ? 'Fold the group' : 'Open the group'}
+                {on && <button type="button" className="icon-button step-group-fold" aria-expanded={open} title={open ? t('Fold the group') : t('Open the group')}
                   onClick={() => setClosedGroups(previous => { const next = new Set(previous); if (next.has(group.id)) next.delete(group.id); else next.add(group.id); return next; })}>
                   {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}</button>}
               </div>
@@ -1293,9 +1295,9 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
             return <div className={`step-group${on ? ' on' : ''}${group.optional ? ' optional' : ''}`} key={group.id} data-group={group.id} role="group" aria-label={group.title}>
               <div className="step-group-head">
                 {group.optional
-                  ? <label title={on ? `Untick to leave out ${group.title.toLowerCase()}: its values go back to the defaults` : `Tick to use ${group.title.toLowerCase()}`}><input type="checkbox" aria-label={group.title} checked={on} onChange={event => tickGroup(group, event.target.checked)} /><span className="step-name">{group.title}</span></label>
+                  ? <label title={on ? t('Untick to leave out {value}: its values go back to the defaults', { value: group.title.toLowerCase() }) : t('Tick to use {value}', { value: group.title.toLowerCase() })}><input type="checkbox" aria-label={group.title} checked={on} onChange={event => tickGroup(group, event.target.checked)} /><span className="step-name">{group.title}</span></label>
                   : <button type="button" aria-expanded={on} onClick={() => tickGroup(group, !on)}><span className="step-dot">{on ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</span><span className="step-name">{group.title}</span></button>}
-                {!on && !group.optional && set > 0 && <span className="step-value">{set} set</span>}
+                {!on && !group.optional && set > 0 && <span className="step-value">{t('{set} set', { set: set })}</span>}
               </div>
               {on && <div className="step-group-rows">{group.rows.map(row => stepRow(row, null))}</div>}
             </div>;
@@ -1304,35 +1306,35 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
           </>}
           {(extras.length > 0 || inserting || info?.summary) && <div className="step-row more">
             <button type="button" className="step-head" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}>
-              <span className="step-dot">{moreOpen ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</span><span className="step-name">More</span>
+              <span className="step-dot">{moreOpen ? <ChevronDown size={10} /> : <ChevronRight size={10} />}</span><span className="step-name">{t('More')}</span>
               {!moreOpen && <span className="step-value">{[...extras.map(labelOf).slice(0, 2).map(text => text.toLowerCase()), 'name', 'code'].slice(0, 3).join(', ')}</span>}
             </button>
             {moreOpen && <div className="step-body">
               {inserting && <label className="field module-field module-name"><span>name<small>optional</small></span>
-                <input aria-label="Module name" value={name} spellCheck={false} placeholder="chosen for you" onChange={event => setName(event.target.value)} /></label>}
-              {info?.summary && <details className="module-about"><summary>About this feature</summary><p className="module-summary">{info.summary}</p></details>}
+                <input aria-label={t('Module name')} value={name} spellCheck={false} placeholder={t('chosen for you')} onChange={event => setName(event.target.value)} /></label>}
+              {info?.summary && <details className="module-about"><summary>{t('About this feature')}</summary><p className="module-summary">{info.summary}</p></details>}
               {(() => {   // the MT this form writes, as it will appear in the code view
                 const text = inserting ? writesPreview(module.class, changes, name.trim()) : Object.entries(changes).map(([port, value]) => (value === null ? `${module.name}.${port} removed` : `${module.name}.${port} = ${value};`)).join(String.fromCharCode(10));
                 const any = text && (inserting ? Object.keys(changes).length > 0 : true);
-                return any ? <details className="module-code"><summary>MT this writes</summary><MtCode className="module-writes" label="MT this writes" text={text} /></details> : null;
+                return any ? <details className="module-code"><summary>{t('MT this writes')}</summary><MtCode className="module-writes" label={t('MT this writes')} text={text} /></details> : null;
               })()}
             </div>}
           </div>}
         </div>
         {TRADE_NOTES[shortClass(module.class || '')] && <p className="module-pick" role="note">{TRADE_NOTES[shortClass(module.class || '')]}</p>}
-        {/OffsetPlane$/.test(module.class || '') && <p className="module-pick" role="status">{offsetHint(values.plane, values.distance)} <button type="button" className="button" onClick={() => setValues(current => ({ ...current, distance: flipSign(current.distance) }))}>Flip</button></p>}
-        {mateFlip && /^\s*-/.test(String(values.offset ?? '')) && <p className="module-pick" role="status">A minus offset goes into the other part. <button type="button" className="button" onClick={() => setValues(current => ({ ...current, offset: flipSign(current.offset) }))}>Flip</button></p>}{/* DM-125 */}
+        {/OffsetPlane$/.test(module.class || '') && <p className="module-pick" role="status">{offsetHint(values.plane, values.distance)} <button type="button" className="button" onClick={() => setValues(current => ({ ...current, distance: flipSign(current.distance) }))}>{t('Flip')}</button></p>}
+        {mateFlip && /^\s*-/.test(String(values.offset ?? '')) && <p className="module-pick" role="status">{t('A minus offset goes into the other part.')} <button type="button" className="button" onClick={() => setValues(current => ({ ...current, offset: flipSign(current.offset) }))}>{t('Flip')}</button></p>}{/* DM-125 */}
         {suggestions.length > 0 && picked && <p className={`module-pick${pickTarget ? ' picking' : ''}`} role="status">{`${picked}.`}{pickTarget && under ? ` Now: ${under}.` : ''}</p>}
-        {showable && <label className="module-expose"><input type="checkbox" checked={expose} onChange={event => setExpose(event.target.checked)} /><span>Show in the 3D view</span></label>}
-        {missing.length > 0 && <p className="module-needs" role="status">{needsEdges && missing.includes('edges') ? `Choose the edges: click them in the 3D view, or pick a word such as all or top.${missing.length > 1 ? ' Also needs: ' + missing.filter(name => name !== 'edges').map(name => labelOf({ name })).join(', ') : ''}` : `Still needed: ${stillNeeded(module.class, missing, name => labelOf({ name }))}`}</p>}
+        {showable && <label className="module-expose"><input type="checkbox" checked={expose} onChange={event => setExpose(event.target.checked)} /><span>{t('Show in the 3D view')}</span></label>}
+        {missing.length > 0 && <p className="module-needs" role="status">{needsEdges && missing.includes('edges') ? `Choose the edges: click them in the 3D view, or pick a word such as all or top.${missing.length > 1 ? ' Also needs: ' + missing.filter(name => name !== 'edges').map(name => labelOf({ name })).join(', ') : ''}` : t('Still needed: {value}', { value: stillNeeded(module.class, missing, name => labelOf({ name })) })}</p>}
       </div>
       <div className="modal-actions">{error ? <KernelError className="three-group-error module-action-error" role="alert" text={error} />
         : previewError && <KernelError className="three-group-error module-action-error module-preview-error" role="alert" text={previewError} />}
-        <button type="button" className="button" disabled={busy} onClick={onCancel}>Cancel</button>
-        {inserting && <button type="button" className="button" disabled={busy || !ready} title="Add this and keep the command open for the next one" onClick={() => submit({ preventDefault() {} }, true)}>Apply</button>}
-        {onPreview && <label className="module-preview-toggle" title="Show the result in the 3D view as you change it. Off: the model is built once, at OK"><input type="checkbox" checked={previewOn} onChange={event => setLivePreview(event.target.checked)} />Preview</label>}
-        {!inserting && <button type="button" className={`icon-button module-pin${pinned ? ' on' : ''}`} aria-pressed={pinned} aria-label="Keep the panel open after OK" title={pinned ? 'Pinned: OK applies the change and the panel stays open. Click to unpin' : 'Pin: keep the panel open after OK, to change the feature again'} onClick={() => setPinned(on => !on)}><Pin size={14} /></button>}
-        <button type="button" className="button primary" disabled={busy || !ready} onClick={() => submit({ preventDefault() {} })}>{busy ? 'Applying…' : 'OK'}</button></div>
+        <button type="button" className="button" disabled={busy} onClick={onCancel}>{t('Cancel')}</button>
+        {inserting && <button type="button" className="button" disabled={busy || !ready} title={t('Add this and keep the command open for the next one')} onClick={() => submit({ preventDefault() {} }, true)}>{t('Apply')}</button>}
+        {onPreview && <label className="module-preview-toggle" title={t('Show the result in the 3D view as you change it. Off: the model is built once, at OK')}><input type="checkbox" checked={previewOn} onChange={event => setLivePreview(event.target.checked)} />{t('Preview')}</label>}
+        {!inserting && <button type="button" className={`icon-button module-pin${pinned ? ' on' : ''}`} aria-pressed={pinned} aria-label={t('Keep the panel open after OK')} title={pinned ? t('Pinned: OK applies the change and the panel stays open. Click to unpin') : t('Pin: keep the panel open after OK, to change the feature again')} onClick={() => setPinned(on => !on)}><Pin size={14} /></button>}
+        <button type="button" className="button primary" disabled={busy || !ready} onClick={() => submit({ preventDefault() {} })}>{busy ? t('Applying…') : 'OK'}</button></div>
     </form>
   </DockedPanel>;
 }

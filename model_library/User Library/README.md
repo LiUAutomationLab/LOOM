@@ -7,34 +7,13 @@ immediately, even before it contains an MT file.
 
 ## Projects
 
-**Benchmarks**, the reference projects. Start with B2SimpleTruss.
-
-| Project | What it shows |
-| --- | --- |
-| B2SimpleTruss | A simple truss; the place to start |
-| B3SlopedRoof, B4DiagonalPanels, B5WovenCurves | The other reference benchmarks |
-| GrasshopperBenchmarks | B1 (variable-thickness pipe: station lists, ruled loft) and two Map examples |
-
-**Learning**
-
-| Project | What it shows |
-| --- | --- |
-| FirstPlate | A plate with a row of holes: the first model in the README |
-| SimpleFuselage | The Learn tutorials' fuselage |
-| ClassExamples | One generated usage example per Standard Library class |
-| SurfaceDemo | Extruding an open sketch into a surface, then thickening it |
-| HandBuilt | Hand-built parts: a bearing housing and a mounting bracket |
-
 **Kernel and workspace demos**
 
 | Project | What it shows |
 | --- | --- |
-| Table, KernelShowcase | The solid kernel |
-| CadTools | Shell, hole, sheet metal, weldment |
-| JointChainDemo | Typed joints |
-| DielessFolding | Forming simulation |
+| Table | A small parametric model, as a part and as an assembly; the place to start |
+| CADToolsExample | A controller stand: weldment, sheet metal, machining, a moulded part and its mould, joints |
 | PaperPlane | Flight simulation |
-| HumanArm | A seven-joint arm for Simulation > Motion |
 | Robotics | UR10e, UR15, YuMi |
 
 **Products**
@@ -42,8 +21,7 @@ immediately, even before it contains an MT file.
 | Project | What it shows |
 | --- | --- |
 | GasTurbine | A 50 MW gas turbine of about 4,200 parts: a study model, not a design to build |
-| Bicycle | A parametric road/gravel bike from native cylinders, spheres and plates |
-| RoadBike | A road bike as an assembly of real parts, with cables, joints and drawings |
+| RoadBike | A road bike as an assembly of real parts, with lights, cables, joints and drawings |
 | FoldingScooter | An e-scooter using every Design and Fabricate method |
 | ToolBox | A cantilever tool box whose trays open on a linkage |
 | ChessSet | A Staunton set on a veneered board; turned and SubD pieces |
@@ -61,7 +39,7 @@ A new MT file made without choosing a project is a draft: a folder of its own he
 
 Each project's `.mt-held` folder caches slow kernel results so a model opens
 quickly. It is not in git and is rebuilt on demand, so deleting it is safe, but
-the next open of a large model (Bicycle, RoadBike) is slow.
+the next open of a large model (RoadBike, ToolBox) is slow.
 
 ## Your own work
 

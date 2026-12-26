@@ -50,6 +50,10 @@ def _graph(root, source_path, text):
     return elements, bindings
 
 
+LOOKED_AT = ('parent', 'onto', 'reference', 'toSolid', 'target_ref')   # inputs that only say where: the board a mate puts its pieces on was told it was used up,
+# and the agent deleted the mates that held the pieces to "mend" it (tic-tac-toe rerun, 2026-12-22)
+
+
 def consumed_outputs(elements: list, bindings: list) -> list[dict]:
     """Outputs whose module is read by a consuming operation: [{'output', 'consumer', 'module'}]."""
     modules = {row['display_name']: row.get('construction_name') or '' for row in elements if row['kind'] == 'Module'}
@@ -66,6 +70,8 @@ def consumed_outputs(elements: list, bindings: list) -> list[dict]:
             if row['kind'] != 'Assignment' or not row['target_path'].startswith('algorithm.'):
                 continue
             reader = row['target_path'].split('.', 1)[1]
+            if str(row.get('target_slot') or '').startswith(LOOKED_AT):      # a mate's parent is where a part goes, not a solid it takes in
+                continue
             if reader != module and modules.get(reader, '').startswith(CONSUMERS) and pattern.search(str(row['rhs'])):
                 found.append({'output': name, 'module': module, 'consumer': reader})
                 break
@@ -104,7 +110,7 @@ def _split_top(text: str) -> list[str]:
 
 
 _LITERAL = re.compile(r'(?<![\w.])(\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*(mm|cm|m|in|ft|um|km|deg|rad)\b')
-_NAME = re.compile(r'(?:inputs\.)?([A-Za-z_]\w*)')
+_NAME = re.compile(r'(?:(?:inputs|parameters)\.)?([A-Za-z_]\w*)')      # parameters.x is the newer word for inputs.x
 
 
 def _arithmetic(text: str):
@@ -128,6 +134,9 @@ def _arithmetic(text: str):
             if left is None or right is None or isinstance(node.op, ast.Div) and right == 0:
                 return None
             return {ast.Add: left + right, ast.Sub: left - right, ast.Mult: left * right}.get(type(node.op)) if not isinstance(node.op, ast.Div) else left / right
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'sqrt' and len(node.args) == 1 and not node.keywords:      # the third side of a triangle: sqrt(r * r - d * d)
+            value = walk(node.args[0])
+            return None if value is None or value < 0 else value ** 0.5
         return None
     return walk(tree)
 
@@ -151,7 +160,7 @@ def _evaluate(item: str, values: dict, angle: bool = False):
         word = found.group(1)
         return repr(values[word]) if word in values else found.group(0)
     text = _NAME.sub(name, text)
-    if re.search(r'[A-Za-z_]', text.replace('e-', '').replace('e+', '')):
+    if re.search(r'[A-Za-z_]', re.sub(r'\bsqrt\(', '(', text).replace('e-', '').replace('e+', '')):
         return None
     value = _arithmetic(text)
     if value is None and not angle and re.fullmatch(r'-?\d+(?:\.\d+)?', item.strip()):
@@ -216,6 +225,8 @@ def _sizes_numbered(row: dict, sizes: list, defaults: dict) -> dict:
         turn = re.search(r'\d\s*(?:deg|rad)\b', text)
         kind = 'Angle' if turn else 'Integer' if _count(text, defaults) is not None and not re.search(r'\d\s*(?:mm|cm|m|in|ft)\b', text) else 'Length'
         entries.append({'name': name, 'kind': kind, 'value': _evaluate(text, defaults, angle=kind != 'Length'), 'text': text})
+    if any(entry['value'] is None for entry in entries):      # a size this reading cannot work out: the sketch is not checked. It crashed every sketch call of a part (2026-12-17)
+        return {**row, 'dimensions': [*row['dimensions'], None], 'raw_dimensions': [*row['raw_dimensions'], *(entry['text'] for entry in entries if entry['value'] is None)]}
     try:
         out, made = spread({'entities': row['entities'], 'dimensions': row['dimensions'], 'angles': row['angles'], 'counts': row['counts'], 'sizes': entries})
     except SketchError as failure:

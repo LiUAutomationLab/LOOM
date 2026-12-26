@@ -1,0 +1,4 @@
+knowledge Documents.Context.ObjectRef {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to say what a statement is about, either a type of thing or one individual, such as a part number or serial.";
+}

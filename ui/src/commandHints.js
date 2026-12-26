@@ -1,6 +1,7 @@
 // What a ribbon button can tell you before you click it: whether the model already has what the command needs, and the
 // MT it will write. Pure functions, so the rules are tested without a browser.
 import { prefillBindings } from './commandMap.js';
+import { t } from './i18n/index.js';
 
 // Types we are sure about. A required input of any other type (a list, a number) never dims a button: a wrong "dim" would
 // say something false, a missing one only costs a click.
@@ -71,11 +72,11 @@ export function writesPreview(cls, bindings = {}, name = '') {
 
 // The tooltip of a ribbon button: what it is, what it still needs, and the MT it will write.
 export function commandTitle(command, suggestions = []) {
-  const head = `${command.label}${command.key ? ` (${command.key.toUpperCase()})` : ''}: ${command.tip || command.entry?.summary || ''}`;
+  const head = `${t(command.label)}${command.key ? ` (${command.key.toUpperCase()})` : ''}: ${t(command.tip) || command.entry?.summary || ''}`;   // shown in the interface language (i18n)
   if (!command.entry || !command.class) return head;
   const missing = missingInputs(command.entry, suggestions);
   const lines = [head];
   if (missing.length) lines.push(needsReason(missing));
-  lines.push(`Writes:\n${writesPreview(command.class, prefillBindings(command.entry, suggestions))}`);
+  lines.push(`${t('Writes:')}\n${writesPreview(command.class, prefillBindings(command.entry, suggestions))}`);
   return lines.join('\n');
 }

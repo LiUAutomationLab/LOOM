@@ -5,7 +5,7 @@ import InfoTip from './InfoTip.jsx';
 
 // Import STEP: the file is sent as it is (it can be 100 MB), then the Studio splits it into parts and places them; this follows the work.
 // Nothing is rebuilt here: every part is the exact STEP body, and Convert (right-click a part) rebuilds one as editable MT when you ask.
-export default function ImportStepDialog({ onClose, onDone, file: given = null }) {   // given: the file Exchange > Import was handed
+export default function ImportStepDialog({ onClose, onDone, file: given = null }) {   // given: the file File > Import was handed
   const [file, setFile] = useState(given), [phase, setPhase] = useState('choose'), [percent, setPercent] = useState(0), [message, setMessage] = useState(''), [error, setError] = useState('');
   const timer = useRef(null), alive = useRef(true);
   const [names, setNames] = useState('product'), [keepJoints, setKeepJoints] = useState(true), [result, setResult] = useState(null);

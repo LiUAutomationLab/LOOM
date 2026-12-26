@@ -295,9 +295,10 @@ def preview_group_between(root, index, payload):
     graph = index.graph(project, path, source_override=source)
     if graph['revision']['index_status'] != 'Complete':
         raise ValueError('The current MT source cannot be fully indexed')
+    from mtstudio.studio.project_places import in_parts
     template_path = payload.get('template_path')
     if not isinstance(template_path, str) or not index.has_path(project, template_path) or not (
-            template_path.startswith(f'User Library/{project}/') and '/library/' in template_path):
+            template_path.startswith(f'User Library/{project}/') and in_parts(template_path)):
         raise ValueError('Choose a reusable class in this project library')
     workspace = library_workspace(root, path, source_override=source, allowed_paths=index.allowed_paths(project))
     if workspace.get('compilation_error'):

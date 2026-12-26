@@ -5,6 +5,7 @@ import { getValues } from './settings.js';
 import { useSetting } from './useSettings.js';
 import { runAction } from './actions.js';
 import './shortcutBar.css';
+import { t } from './i18n/index.js';
 
 // The S bar and the mouse-gesture ring: one ring of commands around the pointer (shortcutBar.js). Audit X-007, PF-039 (2026-12-08).
 //   - the S bar key (Shift+S; S with the SolidWorks keys) opens it where the pointer is: click a command, or Esc;
@@ -81,9 +82,9 @@ export default function ShortcutBar({ commands }) {
 
   if (!ring) return null;
   const x = Math.max(RADIUS + 60, Math.min(ring.x, window.innerWidth - RADIUS - 60)), y = Math.max(RADIUS + 30, Math.min(ring.y, window.innerHeight - RADIUS - 30));
-  return <div className={`shortcut-ring${ring.gesture ? ' gesture' : ''}`} role="menu" aria-label={ring.mode === 'sketch' ? 'S bar: sketch' : 'S bar: part'} style={{ left: x, top: y }}>
+  return <div className={`shortcut-ring${ring.gesture ? ' gesture' : ''}`} role="menu" aria-label={ring.mode === 'sketch' ? t('S bar: sketch') : t('S bar: part')} style={{ left: x, top: y }}>
     <span className="shortcut-ring-hub" aria-hidden="true" />
-    {!items.length && <span className="shortcut-ring-empty">No commands in this S bar: add them on the Shortcuts page.</span>}
+    {!items.length && <span className="shortcut-ring-empty">{t('No commands in this S bar: add them on the Shortcuts page.')}</span>}
     {items.map((item, index) => {
       const at = slicePosition(index, items.length, RADIUS), Icon = ICONS[item.icon] || Command;
       return <button key={item.id} type="button" role="menuitem" className={index === ring.hot ? 'hot' : ''} style={{ transform: `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%)` }}

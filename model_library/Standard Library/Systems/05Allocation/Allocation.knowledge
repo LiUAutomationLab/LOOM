@@ -1,0 +1,4 @@
+knowledge Systems.Allocation.Allocation {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record which system element does a given function, linking the function view to the product view.";
+}

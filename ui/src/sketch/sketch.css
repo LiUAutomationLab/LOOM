@@ -169,6 +169,9 @@
 .sk-confirm { position: absolute; z-index: var(--sk-z-dialog); top: 52px; right: 10px; width: 250px; display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-panel); box-shadow: var(--sk-shadow-3); font-size: var(--sk-font-m); }
 .sk-confirm span { color: var(--sc-dim); }
 .sk-confirm div { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.sk-confirm[aria-label="Check the outline"] { width: 320px; }
+.sk-draft-offer { font-size: var(--sk-font-l); position: absolute; z-index: var(--sk-z-dialog); top: 190px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 32px)); display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--sc-border); border-radius: var(--sk-radius-l); background: var(--sc-panel); box-shadow: var(--sk-shadow-3); }
+.sk-draft-offer div { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 
 /* Dimensioning: the preview before a click, values typed while drawing, and the length kept after a drag. */
 .sk-ghost { opacity:.55; pointer-events:none; }

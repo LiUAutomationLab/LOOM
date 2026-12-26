@@ -1,4 +1,5 @@
 knowledge Geometry.Sketches.DrivenSize {
+  useWhen "Use it to read a named driven size from a sketch for later steps, unlike MeasuredValue which measures the built 3D model.";
   input plane "the plane output of the sketch that has the size";
   input name "the name given to the driven size in the sketch";
   aliases { "driven size"; "reference dimension value"; "sketch measurement"; }

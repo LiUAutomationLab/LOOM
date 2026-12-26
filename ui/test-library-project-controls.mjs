@@ -35,33 +35,38 @@ try {
       const box = await button.boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= width, `${label} fits at ${width}px`);
       await button.click();
+      if (label === 'New MT file') {   // a blank draft opens at once; the dialog comes when it is said what the file is (blankFile.js)
+        await page.locator('.blank-file-bar').getByRole('button', { name: 'Part', exact: true }).click();
+      }
       await page.getByRole('dialog').waitFor();
       if (label === 'New project') assert.equal(await page.getByRole('textbox', { name: 'Project name' }).count(), 1);
       if (label === 'New MT file') {
+        await page.getByRole('dialog').locator('.dlg-code-toggle').click();   // the code is folded until it is asked for
         const starter = await page.getByRole('textbox', { name: 'New MT source' }).inputValue();   // the starter: one point at the origin
         assert.match(starter, /^MT NewModel \{/);
         assert.match(starter, /module Geometry\.Points\.PointXYZ origin;/);
-        assert.equal(await page.getByLabel('MT file project').inputValue(), '');
-        assert.match(await page.getByRole('dialog').locator('.dlg-path').textContent(), /User Library\/NewModel\/NewModel\.mt/);
+        assert.equal(await page.getByLabel('MT file project').inputValue(), '');   // no project was open: one of its own
+        assert.match(await page.getByRole('dialog').locator('.dlg-path').textContent(), /User Library›NewModel›NewModel\.mt/);
       }
       await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
       await page.getByRole('dialog').waitFor({ state: 'detached' });
     }
-    // DescriptorReview's folder starts closed
+    await showLibrary();      // the blank file opened a model, which shuts the Library in a narrow window
+    // only the most recently changed projects are listed until more are asked for; DescriptorReview's folder starts closed
+    for (let more = 0; more < 10 && !await page.locator('.library-folder-row[data-folder-path="User Library/DescriptorReview"]').count(); more += 1) await page.locator('[data-library-root="User Library"] > .library-more button').first().click();
     await page.locator('.library-folder-row[data-folder-path="User Library/DescriptorReview"] > .library-folder').click();
-    const userFile = page.locator('.library-leaf[data-source-path="User Library/DescriptorReview/ThreeSectionWing.mt"]');
+    const userFile = page.locator('.library-leaf[data-source-path="User Library/DescriptorReview/RibFrameRectangles.mt"]');
     await userFile.waitFor();
     await userFile.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete file' }).click();
-    assert.match(await page.getByRole('dialog').textContent(), /Delete ThreeSectionWing\.mt/);
+    assert.match(await page.getByRole('dialog').textContent(), /Delete RibFrameRectangles\.mt/);
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     const folder = page.locator('.library-folder-row[data-folder-path="User Library/DescriptorReview/library"]');
     await folder.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete folder' }).click();
     assert.match(await page.getByRole('dialog').textContent(), /Delete folder library/);
-    await page.getByLabel('Confirm folder name').fill('wrong');
-    assert.equal(await page.getByRole('dialog').getByRole('button', { name: 'Delete folder' }).isDisabled(), true);
-    await page.getByLabel('Confirm folder name').fill('library');
+    // no name to type any more: it goes to the trash, and can be restored
+    assert.match(await page.getByRole('dialog').textContent(), /Trash in the Library/);
     assert.equal(await page.getByRole('dialog').getByRole('button', { name: 'Delete folder' }).isEnabled(), true);
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await page.getByTitle('Folder options: User Library/DescriptorReview/library').click();
@@ -69,10 +74,10 @@ try {
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     // The open model's delete control (it was a toolbar button, "Delete this MT file") is now File > Delete this file…
     await userFile.locator('.library-entry').click();
-    await page.locator('.library-model-workspace[data-source-path="User Library/DescriptorReview/ThreeSectionWing.mt"]').waitFor();
+    await page.locator('.library-model-workspace[data-source-path="User Library/DescriptorReview/RibFrameRectangles.mt"]').waitFor();
     await page.getByRole('button', { name: 'File', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Delete this file…' }).click();
-    assert.match(await page.getByRole('dialog').textContent(), /Delete ThreeSectionWing\.mt/);
+    assert.match(await page.getByRole('dialog').textContent(), /Delete RibFrameRectangles\.mt/);
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('dialog').waitFor({ state: 'detached' });
     await page.close();

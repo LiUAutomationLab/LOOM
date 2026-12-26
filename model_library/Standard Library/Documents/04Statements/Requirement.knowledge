@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Requirement {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for what must be so, a prescribed statement with its modality and how it is verified, such as a maximum mass.";
+}

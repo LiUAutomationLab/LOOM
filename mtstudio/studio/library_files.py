@@ -35,6 +35,32 @@ def library_files(root: Path, folders: list[str]) -> list[dict[str, Any]]:
     return found
 
 
+def library_elsewhere(root: Path, folders: list[str]) -> dict[str, dict[str, int]]:
+    """{folder: {documents, other}}: what stands directly in a folder and is not in the Library's Models list, so that a folder with files in it does not
+    look empty. `documents`: MT documents and drawings, listed under Documents. `other`: files only the computer opens (PDF, Word, STEP, mail), counted in a
+    project's Documents and Drawings folders."""
+    from mtstudio.documents.role import is_document_stat
+    root = root.resolve()
+    found = {}
+    for folder in folders:
+        filed = folder.split('/')[2:3] in (['Documents'], ['Drawings'])
+        documents = other = 0
+        try:
+            with os.scandir(root / folder) as rows:
+                for row in rows:
+                    if row.name.startswith('.') or kind_of(row.name) or not row.is_file(follow_symlinks=False):
+                        continue
+                    if row.name.lower().endswith('.mt'):
+                        documents += is_document_stat(row.path, row.stat())
+                    else:
+                        other += filed
+        except OSError:   # gone since the folders were listed
+            continue
+        if documents or other:
+            found[folder] = {'documents': documents, 'other': other}
+    return found
+
+
 def read_file(root: Path, relative: str) -> tuple[str, bytes]:
     """The type and the bytes of one of those files. Refused unless it is a picture or a text document inside a project that the Library lists."""
     user = (root.resolve() / 'User Library').resolve()

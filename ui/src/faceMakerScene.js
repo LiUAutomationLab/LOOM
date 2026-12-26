@@ -1,15 +1,18 @@
 // Face makers in the 3D view (construction geometry part 3), kept apart from ThreeWireframe like the other attach* hooks.
 // C: a Features row under the pointer (mt-tree-hover), or the rows selected in the Browser (mt-tree-focus), light only the faces their steps
 //    made, over the body, instead of the whole body.
-// D: View > Style > Colour by feature (graphics.featureColours) draws every face in its step's colour, with a legend (mt-feature-legend).
+// D: View > Style > Colour by feature (graphics.featureColours) draws every face in its step's colour, with a legend (mt-feature-legend). In an
+//    assembly it is Colour by part: every body in the colour of its part (userData.partColour, which the view's own colouring reads). A weld
+//    bead has the weld colour in both, with one line in the legend.
 // Both draw copies of a body's triangles that share its vertex buffers, as face appearances do (sceneGeometry.syncFaceTints): the buffers are
 // detached before a copy is thrown away, or disposing it would free them under the body.
-import { facesMadeBy, knownMakers, makersOf } from './faceMakers.js';
+import { WELD_COLOUR, isWeld } from './weldView.js';
+import { coloursParts, facesMadeBy, knownMakers, makersOf, partColours, partsOfBodies } from './faceMakers.js';
 
 const TREE_COLOUR = 0xffa41c;   // the hover colour of a Browser row's body, brighter: these are its own faces
 const PALETTE = [0x6fb5ff, 0xff8f6b, 0xb18cff, 0x62d39a, 0xffd166, 0xff6fae, 0x4fd1d9, 0xc3e66e, 0xf2a65a, 0x9aa7ff, 0xe28fff, 0x7fe0b0];
 
-export function attachFaceMakers({ THREE, meshes, wake, getValues }) {
+export function attachFaceMakers({ THREE, meshes, wake, getValues, chainOf = () => [] }) {
   let hoverModules = [], focusModules = [];
   const treeMaterial = new THREE.MeshBasicMaterial({ color: TREE_COLOUR, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -67,12 +70,36 @@ export function attachFaceMakers({ THREE, meshes, wake, getValues }) {
     return { colour, material: colourMaterials.get(colour) };
   };
   const clearColours = () => { for (const row of coloured.values()) row.overlays.forEach(drop); coloured.clear(); };
+  const bodies = () => [...meshes().values()].filter(mesh => mesh.userData.objectId && !String(mesh.userData.objectId).startsWith('context:'));
+  const weldRow = shown => { const names = [...new Set(shown.filter(mesh => mesh.visible !== false).map(mesh => String(mesh.userData.objectId).split('.').pop().replace(/\[\d+\]$/, '')))]; return names.length ? [{ module: 'Welds', modules: names, colour: WELD_COLOUR }] : []; };
+  const isBead = mesh => isWeld(mesh.userData.preview);
+  const byPart = () => coloursParts(bodies().map(mesh => mesh.userData.objectId));
+  let partsColoured = false;
+  const clearParts = () => { for (const mesh of meshes().values()) delete mesh.userData.partColour; partsColoured = false; };
+  const colourParts = () => {
+    clearColours(); clearParts();
+    const shown = bodies(), part = partsOfBodies(shown.map(mesh => ({ id: mesh.userData.objectId, chain: chainOf(mesh.userData.objectId) || [] })));
+    const welds = shown.filter(isBead), parts = shown.filter(mesh => !isBead(mesh));
+    const order = [...new Set(parts.map(mesh => part[mesh.userData.objectId]))].sort(), colours = partColours(order.length);
+    for (const mesh of welds) mesh.userData.partColour = WELD_COLOUR;
+    for (const mesh of parts) mesh.userData.partColour = colours[order.indexOf(part[mesh.userData.objectId])];
+    partsColoured = true;
+    const seen = new Set(parts.filter(mesh => mesh.visible !== false).map(mesh => part[mesh.userData.objectId]));      // a hidden part is not in the legend
+    window.dispatchEvent(new CustomEvent('mt-feature-legend', { detail: { by: 'part', rows: order.map((module, index) => ({ module, colour: colours[index] })).filter(row => seen.has(row.module)).concat(weldRow(welds)) } }));
+  };
   const colourFaces = () => {
-    if (!getValues()['graphics.featureColours']) {
-      if (coloured.size) { clearColours(); window.dispatchEvent(new CustomEvent('mt-feature-legend', { detail: null })); }
+    const on = getValues()['graphics.featureColours'];
+    if (on && byPart()) { colourParts(); return; }
+    const hadParts = partsColoured;
+    if (hadParts) clearParts();
+    if (!on) {
+      if (coloured.size || hadParts) { clearColours(); window.dispatchEvent(new CustomEvent('mt-feature-legend', { detail: null })); }
       return;
     }
-    const shown = solids(), modules = new Set();
+    const welds = solids().filter(isBead);
+    for (const mesh of welds) mesh.userData.partColour = WELD_COLOUR;
+    if (welds.length) partsColoured = true;
+    const shown = solids().filter(mesh => !isBead(mesh)), modules = new Set();
     for (const mesh of shown) {
       const makers = knownMakers(mesh.userData.objectId);
       if (makers === undefined) makersOf(mesh.userData.objectId);
@@ -90,7 +117,7 @@ export function attachFaceMakers({ THREE, meshes, wake, getValues }) {
         colourOf(step.module, order).material)).filter(Boolean);
       coloured.set(mesh, { key, overlays });
     }
-    window.dispatchEvent(new CustomEvent('mt-feature-legend', { detail: { rows: order.map(module => ({ module, colour: colourOf(module, order).colour })) } }));
+    window.dispatchEvent(new CustomEvent('mt-feature-legend', { detail: { rows: order.map(module => ({ module, colour: colourOf(module, order).colour })).concat(weldRow(welds)) } }));
   };
 
   const refresh = () => { lightTree(); colourFaces(); wake(); };
@@ -102,6 +129,7 @@ export function attachFaceMakers({ THREE, meshes, wake, getValues }) {
   window.addEventListener('mt-face-makers', onMakers);
   return {
     refresh,
+    byPart,
     /** whether a body has faces lit for the Browser rows (the whole body is then not coloured for them) */
     lights: mesh => lit.has(mesh),
     lightsId: id => [...lit.keys()].some(mesh => mesh.userData.objectId === id),

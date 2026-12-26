@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { flightPath, flightPoint, flightPoses, loopTime, plotScale, sampleAt } from './src/flight/flightPose.js';
-import { COMMAND_TABS, WORKSPACES, workspaceOf } from './src/commandMap.js';
+import { COMMAND_TABS, OPTIONAL_TOOLS, WORKSPACES, withOptionalTools } from './src/commandMap.js';
+import { BY_ID } from './src/settings.js';
 
 // [time, distance, height, pitch_deg, speed, alpha_deg]
 const samples = [[0, 0, 1.6, 5, 6, 0], [0.5, 3, 1.4, -10, 5, 6], [1, 5, 0, -20, 4.5, 8]];
@@ -51,12 +52,18 @@ test('loop clock: the flight in real time, a second on the ground, then again', 
   assert.ok(Math.abs(loopTime(3200, 2) - 0.2) < 1e-9);
 });
 
-test('ribbon: Flight is a Simulation tab whose commands all do something or say they are planned', () => {
-  const tab = COMMAND_TABS.find(item => item.id === 'sim_flight');
-  assert.ok(tab);
-  assert.equal(workspaceOf('sim_flight'), 'simulation');
-  assert.deepEqual(WORKSPACES.find(item => item.id === 'simulation').tabs.slice(0, 2), ['sim_statics', 'sim_flight']);
-  const commands = tab.panels.flatMap(panel => panel.commands);
-  assert.ok(commands.every(command => command.tip && (command.action || command.planned)));
-  assert.ok(commands.some(command => command.action === 'flight:play') && commands.some(command => command.action === 'flight:example'));
+test('ribbon: Flight is an optional group of the Dynamics tab, off until it is turned on, and opens no model of its own', () => {
+  const panel = COMMAND_TABS.find(item => item.id === 'sim_motion').panels.find(item => item.label === 'Flight');
+  assert.equal(panel.optional, 'layout.tool.flight');
+  assert.ok(panel.commands.every(command => command.tip && (command.action || command.planned)));
+  assert.deepEqual(panel.commands.map(command => command.action).filter(Boolean), ['flight:play']);
+  assert.deepEqual(WORKSPACES.find(item => item.id === 'simulation').tabs, ['sim_kinematics', 'sim_motion']);
+});
+
+test('ribbon: an optional group shows only when its setting is on, and every one has a setting that is off by default', () => {
+  const labels = settings => withOptionalTools(COMMAND_TABS, settings).flatMap(tab => tab.panels.filter(panel => panel.optional).map(panel => panel.label));
+  assert.deepEqual(labels({}), []);
+  assert.deepEqual(labels({ 'layout.tool.flight': true }), ['Flight']);
+  assert.deepEqual(OPTIONAL_TOOLS.map(item => [item.label, item.tab, item.space]), [['Flight', 'sim_motion', 'simulation'], ['Forming', 'prod_cut', 'production']]);
+  for (const item of OPTIONAL_TOOLS) assert.equal(BY_ID.get(item.setting)?.default, false, item.setting);
 });

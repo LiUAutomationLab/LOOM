@@ -17,6 +17,25 @@ export function intrinsics(mode, width = mode.width, height = mode.height) {
   return { width, height, fx: width / (2 * Math.tan(radians(mode.hfov) / 2)), fy: height / (2 * Math.tan(radians(mode.vfov) / 2)), cx: width / 2, cy: height / 2 };
 }
 
+/** What the renderer's projection must scale x and y by so that its picture is the one these intrinsics describe: a point lands on the pixel `project`
+ * gives. A renderer set up from the vertical field of view alone has square pixels, and the published horizontal field of view does not always go with
+ * that (87° × 58° at 16:9 does not), so parts were drawn about 4 % off from where the figures said (audit ROB-007). */
+export const projectionScale = k => [2 * k.fx / k.width, 2 * k.fy / k.height];
+
+/** Where the name tag of each box goes so that no tag lies over another (audit ROB-009): above its box when there is room, else the next free line below
+ * that, kept inside the picture. `boxes` are { u0, v0 } corners, `widths` the tag widths; returns [{ x, y }] top-left corners, in the same order. */
+export function placeLabels(boxes, widths, size, line = 17) {
+  const placed = [];
+  return boxes.map((box, index) => {
+    const width = widths[index], x = Math.max(0, Math.min(box.u0, size.width - width));
+    let y = Math.max(0, box.v0 - line);
+    const hits = () => placed.some(other => x < other.x + other.width && other.x < x + width && y < other.y + line && other.y < y + line);
+    for (let tries = 0; tries < 40 && hits() && y + 2 * line <= size.height; tries += 1) y += line;
+    placed.push({ x, y, width });
+    return { x, y };
+  });
+}
+
 /** The ROS sensor_msgs/CameraInfo of a camera (no lens distortion in the simulation). */
 export function cameraInfo(mode, size, frameId = 'cam_wrist') {
   const k = intrinsics(mode, size.width, size.height);

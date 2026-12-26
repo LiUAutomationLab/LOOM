@@ -51,8 +51,24 @@ def history_upto(root: Path, source: str, params: dict) -> dict:
     # A statement of its own that reads a later module goes with it: `append blackPawn8.solid to black;` would otherwise read a module the
     # copy no longer has (2026-12-07: every roll-back preview of ChessSet failed). Cut whole, from the end of the statement before.
     algorithm, cuts = _algorithm(source), set()
+    # a module inside a `for each` is made once per round, so it cannot be one output; its pieces show through the list they are appended to
+    loops = []
+    for m in LOOP.finditer(masked, algorithm['open'], algorithm['end']):
+        depth, at = 0, m.end() - 1
+        for at in range(m.end() - 1, algorithm['end']):
+            depth += {'{': 1, '}': -1}.get(masked[at], 0)
+            if depth == 0:
+                break
+        loops.append((m.start(), at))
+    whole = set()
     for module in later:
         for start, end in _references(source, module, rows).get('(other statement)', []):
+            # `for each item in armrest.parts { append item to bodies; }`: a loop over a later module goes whole, its closing bracket too.
+            # Cut at the first `;` it left the bracket behind, the copy could not be read and the 3D view stayed as it was (2026-12-24).
+            loop = next(((first, last + 1) for first, last in loops if first <= start < masked.index('{', first)), None)
+            if loop:
+                whole.add(loop)
+                continue
             begin = max(masked.rfind(';', algorithm['open'], start), masked.rfind('{', algorithm['open'], start)) + 1
             while begin < start and masked[begin].isspace():
                 begin += 1
@@ -66,21 +82,15 @@ def history_upto(root: Path, source: str, params: dict) -> dict:
             if m.start() > algorithm['open']:
                 cuts.add((m.start(), m.end()))
     edits += [(*_line_cut(source, begin, stop), '') for begin, stop in sorted(cuts)]
+    outer = [span for span in whole if not any(other != span and other[0] <= span[0] and span[1] <= other[1] for other in whole)]
+    edits = [edit for edit in edits if not any(first <= edit[0] and edit[1] <= last for first, last in (_line_cut(source, *span) for span in outer))]
+    edits += [(*_line_cut(source, *span), '') for span in sorted(outer)]
     # outputs that read a variable (a list the kept pieces were appended to) still show those pieces
     listed = list(OUTPUT_VARIABLE.finditer(masked, section['open'], section['end']))
     edits += [(*_line_cut(source, m.start(), m.end()), '') for m in listed if m.group(1) in gone]
     variables = {m.group(1) for m in listed} - set(rows) - gone
     exposed = {m.group(4) for m in found if m.group(4) not in later}
     taken = {m.group(1) for m in OUTPUT_NAME.finditer(masked[section['open']:section['end']])}
-    # a module inside a `for each` is made once per round, so it cannot be one output; its pieces show through the list they are appended to
-    loops = []
-    for m in LOOP.finditer(masked, algorithm['open'], algorithm['end']):
-        depth, at = 0, m.end() - 1
-        for at in range(m.end() - 1, algorithm['end']):
-            depth += {'{': 1, '}': -1}.get(masked[at], 0)
-            if depth == 0:
-                break
-        loops.append((m.start(), at))
     lines, shown = [], []
     for module in kept_names:
         row = rows.get(module)

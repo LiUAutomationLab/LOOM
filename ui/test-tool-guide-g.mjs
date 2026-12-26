@@ -73,7 +73,7 @@ const HINTED = {
   'TG-100': ['ExplodeSolid', ['centre', 'factor']],
   'TG-104': ['GearCoupling', ['ratio', 'driverRadius', 'followerRadius']],
   'TG-106': ['MotionLink', ['perRadian', 'ratio', 'offsetAngle', 'offsetLength']],
-  'TG-107': ['ContactSet', ['solid', 'solids', 'enabled']],
+  'TG-107': ['ContactSet', ['solids', 'enabled']],
   'TG-110': ['RackPinion', ['radius', 'pitchCircle']],
   'TG-111': ['ScrewJoint', ['pitch', 'hand']],
   'TG-118': ['IsoHoleSeries', ['at']],

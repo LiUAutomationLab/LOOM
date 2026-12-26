@@ -24,7 +24,7 @@ Moved out of the mechanisms body (2026-12-09) so a new-assembly run's opening me
    radius x angle), `CamFollower` (the follower keeps touching the cam). Bind the follower joint's value to the link's output.
 7. **Name the positions people talk about**: `JointPosition` with `name` and `values` (`["opening = 0 deg"]` Closed, `["opening = 110 deg"]`
    Open; a folding scooter's Ride and Folded).
-8. **Keep parts out of each other**: a `ContactSet` with the base as `solid` and the moving parts as `solids` errors on every build where
+8. **Keep parts out of each other**: a `ContactSet` with the base and the moving parts as `solids` (the base first) errors on every build where
    two overlap (touching is fine), and its `solid` output is used downstream so it is always built.
 9. **Check the motion**, not only the pose: `motion.joint_reach` (the joint gets to a target and the part really moves that far),
    `motion.sweep_clear` (through the whole range, no new overlaps), `geometry.interference` (at the drawn pose), and for something that

@@ -60,7 +60,7 @@ export function stackBar(found) {
 // ---- watched values ---------------------------------------------------------------------------------------------------------------------------------
 // The ones a person asks for most, first and in plain words; every other number the Studio can measure comes after them.
 export const COMMON = [['geometry.mass', 'mass', 'Mass'], ['geometry.mass', 'size_x', 'Size along X'], ['geometry.mass', 'size_y', 'Size along Y'], ['geometry.mass', 'size_z', 'Size along Z'], ['geometry.mass', 'volume', 'Volume'],
-  ['geometry.gap', 'gap', 'Gap between two parts'], ['geometry.wall', 'thinnest_wall', 'Thinnest wall'], ['geometry.interference', 'interference_count', 'Parts that overlap'], ['assembly.holes', 'misaligned_holes', 'Holes out of line'],
+  ['geometry.gap', 'gap', 'Gap between two parts'], ['geometry.wall', 'thinnest_wall', 'Thinnest wall'], ['surface.joints', 'near_creases', 'Creases that should be smooth'], ['surface.draft', 'undercut_area', 'Undercut area'], ['geometry.interference', 'interference_count', 'Open overlaps (accepted pairs not counted)'], ['assembly.holes', 'misaligned_holes', 'Holes out of line'],
   ['tolerance.stack', 'stack_worst_min', 'Smallest result of a tolerance stack'], ['tolerance.stack', 'stack_worst_max', 'Largest result of a tolerance stack'], ['section.properties', 'section_modulus', 'Section modulus'],
   ['print.check', 'support_area', 'Area that needs print support'], ['geometry.stability', 'tip_angle', 'Angle before it tips over'], ['model.parameter', 'value', 'A parameter']];
 

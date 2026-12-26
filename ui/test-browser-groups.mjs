@@ -55,7 +55,7 @@ test('turned off, every module is its own row', () => {
 });
 
 test('four or more of one class in a row fold into one row named by the class, as the Code view folds them', async () => {
-  const strut = name => ({ name, class: 'Bicycle.library.Strut' });
+  const strut = name => ({ name, class: 'Bicycle.Parts.Made.Strut' });
   const items = groupModules([strut('top'), strut('down'), strut('seat'), strut('chain'), { name: 'fork', class: 'Geometry.Solids.Box' }]);
   assert.deepEqual(items.map(item => item.type + ':' + (item.label || item.module.name)), ['group:Strut', 'module:fork']);
   assert.equal(items[0].kind, 'run');

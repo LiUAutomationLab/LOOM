@@ -62,10 +62,41 @@ def _page_picture(text: str, long_side: int = 1600) -> str:
     return base64.b64encode(buffer.getvalue()).decode()
 
 
-def _view_drawing(context, page=1, box=None, why=''):
-    pages = _pages(context)
+def _file_pages(context, path: str) -> list[str]:
+    """The pages of one picture or PDF of a project, as base64 PNG (TL-025): any file project_files lists, inside the agent's scope."""
+    import base64
+    import io
+    from mtstudio.harness.outside_agent import in_scope
+    relative = str(path or '').replace('\\', '/').strip()
+    try:
+        in_scope(context, relative)
+    except ValueError as error:
+        raise ToolError(str(error), hint='project_files lists the pictures and drawings you may open.') from error
+    if not relative.startswith('User Library/') or '..' in relative.split('/'):
+        raise ToolError('Open a picture or PDF of a User Library project.', hint='project_files lists them.')
+    file = Path(context.root) / relative
+    if not file.is_file():
+        raise ToolError(f'There is no file {relative}.', hint='project_files lists them.')
+    suffix = file.suffix.lower()
+    if suffix == '.pdf':
+        try:
+            import fitz   # PyMuPDF, the optional drawing extra
+        except ImportError as error:
+            raise ToolError('Reading a PDF needs PyMuPDF, which this Studio does not have.', hint='Use a picture of the page instead.') from error
+        with fitz.open(file) as document:
+            return [base64.b64encode(page.get_pixmap(dpi=110).tobytes('png')).decode('ascii') for page in list(document)[:20]]
+    if suffix not in {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}:
+        raise ToolError(f'{file.name} is not a picture or a PDF.', hint='project_files(kind="picture") or kind="drawing" lists the ones you can read.')
+    from PIL import Image
+    buffer = io.BytesIO()
+    Image.open(file).convert('RGB').save(buffer, format='PNG')
+    return [base64.b64encode(buffer.getvalue()).decode('ascii')]
+
+
+def _view_drawing(context, page=1, box=None, why='', path=''):
+    pages = _file_pages(context, path) if path else _pages(context)
     if not pages:
-        raise ToolError('This run has no drawing to look at.', hint='Work from the task and the part spec (spec_read).')
+        raise ToolError('This run has no drawing to look at.', hint='Name one with path (project_files lists a project\'s pictures and drawings), or work from the task and the part spec (spec_read).')
     number = int(page or 1)
     if not 1 <= number <= len(pages):
         raise ToolError(f'The drawing has {len(pages)} page(s); there is no page {number}.', hint='page=1')
@@ -194,7 +225,7 @@ def _client(context):
         from mtstudio.studio import studio_harness
         status = studio_harness.reader_status(Path(context.root))
         if status['ready']:
-            chosen = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=32768)
+            chosen = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=model_answerer.reading_context(status['endpoint'], status['model']))
     except Exception:   # noqa: BLE001  (no reader set up: the run's own model, which was shown the drawing)
         chosen = None
     chosen = chosen or context.state.get('agent_client')
@@ -248,7 +279,8 @@ def register_tools():
                   'part or the spec is wrong. Changes nothing.',
                   (Param('page', 'integer', 'The page, from 1 (optional)', False, default=1),
                    Param('box', 'array', 'Part of the page to enlarge, as fractions: [left, top, right, bottom] from 0 to 1, such as [0.05, 0.5, 0.5, 0.95] for the lower left (leave out for the whole page)', False, default=[], items='number'),
-                   Param('why', 'string', 'What you look for, such as "the top view\'s step depth" (optional)', False, default='')),
+                   Param('why', 'string', 'What you look for, such as "the top view\'s step depth" (optional)', False, default=''),
+                   Param('path', 'string', 'Another picture or PDF of the project, from project_files (optional: the run\'s drawing when left out)', False, default='')),
                   _view_drawing, returns='{shown, why, pages, next, image}', aliases=(('region', 'box'), ('crop', 'box')),
                   example='view_drawing(box=[0.05, 0.5, 0.5, 0.95], why="the front view\'s step heights")'))
     register(Tool('spec.reread', 'Read the drawing again', 'When the part and the part spec disagree (a draft_validate mismatch) or a size of the spec will not '

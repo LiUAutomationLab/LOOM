@@ -1,0 +1,4 @@
+knowledge Engineering.Interfaces.StructuralAttachmentInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it as the contract for a load-bearing joint between components, such as Wing to Fuselage or Leg to TableTop, without fixing its geometry.";
+}

@@ -1,0 +1,4 @@
+knowledge Engineering.Aircraft.LandingGear {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to represent the whole undercarriage as one component, by track and wheelbase, attached to the Fuselage.";
+}

@@ -114,6 +114,12 @@ FORMS: list[Form] = [
     Form('call', 'expression', '<function>(<expression>, ...)', 'a function: sqrt, min, max, abs, sin, cos, range, count (how many in a list) ...; '
          'floor, ceil and round take a plain number and give a whole one: range(floor(inputs.width / (20 mm))), ceil(w / 1 mm) * 1 mm '
          '(mtstudio/language/mt_math.py)', 'max(inputs.width / 4, 3 mm)', 'mtstudio/language/mt_math.py'),
+    Form('call', 'expression', 'concat(<expression>, ...) | flatten(<expression>)', 'lists joined into one, in order (a single value may stand in '
+         'for a list of one); flatten makes a list of lists one list. + adds numbers and joins text, not lists', 'concat(frame.parts, [lid.solid], bolts)',
+         'mtstudio/language/mt_compute.py'),
+    Form('call', 'expression', 'solidsOf(<module>[, "<start>"[, "<start to leave out>"]])', 'every solid a module gives, each Solid and List<Solid> '
+         'output in the order it declares them, as one list: an assembly\'s parts, or a product that is not an assembly. With names: only '
+         'the outputs whose name starts so, and not those that start with the second', 'solidsOf(wingbeam, "", "Fastener")', 'mtstudio/language/mt_compute.py'),
     Form('comparison', 'expression', '<expression> == | != | < | <= | > | >= <expression>', 'true or false; both sides have the same unit, and values '
          'that agree to one part in 1e9 are equal (300 mm == 100 mm + 200 mm)', 'inputs.width >= 50 mm'),
     Form('arithmetic', 'expression', '<expression> + | - | * | / | % <expression>', 'arithmetic with units: + and - need the same '
@@ -129,6 +135,7 @@ FORMS: list[Form] = [
          'module Geometry.Joints.JointOrigin seat;\nseat.solid = board.parts[0];\nseat.at = corner.point;\nseat.name = "seat";',
          'mt_describe_class Geometry.Joints.JointOrigin'),
     # ---- mates as one line (mt_mate_lines.py) ------------------------------------------------------------------------------------
+    Form('weld', 'assembly', 'weld <part> to <part> [size <length>] [process <text>] [as <name>];', 'two parts held together for good, with a fillet weld along every edge where they touch. It moves no part: the mates put them in place, before or after this line. The beads are <name>.beads, a list of solids, drawn when an output gives them', 'weld pin to base size 3 mm;'),
     Form('fix', 'assembly', 'fix <part>.<face> on | in <part>.<face> [turn <angle>] [by <length>] [flipped] [as <name>];', 'a part fastened to another one, face to face: on puts two flat faces against each other, in lines up two round ones. A face is named by its side (top, bottom, front, back, left, right, round, wall), with the step that made it when a side is not enough (bracket.rib.top), or by the name of a joint origin. After it the first part is where the mate puts it, wherever the file reads it', 'fix pin.bottom on base.top turn 90 deg;'),
     Form('fix', 'assembly', '<part>.<face> near (<x>, <y>, <z>)', 'which face or which point of it is meant, in the own coordinates of that part: when a name fits several faces, or the part must stand away from the middle of the face', 'fix pin.bottom on base.top near (10 mm, 5 mm, 4 mm);'),
     Form('hinge', 'assembly', 'hinge <part>.<face> in | on <part>.<face> [turn <angle>] [from <angle> to <angle>] [flipped] [as <name>];', 'a part that turns about the line through both faces; from and to are its stops. Give turn a parameter to drive it', 'hinge pin.round in base.hole turn inputs.open from 0 deg to 110 deg;'),

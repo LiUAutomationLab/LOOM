@@ -1,7 +1,6 @@
 // Turning a simulated flight (mtstudio/flight/glide.py) into pictures: where the plane is at a time, the rigid pose of its bodies
 // for the 3D view, the path through the air and the scale of the side-view plot. Samples are [time, distance, height, pitch_deg, speed, alpha_deg].
 export const DEFAULT_LAUNCH = { speed: 6, angle: 5, height: 1.6, elevator: 3 };
-export const PAPER_PLANE = 'User Library/PaperPlane/PaperPlane.mt';
 
 /** The sample at `time`, blended between the two around it; before the throw it is the first, after landing the last. */
 export function sampleAt(samples, time) {

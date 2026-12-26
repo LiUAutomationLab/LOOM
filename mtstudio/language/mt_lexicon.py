@@ -44,8 +44,8 @@ KEYWORDS = ('MT', 'extends', 'use', 'module', 'parameter', 'value', 'values', 's
             'interface', 'as', 'place', 'copy', 'chain')
 # A mate written as one line (mt_mate_lines): the words it starts with, and the ones between its faces. They are words of the language only there:
 # a module may still be called mate or fix.
-MATE_WORDS = ('fix', 'hinge', 'slide', 'mate')
-MATE_JOINS = ('on', 'in', 'near', 'turn', 'by', 'from', 'to', 'along', 'flipped', 'as', 'at', 'flush', 'with', 'tangent', 'parallel', 'square')
+MATE_WORDS = ('fix', 'hinge', 'slide', 'mate', 'weld')      # weld: mt_weld_lines
+MATE_JOINS = ('on', 'in', 'near', 'turn', 'by', 'from', 'to', 'along', 'flipped', 'as', 'at', 'flush', 'with', 'tangent', 'parallel', 'square', 'size', 'process')
 CONSTANTS = ('true', 'false', 'none')
 # The prefixes a body reference starts with: `inputs.width`, `parameters.width`, `steps.top.solid`.
 NAMESPACES = ('inputs', 'parameters', 'steps')

@@ -25,7 +25,7 @@ const TEMPLATES = {
   sequence: 'sequenceDiagram\n  actor You\n  participant Chat\n  participant Agent\n  participant MT as MT compiler\n  You->>Chat: Add a rib in front of Rib 7\n  Chat->>Agent: plan_construction\n  Agent->>MT: preview\n  MT-->>Agent: 4 points, 4 lines\n  Agent-->>You: proposal to review',
 };
 
-function Diagrams({ projects, project, setProject, sourcePath, source, setNotice, setProblems, command }) {
+function Diagrams({ projects, project, setProject, sourcePath, source, setNotice, setProblems, command, listed }) {
   const [saved, setSaved] = useState([]), [current, setCurrent] = useState({ kind: 'lifecycle' }), [text, setText] = useState(''), [name, setName] = useState(''), [note, setNote] = useState('');
   const refresh = useCallback(() => { if (project) api(`/api/diagrams?project=${encodeURIComponent(project)}`).then(result => setSaved(result.diagrams)).catch(() => setSaved([])); else setSaved([]); }, [project]);
   useEffect(refresh, [refresh]);
@@ -50,7 +50,7 @@ function Diagrams({ projects, project, setProject, sourcePath, source, setNotice
     try { const result = await api('/api/diagrams/save', { method: 'POST', body: JSON.stringify({ project, name, text }) }); setSaved(result.diagrams); setNotice(result.done); }
     catch (failure) { setProblems([failure.message]); }
   };
-  useCommand(command, projects.length > 0, name => {   // the Diagrams ribbon tab
+  useCommand(command, listed, name => {   // the Diagrams ribbon tab
     if (name === 'save') { if (project) save(); else setNotice('Choose a project first.'); }
     else if (name === 'model' && !(sourcePath && source)) setNotice('Open a model first.');
     else if (name === 'history' && !projects.find(row => row.name === project)?.tracking) setNotice('Start a version history for this project first.');
@@ -80,10 +80,11 @@ function Diagrams({ projects, project, setProject, sourcePath, source, setNotice
 }
 
 
-export default function DiagramsPage({ sourcePath, setNotice, setProblems, command }) {
-  const [projects, setProjects] = useState([]), [project, setProject] = useState(projectOf(sourcePath)), [source, setSource] = useState('');
-  useEffect(() => { api('/api/versions').then(result => setProjects(result.projects || [])).catch(() => setProjects([])); }, []);
-  useEffect(() => { const next = projectOf(sourcePath); if (next) setProject(next); }, [sourcePath]);
+export default function DiagramsPage({ sourcePath, project: chosen, setNotice, setProblems, command }) {
+  const [projects, setProjects] = useState([]), [project, setProject] = useState(chosen || projectOf(sourcePath)), [source, setSource] = useState('');
+  const [listed, setListed] = useState(false);   // the projects were asked for: with none, a template still opens (DOC-065)
+  useEffect(() => { api('/api/versions').then(result => setProjects(result.projects || [])).catch(() => setProjects([])).finally(() => setListed(true)); }, []);
+  useEffect(() => { const next = chosen || projectOf(sourcePath); if (next) setProject(next); }, [sourcePath, chosen]);   // the project chosen in the Documents list first (R2-U18)
   useEffect(() => {   // the saved text of the open model, for "This model's dependencies" (Documents is not handed the editor's text)
     let live = true;
     if (!sourcePath) { setSource(''); return undefined; }
@@ -91,5 +92,5 @@ export default function DiagramsPage({ sourcePath, setNotice, setProblems, comma
     return () => { live = false; };
   }, [sourcePath]);
   return <div className="dc-diagrams ag-main"><Diagrams projects={projects} project={project} setProject={setProject} sourcePath={sourcePath} source={source}
-    setNotice={setNotice} setProblems={setProblems} command={command} /></div>;
+    setNotice={setNotice} setProblems={setProblems} command={command} listed={listed} /></div>;
 }

@@ -38,6 +38,10 @@ their inputs: `skill_read solid-fillet-edges` with `reference=fillets`.
 - A pick in `at` rounds the whole tangent run it belongs to (a slot's straight sides and round ends together): set
   `tangentChain = false` to round only that edge, and count the run's edges before you check the volume.
 - `selector "all"` on a part with holes rounds the hole rims too; use `top`, `straight` or `at`.
+- A curved outline drawn as many short lines: the fillet has to turn a corner at each one ("the rounded edges do not meet at N corners").
+  Draw it with tangent arcs, or one closed `spline` for a free shape, then round the rim once. A nearly tangent joint (1 degree off) does the same: make it
+  tangent. Place their points roughly and let
+  the `tangent` rules and sizes move them (`examples/soft_knob.mt`; skill sketch-language, "Curved outlines").
 - A box minus a cylinder to "round" an edge: use the fillet feature.
 
 ## Worked example
@@ -45,10 +49,12 @@ their inputs: `skill_read solid-fillet-edges` with `reference=fillets`.
 `examples/example.mt`: a 50 mm cube from one sketch, extruded, every edge rounded at 5 mm by one FilletEdges (`selector "all"`).
 Volume 121948 mm3: 125000 minus about 3050 mm3 taken off the twelve edges and eight corners.
 
+`examples/soft_knob.mt`: an egg-shaped knob, its outline four tangent arcs with each radius a parameter, extruded once, its top edge rounded (`selector "top"`).
+
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat).
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works).
 - `model.builds`: no warnings (a failed fillet is a warning naming the edge).
-- `geometry.mass`: each straight edge rounded at r over length L removes (1 - pi/4) r^2 L (0.2146 r^2 L); a 45 degree chamfer of
-  distance c removes c^2 L / 2. One 100 mm edge rounded at 5 mm takes off 53.7 mm3.
+- `geometry.mass` before and after: a fillet or chamfer takes off only a little (one 100 mm edge rounded at 5 mm takes off about 54 mm3);
+  a big drop means it cut more than an edge.
 - `model.tree_style`: 0 issues (one fillet over the edges, not one per edge).

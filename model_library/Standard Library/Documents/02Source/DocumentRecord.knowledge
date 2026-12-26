@@ -1,0 +1,4 @@
+knowledge Documents.Source.DocumentRecord {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record a document as a whole, its id, title, origin and family, before adding its revisions and contents.";
+}

@@ -26,6 +26,7 @@ from mtstudio.documents.role import is_document_file
 from mtstudio.knowledge_objects import kinds as kind_table
 from mtstudio.knowledge_objects.parser import KnowledgeError, parse_source
 from mtstudio.language.mt_source_document import closing, mask, sections, statements
+from mtstudio.language.path_scope import CACHE_FOLDERS
 
 TRUST = {'extracted': 'unreviewed', 'reviewed': 'reviewed', 'trusted': 'trusted', 'rejected': 'rejected'}
 MAX_DEPTH = 6
@@ -176,7 +177,7 @@ def _class_files(root: Path) -> dict:
     for top in (USER, LIBRARY):
         base = Path(root) / top
         for directory, subfolders, names in os.walk(base, followlinks=False):
-            subfolders[:] = [name for name in subfolders if name != 'old' and not os.path.islink(os.path.join(directory, name))]
+            subfolders[:] = [name for name in subfolders if name != 'old' and name not in CACHE_FOLDERS and not os.path.islink(os.path.join(directory, name))]
             for name in names:
                 if name.endswith('.mt'):
                     full = os.path.join(directory, name)

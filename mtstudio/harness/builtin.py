@@ -38,21 +38,9 @@ def _interference(context, clearance):
     parts, _ = context.parts()
     if not parts:
         raise NotApplicable('The model produced no solids to measure.')
-    from mtstudio.kernel.geometry_analysis import interference
-    from mtstudio.kernel.mesh_origin import mark_parts
-    marked = mark_parts([mesh for mesh, _ in parts], context.root)      # the bodies of one part are not a clash; parts of one sub-assembly are (AS-124)
-    found = interference([(mesh, shape) for mesh, (_, shape) in zip(marked, parts)], clearance=max(float(clearance), 0.0))
-    from mtstudio.harness import allowances
-    from mtstudio.harness.physics_evaluators import _project_of
-    project = _project_of(context.source_path)
-    try:
-        permitted = allowances.read(context.root, project) if project else []
-    except ValueError as error:   # a damaged allowances file must not hide clashes or invent them: say so and count nothing as allowed
-        permitted, damaged = [], str(error)
-    else:
-        damaged = ''
-    real, allowed = allowances.split(found['interferences'], permitted)
-    allowed, real = [*allowed, *({**row, 'reason': row['meant']} for row in real if row.get('meant'))], [row for row in real if not row.get('meant')]      # threads, a chain on its teeth
+    from mtstudio.harness import allowances, part_overlaps
+    told = part_overlaps.judged(context, parts, clearance=clearance)
+    found, real, allowed, damaged, permitted = (told[key] for key in ('found', 'real', 'allowed', 'damaged', 'permitted'))
     if found['truncated'] and not real:   # a search that stopped at its limit and found nothing has not shown there is nothing
         raise Unavailable('The overlap search stopped at its time or pair limit before it finished, so it cannot say there are no overlaps. Measure a smaller part of the model.')
     mm = lambda box: ' x '.join(f'{(box[i + 3] - box[i]) * 1000:.3g}' for i in range(3)) + ' mm'
@@ -61,6 +49,9 @@ def _interference(context, clearance):
     note = ' '.join(part for part in (named, 'The search stopped at its time or pair limit, so there may be more.' if found['truncated'] else '',
         f'{found["same_group_pairs_left_out"]} pair(s) inside one part were not checked.' if found['same_group_pairs_left_out'] else '',
         f'{found["reference_parts_left_out"]} reference part(s) were left out.' if found['reference_parts_left_out'] else '', damaged) if part)
+    if len(parts) == 1:      # 0 of 0 is no good news: say that the check does not fit, and what does
+        from mtstudio.studio import fitting_checks
+        note = ('Nothing to compare: this needs two or more parts and the model has one.' + fitting_checks.instead(fitting_checks.fitting([mesh for mesh, _ in parts], fitting_checks.source_of(context)), 'interference') + ' ' + note).strip()
     worst = max((row['overlap_m3'] for row in real), default=0.0)
     overlaps = sorted(real, key=lambda row: -row['overlap_m3'])
     return [measurement('interference_count', len(real), 'count', note=note + (f' ({len(allowed)} allowed engagement(s) not counted.)' if allowed else ''),
@@ -232,5 +223,7 @@ from mtstudio.harness import table_tools  # noqa: E402,F401  (registers table.re
 from mtstudio.harness import part_grade  # noqa: E402,F401  (registers part.shape: bodies, round holes, sorted bounding-box sides)
 from mtstudio.harness import part_topology  # noqa: E402,F401  (registers part.topology: faces, edges, vertices by kind, round holes)
 from mtstudio.harness import motion_evaluators  # noqa: E402,F401  (registers motion.tip_margin, motion.stands, motion.joint_reach, motion.sweep_clear and motion.joint_load)
+from mtstudio.harness import robotics_evaluators  # noqa: E402,F401  (registers robot.reach, robot.program and robot.holding)
 from mtstudio.harness import check_evaluators  # noqa: E402,F401  (registers section.properties, tolerance.stack, print.check, shape.symmetry, geometry.gap, geometry.wall, bodies.values and watch.values)
+from mtstudio.harness import surface_evaluators  # noqa: E402,F401  (registers surface.joints, surface.radius, surface.draft, surface.distance, surface.comb, plastic.mould and surface.faults)
 from mtstudio.harness import build_quality  # noqa: E402,F401  (registers model.quality)

@@ -4,7 +4,7 @@ MT ISO4017 {
     id "ISO 4017";
     title "Hexagon head bolts, product grades A and B";
     revision "snapshot";
-    status draft;
+    status as-received;
     date "2026-11-12";
     profile norm;
     documentType "Documents.Types.Standards.DimensionalStandard";

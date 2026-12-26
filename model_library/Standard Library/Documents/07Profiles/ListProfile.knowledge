@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.ListProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a document of rows of the same kind, such as a bill of materials, a register or a datasheet.";
+}

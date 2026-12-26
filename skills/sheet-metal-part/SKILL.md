@@ -41,11 +41,10 @@ folded part and the flat pattern together (7070.5 + 7047.9 = 14118.3 mm3), each 
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun any with `/check <id>`.
 
 - `model.builds`: the folded part and the flat pattern build, no warnings: two bodies (the part and its flat pattern).
 - `sheet.bends`: `bend_count` is the number of bends the part has (a U channel 2, a box tray 4); `smallest_radius_ratio` at least 1.
 - `sheet.manufacturability`: 0 `sheet_warnings` (bend radius, flange length, holes near a bend, small holes).
-- `geometry.mass`: the folded volume is base + walls + bends (each bend a quarter ring: pi/4 x ((r + t)^2 - r^2) x its length);
-  the flat pattern's volume is about the same.
+- `geometry.mass`: each flange adds about its own wall; the flat pattern's volume is about the same as the folded part's.
 - `model.tree_style`: 0 issues.

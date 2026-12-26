@@ -1,0 +1,4 @@
+knowledge Documents.Types.Analysis.TraceabilityMatrix {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when showing which design element meets each requirement and which test verifies it, as one worksheet.";
+}

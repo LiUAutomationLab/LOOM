@@ -14,7 +14,7 @@ TAB = re.compile(r"^  \{ id: '([\w]+)', label: '([^']+)'")
 PANEL = re.compile(r"^    \{ label: '([^']+)'")
 COMMAND = re.compile(r"^\s{6}\{ label: '([^']+)'(?P<rest>.*)")
 MORE = re.compile(r"more: \[(.*?)\]")
-WORKSPACE = re.compile(r"^  \{ id: '(\w+)', label: '([^']+)', tabs: \[(.*?)\] \}")
+WORKSPACE = re.compile(r"^  \{ id: '(\w+)',(?: group: '\w+',)? label: '([^']+)', tabs: \[(.*?)\] \}")   # group: the stage of the workspace menu (2026-12-19)
 FIELD = lambda name, text: (re.search(rf"\b{name}: '((?:[^'\\]|\\.)*)'", text) or [None, ''])[1].replace("\\'", "'")
 
 

@@ -327,3 +327,60 @@ def difference(path, before_rows, after_rows, max_bodies=MAX_BODIES, budget=BUDG
     finally:
         timer.cancel()
         mt_cancel.end(pair)
+
+
+# ---------------------------------------------------------------- whole designs (Optimise compare, OPT-017)
+# A design of a study moves parts as well as changing them: a taller table raises its top. Compared in place, the raised top was all red (the old one)
+# and all green (the new one), hiding a 2 mm thinner top. Here a body that only moved is left out of the Booleans and reported as a move, and a body
+# that moved and changed is compared with its old shape put where the new one is, so the colours show only material that really changed.
+
+def _chain(spec):
+    """(the rigid moves around a build, outermost first, as JSON texts without their base; the base build)."""
+    moves_found = []
+    while isinstance(spec, dict) and spec.get('op') == 'transform' and spec.get('kind') in RIGID_KINDS:
+        moves_found.append(json.dumps({k: v for k, v in spec.items() if k != 'base'}, sort_keys=True, separators=(',', ':')))
+        spec = spec.get('base')
+    return moves_found, spec
+
+
+def _replace_base(spec, base):
+    """`spec` (rigid moves around a build) with `base` as the build inside its moves."""
+    import copy
+    spec = copy.deepcopy(spec)
+    node = spec
+    while isinstance(node.get('base'), dict) and node['base'].get('op') == 'transform' and node['base'].get('kind') in RIGID_KINDS:
+        node = node['base']
+    node['base'] = base
+    return spec
+
+
+def own_frame(start_rows, design_rows):
+    """(start rows, design rows, moved): the rows to give `difference`, with bodies that only moved left out and the old shape of a body that moved
+    and changed placed where the new one is; `moved` lists each moved body {id, label, part, from, to, distance, changed} for the 3D view's arrows."""
+    import math
+    by_id = {}
+    for row in start_rows or []:
+        by_id.setdefault(str(row.get('id')), row)
+    start_out, design_out, moved = [], [], []
+    used = set()
+    for row in design_rows or []:
+        old = by_id.get(str(row.get('id')))
+        spec, old_spec = row.get('build'), (old or {}).get('build')
+        if not old or not isinstance(spec, dict) or not isinstance(old_spec, dict) or _key(old) == _key(row):
+            design_out.append(row)
+            continue
+        chain, base = _chain(spec)
+        old_chain, old_base = _chain(old_spec)
+        if not chain and not old_chain or chain == old_chain:
+            design_out.append(row)   # changed in place: the Booleans show it as it is
+            continue
+        used.add(str(row.get('id')))
+        a, b = _centre(old), _centre(row)
+        item = {'id': str(row.get('id')), 'label': str(row.get('label') or ''), 'part': _part_name(old), 'from': a, 'to': b,
+                'distance': math.dist(a, b) if a and b else 0.0, 'changed': base != old_base}
+        moved.append(item)
+        if base != old_base and chain:
+            start_out.append({**old, 'build': _replace_base(spec, old_base)})
+            design_out.append(row)
+    start_out += [row for row in start_rows or [] if str(row.get('id')) not in used]
+    return start_out, design_out, moved

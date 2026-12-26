@@ -9,7 +9,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(studio.base);
-  await openModel(page, 'User Library/Table/SimpleTable.mt');
+  await openModel(page, 'User Library/Table/Parts/Made/OakTableTop.mt');
   await page.waitForTimeout(3000);
   await page.getByRole('button', { name: /^New sketch/ }).first().click();
   await page.getByRole('button', { name: /XY/ }).first().click();

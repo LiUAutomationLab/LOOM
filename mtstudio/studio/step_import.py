@@ -392,10 +392,12 @@ def exact_part(library, source_path, what='Convert'):
 
 def start_convert(library, source_path):
     """Rebuild one part of an imported project as editable MT, next to the exact one. `source_path` is the part's class file."""
+    from mtstudio.studio.project_places import folder_for
     library = Path(library).resolve()
     project, slug = exact_part(library, source_path)
-    if (library / 'User Library' / project / 'library' / f'{slug}.mt').is_file():
-        raise ValueError(f'{slug} is already converted: open library/{slug}.mt in the project (the exact import is unchanged)')
+    place = f'{folder_for(library, project)}/{slug}.mt'
+    if (library / 'User Library' / project / place).is_file():
+        raise ValueError(f'{slug} is already converted: open {place} in the project (the exact import is unchanged)')
     job = _job('convert')
 
     def work():
@@ -404,12 +406,12 @@ def start_convert(library, source_path):
             job['message'], job['percent'] = f'Rebuilding {slug} as sketches and features', 10
             out = subprocess.run(isolated_command(ROOT / 'tools' / 'step_to_mt_batch.py', folder, slug), capture_output=True, text=True, timeout=1500, cwd=ROOT)
             lines = [json.loads(line) for line in out.stdout.splitlines() if line.startswith('{')]
-            made = folder / 'library' / f'{slug}.mt'
+            made = folder / place
             if out.returncode != 0 or not made.is_file() or (lines and lines[-1].get('error')):
                 raise RuntimeError((lines[-1].get('error') if lines else '') or (out.stderr.strip().splitlines() or ['the converter produced no model'])[-1])
             check_written([made], library)
             report = lines[-1] if lines else None
-            job.update(state='done', percent=100, message=_how_converted(report), result={'source_path': f'User Library/{project}/library/{slug}.mt', 'report': report})
+            job.update(state='done', percent=100, message=_how_converted(report), result={'source_path': f'User Library/{project}/{place}', 'report': report})
         except Exception as error:
             job.update(state='failed', error=str(error)[:400], message='Failed')
     threading.Thread(target=work, daemon=True).start()

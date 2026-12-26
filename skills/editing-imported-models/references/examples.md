@@ -2,7 +2,7 @@
 
 ## What the import makes
 
-- **File > Open, a drop, or Exchange > Import** of a `.step`/`.stp` file makes a new User Library project. The file is split into its
+- **File > Open, a drop, or File > Import** of a `.step`/`.stp` file makes a new User Library project. The file is split into its
   parts, and each part is kept as its own STEP file in `reference/`, read back exactly. For each part there is one class in
   `stepparts/`: an `ImportStep` step and nothing else. Its summary keeps the part name and number from the file. Each level of the
   file's structure is an assembly class: the sub-assemblies in `assemblies/`, the whole in the project's own file. A part or a
@@ -31,7 +31,7 @@
 Task: "Add a 10 mm through hole in the upright of the imported L-bracket, centred across it, 28 mm above the bottom."
 First, measure: the box is x -30..30, y 0..40, z 0..48 mm. `part.probe` says (0, 4, 30) is solid and (0, 20, 20) is empty, so the
 upright is the 8 mm wall at y 0..8, and its front face is at y = 8. The hole goes after the import, at a point on that face, along the
-face normal. The import step and its name are untouched. Volume 37947.6 -> 37319.3 mm3, down pi*5^2*8 = 628.3, as worked out by hand.
+face normal. The import step and its name are untouched. `geometry.mass` before and after: 37947.6 -> 37319.3 mm3, down by about one 10 mm hole through 8 mm of wall.
 
 ```mt
 // expected volume: 37319.3 mm3
@@ -61,8 +61,8 @@ MT LBracketImported {
 
 Task: "Open the two 6 mm holes in the base to 8 mm." `part.probe` gives the holes: 6 mm, along z, at x = -20 and 20 mm, y = 26 mm,
 through the 8 mm base. A click there would land in the hole and snap to the wrong face, so drill each one by its measured axis from
-the top face (`HoleSolid` at x, y, z, straight down, deeper than the base). Volume 37947.6 -> 37595.7 mm3, down
-2*pi*(4^2 - 3^2)*8 = 351.9.
+the top face (`HoleSolid` at x, y, z, straight down, deeper than the base). `geometry.mass` before and after: 37947.6 -> 37595.7 mm3,
+down by a small amount: two thin rings of the base, not two whole holes.
 
 ```mt
 // expected volume: 37595.7 mm3

@@ -5,6 +5,7 @@ import { api } from '../model.js';
 import { readDraft } from '../workspaceMemory.js';
 import { ValueBox } from '../ValueBox.jsx';
 import { sizeAsked } from './drawingSource.js';
+import { t } from '../i18n/index.js';
 
 /** The size under the pointer, or null: { role, text }. */
 export const sizeUnder = (x, y) => document.elementsFromPoint(x, y).filter(element => element.tagName === 'text' || element.tagName === 'tspan')
@@ -32,10 +33,10 @@ export default function SheetSize({ asked, source, path, onClose, onChanged }) {
     } catch (error) { setSaid(error.message); setBusy(false); }
   };
   return <div className="sheet-size" style={{ left: asked.x, top: asked.y }} onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
-    {row ? <ValueBox title="Change in the model" label={name} value={value} onChange={setValue} onAccept={accept} onCancel={onClose}>
-      {found.sizes.length > 1 ? <select aria-label="Size" value={name} onChange={event => { setName(event.target.value); setValue(found.sizes.find(item => item.name === event.target.value).value); }}>{found.sizes.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select>
+    {row ? <ValueBox title={t('Change in the model')} label={name} value={value} onChange={setValue} onAccept={accept} onCancel={onClose}>
+      {found.sizes.length > 1 ? <select aria-label={t('Size')} value={name} onChange={event => { setName(event.target.value); setValue(found.sizes.find(item => item.name === event.target.value).value); }}>{found.sizes.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select>
         : <small>{name}</small>}
-      {(said || busy) && <small className={said ? 'problem' : ''} role="status">{said || 'Building the model…'}</small>}
-    </ValueBox> : <p role="status">{said || `Looking for what makes ${asked.text}…`} <button type="button" className="link-button" onClick={onClose}>Close</button></p>}
+      {(said || busy) && <small className={said ? 'problem' : ''} role="status">{said || t('Building the model…')}</small>}
+    </ValueBox> : <p role="status">{said || t('Looking for what makes {text}…', { text: asked.text })} <button type="button" className="link-button" onClick={onClose}>{t('Close')}</button></p>}
   </div>;
 }

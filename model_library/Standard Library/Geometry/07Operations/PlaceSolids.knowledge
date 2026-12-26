@@ -11,4 +11,7 @@ knowledge Geometry.Operations.PlaceSolids {
   notFor "a single part: use PlaceSolid";
   notFor "placing one inserted part or sub-assembly: write placeDx, placeDy, placeDz and placeAngle on its own module instead; they move every solid and list of solids it outputs";
   shows { kind pattern; why "copies features or solids in a pattern"; }
+  input axis "a hinge line the parts turn about instead of the vertical axis through the origin";
+  input axisSolid "the body axisAt clicks on";
+  input axisAt "a click on a round face, hole rim or straight edge of axisSolid: the parts turn about its axis";
 }

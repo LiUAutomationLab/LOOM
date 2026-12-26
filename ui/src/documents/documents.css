@@ -13,12 +13,6 @@
 .documents-workspace-body.with-list { grid-template-columns: var(--dc-list, 246px) minmax(0, 1fr); }
 
 /* the kinds, a row of icons under the panel's name, as in the Browser */
-.dc-rail { display: flex; justify-content: space-between; margin: 0 -2px; }
-.dc-rail button { position: relative; display: grid; place-items: center; width: 29px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--sc-dim); cursor: pointer; }
-.dc-rail button:hover { background: var(--sc-hover); color: var(--sc-text); }
-.dc-rail button.active { background: var(--ws-soft, var(--sc-accent-soft)); color: var(--ws-ink, var(--sc-text)); }
-.dc-rail-count { position: absolute; top: -2px; right: -2px; min-width: 13px; padding: 0 3px; border-radius: 99px; background: var(--sc-header); color: var(--sc-dim); font-size: 9px; line-height: 13px; text-align: center; }
-.dc-rail-count.warn { background: light-dark(#fff1c2, #4a3c12); color: light-dark(#7a5a00, #f1d67a); }
 
 /* the Documents panel: a card like the Browser, which folds to its name */
 .dc-panel-head, .dc-panel-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -154,6 +148,8 @@
 .dc-expr { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; color: var(--dc-expr); border-bottom: 1px dotted currentColor; }
 .dc-val { padding: 0 .3em; border-radius: 3px; background: var(--dc-val-bg); color: var(--dc-val); font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; cursor: help; }
 .dc-val.unresolved { background: none; color: var(--dc-ink-dim); font-style: italic; border-bottom: 1px dashed currentColor; }
+.dc-val.pending { background: none; color: var(--dc-ink-dim); border-bottom: 1px dotted currentColor; }
+.dc-measure { margin: 8px 12px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .dc-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--dc-ink-dim); vertical-align: 1px; font-style: normal; }
 .dc-dot.pass { background: var(--dc-pass); } .dc-dot.fail, .dc-dot.error { background: var(--dc-fail); } .dc-dot.uncertain, .dc-dot.unknown { background: var(--dc-warn); }
 .dc-dot.unchecked, .dc-dot.none { background: none; box-shadow: inset 0 0 0 1px var(--dc-ink-dim); }
@@ -166,6 +162,7 @@
 .dc-paper table { border-collapse: collapse; margin: 0; }
 .dc-paper th, .dc-paper td { position: relative; height: var(--lh); padding: 0 2.5ch 0 0; text-align: left; vertical-align: top; white-space: nowrap; }
 .dc-paper th { font-size: .82em; text-transform: uppercase; letter-spacing: .05em; color: var(--dc-ink-dim); font-weight: 600; }
+.dc-paper th .dc-unit { text-transform: none; }
 .dc-paper td.num { text-align: right; }
 .dc-merged table { margin-bottom: 2px; }
 .dc-merged th.dc-h-value { text-align: center; padding: 0 1.2ch; border-bottom: 1px solid var(--dc-rule); }
@@ -252,7 +249,8 @@
 }
 @container (max-width: 560px) { .dc-scroll { --gut: 52px; } .dc-paper { padding-right: 16px; } }
 @media print {
-  .dc-panel-chip, .dc-collection, .dc-tools, .dc-again { display: none; }
+  .dc-panel-chip, .dc-collection, .dc-tools, .dc-again, .dc-lang, .dc-swap, .dc-file, .dc-measure { display: none; }
+  .dc-u.selected { background: none; box-shadow: none; outline: none; }
   .dc-scroll { mask-image: none; -webkit-mask-image: none; overflow: visible; }
   .dc-paper { background: none; color: #000; padding-bottom: 0; }
   .dc-sec { break-inside: avoid; }
@@ -335,3 +333,36 @@
 .dc-pagehead { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--sc-rule); min-height: 40px; box-sizing: border-box; }
 .dc-pagehead h2 { margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .dc-pagehead p { flex: 1; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* a line, a page unit or a register row chosen with the keyboard (DOC-074) */
+.dc-u:focus-visible, .dc-table tbody tr:focus-visible, .pg [tabindex="0"]:focus-visible { outline: 2px solid var(--sc-accent, #3b82f6); outline-offset: 1px; }
+.dc-pic-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.dc-pics { list-style: none; margin: 2px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dc-pics button { width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 4px; padding: 2px 6px; color: inherit; cursor: pointer; }
+.dc-pics button:hover { border-color: var(--dc-line, #8884); }
+.dc-pics button[aria-pressed=true] { border-color: var(--dc-val, #47a); font-weight: 600; }
+/* the requirements with their verdicts, printed as a compliance matrix (DOC-045) */
+.dc-matrix-title { font-size: 14px; margin: 4px 0 8px; font-weight: 600; }
+.dc-matrix-title .dc-muted { font-weight: 400; font-size: 12px; margin-left: 6px; }
+body > .dc-matrix { background: #fff; color: #000; padding: 0; font: 10pt/1.35 system-ui, sans-serif; }
+body > .dc-matrix .dc-table { width: 100%; border-collapse: collapse; }
+body > .dc-matrix .dc-table th, body > .dc-matrix .dc-table td { border: 1px solid #999; padding: 3px 6px; color: #000; background: #fff; vertical-align: top; }
+body > .dc-matrix .dc-muted { color: #444; }
+/* a picture rendered before its model last changed (DOC-080) */
+.pr-picture { position: relative; }
+.pr-picture.old img { opacity: .8; }
+.pr-old-tag { position: absolute; top: 6px; left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 9px; background: color-mix(in srgb, var(--warning, #b7791f) 22%, var(--panel, #fff)); color: var(--text, inherit); }
+.pr-old { margin: 4px 0 8px; font-size: 12px; color: var(--warning, #b7791f); }
+.pr-caption a.dc-icon { display: inline-grid; place-items: center; color: inherit; }
+/* a verdict dot carries its mark, so it is not told by colour alone (DOC-075) */
+.dc-dot[data-mark]:not([data-mark=""]) { width: 13px; height: 13px; vertical-align: -2px; position: relative; }
+.dc-dot[data-mark]:not([data-mark=""])::after { content: attr(data-mark); position: absolute; inset: 0; display: grid; place-items: center; font: 700 9px/1 system-ui, sans-serif; color: #fff; }
+.dc-link { flex-wrap: wrap; margin-top: 8px; }
+.dc-link input { flex: 1 1 140px; min-width: 0; }
+.dc-link > .dc-muted { flex-basis: 100%; }
+.dc-sizes { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 12px; color: var(--dc-ink-dim, inherit); }
+.dc-sizes select { font: inherit; padding: 1px 4px; }
+
+/* Templates and Deleted documents in Library (R2-U29, R2-F27) */
+.dc-trash { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dc-trash li { display: flex; align-items: center; gap: 8px; } .dc-trash li > span { flex: 1; overflow-wrap: anywhere; }

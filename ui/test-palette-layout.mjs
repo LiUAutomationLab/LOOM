@@ -32,7 +32,7 @@ test('one kind alone gets no heading', () => {
 
 test('the top bar has a search box, wide in the middle of the Start screen, and About first on the right', () => {
   const app = fs.readFileSync(new URL('./src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /const searchBox = <button[^\n]*search-box[^\n]*Search commands and models<\/span><kbd>Ctrl K<\/kbd>/);
+  assert.match(app, /const searchBox = <button[^\n]*search-box[^\n]*<span>\{t\('Search commands and models'\)\}<\/span><kbd>Ctrl K<\/kbd>/);
   assert.match(app, /\{startOpen \? <div className="topbar-views topbar-search-slot">\{searchBox\}<\/div>/);
   const actions = app.slice(app.indexOf('<div className="topbar-actions">'));
   assert.ok(actions.indexOf('about-toggle') < actions.indexOf('zen-exit') && actions.indexOf('about-toggle') < actions.indexOf('{!startOpen && searchBox}'), 'About is first on the row');

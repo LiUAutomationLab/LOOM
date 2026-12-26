@@ -16,9 +16,10 @@ const ORIGIN_PLANES = { XY: [0, 0, 1], XZ: [0, -1, 0], YZ: [1, 0, 0] };
 // other top-level module (a PlaneThroughPointNormal, an offset plane, a sketch's plane). Only outputs used to be read, so a sketch on a plane
 // that was not an output could not be opened or drawn ("the sketch's plane is not built yet", 2026-11-24) though the model built.
 // A sketch's plane with its origin on a picked point and its horizontal along a picked line (audit SK-004), as the kernel's sketch.framed makes it.
-export function framedPlane(plane, origin = [], horizontal = []) {
+export function framedPlane(plane, origin = [], horizontal = [], offset = 0) {
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], size = Math.hypot(...plane.normal) || 1, n = plane.normal.map(c => c / size);
-  const made = { origin: plane.origin || [0, 0, 0], normal: plane.normal, ...(plane.xDirection ? { xDirection: plane.xDirection } : {}) };
+  const lift = Number(offset) || 0;      // the sketch's own offset along its normal (metres), as the kernel's framed()
+  const made = { origin: (plane.origin || [0, 0, 0]).map((c, i) => c + lift * n[i]), normal: plane.normal, ...(plane.xDirection ? { xDirection: plane.xDirection } : {}) };
   const p = origin?.[0]?.coordinates, line = horizontal?.[0];
   if (p) { const off = dot(p.map((c, i) => c - made.origin[i]), n); made.origin = p.map((c, i) => c - off * n[i]); }
   if (line) {
@@ -32,7 +33,7 @@ export function framedPlane(plane, origin = [], horizontal = []) {
 }
 // The plane a sketch is drawn on: the one it names, or its own when it has an origin or a horizontal of its own (null until that is built).
 export function sketchPlane(module, modules = [], planes = []) {
-  const own = ['origin', 'horizontal'].some(port => !/^(\[\s*\])?$/.test(String(module?.bindings?.[port] ?? '').trim()));
+  const own = ['origin', 'horizontal', 'offset'].some(port => !/^(\[\s*\])?$/.test(String(module?.bindings?.[port] ?? '').trim()));
   return own ? resolvePlane(`${module.name}.plane`, [], planes) : resolvePlane(module?.bindings?.plane, modules, planes);
 }
 export function builtPlanes(wireframe) {
@@ -44,7 +45,7 @@ export function builtPlanes(wireframe) {
     const plane = Object.entries(entry.outputs || {}).map(([port, value]) => ({ port, value })).find(({ port, value }) => port === 'plane' && vector(value?.origin) && vector(value?.normal))
       || Object.entries(entry.outputs || {}).map(([port, value]) => ({ port, value })).find(({ value }) => vector(value?.origin) && vector(value?.normal));
     if (plane) { rows.push({ module: path[1], port: plane.port, origin: plane.value.origin, normal: plane.value.normal, ...(plane.value.xDirection ? { xDirection: plane.value.xDirection } : {}) }); known.add(path[1]); }
-    else if (entry.operation === 'createSketch' && vector(entry.inputs?.plane?.normal)) { rows.push({ module: path[1], port: 'plane', ...framedPlane(entry.inputs.plane, entry.inputs.origin, entry.inputs.horizontal) }); known.add(path[1]); }      // a sketch that does not solve can still be opened on its plane
+    else if (entry.operation === 'createSketch' && vector(entry.inputs?.plane?.normal)) { rows.push({ module: path[1], port: 'plane', ...framedPlane(entry.inputs.plane, entry.inputs.origin, entry.inputs.horizontal, entry.inputs.offset) }); known.add(path[1]); }      // a sketch that does not solve can still be opened on its plane
   }
   return rows;
 }
@@ -73,12 +74,35 @@ export const toModel = (frame, [a, b]) => [0, 1, 2].map(i => frame.origin[i] + a
 // A sketch nothing else reads (not yet extruded, revolved...) is shown by default; one a feature uses is hidden, as a CAD browser does.
 // Reading only its plane or its centre line (an offset plane from it, the next sketch on it, a revolve's axis) does not use its drawing:
 // the rectangle vanished when an offset plane was made from its plane (sketch pass 5).
-export function sketchUsed(name, modules = []) {
-  const reads = new RegExp(`(?<![\\w.])${name}\\.(?!(?:plane|axis)\\b)\\w+`);
-  return modules.some(module => module.name !== name && Object.values(module.bindings || {}).some(text => reads.test(String(text))));
+// A feature can also read it through a list, a loop or a named value (`let List<ClosedProfile> outlines = [outline1.profile, ...]`, then
+// `housing.profile = outlines[i]`): those are only in the source text (YuMi's arm outlines floated under the robot, 2026-12-26).
+let lastFlow = { source: null, flow: null };
+function sourceFlow(source) {
+  if (lastFlow.source === source) return lastFlow.flow;
+  const text = String(source || '').replace(/"(?:[^"\\\n]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, part => (part[0] === '"' ? '""' : ' '));
+  const made = new Set([...text.matchAll(/\bmodule\s+[\w.]+(?:<[^;{]*>)?\s+([A-Za-z_]\w*)/g)].map(match => match[1])), values = [], reads = [];
+  for (const [, to, from] of text.matchAll(/\blet\s+[^=;{}]*?([A-Za-z_]\w*)\s*=\s*([^;]+);/g)) values.push({ to, from });
+  for (const [, from, to] of text.matchAll(/\bappend\s+([^;]+?)\s+to\s+([A-Za-z_]\w*)\s*;/g)) values.push({ to, from });
+  for (const [, to, from] of text.matchAll(/\bfor\s+each\s+([A-Za-z_]\w*)\s+in\s+([^{]+)\{/g)) values.push({ to, from });
+  for (const [, to, from] of text.matchAll(/(?<![\w.])([A-Za-z_]\w*)\.\w+\s*=(?!=)\s*([^;]+);/g)) if (made.has(to)) reads.push({ to, from });
+  lastFlow = { source, flow: { values, reads } };
+  return lastFlow.flow;
 }
-export function displayOf(name, modules, chosen = {}) {
-  return { shown: chosen.shown ?? !sketchUsed(name, modules), profile: chosen.profile ?? true, dims: chosen.dims ?? false };
+function usedThroughValues(name, source) {
+  const { values, reads } = sourceFlow(source), direct = new RegExp(`(?<![\\w.])${name}\\.(?!(?:plane|axis)\\b)\\w+`), carriers = new Set();
+  const holds = text => direct.test(text) || [...text.matchAll(/(?<![\w.])[A-Za-z_]\w*/g)].some(([word]) => carriers.has(word));
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const { to, from } of values) if (!carriers.has(to) && holds(from)) { carriers.add(to); grown = true; }
+  }
+  return reads.some(({ to, from }) => to !== name && holds(from));
+}
+export function sketchUsed(name, modules = [], source = '') {
+  const reads = new RegExp(`(?<![\\w.])${name}\\.(?!(?:plane|axis)\\b)\\w+`);
+  return modules.some(module => module.name !== name && Object.values(module.bindings || {}).some(text => reads.test(String(text)))) || Boolean(source && usedThroughValues(name, source));
+}
+export function displayOf(name, modules, chosen = {}, source = '') {
+  return { shown: chosen.shown ?? !sketchUsed(name, modules, source), profile: chosen.profile ?? true, dims: chosen.dims ?? false };
 }
 
 // Closed loops from the solved edge polylines (u, v): edges joined end to end; a polyline that closes on itself is a loop of its own.

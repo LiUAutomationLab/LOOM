@@ -5,6 +5,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { bindingsAfterSketch, finishesSketchFirst, keepOnStart, openAfterSketch, pendingFor, wantsSketch } from './src/sketchThenFeature.js';
 import { suggestionsFor } from './src/moduleCommands.js';
+import { readSource } from './testSource.mjs';
 
 const baseFlange = { class: 'Geometry.SheetMetal.BaseFlange', inputs: [{ name: 'profile', type: 'ClosedProfile', required: true }, { name: 'plane', type: 'Plane', required: true },
   { name: 'thickness', type: 'Length', required: false }] };
@@ -48,19 +49,19 @@ test('HS-09: a feature command pressed with a sketch open finishes the sketch fi
 });
 
 test('the ribbon and the panel are wired to it', () => {
-  const ribbon = readFileSync(new URL('./src/Ribbon.jsx', import.meta.url), 'utf8');
+  const ribbon = readSource(new URL('./src/Ribbon.jsx', import.meta.url), 'utf8');
   assert.match(ribbon, /if \(finishesSketchFirst\(command, sketchMode\.active\)\) \{/);
   assert.match(ribbon, /detail: \{ command: 'finish' \}/);
   assert.match(ribbon, /openAfterSketch\(waiting, \{ cancelled: cancelled\.current, sketch: finishedSketch\.current \}\)/);
   assert.match(ribbon, /window\.addEventListener\(SKETCH_FOR_FEATURE, onAsk\)/);
   assert.match(ribbon, /detail: \{ command: 'new' \}/);
-  const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
+  const form = readSource(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
   assert.match(form, /inserting && wantsSketch\(row, values, suggestions\) && <button/);
   assert.match(form, />Sketch it now<\/button>/);
   // the sketch editor understands the finish command the ribbon sends
-  const editor = readFileSync(new URL('./src/sketch/SketchEditor.jsx', import.meta.url), 'utf8');
+  const editor = readSource(new URL('./src/sketch/SketchEditor.jsx', import.meta.url), 'utf8');
   assert.match(editor, /if \(name === 'finish'\) finish\(\);/);
   // and the finished sketch names itself, which is how the ribbon learns its name
-  const workspace = readFileSync(new URL('./src/LibraryWorkspace.jsx', import.meta.url), 'utf8');
+  const workspace = readSource(new URL('./src/LibraryWorkspace.jsx', import.meta.url), 'utf8');
   assert.match(workspace, /if \(finished\) window\.dispatchEvent\(new CustomEvent\('mt-select-feature', \{ detail: \{ name: finished \} \}\)\); const framed = sketchFrame\(sketch\.plane, bounds\); setSketch\(null\);/);
 });

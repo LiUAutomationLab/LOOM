@@ -1,0 +1,4 @@
+knowledge Mechatronics.Actuators.Drive {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare the element that controls power to a motor from a command signal, such as a servo drive or inverter.";
+}

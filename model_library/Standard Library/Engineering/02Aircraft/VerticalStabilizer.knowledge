@@ -1,0 +1,4 @@
+knowledge Engineering.Aircraft.VerticalStabilizer {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for the vertical tail fin, by height, root chord and sweep, attached to the Fuselage, unlike HorizontalStabilizer.";
+}

@@ -1,0 +1,4 @@
+knowledge Production.Simulation.LineSimulation {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to run a production line as discrete events over a set time to find throughput, waiting and bottlenecks.";
+}

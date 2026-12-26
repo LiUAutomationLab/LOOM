@@ -13,6 +13,11 @@ as it is and past `end` it is carried on rigidly, as the end of the deformed zon
     twist    the zone is turned about the axis, from 0 at start to `angle` at end
     taper    the zone's cross-section is scaled about the axis, from 1 at start to `factor` at end
     stretch  the zone is scaled along the axis by `factor` (what lies past the end moves with it)
+
+Two more fields move a solid on the same engine (`deform_shape`), both added from the surfacing audit (gap 19):
+
+    push     the skin is pushed out or in round places, the move fading smoothly to nothing at `reach` (soft_push)
+    along    what lay a distance along the axis line lies the same distance along a curve, turned with it (along_path)
 """
 from __future__ import annotations
 
@@ -20,7 +25,7 @@ import math
 
 import numpy as np
 
-MODES = ('bend', 'twist', 'taper', 'stretch')
+MODES = ('bend', 'twist', 'taper', 'stretch')      # the axis modes; push and along are fields of their own below
 
 
 class Frame:
@@ -183,8 +188,14 @@ def _rebuilt_face(face, surface, tolerance):
 
 
 def flex_shape(shape, mode, origin, axis, start, end, angle=0.0, factor=1.0, toward=None, spans=16):
-    """The flexed copy of an Open CASCADE solid (see the module docstring): every face rebuilt on its moved surface from its own trimming
-    curves, and the faces sewn back into a closed solid."""
+    """The flexed copy of an Open CASCADE solid (see the module docstring)."""
+    frame = Frame(origin, axis, toward)
+    return deform_shape(shape, lambda q: deform_points([q], mode, frame, start, end, angle, factor)[0], spans)
+
+
+def deform_shape(shape, field, spans=16):
+    """The engine of every Flex mode: each face's surface made a refined B-spline whose control points are moved by field(point) -> point,
+    each face rebuilt on its moved surface from its own trimming curves, and the faces sewn back into a closed solid."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid, BRepBuilderAPI_NurbsConvert, BRepBuilderAPI_Sewing
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.ShapeFix import ShapeFix_Solid
@@ -195,11 +206,8 @@ def flex_shape(shape, mode, origin, axis, start, end, angle=0.0, factor=1.0, tow
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
 
-    frame = Frame(origin, axis, toward)
-
     def moved(p):
-        q = deform_points([[p.X(), p.Y(), p.Z()]], mode, frame, start, end, angle, factor)[0]
-        return gp_Pnt(*q)
+        return gp_Pnt(*np.asarray(field(np.array([p.X(), p.Y(), p.Z()])), float))
 
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box)
@@ -208,11 +216,9 @@ def flex_shape(shape, mode, origin, axis, start, end, angle=0.0, factor=1.0, tow
     converted = BRepBuilderAPI_NurbsConvert(shape, True).Shape()
     sewing = BRepBuilderAPI_Sewing(max(1e-6, size * 1e-4))
     faces = TopExp_Explorer(converted, TopAbs_FACE)
-    count = 0
     while faces.More():
         face = TopoDS.Face(faces.Current())
         sewing.Add(_rebuilt_face(face, _deformed_surface(face, moved, spans), tolerance))
-        count += 1
         faces.Next()
     sewing.Perform()
     sewn = sewing.SewedShape()
@@ -229,3 +235,56 @@ def flex_shape(shape, mode, origin, axis, start, end, angle=0.0, factor=1.0, tow
         whole.Perform()
         result = whole.Shape()
     return result
+
+
+# ---------------------------------------------------------------- push and along: fields for deform_shape
+def soft_push(at, move, reach):
+    """Each place moved by `move` at `at`, less with distance, and not at all from `reach` on; smooth all the way (no crease at the edge)."""
+    at, move = np.asarray(at, float), np.asarray(move, float)
+
+    def field(p):
+        r = np.linalg.norm(np.asarray(p) - at) / reach
+        return np.asarray(p, float) + (move * (1 - r * r) ** 3 if r < 1 else 0.0)
+    return field
+
+
+def _turn(a, b):
+    """The turn that takes unit direction a to unit direction b (the one about their common square)."""
+    axis, cos = np.cross(a, b), float(np.clip(a @ b, -1, 1))
+    if np.linalg.norm(axis) < 1e-14:
+        return np.eye(3)
+    k = axis / np.linalg.norm(axis)
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    return np.eye(3) + math.sin(math.acos(cos)) * K + (1 - cos) * K @ K
+
+
+def along_path(curve, start, way):
+    """Each place of a body drawn straight along `way` from `start` laid along a curve instead: what lay at distance s along the line lies at
+    distance s along the curve, turned with it (the turn that does not twist). Past the curve's ends it runs on straight."""
+    from mtstudio.kernel.geometry_curve_net import Run
+    run = Run(curve, 'the path')
+    start, way = np.asarray(start, float), np.asarray(way, float) / np.linalg.norm(way)
+    count = 1201
+    places = run.raw(np.linspace(0, 1, count))
+    ahead = np.gradient(places, axis=0)
+    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    turns = [np.eye(3)]
+    for a, b in zip(ahead, ahead[1:]):
+        turns.append(_turn(a, b) @ turns[-1])
+    onto = _turn(way, ahead[0])
+    length = run.length
+
+    def field(p):
+        q = np.asarray(p, float) - start
+        s = float(q @ way)
+        side = onto @ (q - s * way)
+        share = s / length
+        if share <= 0:
+            return places[0] + s * ahead[0] + side
+        if share >= 1:
+            return places[-1] + (s - length) * ahead[-1] + turns[-1] @ side
+        x = share * (count - 1)
+        i = min(int(x), count - 2)
+        w = x - i
+        return run.raw([share])[0] + (turns[i] * (1 - w) + turns[i + 1] * w) @ side
+    return field

@@ -39,4 +39,5 @@ knowledge Geometry.Solids.Extrude {
   aliases { "extrude"; "boss extrude"; "extruded boss"; "extruded cut"; "cut extrude"; "pocket"; "through all"; "up to next"; "up to face"; "thin extrude"; "drafted extrude"; }
   works "along the profile plane normal, each direction to its own end, with optional draft per direction and a thin wall";
   returns "new";
+  input depthFrom "sketch plane measures both directions' depths from the sketch; start (with fromPlane) measures them from the start plane";
 }

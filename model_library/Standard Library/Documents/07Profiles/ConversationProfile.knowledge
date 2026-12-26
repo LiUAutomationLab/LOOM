@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.ConversationProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a document of messages between people, such as a mail thread or meeting minutes, where decisions stay proposed only.";
+}

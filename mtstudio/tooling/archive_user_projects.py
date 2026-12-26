@@ -4,6 +4,7 @@ from pathlib import Path
 import json,re,zipfile
 from mtstudio.tooling.migrate_standard_library import code_replace
 from mtstudio.language.mt_descriptor import qualified_name
+from mtstudio.language.path_scope import mt_files
 
 ACTIVE={'GrasshopperBenchmarks','B2SimpleTruss','B3SlopedRoof','B4DiagonalPanels','B5WovenCurves','SaddleRoof'}
 
@@ -29,7 +30,7 @@ def archive(root,backup):
             raise ValueError('Archive paths must stay inside User Library')
         if target.exists():raise ValueError('Archive destination already exists: '+str(target))
         source.rename(target)
-    for path in root.rglob('*.mt'):
+    for path in mt_files(root):
         with path.open(encoding='utf8',newline='') as handle:source=handle.read()
         changed=code_replace(source,replacements,lambda m:classes[m[1]])
         if source!=changed:

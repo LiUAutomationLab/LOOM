@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -197,6 +198,12 @@ def _arguments(evaluator: Evaluator, given: dict | None) -> dict:
                 raise ValueError(f'{evaluator.id} needs {name}.')
             result[name] = None
             continue
+        if wanted == 'number' and isinstance(value, str):   # a model often writes {"target": "90"}
+            try:
+                number = float(value)
+                value = number if math.isfinite(number) else value
+            except ValueError:
+                pass
         if wanted not in ARGUMENT_TYPES or not isinstance(value, ARGUMENT_TYPES[wanted]) or (wanted == 'number' and isinstance(value, bool)):
             raise ValueError(f'{evaluator.id}: {name} must be a {wanted}.')
         result[name] = value

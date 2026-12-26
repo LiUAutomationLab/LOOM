@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Proposal {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for what someone suggests that binds nothing until an act accepts it, such as a proposed design change.";
+}

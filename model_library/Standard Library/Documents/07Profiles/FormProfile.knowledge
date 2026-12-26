@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.FormProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a document of fields filled in, such as a purchase request, an order or an inspection form.";
+}

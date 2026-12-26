@@ -54,6 +54,20 @@ from mtstudio.kernel.solid_copy import shared_keys     # a solid's mesh lists an
 SCALARS = frozenset({str, int, float, bool, type(None)})
 
 
+def _paths(node):
+    """The ref paths an expression reads (a comprehension's own variable left out)."""
+    if isinstance(node, list):
+        return [path for item in node for path in _paths(item)]
+    if not isinstance(node, dict):
+        return []
+    if node.get('kind') == 'ref':
+        return [node['path']]
+    found = [path for key, item in node.items() if key != 'kind' for path in _paths(item)]
+    if node.get('kind') == 'comprehension':
+        found = [path for path in found if path[0] != node.get('variable')]
+    return found
+
+
 def plain(value):
     kind = type(value)
     if kind in SCALARS: return value
@@ -167,6 +181,11 @@ def cast(value, kind):
             if int(number) != number: raise EvaluationError('Integer requires an integer; make a whole number of it with floor(...), ceil(...) or round(...)')
             number = int(number)
         return Datum(kind, number)
+    if kind.startswith('Method<') and value.type.startswith('Method<Item,') and isinstance(value.value, dict) and 'named' in value.value:
+        from mtstudio.language.mt_types import split_type      # bind(Class, {x: item}): its item is the one this method is handed
+        _, wanted = split_type(kind)
+        if len(wanted) == 2 and value.type == f'Method<Item,{wanted[1]}>':
+            return Datum(kind, value.value)
     if value.type != kind: raise EvaluationError(f'{value.type} cannot produce {kind}')
     return value
 
@@ -440,8 +459,54 @@ class ComputeRuntime:
                 result = a.value / b.value
             return Datum(TYPE_OF[dimension_out], result)
         if kind == 'call':
+            if node['name'] == 'bind' and len(node['arguments']) in (2, 3) and node['arguments'][1].get('kind') == 'record':
+                return self.named_bind(node['arguments'], env)
             return self.function(node['name'], [self.expression(item, env) for item in node['arguments']])
         raise EvaluationError('Unsupported compute expression ' + kind)
+
+    # bind(Geometry.Points.PointXYZ, {x: item, y: 0 m, z: inputs.height}, point): any class as a Map's method (2026-12-21). Each input is
+    # named; a binding that reads `item` is worked out again for every item, the others once, here. With several outputs the third argument
+    # names the one the Map collects. The method's item type is the Map's own: it is checked when an item is handed in.
+    def named_bind(self, arguments, env):
+        from mtstudio.language.mt_composites import method_class
+        head = arguments[0]
+        if head.get('kind') != 'ref' or head['path'][0] in env:
+            raise EvaluationError('bind with named inputs takes a class name first, as bind(Geometry.Points.PointXYZ, {x: item})')
+        name = '.'.join(head['path'])
+        try:
+            definition = method_class(self.catalog, name)
+        except ValueError as exc:
+            raise EvaluationError(f'bind: no class {name}') from exc
+        signature = definition['method_signature']
+        inputs = {p['name']: p['type'] for p in [*signature['value_inputs'], *signature['geometry_inputs']]}
+        outputs = {p['name']: p['type'] for p in signature['outputs']}
+        unknown = [key for key in arguments[1]['fields'] if key not in inputs]
+        if unknown:
+            raise EvaluationError(f"bind: {name} has no input {', '.join(unknown)} (its inputs: {', '.join(inputs)})")
+        if len(arguments) == 3:
+            pick = arguments[2]
+            output = pick['value'] if pick.get('kind') == 'string' else '.'.join(pick['path']) if pick.get('kind') == 'ref' else None
+            if output not in outputs:
+                raise EvaluationError(f"bind: {name} has no output {output} (its outputs: {', '.join(outputs)})")
+        elif len(outputs) == 1:
+            output = next(iter(outputs))
+        else:
+            raise EvaluationError(f"bind: {name} has the outputs {', '.join(outputs)}: name the one to collect, as bind({name}, {{...}}, {next(iter(outputs))})")
+        named = {}
+        for key, field in arguments[1]['fields'].items():
+            roots = {ref[0] for ref in _paths(field)}
+            if 'item' in roots and 'item' not in env:
+                named[key] = {'per_item': field, 'reads': {root: env[root] for root in roots if root in env}}
+            else:
+                named[key] = cast(self.expression(field, env), inputs[key]) if not inputs[key].startswith('Method<') else self.expression(field, env)
+        return Datum('Method<Item,' + outputs[output] + '>', {'method': name, 'named': named, 'output': output})
+
+    def named_inputs(self, bound, item):
+        """The inputs of a named bind for one item."""
+        given = {}
+        for key, value in bound['named'].items():
+            given[key] = self.expression(value['per_item'], {**value['reads'], 'item': item}) if isinstance(value, dict) and 'per_item' in value else value
+        return given
 
     @staticmethod
     def field(value, key):
@@ -449,6 +514,36 @@ class ComputeRuntime:
             has = ', '.join(value.value) if isinstance(value.value, dict) else ''
             raise EvaluationError('Unknown MT compute field ' + key + (f' (this one has: {has})' if 0 < len(has) < 200 else ''))
         return value.value[key]
+
+    def list_function(self, name, args):
+        """concat, flatten and solidsOf (the types are checked by mt_iteration.list_kind): lists joined in order, a list of lists made one,
+        every solid a module gives out, in the order it declares them."""
+        if name == 'concat':
+            items = []
+            for arg in args:
+                items.extend(self.sequence(arg) if arg.type.startswith('List<') else [arg])
+        elif name == 'flatten':
+            items = [item for group in self.sequence(args[0]) for item in self.sequence(group)]
+        else:
+            if not isinstance(args[0].value, dict):
+                raise EvaluationError('solidsOf takes a module, such as solidsOf(wingbeam)')
+            take, leave = [str(arg.value) for arg in args[1:]] + [''] * (3 - len(args))
+            items, whole = [], None
+            for key, value in args[0].value.items():
+                if not isinstance(value, Datum) or not key.startswith(take) or (leave and key.startswith(leave)):
+                    continue
+                if key == 'parts' and value.type == 'List<Solid>':      # an assembly's own list of every solid it gives (mt_assembly_parts): by name, its outputs are chosen
+                    whole = None if take or leave else value
+                elif value.type == 'Solid':
+                    items.append(value)
+                elif value.type == 'List<Solid>':
+                    items.extend(self.sequence(value))
+            if whole is not None:      # counted once: the generated list repeats the outputs; an author's own `parts` may hold others
+                seen = {id(item) for item in items}
+                items.extend(item for item in self.sequence(whole) if id(item) not in seen)
+        if len(items) > LIMIT:
+            raise EvaluationError(f'{name} makes a list longer than {LIMIT}')
+        return Datum('List<' + (items[0].type if items else 'Unknown') + '>', items)
 
     def function(self, name, args):
         """General collection/math primitives, independent of model intent."""
@@ -475,6 +570,15 @@ class ComputeRuntime:
             _, types = split_type(args[0].type)
             if len(types)!=2:raise EvaluationError('Bind method context before invocation')
             selected=args[0].value; inputs={'item':cast(args[1],types[0])}
+            if isinstance(selected,dict) and 'named' in selected:      # bind(Class, {x: item, ...}): any class, its inputs by name
+                definition=method_class(self.catalog,selected['method'])
+                suffix=''.join(f'[{i}]' for i in self.indices)
+                path=self.context['path']+'.'+self.context.get('symbol','invoke')+suffix+'.invoke'
+                result=self.call(definition,self.named_inputs(selected,inputs['item']),path,self.context['stack'],
+                                 {'source_path':self.context['source_path'],'line':self.context.get('line',1)})[selected['output']]
+                if result.type in {'Profile','Point','Plane'}:
+                    result.value['source_item']=plain(args[1]);result.value['instance_path']=path
+                return cast(result,types[1])
             if isinstance(selected,dict):
                 inputs['context']=selected['context'];selected=selected['method']
             definition = method_class(self.catalog, selected)
@@ -505,6 +609,8 @@ class ComputeRuntime:
             try: value = MATH.convert(name, args[0].value, kinds[0]) if name in MATH.CONVERT else MATH.apply(name, [item.value for item in args])
             except ValueError as error: raise EvaluationError(str(error))
             return Datum(MATH.result_type(name, result), value)
+        if name in {'concat', 'flatten', 'solidsOf'}:
+            return self.list_function(name, args)
         if name == 'zipStrict' and len(args) >= 2:
             lists = [self.sequence(item) for item in args]
             if len({len(item) for item in lists}) != 1:
@@ -565,6 +671,14 @@ class ComputeRuntime:
         from mtstudio.language.mt_composites import method_class
         from mtstudio.language.mt_types import callable_type
         bound=class_name if isinstance(class_name,dict) else None
+        if bound and 'named' in bound:      # bind(Class, {x: item, ...}): the Map's item type is taken; its result type must be the one collected
+            from mtstudio.language.mt_types import split_type
+            definition=method_class(self.catalog,bound['method'])
+            _,wanted=split_type(expected)
+            outputs={p['name']:p['type'] for p in definition['method_signature']['outputs']}
+            if len(wanted)!=2 or outputs.get(bound['output'])!=wanted[1]:
+                raise EvaluationError(f"{bound['method']}: its output {bound['output']} is {outputs.get(bound['output'])}, not the {wanted[-1]} this method must give")
+            return Datum(expected,bound)
         definition = method_class(self.catalog,bound['method'] if bound else class_name)
         actual = callable_type(definition)
         if bound:
@@ -703,22 +817,7 @@ class ComputeRuntime:
             self.provenance(results, definition, path,declared_at)
             trace_entry['outputs'] = trace_plain(results)
             return results
-        if operation == 'collectionMap':
-            from mtstudio.language.mt_composites import method_class
-            config = definition['collection']
-            target = method_class(self.catalog, config['method'])
-            values = {p['name']: [] for p in target['method_signature']['outputs']}
-            for index, item in enumerate(self.sequence(bound['items'])):
-                arguments = {name: self.expression(node, {'item': item}) for name, node in config['per_item'].items()}
-                arguments.update({name: bound[name] for name in config['capture_names']})
-                child_path = f'{path}[{index}]'
-                child = self.call(target, arguments, child_path, (*stack, definition['id']), declared_at)
-                for name, output in child.items():
-                    if output.type in {'Profile', 'Point', 'Plane'}:
-                        output.value.update(source_item=plain(item), instance_path=child_path)
-                    values[name].append(output)
-            results = {p['name']: Datum(p['type'], values[p['name']]) for p in signature['outputs']}
-        elif operation == 'collectionCount':
+        if operation == 'collectionCount':
             results = {'count': Datum('Integer', len(self.sequence(bound['items'])))}
         elif operation == 'loftSurface':
             # The MT primitive declares ruled/solid options. Reuse the same
@@ -980,7 +1079,7 @@ class ComputeRuntime:
             return {'profile': result}
         if operation == 'closedPolygonProfile':
             from mtstudio.kernel.geometry_extrusion import closed_polygon
-            return {'profile':wrap(closed_polygon(raw['points']),'ClosedProfile')}
+            return {'profile':wrap(closed_polygon(raw['points'],raw.get('cornerRadius') or 0.0,raw.get('cornerSegments') or 8),'ClosedProfile')}
         if operation == 'extrudeClosedProfile':
             from mtstudio.kernel.geometry_extrusion import extrude_polygon
             from mtstudio.kernel.geometry_upto import flag

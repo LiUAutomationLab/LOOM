@@ -1,0 +1,4 @@
+knowledge Documents.Interfaces.CitableUnit {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to type anything in a document with a citable, reviewable anchor; it is an interface, made concrete by Clause, Figure or Requirement.";
+}

@@ -116,21 +116,36 @@ def shell_wrap(impl):
 
 
 def _horizontal_faces(base, opening):
+    """The flat level faces at the top and/or bottom of a solid."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.GeomAbs import GeomAbs_Plane
-    from mtstudio.kernel.geometry_bodies import _limits
     from mtstudio.kernel.geometry_kernel import _unique_faces
-    zmin, zmax = _limits([base])[2], _limits([base])[5]
-    tolerance = 1e-6 * max(1.0, zmax - zmin)
-    chosen = []
+    from mtstudio.kernel.geometry_mesh import _tight_box
+    flat, free = [], False
     for face in _unique_faces(base):
         surface = BRepAdaptor_Surface(face)
-        if surface.GetType() != GeomAbs_Plane or abs(surface.Plane().Axis().Direction().Z()) < 1 - 1e-6:
-            continue
-        low, high = _limits([face])[2], _limits([face])[5]
-        if opening in ('top', 'both') and low >= zmax - tolerance or opening in ('bottom', 'both') and high <= zmin + tolerance:
-            chosen.append(face)
-    return chosen
+        if surface.GetType() != GeomAbs_Plane:
+            free = True
+            height = _level_height(face)      # the flat bottom of a loft or a SubD body is a spline that happens to be flat
+            if height is not None:
+                flat.append((height, face))
+        elif abs(surface.Plane().Axis().Direction().Z()) >= 1 - 1e-6:
+            flat.append((surface.Plane().Location().Z(), face))      # a level face is at one height
+    box = _tight_box(base)      # not the quick box: that of a trimmed skin still reaches as far as the whole skin did, and the flat top was "not at the top"
+    zmin, zmax = box.CornerMin().Z(), box.CornerMax().Z()
+    tolerance = 1e-5 if free else 1e-6 * max(1.0, zmax - zmin)
+    return [face for z, face in flat if opening in ('top', 'both') and z >= zmax - tolerance or opening in ('bottom', 'both') and z <= zmin + tolerance]
+
+
+def _level_height(face):
+    """The height of a spline face that is flat and level, else None."""
+    from OCP.BRep import BRep_Tool
+    from OCP.Geom import Geom_BSplineSurface
+    surface = BRep_Tool.Surface_s(face)
+    if not isinstance(surface, Geom_BSplineSurface) or surface.NbUPoles() * surface.NbVPoles() > 4000:
+        return None
+    heights = [surface.Pole(i, j).Z() for i in range(1, surface.NbUPoles() + 1) for j in range(1, surface.NbVPoles() + 1)]
+    return sum(heights) / len(heights) if max(heights) - min(heights) < 1e-8 else None
 
 
 def tangent_chain(base, faces):
@@ -172,8 +187,7 @@ def _thick(base, removed, offset, per_face=()):
     from OCP.BRepCheck import BRepCheck_Analyzer
     from OCP.BRepOffset import BRepOffset_MakeOffset, BRepOffset_Skin
     from OCP.GeomAbs import GeomAbs_Arc, GeomAbs_Intersection
-    from mtstudio.kernel.geometry_bodies import _volume
-    whole = _volume(base)
+    from mtstudio.kernel.geometry_wall import _roughly, smaller
     last = None
     for join in ((GeomAbs_Arc, GeomAbs_Intersection) if offset < 0 else (GeomAbs_Intersection, GeomAbs_Arc)):   # outside: sharp corners
         maker = BRepOffset_MakeOffset()
@@ -191,8 +205,7 @@ def _thick(base, removed, offset, per_face=()):
             last = maker.Error()
             continue
         shape = maker.Shape()
-        volume = _volume(shape)
-        if BRepCheck_Analyzer(shape).IsValid() and volume > 0 and (offset > 0 or volume < whole * (1 - 1e-6)):
+        if BRepCheck_Analyzer(shape).IsValid() and (_roughly(shape) > 0 if offset > 0 else smaller(shape, base)):
             from mtstudio.kernel import history_naming
             history_naming.record('shell', maker, [('A', base)], shape, offsets=True)   # Round 3 PF-036: kept faces keep names, walls o(name)
             return shape
@@ -218,12 +231,11 @@ def _void_shell(base, removed, t):
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopoDS import TopoDS
     from OCP.gp import gp_Trsf, gp_Vec
-    from mtstudio.kernel.geometry_bodies import _volume
+    from mtstudio.kernel.geometry_wall import smaller
     from mtstudio.kernel.kernel_options import tune
-    whole = _volume(base)
     offset = BRepOffsetAPI_MakeOffsetShape()
     offset.PerformByJoin(base, -t, 1e-4, BRepOffset_Skin, False, False, GeomAbs_Arc)
-    if not offset.IsDone() or offset.Shape().IsNull() or not 0 < _volume(offset.Shape()) < whole:
+    if not offset.IsDone() or offset.Shape().IsNull() or not smaller(offset.Shape(), base):
         raise ValueError('Shell failed (the solid cannot be offset inward by the wall): the wall may be too thick for this solid')
     inner = offset.Shape()
     if inner.ShapeType() != TopAbs_SOLID:          # the offset of a compound comes back as a closed shell: the solid inside it
@@ -252,10 +264,58 @@ def _void_shell(base, removed, t):
         if not opening.IsDone() or opening.Shape().IsNull():
             raise ValueError('Shell failed (opening a face through the wall did not work)')
         shape = opening.Shape()
-    volume = _volume(shape)
-    if not BRepCheck_Analyzer(shape).IsValid() or not 0 < volume < whole:
+    if not BRepCheck_Analyzer(shape).IsValid() or not smaller(shape, base):
         raise ValueError('Shell failed (not a sound wall): the wall may be too thick for this solid, or the faces to remove do not leave a sound wall')
     return shape
+
+
+def is_free_form(shape):
+    """Whether any face of a shape is a spline (or the offset of something)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_BezierSurface, GeomAbs_BSplineSurface, GeomAbs_OffsetSurface
+    from mtstudio.kernel.geometry_kernel import _unique_faces
+    return any(BRepAdaptor_Surface(face).GetType() in (GeomAbs_BezierSurface, GeomAbs_BSplineSurface, GeomAbs_OffsetSurface) for face in _unique_faces(shape))
+
+
+def _inside_wall(base, removed, t, per_face):
+    """The wall inside the skin, the ways there are in turn: Open CASCADE's own shell; on a free-form body the wall parted by offset sheets (geometry_wall); the solid
+    cut out by its inward offset. On a free-form body the first is checked against the skin: it has called a wall sound whose rim stood 3.3 mm too high."""
+    from mtstudio.kernel import geometry_wall
+    from mtstudio.kernel.geometry_kernel import _unique_faces
+    from mtstudio.kernel.history_naming import named_copy
+    free = is_free_form(base)
+    if free and not removed:      # closed all round: the inward offset is quickest, 0.2 s against 17 s by offset sheets on a lofted grip
+        try:
+            closed = _void_shell(*named_copy(base, removed), t)
+            if geometry_wall.looseness(closed) < 3e-5:      # it once came back with edges 0.1 mm loose, and no cut near them worked
+                return geometry_wall.checked(base, removed, closed, t)
+        except ValueError:
+            pass
+    try:
+        if not removed:      # closed all round: there is no face for that tool to open
+            raise ValueError('nothing to open')
+        if free and not per_face:      # on a copy: it alters the solid it is given, also when it fails, and the next way then fails on that
+            shape = _thick(*named_copy(base, removed), -t)
+        else:
+            shape = _thick(base, removed, -t, per_face)
+        return geometry_wall.checked(base, removed, shape, t) if free and not per_face else shape
+    except ValueError as error:
+        if per_face:
+            raise
+        first = error
+    told = None
+    if free and len(_unique_faces(base)) <= 600:
+        try:
+            return geometry_wall.wall(base, removed, t)
+        except (ValueError, RuntimeError) as error:
+            told = error
+    try:
+        shape = _void_shell(*(named_copy(base, removed) if free else (base, removed)), t)     # a filleted body Open CASCADE cannot shell in one step (a saddle)
+        return geometry_wall.checked(base, removed, shape, t) if free else shape
+    except ValueError as error:
+        if told is not None:
+            raise ValueError(f'Shell failed: {told}') from first
+        raise error
 
 
 def make_shell(s):
@@ -276,12 +336,7 @@ def make_shell(s):
         per_face += [(face, sign * value) for face in _select_faces(base, '', [point], way if way and way[0] else None)]
     t = s['thickness']
     if s['side'] == 'inside':
-        try:
-            shape = _thick(base, removed, -t, per_face)
-        except ValueError:
-            if per_face:
-                raise
-            shape = _void_shell(base, removed, t)     # a filleted body Open CASCADE cannot shell in one step (a saddle)
+        shape = _inside_wall(base, removed, t, per_face)
     elif s['side'] == 'outside':
         shape = _thick(base, removed, t, per_face)
     else:

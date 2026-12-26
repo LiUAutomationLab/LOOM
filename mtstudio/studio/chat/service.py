@@ -26,7 +26,7 @@ from mtstudio.knowledge.mt_reuse_match import match_line_group
 from mtstudio.language.mt_source_document import read_source, content_hash
 from mtstudio.studio.studio_database import database_path
 from mtstudio.studio.chat.skills import SKILLS, StudioSkills
-from mtstudio.studio.chat import mentions as studio_chat_mentions
+from mtstudio.studio.chat import mentions as studio_chat_mentions, view_note
 from mtstudio.studio.chat.memory import (MAX_FACT, MAX_FACTS, MAX_INSTRUCTIONS, auto_title, best_match, duplicate_groups, fact_key, facts_used,
                                          forget_request, forget_suggestions, generic_question, normal, remembered_fact, snippet)
 from mtstudio.studio.studio_library_workspace import library_workspace
@@ -62,6 +62,31 @@ CHAT_CONTEXT = 32768   # tokens: what the Chat assumes until Ollama says what it
                        # MT_CHAT_NUM_CTX (or Preferences) still sets one on purpose
 
 
+_GRAPH: list = []
+
+
+def _graph_installed() -> bool:
+    """Whether langgraph can be imported, without importing it: the import takes 2-8 s and the status bar asked on every page load
+    (speed audit SPD-015). The first answer also starts the import on a thread, so a first message does not wait for it either."""
+    if not _GRAPH:
+        import importlib.util
+        try:
+            found = importlib.util.find_spec('langgraph') is not None and importlib.util.find_spec('langgraph.graph') is not None
+        except (ImportError, ValueError):
+            found = False
+        _GRAPH.append(found)
+        if found:
+            import threading
+
+            def warm():
+                try:
+                    import langgraph.graph  # noqa: F401
+                except Exception:   # noqa: BLE001  (a broken install shows when a message is sent, as before)
+                    pass
+            threading.Thread(target=warm, name='langgraph-import', daemon=True).start()
+    return _GRAPH[0]
+
+
 def ollama_root(base_url: str) -> str:
     """The address of an Ollama server without the OpenAI-style /v1 an older setting may carry (http://127.0.0.1:11434/v1 -> http://127.0.0.1:11434)."""
     return (base_url or 'http://127.0.0.1:11434').strip().rstrip('/').removesuffix('/v1')
@@ -93,6 +118,27 @@ def _local_address(url: str) -> bool:
         return False
     return address.is_loopback or address.is_private or address.is_link_local
 
+
+
+GPU_BUSY = 'GPU_BUSY: '   # the start of the refusal the panel turns into "Send anyway" (CH-014)
+
+
+def gpu_job_running(base: str) -> str:
+    """The name of the GPU queue job that is running now, or ''. Only for the local Ollama: a question answered while a bench holds the
+    GPUs slows both, and spoils the bench's timings (CH-014)."""
+    import json as _json
+    from urllib.parse import urlparse
+    if (urlparse(base or '').hostname or '127.0.0.1') not in ('127.0.0.1', 'localhost', '::1'):
+        return ''
+    queue = Path(os.environ.get('GPU_QUEUE_DIR') or Path.home() / '.gpu-queue')
+    for ticket in queue.glob('*.json'):
+        try:
+            row = _json.loads(ticket.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict) and row.get('state') == 'running' and _alive(row.get('pid') or 0):
+            return str(row.get('name') or ticket.stem)[:80]
+    return ''
 
 
 def gpus_in_use(base: str, model: str) -> str:
@@ -318,11 +364,7 @@ class ChatService:
     def status(self):
         """Tell the UI whether a model is configured and which skills are ready."""
         config = ModelConfig.load(self.root)
-        try:
-            import langgraph.graph  # noqa: F401
-            available = True
-        except ImportError:
-            available = False
+        available = _graph_installed()
 
         problem = config.problem()
         message = problem or 'Model supervisor configured. The connection is checked when sending a message.'
@@ -360,11 +402,12 @@ class ChatService:
         return project, path
 
     def _available_templates(self, project, allowed_paths):
-        """List reusable MT classes from this project's library folder."""
+        """List reusable MT classes from this project's folders for parts and assemblies."""
+        from mtstudio.studio.project_places import in_parts
         prefix = f'User Library/{project}/'
         templates = []
         for path in sorted(allowed_paths):
-            if path.startswith(prefix) and '/library/' in path:
+            if path.startswith(prefix) and in_parts(path):
                 templates.append({
                     'source_path': path,
                     'qualified_name': qualified_name(self.root, self.root / path),
@@ -482,7 +525,7 @@ class ChatService:
         if workspace is None:
             workspace = library_workspace(self.root, path, source_override=source, allowed_paths=allowed_paths)
             with self.lock:
-                if len(self._workspaces) >= 8:
+                if len(self._workspaces) >= 4:     # each is a whole evaluated model, up to GBs for a big assembly (speed audit SPD-031)
                     self._workspaces.pop(next(iter(self._workspaces)))
                 self._workspaces[key] = workspace
         if workspace.get('compilation_error'):
@@ -502,16 +545,13 @@ class ChatService:
             return [round(float(v), 4) for v in value] if isinstance(value, list) and len(value) == 3 and all(isinstance(v, (int, float)) for v in value) else None
         words = [text(word, 80) for word in (raw.get('words') or [])[:8] if isinstance(word, str)]
         point, direction = triple(raw.get('point_mm')), triple(raw.get('direction'))
+        named = {key: text(raw.get(key), 80) for key in ('face', 'about') if text(raw.get(key), 80)}   # the face by its steady name and its size (mark_words.py)
         as_mt = ''
         if point:   # the way the Studio itself writes a picked point (module.inline_picks): a fillet's or chamfer's `at` takes a list of them
             d = direction or [0, 0, 0]
             as_mt = 'Pick(' + ', '.join(f'{v:g} mm' for v in point) + ', ' + ', '.join(f'{v:g}' for v in d) + ')'
         return {'kind': raw['kind'], 'feature': text(raw.get('owner'), 80), 'solid': text(raw.get('solid'), 120), 'named_by': words,
-                'meaning': text(raw.get('meaning'), 400), 'point_mm': point, 'direction': direction, 'point_as_mt': as_mt,
-                'how_to_use': ('This is what the person means by "this face", "this edge" or "this corner". feature is the module that made it. '
-                               'To round or chamfer that edge, keep selector "all" and set at = [' + (as_mt or 'Pick(...)') + '] on the '
-                               'FilletEdges or ChamferEdges of that feature (only the edge nearest the point is treated). named_by are the '
-                               'faces that meet there, for your answer in words; they are not selector values.')}
+                'meaning': text(raw.get('meaning'), 400), 'point_mm': point, 'direction': direction, 'point_as_mt': as_mt, **named}
 
     def guided_check(self, payload):
         """The vision model's yes or no on each built step's picture (the step card's Check the pictures)."""
@@ -639,7 +679,7 @@ class ChatService:
         job = {'id': job_id, 'status': 'running', 'events': [], 'result': None, 'stop': threading.Event(), 'name': name, 'started': time.time()}
         scratch = f'User Library/_StepBuild/{name}_{job_id}.mt'
         description = request.strip() + (f'\n\nThe design, checked by the harness:\n{design}' if design else '')
-        job['run'] = self._step_run(payload, request, client)   # kept as a run beside the agents' (harness/runs, kind 'step-build')
+        job['run'] = self._step_run(payload, request, client, job['stop'])   # kept as a run beside the agents' (harness/runs, kind 'step-build')
 
         def run():
             agent = StepAgent(self.root, client, class_name=name, source_path=scratch, stop=job['stop'], small_client=small, features=not os.environ.get('MT_AGENT_SCRIPT'),
@@ -672,7 +712,7 @@ class ChatService:
         threading.Thread(target=run, name=f'step-agent-{job_id}', daemon=True).start()
         return {'job': job_id}
 
-    def _step_run(self, payload, request, client):
+    def _step_run(self, payload, request, client, stop=None):
         """The run that keeps this build on Proposals and Missions; None for a file outside a User Library project."""
         path = str(payload.get('source_path') or '')
         if not path.startswith('User Library/'):
@@ -681,7 +721,7 @@ class ChatService:
             from mtstudio.harness import runs
             from mtstudio.harness.guards import project_of
             base = payload.get('source') if isinstance(payload.get('source'), str) else read_source(self.root / path)
-            run = runs.start_step_build(self.root, project_of(path), source_path=path, task=request, model=getattr(client, 'model', ''), base_source=base)
+            run = runs.start_step_build(self.root, project_of(path), source_path=path, task=request, model=getattr(client, 'model', ''), base_source=base, stop=stop)
             return {'id': run['id'], 'project': run['project']}
         except Exception:   # noqa: BLE001  (the build goes on without its run)
             return None
@@ -716,6 +756,7 @@ class ChatService:
         context = self.context(payload)
         public = {k: v for k, v in context.items() if k not in {'graph', 'source', 'catalog'} and not k.startswith('_')}
         public['mention_models'] = studio_chat_mentions.project_models(context['project'], self.index.allowed_paths(context['project']))   # the @ menu's models
+        public['mention_more'] = studio_chat_mentions.project_extras(self.root, context['project'])   # its Brief requirements and runs (CH-024)
         return public
 
     def _db(self):
@@ -1423,14 +1464,19 @@ class ChatService:
         # The lock covers reading the context and history and saving the turn, not the agent's run: that takes minutes with a model,
         # and held the lock all the while, so listing or deleting conversations waited for it.
         pick = self._pick(payload.get('pick'))
+        view, marks = view_note.check(payload.get('view')), view_note.check_marks(payload.get('marks'))   # what the person sees and marked (chat/view_note.py)
         mentioned = studio_chat_mentions.check(payload.get('mentions'))   # the @ mentions the panel resolved (chat/mentions.py)
         context = self.context(payload)   # evaluated outside the lock: seconds for a large assembly, and listing or search waited (audit CS-026)
         if changes:
             context['_changes'] = changes   # the reply and the edit prompt say what happens to a passing change (chat/agent.py, audit CS-009)
         if pick:
-            context['pick'] = pick   # what the person pointed at in 3D: the model reads it in the active context ("this edge")
+            context['pick'] = pick   # what the person pointed at in 3D: the model reads it after the message ("this edge")
+        if view:
+            context['view'] = view
+        if marks:
+            context['marks'] = marks
         if mentioned:   # one line per @ mention: what the person means by @width, @Bracket or @block.edge
-            context['mentions'] = studio_chat_mentions.context_lines(mentioned, root=self.root, source=context['source'], allowed_paths=self.index.allowed_paths(context['project']))
+            context['mentions'] = studio_chat_mentions.context_lines(mentioned, root=self.root, source=context['source'], allowed_paths=self.index.allowed_paths(context['project']), project=context['project'])
         if document:
             context['open_document'] = document   # the document open on the Documents page: "this specification" means it
         if skill:
@@ -1463,6 +1509,11 @@ class ChatService:
                 if not (continue_from and re.fullmatch(r'[0-9a-f]{32}', thread_id or '') and not self._thread_exists(thread_id)):
                     raise
                 history = []
+            branch = payload.get('branch_from_turn')   # an earlier message edited and sent again: the turns from it on leave the model's view (CH-010)
+            if thread_id and isinstance(branch, int) and not isinstance(branch, bool) and branch > 0:
+                self._branch_out(thread_id, branch)
+                history = [turn for turn in history if int(turn.get('turn_id') or 0) < branch]
+            history = [turn for turn in history if not turn.get('branched_out')]
             asked = question
             if continue_from and continue_from.strip() and not (history and history[-1].get('stopped')):   # the model has not seen it: it goes with the message
                 asked = (question + '\n\nYour answer so far, cut off by Stop (go on from its end, do not repeat it):\n' + continue_from.strip())[:7_900]
@@ -1483,6 +1534,15 @@ class ChatService:
 
         try:
             config = ModelConfig.load(self.root)
+            once = str(payload.get('model_once') or '').strip()   # Ask again with another local model, for this one answer (CH-023)
+            if once and once != config.model:
+                if config.provider != 'ollama' or not re.fullmatch(r'[\w.:/-]{1,120}', once):
+                    raise ValueError('Ask again with another model works with the local (Ollama) models only.')
+                import dataclasses
+                config = dataclasses.replace(config, model=once)
+            if self.model_factory is None and config.provider == 'ollama' and payload.get('gpu_ok') is not True and (job := gpu_job_running(config.base_url)):
+                raise ValueError(f'{GPU_BUSY}The GPUs are running a queued job ({job}). An answer now slows both down and spoils its timings. '
+                                 'Send anyway, or ask again when it is done.')
             model = self.model_factory() if self.model_factory is not None else config.create()
             if images and (not model or (self.model_factory is None and not _model_sees(config))):
                 raise ValueError('The chat model cannot read pictures. Choose one that can (qwen3.8 or Claude) in Preferences > Assistant.')
@@ -1522,12 +1582,17 @@ class ChatService:
         try:
             if on_event is not None and new_thread:
                 on_event({'type': 'thread', 'thread_id': thread_id})   # the panel keeps the conversation of a turn it stops
-            result = agent.run()
+            from mtstudio.harness import gpu_gate
+            local = not config.provider or config.provider == 'ollama'
+            with gpu_gate.using(config.model if local else '', 'chat'):   # a run that starts meanwhile does not unload the Chat's model (HB-009)
+                result = agent.run()
         except ChatCancelled:   # Stop: the turn is saved as far as it got, marked stopped, so the model sees it next turn (audit CU-014)
             if not ephemeral:
                 self._save_stopped(thread_id, context, question, heard['text'], action, round(time.perf_counter() - started, 1), images)
             raise
         seconds = round(time.perf_counter() - started, 1)
+        if isinstance(getattr(agent, 'metrics', None), dict):   # how this message started, for the answer's foot (CH-013)
+            agent.metrics['start'] = 'router' if config.router else config.mode
         try:
             from mtstudio.studio import perf_log
             perf_log.record('CHAT', '/chat/turn', 200, seconds, {'first_word': agent.metrics['first_word_s'], 'model': agent.metrics['model_s'],
@@ -1537,6 +1602,9 @@ class ChatService:
         stale = self._source_is_unchanged(context)
 
         thread_id = thread_id or uuid.uuid4().hex
+        if agent.metrics.get('prompt_peak'):   # what /context shows as measured (CH-006)
+            from mtstudio.studio.chat import context as chat_context
+            chat_context.LAST_PROMPT[thread_id] = {'tokens': agent.metrics['prompt_peak'], 'model': config.model, 'provider': config.provider, 'at': time.time()}
         visible_context = _visible(context)
         response = {
             'thread_id': thread_id,
@@ -1593,7 +1661,12 @@ class ChatService:
         if named:
             response['read_files'] = named    # the drawing files the message named, read as attachments
         if pick:   # the face, edge or corner pointed at with this message: kept with the turn, so the question shows it after a reload too
-            response['picks'] = [{key: pick[key] for key in ('kind', 'feature', 'solid', 'named_by', 'point_mm')}]
+            response['picks'] = [{key: pick[key] for key in ('kind', 'feature', 'solid', 'named_by', 'point_mm', 'face') if key in pick}]
+        if marks:
+            response['marks'] = marks
+        note = view_note.text(context, asked)
+        if note:   # the next turn's prompt repeats this message as it was sent
+            response['view_note'] = note
         if not ephemeral:   # the run files have their own locks
             self._record_run(thread_id, context, question, response, config)
             self._adopt_helpers(thread_id, context, response)
@@ -1686,6 +1759,20 @@ class ChatService:
             if whole and origin != project:
                 con.execute('UPDATE OR IGNORE chat_note SET project_id=? WHERE project_id=?', (project, origin))
 
+    def _branch_out(self, thread_id, from_turn: int) -> None:
+        """Mark the stored turns from `from_turn` on as left behind by an edit (CH-010): kept and shown, never sent to the model again."""
+        con = self._db()
+        try:
+            rows = con.execute('SELECT turn_id, response_json FROM chat_turn WHERE thread_id=? AND turn_id>=?', (thread_id, from_turn)).fetchall()
+            for row in rows:
+                value = json.loads(row['response_json'] or '{}')
+                if not value.get('branched_out'):
+                    value['branched_out'] = True
+                    con.execute('UPDATE chat_turn SET response_json=? WHERE turn_id=?', (json.dumps(value), row['turn_id']))
+            con.commit()
+        finally:
+            con.close()
+
     def _thread_exists(self, thread_id) -> bool:
         con = self._db()
         try:
@@ -1697,7 +1784,7 @@ class ChatService:
         """A turn the person stopped, saved as far as the panel saw it and marked stopped (audit CU-014): Continue then goes on in the same
         conversation, and the model reads the cut-off answer as its own. Nothing it proposed is kept. Never raises: Stop must stay Stop."""
         response = {'thread_id': thread_id, 'reply': text, 'trace': [], 'observations': [], 'mode': 'model', 'context': _visible(context), 'read_only': True,
-                    'seconds': seconds, 'action': action, 'plan': [], 'stopped': True}
+                    'seconds': seconds, 'action': action, 'plan': [], 'stopped': True, **({'view_note': note} if (note := view_note.text(context, question)) else {})}
         try:
             with self.lock:
                 self._save_turn(thread_id, context, question, response, pictures)

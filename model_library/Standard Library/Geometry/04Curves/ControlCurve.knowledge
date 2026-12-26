@@ -1,0 +1,9 @@
+knowledge Geometry.Curves.ControlCurve {
+  input points "control points in order; the curve touches only the first and the last";
+  input degree "3 is usual, 5 smoother over a long sweep";
+  input weights "one per point: above 1 pulls harder, below 1 less; empty pulls evenly";
+  input closed "true makes a loop";
+  aliases { "control point curve"; "cv curve"; "control vertex curve"; "nurbs curve"; "bezier curve"; }
+  works "draws a smooth curve that leans toward its control points";
+  returns "new";
+}

@@ -4,6 +4,7 @@ import { api } from './model.js';
 import { commandKeys } from './commandMap.js';
 import { buildReference, filterReference } from './commandReference.js';
 import './featureGuide.css';
+import { t } from './i18n/index.js';
 
 const KINDS = ['All', 'Feature', 'Studio'];
 const ask = command => api('/api/library/command', { method: 'POST', body: JSON.stringify({ command, params: {} }) });
@@ -29,25 +30,25 @@ export default function CommandReference({ onClose }) {
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="modal command-reference-dialog" role="dialog" aria-modal="true" aria-labelledby="command-reference-title" style={{ width: 'min(960px, 94vw)', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}
       onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
-      <div className="modal-heading"><h2 id="command-reference-title">Command reference</h2><button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
+      <div className="modal-heading"><h2 id="command-reference-title">{t('Command reference')}</h2><button type="button" className="icon-button" title={t('Close')} aria-label={t('Close')} onClick={onClose}><X size={16} /></button></div>
       <div className="command-reference">
         <header>
           <Search size={14} aria-hidden="true" />
-          <input type="search" autoFocus aria-label="Search commands" placeholder="Search by name, value or what it does" value={query} spellCheck={false} onChange={event => setQuery(event.target.value)} />
-          <span role="tablist" aria-label="Kinds of command">{KINDS.map(name => <button type="button" role="tab" key={name} aria-selected={kind === name} className={`module-word${kind === name ? ' on' : ''}`} onClick={() => setKind(name)}>{name}</button>)}</span>
-          <small>{loading ? 'Loading…' : `${shown.length} of ${rows.length}`}</small>
+          <input type="search" autoFocus aria-label={t('Search commands')} placeholder={t('Search by name, value or what it does')} value={query} spellCheck={false} onChange={event => setQuery(event.target.value)} />
+          <span role="tablist" aria-label={t('Kinds of command')}>{KINDS.map(name => <button type="button" role="tab" key={name} aria-selected={kind === name} className={`module-word${kind === name ? ' on' : ''}`} onClick={() => setKind(name)}>{name}</button>)}</span>
+          <small>{loading ? t('Loading…') : t('{length} of {length2}', { length: shown.length, length2: rows.length })}</small>
         </header>
         {error && <p role="alert" className="three-group-error">{error}</p>}
         <div className="cr-list">
-          <table aria-label="Commands">
-            <thead><tr><th>Command</th><th>What it does</th><th>Values</th></tr></thead>
+          <table aria-label={t('Commands')}>
+            <thead><tr><th>{t('Command')}</th><th>{t('What it does')}</th><th>{t('Values')}</th></tr></thead>
             <tbody>{shown.map(row => <tr key={`${row.kind}:${row.id}`}>
               <td><b>{row.name}</b>{row.key && <> <kbd>{row.key}</kbd></>}<br /><small>{row.kind}{row.group ? ` · ${row.group}` : ''}</small></td>
               <td>{row.summary}{row.outputs.length > 0 && <><br /><small>gives {row.outputs.join(', ')}</small></>}</td>
               <td>{row.values.length ? row.values.map(text => <div key={text}><code>{text}</code></div>) : <small>none</small>}</td>
             </tr>)}</tbody>
           </table>
-          {!loading && shown.length === 0 && <p>No command matches "{query}".</p>}
+          {!loading && shown.length === 0 && <p>{t('No command matches "{query}".', { query: query })}</p>}
         </div>
       </div>
     </div>

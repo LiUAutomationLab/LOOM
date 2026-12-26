@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.ModelProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a model is kept as a document, such as a configuration or a parameter file.";
+}

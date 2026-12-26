@@ -4,7 +4,7 @@ MT ISO273 {
     id "ISO 273";
     title "Clearance holes for bolts and screws";
     revision "snapshot";
-    status draft;
+    status as-received;
     date "2026-11-12";
     profile norm;
     documentType "Documents.Types.Standards.DimensionalStandard";

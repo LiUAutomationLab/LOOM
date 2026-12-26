@@ -4,6 +4,7 @@
 import React, { useSyncExternalStore } from 'react';
 import { getValues, subscribe, updateSetting } from '../settings.js';
 import { QUICK_SNAPS, SNAP_STRIP_ICONS, snapSettingId } from './sketchSnaps.js';
+import { t } from '../i18n/index.js';
 
 function SnapIcon({ icon }) {
   return <svg width={14} height={14} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -15,9 +16,9 @@ function SnapIcon({ icon }) {
 
 export function SnapStrip() {
   const values = useSyncExternalStore(subscribe, getValues, getValues);
-  return <span className="sk-snapstrip" role="group" aria-label="Snaps">
+  return <span className="sk-snapstrip" role="group" aria-label={t('Snaps')}>
     {QUICK_SNAPS.map(([id, label]) => { const on = values[snapSettingId(id)] !== false; return <button key={id} type="button" className={on ? 'on' : 'off'} aria-pressed={on}
-      title={`${label} snap: ${on ? 'on' : 'off'} (click to switch; also in Preferences > Design > Sketch snaps)`} aria-label={`${label} snap`}
+      title={`${label} snap: ${on ? 'on' : 'off'} (click to switch; also in Preferences > Design > Sketch snaps)`} aria-label={t('{label} snap', { label: label })}
       onClick={() => updateSetting(snapSettingId(id), !on)}><SnapIcon icon={SNAP_STRIP_ICONS[id]} /></button>; })}
   </span>;
 }

@@ -8,8 +8,8 @@ import { chromium } from 'playwright-core';
 //   STUDIO_URL=http://127.0.0.1:3097/ node test-tab-strip-browser.mjs
 const base = studioForTests();
 const executablePath = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const MODELS = ['B2SimpleTruss/B2SimpleTruss', 'B3SlopedRoof/B3SlopedRoof', 'B4DiagonalPanels/B4DiagonalPanels', 'B5WovenCurves/B5WovenCurves', 'Bicycle/Bicycle', 'Bicycle/library/AccessoriesCockpit',
-  'Bicycle/library/AccessoriesFork', 'Bicycle/library/AccessoriesFrame'].map(name => `User Library/${name}.mt`);   // eight: the most tabs the Studio keeps open
+const MODELS = ['B2SimpleTruss/B2SimpleTruss', 'B3SlopedRoof/B3SlopedRoof', 'B4DiagonalPanels/B4DiagonalPanels', 'B5WovenCurves/B5WovenCurves', 'Bicycle/Bicycle', 'Bicycle/Parts/Made/AccessoriesCockpit',
+  'Bicycle/Parts/Made/AccessoriesFork', 'Bicycle/Parts/Made/AccessoriesFrame'].map(name => `User Library/${name}.mt`);   // eight: the most tabs the Studio keeps open
 
 async function open(browser, tabs, viewport = { width: 1100, height: 700 }) {
   const context = await browser.newContext({ viewport });
@@ -22,11 +22,14 @@ async function open(browser, tabs, viewport = { width: 1100, height: 700 }) {
   return { context, page };
 }
 const state = page => page.evaluate(() => {
-  const strip = document.querySelector('.doc-tabs'), box = element => { const r = element?.getBoundingClientRect(); return r && { left: r.left, right: r.right, width: r.width, height: r.height }; };
+  const strip = document.querySelector('.doc-tabs'), box = element => { const r = element?.getBoundingClientRect(); return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
   return { scrollLeft: strip.scrollLeft, room: strip.scrollWidth - strip.clientWidth, left: !document.querySelector('.doc-tabs-arrow.left').hidden, right: !document.querySelector('.doc-tabs-arrow.right').hidden,
     track: box(document.querySelector('.doc-tabs-track')), thumb: box(document.querySelector('.doc-tabs-thumb')), strip: box(strip), views: box(document.querySelector('.topbar-actions')), plus: box(document.querySelector('.doc-tab-new')),
     active: document.querySelector('.doc-tab.active .doc-tab-label span')?.textContent };
 });
+
+// clear of the view switch: on a row of their own above it (where the tabs are now), or ending before it starts
+const clearOf = (box, views) => box.bottom <= views.top + 1 || box.right <= views.left + 1;
 
 test('every tab fits: no arrows and no line', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
@@ -43,13 +46,13 @@ test('every tab fits: no arrows and no line', async () => {
 test('more tabs than room: arrows, a glowing line that can be dragged, the wheel, and the tabs stay clear of the view switch', async () => {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
-    const { context, page } = await open(browser, MODELS);
+    const { context, page } = await open(browser, MODELS, { width: 1000, height: 700 });
     let s = await state(page);
     assert.ok(s.room > 100, `there is something to scroll (${s.room})`);
     assert.equal(s.left, false, 'at the start: no left arrow');
     assert.equal(s.right, true, 'and a right arrow');
-    assert.ok(s.strip.right <= s.views.left + 1, `the tabs end (${s.strip.right}) before the view switch starts (${s.views.left})`);
-    assert.ok(s.plus.right <= s.views.left + 1, 'the + is not under the view switch either');
+    assert.ok(clearOf(s.strip, s.views), `the tabs (${JSON.stringify(s.strip)}) are clear of the view switch (${JSON.stringify(s.views)})`);
+    assert.ok(clearOf(s.plus, s.views), 'the + is not under the view switch either');
     assert.ok(s.thumb.width >= 28 && s.thumb.width < s.track.width, 'a thumb shorter than its track');
     assert.ok(s.thumb.height <= 6, 'a slim line');
     const glow = await page.locator('.doc-tabs-thumb').evaluate(element => getComputedStyle(element).boxShadow);
@@ -80,7 +83,7 @@ test('more tabs than room: arrows, a glowing line that can be dragged, the wheel
     assert.ok(s.scrollLeft < 2, 'dragged back to the start');
 
     // the wheel over the tabs scrolls them sideways
-    await page.mouse.move((s.strip.left + s.strip.right) / 2, s.strip.height ? 20 : 20);
+    await page.mouse.move((s.strip.left + s.strip.right) / 2, (s.strip.top + s.strip.bottom) / 2 - 3);
     await page.mouse.wheel(0, 240);
     await page.waitForFunction(() => document.querySelector('.doc-tabs').scrollLeft > 100);
 
@@ -106,7 +109,7 @@ test('narrower window: the arrows still keep the tabs clear of the view switch',
   try {
     const { context, page } = await open(browser, MODELS, { width: 900, height: 700 });
     const s = await state(page);
-    assert.ok(s.strip.right <= s.views.left + 1, `strip ${s.strip.right} vs views ${s.views.left}`);
+    assert.ok(clearOf(s.strip, s.views), `strip ${JSON.stringify(s.strip)} vs views ${JSON.stringify(s.views)}`);
     assert.equal(s.right, true);
     await context.close();
   } finally { await browser.close(); }

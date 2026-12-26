@@ -9,6 +9,7 @@ import { profileSummary } from './sketchModel.js';
 import { CircleCheck, CircleX, Ruler, TriangleAlert, Unlink } from 'lucide-react';
 import { RelationIcon } from './RelationIcon.jsx';
 import { RELATION_FILTERS, STATUS_WORDS, filterRelations } from './sketchRelationList.js';
+import { t } from '../i18n/index.js';
 
 // The step buttons now live with the one value box (ValueBox.jsx, audit X-001); kept here for the editor's imports.
 export { StepButtons };
@@ -50,17 +51,17 @@ export function ConstrainerPanel({ rows, selectedNames = [], onRemove, onPick, o
   const [filter, setFilter] = useState('all');
   const shown = filterRelations(rows, filter, selectedNames);
   const count = id => filterRelations(rows, id, selectedNames).length;
-  return <div className={`sk-side-panel${docked ? ' docked' : ''}`} role="dialog" aria-label="Relations list" onPointerDown={event => event.stopPropagation()} onPointerLeave={() => onHover?.(null)}>
-    <div className="sk-side-head"><strong>Relations and dimensions</strong><button type="button" className="sk-pill" onClick={onClose} aria-label="Close">Close</button></div>
-    <div className="sk-rel-filters" role="radiogroup" aria-label="Show">{RELATION_FILTERS.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={filter === id} className={filter === id ? 'on' : ''} onClick={() => setFilter(id)}>{label} {count(id)}</button>)}</div>
-    {!rows.length && <p className="sk-side-empty">No relations or dimensions yet.</p>}
-    {rows.length > 0 && !shown.length && <p className="sk-side-empty">{filter === 'selected' ? 'Nothing selected has a relation or dimension.' : 'None.'}</p>}
+  return <div className={`sk-side-panel${docked ? ' docked' : ''}`} role="dialog" aria-label={t('Relations list')} onPointerDown={event => event.stopPropagation()} onPointerLeave={() => onHover?.(null)}>
+    <div className="sk-side-head"><strong>{t('Relations and dimensions')}</strong><button type="button" className="sk-pill" onClick={onClose} aria-label={t('Close')}>{t('Close')}</button></div>
+    <div className="sk-rel-filters" role="radiogroup" aria-label={t('Show')}>{RELATION_FILTERS.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={filter === id} className={filter === id ? 'on' : ''} onClick={() => setFilter(id)}>{label} {count(id)}</button>)}</div>
+    {!rows.length && <p className="sk-side-empty">{t('No relations or dimensions yet.')}</p>}
+    {rows.length > 0 && !shown.length && <p className="sk-side-empty">{filter === 'selected' ? t('Nothing selected has a relation or dimension.') : t('None.')}</p>}
     <ul className="sk-side-list">{shown.map(row => { const Status = STATUS_ICONS[row.status] || CircleCheck; return <li key={row.index} className={`${row.status === 'conflict' ? 'bad' : row.status === 'ok' ? '' : 'warn'}`}
       onPointerEnter={() => onHover?.(row)} onPointerLeave={() => onHover?.(null)}>
       <span className={`sk-rel-status ${row.status}`} title={STATUS_WORDS[row.status]} aria-label={STATUS_WORDS[row.status]}><Status size={13} /></span>
       {row.relation ? <RelationIcon name={row.relation} size={15} /> : <Ruler size={15} className="sk-rel-svg" aria-hidden="true" />}
-      <button type="button" className="sk-side-text" onClick={() => onPick(row)} title={`${STATUS_WORDS[row.status]}. In MT: ${row.statement}`}>{row.text}</button>
-      <button type="button" className="sk-side-remove" onClick={() => onRemove(row)} aria-label={`Remove ${row.text}`}>Remove</button></li>; })}</ul>
+      <button type="button" className="sk-side-text" onClick={() => onPick(row)} title={t('{value}. In MT: {statement}', { value: STATUS_WORDS[row.status], statement: row.statement })}>{row.text}</button>
+      <button type="button" className="sk-side-remove" onClick={() => onRemove(row)} aria-label={t('Remove {text}', { text: row.text })}>{t('Remove')}</button></li>; })}</ul>
   </div>;
 }
 
@@ -78,15 +79,15 @@ export function InspectPanel({ solved, onApply, onClose, use = 'extrude', onUse,
     ['Repeated relations', (solved?.redundant || []).map(say).join('; ') || 'none'],
     ...(solved?.notes?.length ? [['Check', solved.notes.join('; ')]] : []),
   ];
-  return <div className={`sk-side-panel${docked ? ' docked' : ''}`} role="dialog" aria-label="Inspect sketch" onPointerDown={event => event.stopPropagation()}>
-    <div className="sk-side-head"><strong>Inspect sketch</strong><button type="button" className="sk-pill" onClick={onClose} aria-label="Close">Close</button></div>
-    {onUse && <label className="sk-ask-row">Check it for <select value={use} aria-label="Check it for" onChange={event => onUse(event.target.value)}>{USES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>}
+  return <div className={`sk-side-panel${docked ? ' docked' : ''}`} role="dialog" aria-label={t('Inspect sketch')} onPointerDown={event => event.stopPropagation()}>
+    <div className="sk-side-head"><strong>{t('Inspect sketch')}</strong><button type="button" className="sk-pill" onClick={onClose} aria-label={t('Close')}>{t('Close')}</button></div>
+    {onUse && <label className="sk-ask-row">{t('Check it for')} <select value={use} aria-label={t('Check it for')} onChange={event => onUse(event.target.value)}>{USES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>}
     <dl className="sk-inspect">{lines.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}</dl>
-    {checks.length > 0 && <ul className="sk-inspect-findings" aria-label="Where the problems are">{checks.slice(0, 12).map((row, index) => <li key={index}><button type="button" className="sk-pill" onClick={() => onShow?.(row)}>{row.kind === 'open' ? 'Open end' : row.kind === 'cross' ? 'Crossing' : row.kind === 'use' ? USES.find(([id]) => id === use)[1] : 'Overlap'}</button> {row.message}</li>)}
+    {checks.length > 0 && <ul className="sk-inspect-findings" aria-label={t('Where the problems are')}>{checks.slice(0, 12).map((row, index) => <li key={index}><button type="button" className="sk-pill" onClick={() => onShow?.(row)}>{row.kind === 'open' ? t('Open end') : row.kind === 'cross' ? t('Crossing') : row.kind === 'use' ? USES.find(([id]) => id === use)[1] : t('Overlap')}</button> {row.message}</li>)}
       {checks.length > 12 && <li>and {checks.length - 12} more</li>}</ul>}
-    {onCloseGaps && look.loose_ends?.length > 1 && <div className="sk-side-suggest"><label>Close gaps up to <input value={reach} size={5} inputMode="decimal" aria-label="Largest gap to close (mm)" onChange={event => setReach(event.target.value)} /> mm</label>
-      <button type="button" className="sk-pill done" disabled={!gaps.length} onClick={() => onCloseGaps(gaps)}>{gaps.length ? `Close ${gaps.length} (largest ${Number((gaps[gaps.length - 1].gap * 1000).toPrecision(2))} mm)` : 'None this small'}</button></div>}
-    {solved?.suggest?.length > 0 && <div className="sk-side-suggest"><span>{solved.suggest.length} relation{solved.suggest.length === 1 ? '' : 's'} the drawing nearly keeps: {solved.suggest.slice(0, 6).join('; ')}</span>
-      <button type="button" className="sk-pill done" onClick={onApply}>AutoConstrain</button></div>}
+    {onCloseGaps && look.loose_ends?.length > 1 && <div className="sk-side-suggest"><label>{t('Close gaps up to')} <input value={reach} size={5} inputMode="decimal" aria-label={t('Largest gap to close (mm)')} onChange={event => setReach(event.target.value)} /> mm</label>
+      <button type="button" className="sk-pill done" disabled={!gaps.length} onClick={() => onCloseGaps(gaps)}>{gaps.length ? t('Close {length} (largest {value} mm)', { length: gaps.length, value: Number((gaps[gaps.length - 1].gap * 1000).toPrecision(2)) }) : t('None this small')}</button></div>}
+    {solved?.suggest?.length > 0 && <div className="sk-side-suggest"><span>{solved.suggest.length} relation{solved.suggest.length === 1 ? '' : 's'} {t('the drawing nearly keeps:')} {solved.suggest.slice(0, 6).join('; ')}</span>
+      <button type="button" className="sk-pill done" onClick={onApply}>{t('AutoConstrain')}</button></div>}
   </div>;
 }

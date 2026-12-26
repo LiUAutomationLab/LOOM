@@ -1,0 +1,4 @@
+knowledge Optimization.Problem.Objective {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to name a quantity the study minimises or maximises, such as mass to minimise, with a weight.";
+}

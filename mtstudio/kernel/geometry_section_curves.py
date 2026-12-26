@@ -65,6 +65,17 @@ def wire_samples(wire, length):
     return [[p.X(), p.Y(), p.Z()] for p in points]
 
 
+def exact_recipe(wire, most=64):
+    """The recipe of a wire's own edges, so a surface or a sweep made from the curve lies exactly on the skin it was cut from; None for a line of very many pieces
+    (a faceted body), where its samples serve."""
+    from mtstudio.kernel.geometry_surface_options_more import chain_recipe
+    edges = _edges(wire)
+    try:
+        return chain_recipe(edges) if 0 < len(edges) <= most else None
+    except (ValueError, RuntimeError):
+        return None
+
+
 def curve_result(section, what):
     """The kernel outputs of a section: curve (the longest loop), length (all loops together) and loops (how many)."""
     loops = loops_of(section)
@@ -77,6 +88,9 @@ def curve_result(section, what):
     curve = {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'section curve', 'length': length, 'closed': closed,
              'segment_count': len(_edges(wire)), 'points': [{'coordinates': list(samples[0])}, {'coordinates': list(samples[-1])}],
              'samples': samples}
+    exact = exact_recipe(wire)
+    if exact:
+        curve['curve_spec'] = exact
     return {'curve': curve, 'length': sum(row[1] for row in loops), 'loops': len(loops)}
 
 

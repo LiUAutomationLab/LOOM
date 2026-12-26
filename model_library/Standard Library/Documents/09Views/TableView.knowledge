@@ -1,0 +1,4 @@
+knowledge Documents.Views.TableView {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to show a table of a document as a grid of rows and columns, unlike GraphView which shows links.";
+}

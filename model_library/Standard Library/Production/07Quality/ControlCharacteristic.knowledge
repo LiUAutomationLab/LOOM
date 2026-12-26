@@ -1,0 +1,4 @@
+knowledge Production.Quality.ControlCharacteristic {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record a characteristic production checks, with the method, how often, and the reaction plan when it is out of limits.";
+}

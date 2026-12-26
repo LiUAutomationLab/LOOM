@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Figure {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to add a picture or drawing view with its caption to a document.";
+}

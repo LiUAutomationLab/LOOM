@@ -242,6 +242,15 @@ def read(meshes, trace, source, parameters):
                 if same and float(np.dot(main['axis'], axis)) > 0:
                     main['parts'] = sorted(set(main['parts']) | set(parts))
                     main['steps'].append(name)
+                elif kind == 'slide' and main['type'] == 'slide':
+                    # the same parameter slides another part another way (the second finger of a gripper opens the other way): it rides on
+                    # the first slide, moving by the difference of the two slides for each unit of the parameter
+                    rel = np.asarray(axis, float) - np.asarray(main['axis'], float)
+                    amount = float(np.linalg.norm(rel))
+                    centre = np.vstack([np.asarray(meshes[k]['vertices'], float).reshape(-1, 3) for k in parts]).mean(axis=0)
+                    main['riders'].append({'parts': sorted(parts), 'type': 'slide', 'axis': _snap(rel / amount), 'pos': _snap(centre), 'ratio': amount})
+                    main['parts'] = sorted(set(main['parts']) | set(parts))
+                    main['steps'].append(name)
                 else:
                     held.append({'step': name, 'class': cls, 'parts': sorted(parts),
                                  'why': f'{pname} also drives {main["step"]} about another axis: one parameter driving two joints is not simulated yet'})
@@ -263,6 +272,70 @@ def read(meshes, trace, source, parameters):
         f['parent'] = parent
         f['source'] = 'joint step'
     return {'joints': joints, 'fixed': fixed, 'held': held, 'bound': bound, 'steps': len(steps)}
+
+
+def welded(meshes):
+    """[(bead, part, part)]: the ids of each weld bead laid where two parts touch, and of those two parts. A bead keeps how both were built
+    (its `build` names them), so it is known without measuring, wherever the weld line, WeldAtContact or a project's own weld class laid it. A bead
+    moved later together with its parts carries the same moves on top."""
+    import json
+    beads = []
+    for key, mesh in meshes.items():
+        build, moves = mesh.get('build'), []
+        while isinstance(build, dict) and build.get('op') == 'transform':
+            moves.append(build)
+            build = build.get('base')
+        if isinstance(build, dict) and build.get('op') == 'contact_weld':
+            beads.append((key, build, moves))
+    if not beads:
+        return []
+    said = lambda build: json.dumps(build, sort_keys=True, default=str)
+    where = {}
+    for key, mesh in meshes.items():
+        build, moves = mesh.get('build'), []
+        while isinstance(build, dict):      # as the part stood before each of its last moves
+            where.setdefault((said(build), tuple(signature(move) for move in moves)), key)
+            if build.get('op') != 'transform':
+                break
+            moves.append(build)
+            build = build.get('base')
+    found = []
+    for key, build, moves in beads:
+        after = tuple(signature(move) for move in moves)
+        ends = [where.get((said(build.get(end)), after)) for end in ('a', 'b')]
+        if any(ends):
+            found.append((key, *ends))
+    return found
+
+
+def attach_welds(joints, meshes):
+    """The beads move with the parts they join: a bead goes to every joint that moves both its parts, or the only one of them that is in the model.
+    [(joint, bead, moved part, part that stays)] for the welds a joint would tear: those beads stay with the part that stays."""
+    torn, pairs = [], welded(meshes) if joints else []
+    for joint in joints:
+        parts = set(joint['parts'])
+        for bead, a, b in pairs:
+            ends = [end for end in (a, b) if end]
+            on = [end for end in ends if end in parts]
+            if len(on) == len(ends):
+                parts.add(bead)
+            elif on:
+                torn.append((joint, bead, on[0], next(end for end in ends if end not in parts)))
+        joint['parts'] = sorted(parts)
+        for rider in joint.get('riders') or []:
+            mine = set(rider['parts'])
+            rider['parts'] = sorted(mine | {bead for bead, a, b in pairs if bead in parts and all(end in mine for end in (a, b) if end)})
+    return torn
+
+
+def torn_notes(torn, meshes):
+    """What a run says about them, one line for each pair of parts: rows for `held`."""
+    name = lambda key: str(meshes[key].get('label') or key)
+    rows = {}
+    for joint, _, moved, stays in torn:
+        rows.setdefault((joint['parameter'], moved, stays), {'step': joint.get('step') or joint['parameter'], 'class': 'WeldJoint', 'parts': sorted((moved, stays)),
+                        'why': f"{name(moved)} is welded to {name(stays)}, but {joint['parameter']} moves only {name(moved)}: fix the two together, or take the weld away"})
+    return list(rows.values())
 
 
 def attach_fixed(joints, fixed):

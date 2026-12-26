@@ -1,0 +1,4 @@
+knowledge Documents.Structure.DrawingNote {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a note on a drawing tied to the views or features it applies to, such as a surface finish note.";
+}

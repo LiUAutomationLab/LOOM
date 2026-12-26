@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BODIES_FOR_NUDGE, declaredRole, modelKind } from './src/modelKind.js';
+import { BODIES_FOR_NUDGE, declaredRole, drivenTurns, modelKind } from './src/modelKind.js';
 
 const part = 'MT A {\n  descriptor { role Part; usage Template; }\n}';
 const assembly = 'MT A {\n  descriptor { role Assembly; usage Template; }\n}';
@@ -29,7 +29,11 @@ test('a declared role wins over what the modules say', () => {
 });
 
 test('the label counts bodies of a part, and a document is a document', () => {
-  assert.equal(modelKind({ source: plain, classes: [], bodies: 7 }).label, 'Part · 7 bodies');
+  assert.equal(modelKind({ source: plain, classes: [], bodies: 7 }).label, 'Loose bodies · 7');
+  assert.equal(modelKind({ source: plain, classes: [], bodies: 7, names: 1 }).label, 'Part · 7 bodies', 'one list of seven');
+  assert.equal(modelKind({ source: part, classes: [], bodies: 7 }).label, 'Part · 7 bodies', 'the file says it is a part');
+  assert.equal(modelKind({ source: plain, classes: ['Geometry.Weldments.Frame'], bodies: 7 }).label, 'Part · 7 bodies', 'a welded frame');
+  assert.equal(modelKind({ source: plain, classes: [], bodies: 2 }).label, 'Part · 2 bodies');
   assert.equal(modelKind({ source: plain, classes: [], bodies: 1 }).label, 'Part');
   assert.equal(modelKind({ source: 'MT D { descriptor { role Document; } }', classes: [] }).label, 'Document');
   assert.equal(modelKind({ source: 'MT D { descriptor { role Declaration; } }', classes: [] }).shown, false);
@@ -71,4 +75,26 @@ test('a hinge with its mates is one joint: mates and couplings among the joint c
   assert.equal(modelKind({ source: assembly, classes: ['Constrain'].map(joint) }).label, 'Assembly · 1 mate');
   assert.equal(modelKind({ source: assembly, classes: ['RevoluteJoint', 'RevoluteJoint', 'GearCoupling'].map(joint) }).label, 'Assembly · 2 joints');
   assert.equal(modelKind({ source: plain, classes: ['MotionLink'].map(joint) }).kind, 'Assembly');
+});
+
+test('a robot arm drawn with rotate steps is not told it has no joints (audit ROB-008)', () => {
+  const arm = `MT Arm {
+  descriptor { usage Template; }
+  inputs { Angle q1 = 0 deg; Angle q2 = 0 deg; Length reach = 1 m; }
+  body {
+    module Geometry.Operations.RotateSolid ring;
+    module Geometry.Operations.RotateSolid link_1;
+    module Geometry.Operations.RotateSolid link_2;
+    module Geometry.Operations.RotateSolid fixedTurn;
+    module Geometry.Solids.Box block;
+    ring.angle = inputs.q1; link_1.angle = inputs.q1; link_2.angle = inputs.q2;
+    fixedTurn.angle = 90 deg;
+    block.angle = inputs.reach;
+  }
+}`;
+  assert.equal(drivenTurns(arm), 2, 'counted by parameter: q1 turns two pieces, the fixed turn and the box are none');
+  const kind = modelKind({ source: arm, classes: ['Geometry.Operations.RotateSolid', 'Geometry.Solids.Box'], bodies: 5 });
+  assert.equal(kind.turns, 2);
+  assert.ok(kind.nudge, 'it is still asked whether it is an assembly, with words that are true');
+  assert.equal(modelKind({ source: plain, classes: ['Geometry.Solids.Box'], bodies: 5 }).turns, 0);
 });

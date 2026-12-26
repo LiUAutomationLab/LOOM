@@ -1,36 +1,79 @@
 // Pure helpers for the Optimise workspace: default studies, table columns, statistics and chart scales.
+import { t } from '../i18n/index.js';
 
 export const DOE_METHODS = [['latin_hypercube', 'Latin hypercube'], ['sobol', 'Sobol sequence'], ['halton', 'Halton sequence'], ['random', 'Random'],
   ['full_factorial', 'Full factorial'], ['central_composite', 'Central composite (face-centred)']];
-export const ALGORITHMS = [['nsga2', 'NSGA-II (single or multi-objective)'], ['surrogate', 'Response surface + verify (few evaluations)'],
-  ['simplex', 'Simplex (one objective, local)'], ['random_search', 'Random search'], ['none', 'None (DOE only)']];
+export const ALGORITHMS = [['auto', 'Automatic (chooses for you)'], ['nsga2', 'NSGA-II (single or multi-objective)'], ['surrogate', 'Response surface + verify (few evaluations)'],
+  ['simplex', 'Simplex (one objective, local)'], ['cmaes', 'CMA-ES (one objective, many variables)'], ['slsqp', 'Gradient, SLSQP (one objective, smooth)'],
+  ['random_search', 'Random search'], ['none', 'None (DOE only)']];
 export const ALGORITHM_NOTES = {
-  nsga2: 'A genetic algorithm. Robust, finds the whole trade-off between several objectives, needs many evaluations.',
-  surrogate: 'Fits response surfaces to the designs so far, searches them, and builds only the most promising designs. Good when each design is slow to build.',
+  auto: 'Picks after the DOE, from how many goals and variables there are and how long a design takes: a response surface for slow designs, NSGA-II for several goals, the simplex or CMA-ES for one.',
+  nsga2: 'A genetic algorithm. Robust, finds the whole trade-off between several objectives, needs many evaluations. With three goals or more it keeps the front spread (NSGA-III).',
+  surrogate: 'Fits response surfaces to the designs so far and builds only the most promising designs (for one goal, where a Gaussian process expects the most gain). Good when each design is slow to build.',
   simplex: 'Nelder-Mead from the best DOE design. Fast for one smooth objective; it can stop in a local optimum.',
+  cmaes: 'A cloud of designs that learns which directions pay. One objective; copes with many variables and a bumpy response.',
+  slsqp: 'Follows the slope, measured by building each variable 1 % further. One smooth objective, few variables; limits are kept exactly.',
   random_search: 'Random designs: the baseline any optimiser should beat.',
   none: 'The run stops after the DOE. Use it to study the design space: sensitivity, correlation and response surfaces.',
 };
+export const ONE_GOAL = new Set(['simplex', 'cmaes', 'slsqp']);
+/** DOE methods that give the same points whatever the seed: the seed field is hidden for them (OPT-009). */
+export const SEEDLESS = new Set(['halton', 'sobol', 'full_factorial', 'central_composite']);
+export const MAX_DESIGNS = 5000;
+/** Units a limit can be written in, by the response's SI unit (OPT-029). Factor: one of the unit in SI. */
+export const LIMIT_UNITS = {
+  m: [['mm', 1e-3], ['cm', 1e-2], ['m', 1]], kg: [['g', 1e-3], ['kg', 1], ['t', 1e3]], m3: [['mm3', 1e-9], ['cm3', 1e-6], ['l', 1e-3], ['m3', 1]],
+  m2: [['mm2', 1e-6], ['cm2', 1e-4], ['m2', 1]], 'kg m2': [['g mm2', 1e-9], ['kg m2', 1]],
+};
+export function unitsFor(siUnit) { return LIMIT_UNITS[siUnit] || null; }
+export function inSi(value, unit, siUnit) {
+  const found = (LIMIT_UNITS[siUnit] || []).find(([name]) => name === unit);
+  return found ? Number(value) * found[1] : Number(value);
+}
 export const SOBOL_MAX_VARIABLES = 10;
+
+/** The values a variable can take when it has only a few (whole numbers, a set, a choice), else null (as doe.levels on the server). */
+export function levels(v) {
+  if (v.kind === 'int') { const out = []; for (let x = Math.ceil(Number(v.low)); x <= Math.floor(Number(v.high)); x += 1) out.push(x); return out; }
+  if (v.kind === 'set') return [...(v.values || [])].map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  if (v.kind === 'choice') return (v.options || []).map((_, i) => i);
+  return null;
+}
 
 /** How many designs the DOE builds: the grid methods fix the number themselves (the server does the same sum). */
 export function doeCount(study) {
   const n = study.variables.length || 1, samples = Number(study.doe.samples) || 0;
-  if (study.doe.method === 'full_factorial') return Math.max(2, Math.round(samples ** (1 / n))) ** n;
+  if (study.doe.method === 'full_factorial') {
+    const per = Math.max(2, Math.round(samples ** (1 / n)));
+    return study.variables.reduce((product, v) => product * Math.min(per, levels(v)?.length ?? per), 1);
+  }
   if (study.doe.method === 'central_composite') return 2 ** n + 2 * n + 1;
+  if (study.variables.length && study.variables.every(v => levels(v))) return Math.min(samples, study.variables.reduce((p, v) => p * levels(v).length, 1));   // repeats are not built
   return samples;
 }
 export function totalDesigns(study) { return doeCount(study) + (study.algorithm.method === 'none' ? 0 : Number(study.algorithm.budget) || 0); }
 export function sourceLabel(d) { return d.kind === 'doe' ? 'DOE' : d.kind === 'verify' ? 'Check' : `Gen ${d.generation}`; }
 
+/** A search range for a parameter: its own domain when that is narrow enough to search, else half to one and a half times the default, always
+    inside the domain (OPT-010); a default of 0 or below uses a share of the domain around it, so it is not left out (OPT-011). */
+export function startRange(p) {
+  let low = p.minimum, high = p.maximum;
+  const span = high - low, wide = high / Math.max(Math.abs(low), 1e-12) > 20 || span > 20 * Math.abs(p.default) || !Number.isFinite(span);
+  if (wide) {
+    if (p.default > 0) { low = p.default * 0.5; high = p.default * 1.5; }
+    else { const reach = Number.isFinite(span) && span > 0 ? span / 10 : Math.max(1, Math.abs(p.default)); low = p.default - reach; high = p.default + reach; }
+  }
+  if (p.declared !== false) { low = Math.max(low, p.minimum); high = Math.min(high, p.maximum); }
+  if (p.kind === 'int') { low = Math.ceil(low); high = Math.floor(high); }
+  return [low, high];
+}
+
 /** A first study for a model: its first three numeric parameters, minimise mass. */
 export function defaultStudy(info, sourcePath) {
-  const variables = (info.parameters || []).slice(0, 3).map(p => {
-    let low = p.minimum, high = p.maximum;
-    if (high / Math.max(low, 1e-12) > 20 || high - low > 20 * Math.abs(p.default)) { low = p.default * 0.5; high = p.default * 1.5; }   // a huge declared domain is no use as a search range
-    if (p.kind === 'int') { low = Math.max(p.minimum, Math.ceil(low)); high = Math.min(p.maximum, Math.floor(high)); }
-    return { name: p.label.replace(/[^A-Za-z0-9_]/g, '_'), target: p.id, low, high, kind: p.kind, baseline: p.default };
-  }).filter(v => v.high > v.low);
+  const variables = (info.parameters || []).map(p => {
+    const [low, high] = startRange(p);
+    return { name: p.label.replace(/[^A-Za-z0-9_]/g, '_'), target: p.id, low, high, kind: p.kind, baseline: Math.min(Math.max(p.default, low), high) };
+  }).filter(v => v.high > v.low).slice(0, 3);
   return {
     name: 'Study 1', model: sourcePath, variables, derived: [], constraints: [],
     objectives: [{ response: 'mass_kg', goal: 'min' }],
@@ -41,35 +84,91 @@ export function defaultStudy(info, sourcePath) {
 
 /** Names a goal can use: the measured responses, numbers the model put on its output ports in the last run (out_*), and the calculations. */
 export function responseNames(study, info, designs = []) {
-  const base = (info?.responses || []).map(r => r.name);
-  const ports = [...new Set(designs.flatMap(d => Object.keys(d.outputs || {}).filter(k => k.startsWith('out_'))))];
-  return [...new Set([...base, ...ports, ...(study.derived || []).map(d => d.name).filter(Boolean)])];
+  return responseGroups(study, info, designs).flatMap(g => g.rows.map(r => r.name));
 }
 
-/** Problems that would make the server refuse the study, phrased for the person editing it. */
-export function studyProblems(study) {
+/** The responses grouped by where they come from and what they cost per design (OPT-064, P5): geometry (free once built), part against part
+    (slower), the model's own outputs, calculations, and the Studio's checks with their seconds. */
+export function responseGroups(study, info, designs = []) {
+  const rows = info?.responses || [];
+  const ports = [...new Set([...designs.flatMap(d => Object.keys(d.outputs || {}).filter(k => k.startsWith('out_'))),
+    ...[...(study.objectives || []), ...(study.constraints || [])].map(g => g.response).filter(r => String(r || '').startsWith('out_'))])];
+  const checks = info?.checks || [];
+  const groups = [
+    { label: 'Geometry: measured on every design', rows: rows.filter(r => r.group !== 'pairs').map(r => ({ name: r.name, unit: r.unit, about: r.description })) },
+    { label: 'Part against part: about 10 s more a design', rows: rows.filter(r => r.group === 'pairs').map(r => ({ name: r.name, unit: r.unit, about: r.description, seconds: 10 })) },
+    { label: "The model's own outputs", rows: ports.map(name => ({ name, unit: '', about: 'A number the model hands out on an output port' })) },
+    { label: 'Calculated', rows: (study.derived || []).map(d => d.name).filter(Boolean).map(name => ({ name, unit: '', about: 'Your calculation' })) },
+    ...Object.entries(checks.reduce((by, r) => { (by[r.group] = by[r.group] || []).push(r); return by; }, {})).map(([group, list]) => ({
+      label: t('Check: {group} (about {seconds} s more a design)', { group, seconds: Math.round(Math.max(...list.map(r => r.seconds))) }),
+      rows: list.map(r => ({ name: r.name, unit: r.unit, about: r.label, seconds: r.seconds })) })),
+  ];
+  return groups.filter(g => g.rows.length);
+}
+export function responseInfo(info, name) {
+  return [...(info?.responses || []), ...(info?.checks || [])].find(r => r.name === name) || null;
+}
+
+/** Seconds a design costs beyond its build, for the responses the study uses. */
+export function extraSeconds(study, info) {
+  const used = new Set([...study.objectives, ...study.constraints].map(g => g.response));
+  return [...used].reduce((sum, name) => sum + (responseInfo(info, name)?.seconds || 0), 0);
+}
+
+/** Problems that would make the server refuse the study, phrased for the person editing it. With the model's parameters, ranges that leave
+    a parameter's allowed values are named too (OPT-010). */
+export function studyProblems(study, info = null) {
   const out = [], id = /^[A-Za-z_][A-Za-z0-9_]*$/, names = new Set();
-  if (!study.variables.length) out.push('Add at least one design variable.');
+  if (!study.variables.length) out.push(t('Add at least one design variable.'));
   for (const v of study.variables) {
-    if (!id.test(v.name)) out.push(`Variable name “${v.name}” must be letters, digits and underscores.`);
-    if (names.has(v.name)) out.push(`Name “${v.name}” is used twice.`);
+    if (!id.test(v.name)) out.push(t('Variable name “{name}” must be letters, digits and underscores.', { name: v.name }));
+    if (names.has(v.name)) out.push(t('Name “{name}” is used twice.', { name: v.name }));
     names.add(v.name);
-    if (!(Number(v.low) < Number(v.high))) out.push(`${v.name}: the lower bound must be below the upper bound.`);
+    if (v.kind === 'set') { if ((levels(v) || []).length < 2) out.push(t('{name}: list at least two values to choose from.', { name: v.name })); continue; }
+    if (v.kind === 'choice') { if ((v.options || []).length < 2) out.push(t('{name}: tick at least two configurations to choose from.', { name: v.name })); continue; }
+    if (!(Number(v.low) < Number(v.high))) out.push(t('{name}: the lower bound must be below the upper bound.', { name: v.name }));
+    const p = (info?.parameters || []).find(x => x.id === v.target);
+    if (p?.declared && (Number(v.low) < p.minimum - 1e-12 || Number(v.high) > p.maximum + 1e-12))
+      out.push(t('{name}: {low} to {high} {unit} leaves the model\'s allowed {min} to {max}; designs outside it would fail.', { name: v.name, low: formatNumber(Number(v.low)), high: formatNumber(Number(v.high)), unit: p.unit || '', min: formatNumber(p.minimum), max: formatNumber(p.maximum) }).replace(/ {2}/g, ' '));
   }
   for (const d of study.derived || []) {
-    if (!id.test(d.name)) out.push(`Derived response name “${d.name}” must be letters, digits and underscores.`);
-    if (!d.expression?.trim()) out.push(`${d.name}: write an expression.`);
+    if (!id.test(d.name)) out.push(t('Derived response name “{name}” must be letters, digits and underscores.', { name: d.name }));
+    if (!d.expression?.trim()) out.push(t('{name}: write an expression.', { name: d.name }));
   }
-  if (!study.objectives.length) out.push('Choose at least one objective.');
-  if (study.algorithm.method === 'simplex' && study.objectives.length > 1) out.push('The simplex optimiser handles one objective. Use NSGA-II or Response surface + verify for several.');
-  if (study.doe.method === 'sobol' && study.variables.length > SOBOL_MAX_VARIABLES) out.push(`The Sobol sequence supports up to ${SOBOL_MAX_VARIABLES} variables. Use Halton or Latin hypercube.`);
-  if (doeCount(study) > 20000) out.push(`This DOE would build ${doeCount(study)} designs. Use fewer variables or a sampling method.`);
+  if (!study.objectives.length) out.push(t('Choose at least one objective.'));
+  if (ONE_GOAL.has(study.algorithm.method) && study.objectives.length > 1) out.push(t('{value} handles one objective. Use NSGA-II or Automatic for several.', { value: ALGORITHMS.find(a => a[0] === study.algorithm.method)?.[1].split(' (')[0] }));
+  for (const o of study.objectives) if (o.goal === 'target' && !Number.isFinite(Number(o.entered ?? o.value))) out.push(t('{response}: give the value to come close to.', { response: o.response }));
+  if (study.doe.method === 'sobol' && study.variables.length > SOBOL_MAX_VARIABLES) out.push(t('The Sobol sequence supports up to {SOBOL_MAX_VARIABLES} variables. Use Halton or Latin hypercube.', { SOBOL_MAX_VARIABLES }));
+  if (totalDesigns(study) > MAX_DESIGNS) out.push(t('This study would build {study} designs; a run makes at most {MAX_DESIGNS}. Use a smaller budget, then Continue the run if you need more.', { study: totalDesigns(study), MAX_DESIGNS }));
   return out;
+}
+
+/** A run's designs after a poll that sent only the new ones (`since`) with every design's rank (OPT-022). */
+export function mergeRun(previous, snap) {
+  if (!snap.since || !previous || previous.id !== snap.id) return snap;
+  const designs = [...(previous.designs || []).slice(0, snap.since), ...snap.designs];
+  if (snap.ranks) designs.forEach((d, i) => { if (i < snap.ranks.length) designs[i] = { ...d, pareto_rank: snap.ranks[i], feasible: snap.feasible?.[i] ?? d.feasible }; });
+  return { ...snap, designs };
+}
+
+/** Seconds per design (the median of those built, not reused) and seconds left, for the run bar (OPT-058). */
+export function runTiming(run) {
+  const seconds = (run?.designs || []).filter(d => d.status === 'ok' && !d.reused && Number.isFinite(d.seconds)).map(d => d.seconds).sort((a, b) => a - b);
+  if (!seconds.length) return null;
+  const each = seconds[Math.floor(seconds.length / 2)], left = Math.max(0, (run.budget - run.count) * each / (run.study?.algorithm?.parallel || 1));
+  return { each, left };
+}
+export function formatSeconds(s) {
+  if (!Number.isFinite(s)) return '';
+  if (s < 10) return `${Number(s.toPrecision(2))} s`;
+  if (s < 90) return `${Math.round(s)} s`;
+  if (s < 5400) return `${Math.round(s / 60)} min`;
+  return `${(s / 3600).toFixed(1)} h`;
 }
 
 export function columns(study) {
   return [
-    { key: 'id', label: '#', group: 'meta' }, { key: 'kind', label: 'Source', group: 'meta' },
+    { key: 'id', label: '#', group: 'meta' }, { key: 'kind', label: 'Made by', group: 'meta' },
     ...study.variables.map(v => ({ key: 'in:' + v.name, label: v.name, group: 'input' })),
     ...(study.responses || []).map(r => ({ key: 'out:' + r, label: r, group: 'output' })),
   ];
@@ -89,16 +188,60 @@ export function designClass(d) {
 }
 export const CLASS_LABEL = { front: 'Pareto front', feasible: 'Feasible', infeasible: 'Infeasible', failed: 'Failed' };
 
-/** {parameter name: "value unit"} for a design, in the form the MT configuration editor takes. */
+/** {parameter name: "value unit"} for a design, in the form the MT configuration editor takes. A choice variable picks a configuration:
+    `configurationOf` names it. */
 export function designAssignments(study, design, info) {
   const out = {};
   for (const v of study.variables) {
+    if (v.kind === 'choice') continue;
     const p = (info?.parameters || []).find(x => x.id === v.target);
     if (!p || !Number.isFinite(design.inputs[v.name])) continue;
     const value = v.kind === 'int' ? Math.round(design.inputs[v.name]) : Number(design.inputs[v.name].toPrecision(6));
     out[p.label] = `${value}${p.unit ? ' ' + p.unit : ''}`;
   }
   return out;
+}
+
+export function configurationOf(study, design) {
+  const v = study.variables.find(x => x.kind === 'choice');
+  return v ? v.options?.[Math.round(design.inputs[v.name])] || null : null;
+}
+
+/** A design's value of a variable as shown: a choice by its option's name. */
+export function shownInput(v, design) {
+  if (v.kind === 'choice') return design.choices?.[v.name] ?? v.options?.[Math.round(design.inputs[v.name])] ?? '–';
+  return formatNumber(design.inputs[v.name]);
+}
+
+/** How far each limit is from breaking for a design: {response, op, limit, value, margin, broken, entered, unit} (OPT-051). */
+export function margins(study, design) {
+  return (study.constraints || []).map(c => {
+    const value = design.outputs?.[c.response];
+    if (!Number.isFinite(value)) return { ...c, value: null, margin: null, broken: true };
+    const margin = c.op === '<=' ? c.value - value : c.op === '>=' ? value - c.value : (c.tolerance || 0) - Math.abs(value - c.value);
+    return { ...c, value, margin, broken: margin < 0 };
+  });
+}
+
+/** Variables of a design that sit at the end of their range: a wider range may do better (OPT-033). */
+export function atRangeEnd(study, design, share = 0.02) {
+  return study.variables.filter(v => v.kind !== 'choice' && v.kind !== 'set').flatMap(v => {
+    const x = design.inputs[v.name], span = Number(v.high) - Number(v.low);
+    if (!Number.isFinite(x) || !(span > 0)) return [];
+    if (x - v.low <= share * span) return [{ name: v.name, end: 'lower' }];
+    if (v.high - x <= share * span) return [{ name: v.name, end: 'upper' }];
+    return [];
+  });
+}
+
+/** The feasible designs of the first front ranked by distance to the ideal, each goal scaled 0..1 and weighted (the Decision panel, P2). */
+export function shortlist(designs, study, weights = {}) {
+  const pool = designs.filter(d => d.status === 'ok' && d.feasible && d.pareto_rank === 0 && (d.objectives || []).every(Number.isFinite));
+  if (!pool.length) return [];
+  const spans = study.objectives.map((_, k) => extent(pool.map(d => d.objectives[k])));
+  const weight = k => Math.max(0, Number(weights[study.objectives[k].response] ?? study.objectives[k].weight ?? 1));
+  const score = d => Math.sqrt(d.objectives.reduce((sum, v, k) => sum + weight(k) * ((v - spans[k][0]) / ((spans[k][1] - spans[k][0]) || 1)) ** 2, 0));
+  return pool.map(d => ({ design: d, score: score(d) })).sort((a, b) => a.score - b.score);
 }
 
 export function numericKeys(study) { return columns(study).filter(c => c.group !== 'meta').map(c => c.key); }
@@ -145,8 +288,9 @@ export function bestSoFar(designs, response, goal) {
   });
 }
 
-/** The best feasible design: for one objective its optimum; for several, the one nearest the ideal after scaling each to 0..1. */
-export function bestDesign(designs, study) {
+/** The best feasible design: for one objective its optimum; for several, the one nearest the ideal after scaling each to 0..1 (and weighted). */
+export function bestDesign(designs, study, weights = null) {
+  if (weights) return shortlist(designs, study, weights)[0]?.design || null;
   const pool = designs.filter(d => d.status === 'ok' && d.feasible && d.objectives.every(Number.isFinite));
   if (!pool.length) return null;
   const spans = study.objectives.map((_, k) => extent(pool.map(d => d.objectives[k])));   // objectives are stored as minimisation values
@@ -187,9 +331,9 @@ export function sensitivity(study, designs, response) {
 
 /** What a sensitivity row says in words. A weak or wavering effect is not given a direction. */
 export function trendText(row) {
-  if (row.share < 0.05) return 'no clear effect';
-  if (!row.steady) return 'goes up and down (see the curve)';
-  return `${row.change > 0 ? 'rises' : 'falls'} by about ${formatNumber(Math.abs(row.change))}`;
+  if (row.share < 0.05) return t('no clear effect');
+  if (!row.steady) return t('goes up and down (see the curve)');
+  return t(row.change > 0 ? 'rises by about {amount}' : 'falls by about {amount}', { amount: formatNumber(Math.abs(row.change)) });
 }
 
 const csvCell = value => {

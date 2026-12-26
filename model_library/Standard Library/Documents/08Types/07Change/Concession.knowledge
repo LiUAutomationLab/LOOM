@@ -1,0 +1,4 @@
+knowledge Documents.Types.Change.Concession {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to grant signed permission to use or release an item that does not meet its requirement, usually after a NonconformanceReport.";
+}

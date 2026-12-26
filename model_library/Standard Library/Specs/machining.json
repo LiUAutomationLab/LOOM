@@ -7,7 +7,9 @@
   "ream_speed": 12,
   "ream_feed": 0.15,
   "tap_speed": 10,
-  "cut_speed": 20
+  "cut_speed": 20,
+  "mill_speed": 120,
+  "note_mill": "mill_speed: cutting speed of a carbide end mill, m/min (the milling G-code sets the spindle from it and the tool diameter)."
  },
  "Aluminium": {
   "note": "Aluminium alloys: faster.",
@@ -17,7 +19,8 @@
   "ream_speed": 40,
   "ream_feed": 0.25,
   "tap_speed": 25,
-  "cut_speed": 60
+  "cut_speed": 60,
+  "mill_speed": 300
  },
  "Stainless": {
   "note": "Stainless steel: slower.",
@@ -27,7 +30,8 @@
   "ream_speed": 6,
   "ream_feed": 0.1,
   "tap_speed": 5,
-  "cut_speed": 10
+  "cut_speed": 10,
+  "mill_speed": 60
  },
  "Nylon": {
   "note": "Plastics: fast and light.",
@@ -37,6 +41,7 @@
   "ream_speed": 40,
   "ream_feed": 0.2,
   "tap_speed": 20,
-  "cut_speed": 40
+  "cut_speed": 40,
+  "mill_speed": 250
  }
 }

@@ -43,7 +43,6 @@ const NO_GUESS = {
   LipGroovePair: ['lipPart', 'groovePart'], BossPair: ['threadPart', 'headPart'], SideCore: ['half', 'part'], AnglePin: ['slider', 'half', 'other'], MouldLifter: ['half', 'part'],
   SpliceJoint: ['member', 'other'], EndPlateJoint: ['support'], ClipAngleJoint: ['support'],   // which beam, which column: clicked (audit TR-029)
   WeldStrength: ['joint'], BoltStrength: ['joint'], RivetStrength: ['joint'], BondStrength: ['joint'], PointStrength: ['joint'],   // which bolts or beads carry the load: a guess took a stair for bolts
-  ContactSet: ['solid'],                                                                // the parts are one clicked list; solid is the older first-part row (TG-107)
 };
 
 const PROFILE_TYPES = /^(ClosedProfile|Profile|Curve|List<ClosedProfile>|List<Profile>)$/;
@@ -153,7 +152,7 @@ export function withExtraChoices(cls, info) {
 // Batch H (TG-020): a decal's artwork typed as plain words is the text to print. It is written text:WORDS, as the class reads it; an image path
 // (from Browse) or text that already says text: stays as it is, and so does a parameter (inputs.logo) or another module's output.
 const IMAGE = /\.(png|jpe?g|webp|gif|svg)$/i;
-const ARTWORK_CLASSES = new Set(['SurfaceDecal', 'FaceCanvas']);
+const ARTWORK_CLASSES = new Set(['SurfaceDecal', 'FaceCanvas', 'PicturePlane']);
 export function artworkExpression(cls, port, value) {
   if (port !== 'artwork' || !ARTWORK_CLASSES.has(short(cls))) return value;
   const typed = text(value);

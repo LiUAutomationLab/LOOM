@@ -17,6 +17,7 @@ from functools import lru_cache
 
 LEGACY = ('fill', 'extrude', 'bilinear', 'polygon')
 _KINDS = {}
+_JOINTS = {}
 TOLERANCE = 1e-7
 
 
@@ -35,7 +36,7 @@ def kinds():
 
 def _load():
     # the modules that register kinds: imported on first use (this module is imported by them)
-    from mtstudio.kernel import geometry_surface_create, geometry_surface_edit, geometry_mesh_import, geometry_point_fit, geometry_surface_options, geometry_surface_fillet, geometry_mesh_tools, geometry_surface_options_more as geometry_surface_options_more, geometry_modify_options as geometry_modify_options  # noqa: F401
+    from mtstudio.kernel import geometry_surface_create, geometry_surface_edit, geometry_mesh_import, geometry_point_fit, geometry_surface_options, geometry_surface_fillet, geometry_mesh_tools, geometry_surface_options_more as geometry_surface_options_more, geometry_modify_options as geometry_modify_options, geometry_surface_move as geometry_surface_move, geometry_design_curves as geometry_design_curves, geometry_curve_net as geometry_curve_net, geometry_control_patch as geometry_control_patch  # noqa: F401
 
 
 def recipe_of(surface, what='This operation'):
@@ -56,6 +57,13 @@ def recipe_of(surface, what='This operation'):
 def shape(recipe):
     """The exact face or shell of a recipe (shared: never change it)."""
     return _shape_cached(json.dumps(recipe, sort_keys=True, separators=(',', ':')))
+
+
+@kind('body sheet')
+def _body_sheet(recipe):
+    """A sheet a body tool makes (the run-off of a mould), so the surface tools can work on it."""
+    from mtstudio.kernel.geometry_kernel import build_shape
+    return build_shape(recipe['build'])
 
 
 @lru_cache(maxsize=512)
@@ -129,9 +137,31 @@ def surface_value(shape_, recipe, representation):
     return mesh
 
 
+def joints(name, what):
+    """Register the function that lists, for recipes of one kind, the (edge, neighbour, order) joints the surface was asked to make."""
+    def register(function):
+        _JOINTS[name] = (function, what)
+        return function
+    return register
+
+
+@lru_cache(maxsize=512)
+def _joints_said(key):
+    from mtstudio.kernel.geometry_surface_joints import measure, said
+    recipe = json.loads(key)
+    out = [text for part in recipe.get('surfaces') or [] for text in _joints_said(json.dumps(part, sort_keys=True, separators=(',', ':')))] if recipe.get('kind') == 'sew' else []
+    if recipe.get('kind') in _JOINTS:
+        function, what = _JOINTS[recipe['kind']]
+        out += said(measure(shape(recipe), function(recipe)), what)
+    return out
+
+
 def make(recipe, representation):
-    """Build a recipe and return its Surface value."""
-    return surface_value(shape(recipe), recipe, representation)
+    """Build a recipe and return its Surface value, with a warning where it misses the G1 or G2 it was asked for."""
+    value = surface_value(shape(recipe), recipe, representation)
+    if missed := _joints_said(json.dumps(recipe, sort_keys=True, separators=(',', ':'))):
+        value['warnings'] = list(missed)
+    return value
 
 
 # ---------------------------------------------------------------- inputs
@@ -278,6 +308,14 @@ def curve_recipe(curve, name='curve'):
         return {'points': points_of(curve['points'], name), 'mode': 'polyline', 'closed': closed}
     if curve.get('kind') == 'interpolated B-spline' and curve.get('points'):
         return {'points': points_of(curve['points'], name), 'mode': 'spline', 'closed': closed}
+    if curve.get('kind') == 'rounded polyline' and curve.get('points') and curve.get('radius'):
+        # its true lines and arcs: one spline fitted through its samples swings far out, since a long side has samples only at its ends
+        from mtstudio.kernel.geometry_kernel import _rounded_pieces
+        corners = [list(map(float, p)) for p in points_of(curve['points'], name)]
+        parts = [{'points': [list(piece[1]), list(piece[2])], 'mode': 'polyline', 'closed': False} if piece[0] == 'line'
+                 else {'points': [list(piece[1]), list(piece[2]), list(piece[3])], 'mode': 'arc', 'closed': False}
+                 for piece in _rounded_pieces(corners, float(curve['radius']))]
+        return {'mode': 'chain', 'parts': parts, 'closed': math.dist(corners[0], corners[-1]) < 1e-9}
     points = curve_points(curve, name)
     if closed and math.dist(points[0], points[-1]) < 1e-9:
         points = points[:-1]

@@ -8,6 +8,7 @@ import { referenceFor } from './featureGuide.js';
 import { lengthText } from './moduleCommands.js';
 import { ALONG_PICKED, HARNESS_CLASSES, LEAD_FOR_FEATURE, MARKER_PICKED, PICKABLES, PICK_MARKERS, alongFieldFor, alongOf, alongValues, harnessNodes, leadFor,
   moduleOfReference, namesWith, nodeLabel, nodeMarkers, portClickValues, portMarkers, portNamesOf, routeInTrace, segmentsOf, wantsPortMarkers, withSegment, withoutSegment } from './routePicks.js';
+import { t } from './i18n/index.js';
 
 const short = cls => String(cls || '').split('.').pop();
 const EMPTY = { ports: [], curves: [] };
@@ -85,33 +86,33 @@ export function useRoutePicks({ className, rows = [], active, values, setValues,
 // Port in's name: the ports of the chosen part, as buttons (the box still takes a typed name).
 export function PortNameChoices({ ports, moduleOf, solid, value, onChoose }) {
   const module = moduleOfReference(solid), names = portNamesOf(ports, moduleOf, module);
-  if (!module) return <p className="step-hint">Click a port in the 3D view. <InfoTip about="the port">The click fills the part and the name. You can also choose the part first.</InfoTip></p>;
-  if (!names.length) return <p className="step-hint">{module} has no ports shown in the 3D view. Add one with Port on part.</p>;
-  return <span className="module-words" role="group" aria-label="Ports of the part">{names.map(name => <button type="button" key={name} className="module-word"
+  if (!module) return <p className="step-hint">{t('Click a port in the 3D view.')} <InfoTip about={t('the port')}>{t('The click fills the part and the name. You can also choose the part first.')}</InfoTip></p>;
+  if (!names.length) return <p className="step-hint">{t('{module} has no ports shown in the 3D view. Add one with Port on part.', { module: module })}</p>;
+  return <span className="module-words" role="group" aria-label={t('Ports of the part')}>{names.map(name => <button type="button" key={name} className="module-word"
     aria-pressed={String(value ?? '') === JSON.stringify(name)} onClick={() => onChoose(JSON.stringify(name))}>{name}</button>)}</span>;
 }
 
 // Harness: the nodes with a name box each, and the segments, made by clicking two nodes (here or in the 3D view). The lists stay as text above.
 export function HarnessBuilder({ rowName, values, nodes, firstNode, onFirst, setValues }) {
   const segments = segmentsOf(values.segments);
-  if (!nodes.length && /\w/.test(values.parts || '')) return rowName === 'segments' ? <p className="step-hint">Join the connectors and clips in the table.</p> : null;
-  if (!nodes.length) return <p className="step-hint">Click the node points first. <InfoTip about="the nodes">Click them in the 3D view (Node points), then name them and join them here.</InfoTip></p>;
+  if (!nodes.length && /\w/.test(values.parts || '')) return rowName === 'segments' ? <p className="step-hint">{t('Join the connectors and clips in the table.')}</p> : null;
+  if (!nodes.length) return <p className="step-hint">{t('Click the node points first.')} <InfoTip about={t('the nodes')}>{t('Click them in the 3D view (Node points), then name them and join them here.')}</InfoTip></p>;
   const pick = node => {
     if (firstNode === null || firstNode === node.index) { onFirst(firstNode === node.index ? null : node.index); return; }
     const names = namesWith(values.nodeNames, nodes.length, -1, ''), named = harnessNodes(values.nodes, names);
     setValues(previous => ({ ...previous, nodeNames: names, segments: withSegment(previous.segments, named[firstNode].name, named[node.index].name) }));
     onFirst(null);
   };
-  return <div className="harness-builder" role="group" aria-label="Harness nodes and segments">
-    {rowName === 'nodeNames' && nodes.map(node => <label key={node.index} className="harness-node"><small>Node {node.index + 1}</small>
+  return <div className="harness-builder" role="group" aria-label={t('Harness nodes and segments')}>
+    {rowName === 'nodeNames' && nodes.map(node => <label key={node.index} className="harness-node"><small>{t('Node')} {node.index + 1}</small>
       <input aria-label={`Node ${node.index + 1} name`} value={node.name} placeholder={`N${node.index + 1}`} spellCheck={false}
         onChange={event => { const text = event.target.value; setValues(previous => ({ ...previous, nodeNames: namesWith(previous.nodeNames, nodes.length, node.index, text) })); }} /></label>)}
     {rowName === 'segments' && <>
-      <span className="module-words" role="group" aria-label="Nodes to join">{nodes.map(node => <button type="button" key={node.index} className="module-word"
+      <span className="module-words" role="group" aria-label={t('Nodes to join')}>{nodes.map(node => <button type="button" key={node.index} className="module-word"
         aria-pressed={firstNode === node.index} onClick={() => pick(node)}>{nodeLabel(node)}</button>)}</span>
-      <p className="step-hint">{firstNode === null ? 'Click two nodes, here or in the 3D view, to join them with a segment.' : `From ${nodeLabel(nodes[firstNode])}: click the node it runs to.`}</p>
+      <p className="step-hint">{firstNode === null ? t('Click two nodes, here or in the 3D view, to join them with a segment.') : t('From {value}: click the node it runs to.', { value: nodeLabel(nodes[firstNode]) })}</p>
       {segments.length > 0 && <ul className="harness-segments">{segments.map((segment, index) => <li key={segment}>{segment.replace('>', ' to ')}
-        <button type="button" className="module-word" aria-label={`Remove segment ${segment}`} onClick={() => setValues(previous => ({ ...previous, segments: withoutSegment(previous.segments, index) }))}>Remove</button></li>)}</ul>}
+        <button type="button" className="module-word" aria-label={t('Remove segment {segment}', { segment: segment })} onClick={() => setValues(previous => ({ ...previous, segments: withoutSegment(previous.segments, index) }))}>{t('Remove')}</button></li>)}</ul>}
     </>}
   </div>;
 }

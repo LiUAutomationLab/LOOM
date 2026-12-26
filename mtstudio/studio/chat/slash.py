@@ -113,7 +113,7 @@ def show(value, unit: str = '') -> str:
 def _evaluators():
     from mtstudio.harness import builtin  # noqa: F401  (importing registers the evaluators)
     from mtstudio.harness import evaluators
-    for name in ('assembly_evaluators', 'fabrication_evaluators', 'motion_evaluators', 'drawing_evaluators', 'model_lints', 'part_grade', 'part_topology'):
+    for name in ('assembly_evaluators', 'fabrication_evaluators', 'motion_evaluators', 'robotics_evaluators', 'drawing_evaluators', 'model_lints', 'part_grade', 'part_topology'):
         try:   # the others register theirs when imported; one that cannot load here only leaves its evaluators out
             __import__(f'mtstudio.harness.{name}')
         except Exception:   # noqa: BLE001
@@ -914,6 +914,36 @@ def status(root: Path, payload: dict) -> dict:
                 waiting=len(waiting) if queue is not None else None)
 
 
+def openCodeish(payload: dict) -> bool:
+    """The conversation is answered by OpenCode or the Claude Agent (the page says so in `agent`), whose context Studio does not see."""
+    return str(payload.get('agent') or '').lower() in ('opencode', 'claude', 'claude-agent')
+
+
+def _instruction_tokens() -> int:
+    """The fixed part of a Chat prompt, estimated as agent._messages builds it: the rules, the change format, and the tool list the model is
+    given as JSON schemas (about 4,000 tokens alone, which /context left out) (CH-006)."""
+    from mtstudio.studio.chat import context as chat_context
+    texts = []
+    try:
+        from mtstudio.studio.chat import agent
+        texts.append(agent.SUPERVISOR_PROMPT + '\n'.join(agent.TOOL_RULES.values()))
+    except Exception:   # noqa: BLE001
+        return 0
+    try:
+        from mtstudio.studio.chat import edit
+        texts.append(edit.edit_prompt('ask'))
+    except Exception:   # noqa: BLE001
+        pass
+    try:
+        import json as _json
+        from mtstudio.studio.chat import sight, skills as chat_skills
+        texts.append(_json.dumps([{'name': name, 'description': row.get('description'), 'parameters': row.get('parameters')}
+                                  for name, row in {**chat_skills.SKILLS, **sight.contracts()}.items()]))
+    except Exception:   # noqa: BLE001  no schemas here: the prompt and rules alone
+        pass
+    return chat_context.tokens(texts)
+
+
 SENT_TURNS = 6   # chat/agent.py _messages: the last six turns go word for word (chat/context.py fit summarises older ones when they do not fit)
 
 
@@ -928,12 +958,20 @@ def context_card(root: Path, payload: dict) -> dict:
     turns = [{'question': str(row.get('question') or '')[:20000], 'reply': str(row.get('reply') or '')[:20000]}
              for row in raw[-200:] if isinstance(row, dict) and (row.get('question') or row.get('reply'))]
     sent = turns[-SENT_TURNS:]
-    thread = chat_context.tokens([text for turn in sent for text in (turn['question'], turn['reply'])]) if sent else 0
-    try:
-        from mtstudio.studio.chat import agent
-        instructions = chat_context.tokens([agent.SUPERVISOR_PROMPT + '\n'.join(agent.TOOL_RULES.values())])
-    except Exception:   # noqa: BLE001  (the agent cannot load here: its share is left out, and the row says so)
-        instructions = 0
+    marker = None
+    if payload.get('thread_id'):   # a /compact summary stands in for the folded turns (CH-006)
+        try:
+            from mtstudio.studio.chat import compact as chat_compact
+            _, marker = _thread_call(lambda: chat_compact.stored(_chat(root), payload))
+        except Exception:   # noqa: BLE001  the thread cannot be read: counted as the page sent it
+            marker = None
+    if marker:
+        from mtstudio.studio.chat import compact as chat_compact
+        thread = chat_compact.sent_tokens(turns, marker)
+        sent = turns[min(len(turns), marker['folded']):][-chat_compact.MAX_KEEP:]
+    else:
+        thread = chat_context.tokens([text for turn in sent for text in (turn['question'], turn['reply'])]) if sent else 0
+    instructions = _instruction_tokens()
     source = payload.get('source') if isinstance(payload.get('source'), str) else ''
     source_tokens = chat_context.tokens([source]) if source and config.include_source else 0
     notes_tokens = 0
@@ -945,19 +983,27 @@ def context_card(root: Path, payload: dict) -> dict:
         except (ValueError, OSError):
             pass
     used = instructions + source_tokens + notes_tokens + thread
+    measured = chat_context.LAST_PROMPT.get(payload.get('thread_id') or '')
+    local = not config.provider or config.provider == 'ollama'
+    if measured and local:   # what the model itself counted on the last turn: a fact, where the rest is an estimate
+        used = max(used, int(measured['tokens']))
     share = used / budget if budget else 0
-    rows = [['Thread', f'{len(turns)} turn{"" if len(turns) == 1 else "s"}; the last {len(sent)} sent word for word, about {thread:,} tokens', ''],
-            ['Instructions and tools', f'about {instructions:,} tokens' if instructions else 'not counted here', ''],
+    rows = [['Thread', f'{len(turns)} turn{"" if len(turns) == 1 else "s"}; the last {len(sent)} sent word for word'
+             + (f', {marker["folded"]} folded into a summary (/compact)' if marker else '') + f', about {thread:,} tokens', ''],
+            ['Instructions and tools', f'about {instructions:,} tokens (the rules, the change format and the tool list)' if instructions else 'not counted here', ''],
             ['Open file', f'about {source_tokens:,} tokens' if source_tokens else ('not sent (Preferences > Assistant)' if source else 'none'), ''],
             ['Project memory', f'about {notes_tokens:,} tokens' if notes_tokens else 'none', ''],
+            *([['Last turn, measured', f'{int(measured["tokens"]):,} tokens in its largest model call (counted by {measured.get("model") or "the model"})', '']] if measured and local else []),
             ['In all', f'about {used:,} of {budget:,} tokens ({share:.0%})', 'pass' if used <= budget else 'fail']]
     lines = [f'The local model has {window:,} tokens; {chat_context.SHARE:.0%} of them hold the instructions, the file and the thread, the rest the '
              'tools, the evidence and the answer. A rough count: four characters a token.']
     if used > budget or len(turns) > SENT_TURNS:
         lines.append(f'Older turns go in as a short summary (the last {chat_context.KEEP} word for word when the thread does not fit). '
                      '/new starts a fresh conversation.')
-    if config.provider and config.provider != 'ollama':
-        lines.append(f'The Chat now uses {config.model} ({config.provider}), whose context is larger: this is the local budget.')
+    if not local:
+        lines.append(f'The Chat now uses {config.model} ({config.provider}), whose context is larger: this is the local budget, not measured for it.')
+    if openCodeish(payload):
+        lines.append('OpenCode and the Claude Agent keep their own context: it is not measured here.')
     return card('context', f'Context: {share:.0%} used', rows=rows, lines=lines, tokens=used, budget=budget, window=window)
 
 

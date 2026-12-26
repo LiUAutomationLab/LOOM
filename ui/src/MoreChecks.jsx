@@ -5,6 +5,7 @@ import { formatValue } from './analysisPanelModel.js';
 import { Card } from './ClashReview.jsx';
 import { LENGTH_UNITS } from './mtLexicon.js';
 import { blankStack, newlyOutside, outside, shownFactor, shownUnit, stackBar, stackForm, stackOf, watchChoices, watchForm, watchOf, exactRows } from './moreChecks.js';
+import { t } from './i18n/index.js';
 
 // The result side of the Review checks of 2026-12-13 in the Analysis panel: 3D print check, symmetry, tolerance stack-up and watched values.
 
@@ -22,22 +23,29 @@ const upName = up => { const main = up.findIndex(c => Math.abs(c) > 0.9999); ret
 
 export function PrintRows({ result, units, decimals, focus, onFocus, onTurn }) {
   const rows = result.rows || [], bad = rows.filter(row => row.problems.length), value = (number, unit) => formatValue(number, unit, units, decimals);
-  if (!bad.length) return <p className="find-clear" role="status"><Check size={14} /> {rows.length > 1 ? 'Every body prints as it stands.' : 'It prints as it stands.'}</p>;
-  return <><ul className="find-list" aria-label="Print problems">{bad.map(row => <Card key={row.no} row={row} focus={focus} onFocus={onFocus} tone="open" title={row.body}>
+  if (!bad.length) return <p className="find-clear" role="status"><Check size={14} /> {rows.length > 1 ? t('Every body prints as it stands.') : t('It prints as it stands.')}</p>;
+  return <><ul className="find-list" aria-label={t('Print problems')}>{bad.map(row => <Card key={row.no} row={row} focus={focus} onFocus={onFocus} tone="open" title={row.body}>
     <p className="find-facts"><strong>{row.problems.join(', ').replace(/^\w/, c => c.toUpperCase())}.</strong>{row.support_area_m2 > 1e-8 ? ` ${value(row.support_area_m2, 'm2')} overhangs, about ${value(row.support_volume_m3, 'm3')} of support.` : ''}
-      {row.min_wall_m != null && row.problems.includes('a wall is too thin') ? ` Thinnest wall ${value(row.min_wall_m, 'm')}.` : ''} Height {value(row.height_m, 'm')}, {value(row.bed_contact_m2, 'm2')} on the bed.</p>
-    {row.better_up && <div className="find-actions"><button type="button" className="link-button" title="Check again with this side up. The model itself is not turned." onClick={() => onTurn(row.better_up.up)}>
-      Try {upName(row.better_up.up)} up: {row.better_up.support_area_m2 > 1e-8 ? `${value(row.better_up.support_area_m2, 'm2')} overhangs` : 'no support'}</button></div>}</Card>)}</ul>
-    <p className="dialog-hint">Support is an estimate. <InfoTip about="the support">A short bridge prints without support, but it is counted here all the same.</InfoTip></p></>;
+      {row.min_wall_m != null && row.problems.includes('a wall is too thin') ? ` Thinnest wall ${value(row.min_wall_m, 'm')}.` : ''} {t('Height')} {value(row.height_m, 'm')}, {value(row.bed_contact_m2, 'm2')} {t('on the bed.')}</p>
+    {row.better_up && <div className="find-actions"><button type="button" className="link-button" title={t('Check again with this side up. The model itself is not turned.')} onClick={() => onTurn(row.better_up.up)}>
+      {t('Try')} {upName(row.better_up.up)} {t('up:')} {row.better_up.support_area_m2 > 1e-8 ? t('{value} overhangs', { value: value(row.better_up.support_area_m2, 'm2') }) : t('no support')}</button></div>}</Card>)}</ul>
+    <p className="dialog-hint">{t('Support is an estimate.')} <InfoTip about={t('the support')}>{t('A short bridge prints without support, but it is counted here all the same.')}</InfoTip></p></>;
 }
 
 // ---- symmetry -------------------------------------------------------------------------------------------------------------------------------------------
 export function SymmetryRows({ result, units, decimals, focus, onFocus }) {
   const rows = result.rows || [], fine = number => formatValue(number, 'm', units, Math.abs(number) < 1e-4 ? Math.max(decimals, 3) : decimals);
-  if (!rows.length) return <p className="dialog-hint" role="status">No plane of symmetry, nor one that is nearly one.</p>;
-  return <ul className="find-list" aria-label="Planes of symmetry">{rows.map(row => <Card key={row.no} row={row} focus={focus} onFocus={onFocus} tone={row.symmetric ? 'good' : 'changed'} title={row.plane}>
-    {row.symmetric ? <p className="find-facts">Symmetric.</p>
-      : <p className="find-facts"><strong>{Math.floor(row.agree * 100)} % agrees.</strong> Up to {fine(row.deviation_m)} off. Differs: {row.differs.slice(0, 6).join(', ')}{row.differs.length > 6 ? ` and ${row.differs.length - 6} more` : ''}.</p>}</Card>)}</ul>;
+  const level = row => row.level || (row.symmetric ? 'symmetric' : 'nearly');
+  const shown = rows.filter(row => level(row) !== 'not'), tried = rows.filter(row => level(row) === 'not');
+  // audit REV-001/003: a plane is "Symmetric" only after the exact check; "nearly" only when little differs; the rest are planes tried, folded away
+  const card = row => <Card key={row.no} row={row} focus={focus} onFocus={onFocus} tone={level(row) === 'symmetric' ? 'good' : level(row) === 'nearly' ? 'changed' : 'accepted'} title={row.plane}>
+    {level(row) === 'symmetric' ? <p className="find-facts">{t('Symmetric')}{row.exact === false ? ' (judged on sampled points only)' : ''}.</p>
+      : <p className="find-facts"><strong>{level(row) === 'nearly' ? t('Nearly.') : t('Not symmetric.')}</strong> {Math.floor(row.agree * 100)} {t('% agrees, up to')} {fine(row.deviation_m)} off{row.differ_m3 > 0 ? t(', {value} has no mirror', { value: formatValue(row.differ_m3, 'm3', units, decimals) }) : ''}. Differs: {row.differs.slice(0, 6).join(', ')}{row.differs.length > 6 ? ` and ${row.differs.length - 6} more` : ''}.</p>}</Card>;
+  const note = result.exact === 'none' ? <p className="dialog-hint">{t('Too many bodies for the exact check: these planes are judged on sampled points only, so a small feature can be missed.')}</p>
+    : result.exact === 'some' ? <p className="dialog-hint">{t('The exact check ran out of time for some planes; those are judged on sampled points only.')}</p> : null;
+  if (!shown.length) return <>{<p className="dialog-hint" role="status">{t('No plane of symmetry, nor one that is nearly one.')}</p>}{note}</>;
+  return <>{note}<ul className="find-list" aria-label={t('Planes of symmetry')}>{shown.map(card)}</ul>
+    {tried.length > 0 && <details className="find-done"><summary>{t('Tried, not symmetric ({length})', { length: tried.length })}</summary><ul className="find-list">{tried.map(card)}</ul></details>}</>;
 }
 
 // ---- tolerance stack-up ---------------------------------------------------------------------------------------------------------------------------------
@@ -74,38 +82,38 @@ export function StackUp({ path, draft, units, decimals }) {
   const length = value => formatValue(value, 'm', units, Math.max(decimals, 3)), saved = known.stacks.some(stack => stack.name === form.name.trim()), bar = found && stackBar(found);
   const most = found ? [...found.rows].sort((a, b) => b.share - a.share) : [];
   return <div className="stack-up">
-    {known.stacks.length > 0 && <label className="stack-pick">Saved stacks<select value={saved ? form.name.trim() : ''} onChange={event => { const stack = known.stacks.find(item => item.name === event.target.value); setNote(''); setForm(stack ? stackForm(stack, scale) : blankStack()); }}>
-      <option value="">New stack</option>{known.stacks.map(stack => <option key={stack.name} value={stack.name}>{stack.name}</option>)}</select></label>}
-    <div className="stack-rows" role="group" aria-label="Dimensions">
-      <div className="stack-row stack-head" aria-hidden="true"><span /><span>Dimension</span><span>Size ({units})</span><span>Tolerance</span><span /></div>
+    {known.stacks.length > 0 && <label className="stack-pick">{t('Saved stacks')}<select value={saved ? form.name.trim() : ''} onChange={event => { const stack = known.stacks.find(item => item.name === event.target.value); setNote(''); setForm(stack ? stackForm(stack, scale) : blankStack()); }}>
+      <option value="">{t('New stack')}</option>{known.stacks.map(stack => <option key={stack.name} value={stack.name}>{stack.name}</option>)}</select></label>}
+    <div className="stack-rows" role="group" aria-label={t('Dimensions')}>
+      <div className="stack-row stack-head" aria-hidden="true"><span /><span>{t('Dimension')}</span><span>{t('Size ({units})', { units: units })}</span><span>{t('Tolerance')}</span><span /></div>
       {form.rows.map((item, index) => <div className="stack-row" key={index}>
-        <button type="button" className="stack-sign" aria-label={item.adds ? `Row ${index + 1} adds to the result; take it away instead` : `Row ${index + 1} is taken away; add it instead`} title={item.adds ? 'Adds to the result' : 'Takes from the result'} onClick={() => row(index, { adds: !item.adds })}>{item.adds ? '+' : '−'}</button>
-        <input type="text" aria-label={`Row ${index + 1} name`} placeholder={index ? 'Board' : 'Box depth'} value={item.name} onChange={event => row(index, { name: event.target.value })} />
-        <input type="text" aria-label={`Row ${index + 1} size`} list="stack-parameters" title="A number, or a length parameter of the model (the row then follows it)" value={item.size} onChange={event => row(index, { size: event.target.value })} />
+        <button type="button" className="stack-sign" aria-label={item.adds ? `Row ${index + 1} adds to the result; take it away instead` : `Row ${index + 1} is taken away; add it instead`} title={item.adds ? t('Adds to the result') : t('Takes from the result')} onClick={() => row(index, { adds: !item.adds })}>{item.adds ? '+' : '−'}</button>
+        <input type="text" aria-label={`Row ${index + 1} name`} placeholder={index ? t('Board') : t('Box depth')} value={item.name} onChange={event => row(index, { name: event.target.value })} />
+        <input type="text" aria-label={`Row ${index + 1} size`} list="stack-parameters" title={t('A number, or a length parameter of the model (the row then follows it)')} value={item.size} onChange={event => row(index, { size: event.target.value })} />
         <input type="text" aria-label={`Row ${index + 1} tolerance`} placeholder={ownTolerance(known, item.size) || '0.1'} title={'0.1 is plus or minus; +0.2 -0.1; ISO m (ISO 2768); H7 or g6 (ISO 286); H7/g6 is the play of a hole and a shaft; position 0.2; tilt 0.5 over this length. Empty: the tolerance the model has.'} value={item.tolerance} onChange={event => row(index, { tolerance: event.target.value })} />
-        <button type="button" className="icon-button" aria-label={`Remove row ${index + 1}`} title="Remove this row" disabled={form.rows.length < 2} onClick={() => setForm(old => ({ ...old, rows: old.rows.filter((_, at) => at !== index) }))}><X size={12} /></button></div>)}
+        <button type="button" className="icon-button" aria-label={`Remove row ${index + 1}`} title={t('Remove this row')} disabled={form.rows.length < 2} onClick={() => setForm(old => ({ ...old, rows: old.rows.filter((_, at) => at !== index) }))}><X size={12} /></button></div>)}
       <datalist id="stack-parameters">{known.parameters.map(item => <option key={item.name} value={item.name}>{length(item.size_m)}</option>)}</datalist>
     </div>
-    <button type="button" className="link-button stack-add" onClick={() => setForm(old => ({ ...old, rows: [...old.rows, { adds: false, name: '', size: '', tolerance: '' }] }))}><Plus size={12} /> Add a dimension</button>
-    <button type="button" className="link-button stack-add" aria-pressed={Boolean(ends)} title="Click the two faces of the gap. The rows are filled in from the parts between them." onClick={() => setEnds(ends ? null : [])}>{ends ? `Click ${ends.length ? 'the second' : 'the first'} face of the gap` : 'From the model'}</button>
-    <div className="stack-limits">Result must be from <input type="text" aria-label={`Smallest result allowed, ${units}`} value={form.low} onChange={text('low')} /> to <input type="text" aria-label={`Largest result allowed, ${units}`} value={form.high} onChange={text('high')} /> {units}</div>
+    <button type="button" className="link-button stack-add" onClick={() => setForm(old => ({ ...old, rows: [...old.rows, { adds: false, name: '', size: '', tolerance: '' }] }))}><Plus size={12} /> {t('Add a dimension')}</button>
+    <button type="button" className="link-button stack-add" aria-pressed={Boolean(ends)} title={t('Click the two faces of the gap. The rows are filled in from the parts between them.')} onClick={() => setEnds(ends ? null : [])}>{ends ? `Click ${ends.length ? 'the second' : 'the first'} face of the gap` : t('From the model')}</button>
+    <div className="stack-limits">{t('Result must be from')} <input type="text" aria-label={t('Smallest result allowed, {units}', { units: units })} value={form.low} onChange={text('low')} /> to <input type="text" aria-label={t('Largest result allowed, {units}', { units: units })} value={form.high} onChange={text('high')} /> {units}</div>
     {problem && <p className="dialog-hint" role="status">{problem}</p>}
     {found?.rows.some(item => item.from) && <p className="dialog-hint">{found.rows.filter(item => item.from).map(item => `${item.name}: ${item.from}`).join('. ')}.</p>}
     {found && exactRows(found.rows) && <p className="dialog-hint" role="status">{exactRows(found.rows)}</p>}
-    {found && <section className="stack-result" aria-label="Result">
-      <p className="stack-verdict">{found.worst_ok === undefined ? <strong>{length(found.nominal_m)}</strong> : found.worst_ok ? <strong className="good">Always fits</strong> : found.statistical_ok ? <strong className="near">Nearly always fits</strong> : <strong className="bad">Does not always fit</strong>}
-        {found.in_limits !== undefined && !found.worst_ok && <span> about {found.in_limits > 0.9999 ? 'more than 99.99' : (found.in_limits * 100).toFixed(found.in_limits > 0.99 ? 2 : 1)} % inside the limits</span>}</p>
+    {found && <section className="stack-result" aria-label={t('Result')}>
+      <p className="stack-verdict">{found.worst_ok === undefined ? <strong>{length(found.nominal_m)}</strong> : found.worst_ok ? <strong className="good">{t('Always fits')}</strong> : found.statistical_ok ? <strong className="near">{t('Nearly always fits')}</strong> : <strong className="bad">{t('Does not always fit')}</strong>}
+        {found.in_limits !== undefined && !found.worst_ok && <span> about {found.in_limits > 0.9999 ? t('more than 99.99') : (found.in_limits * 100).toFixed(found.in_limits > 0.99 ? 2 : 1)} {t('% inside the limits')}</span>}</p>
       <div className="stack-bar" aria-hidden="true">{bar.limit && <i className="limit" style={{ left: `${bar.limit[0]}%`, width: `${bar.limit[1] - bar.limit[0]}%` }} />}<i className="worst" style={{ left: `${bar.worst[0]}%`, width: `${Math.max(bar.worst[1] - bar.worst[0], 0.6)}%` }} />
         <i className="likely" style={{ left: `${bar.likely[0]}%`, width: `${Math.max(bar.likely[1] - bar.likely[0], 0.6)}%` }} />{bar.zero !== null && <i className="zero" style={{ left: `${bar.zero}%` }} />}</div>
       <table className="parameter-table analysis-summary"><tbody>
-        <tr><td>At nominal sizes</td><td><code>{length(found.nominal_m)}</code></td></tr>
-        <tr><td><i className="stack-key worst" />Worst case</td><td><code>{length(found.worst_m[0])} to {length(found.worst_m[1])}</code></td></tr>
-        <tr title="Root sum square: each tolerance taken as three standard deviations of a centred spread"><td><i className="stack-key likely" />Likely (99.7 %)</td><td><code>{length(found.statistical_m[0])} to {length(found.statistical_m[1])}</code></td></tr></tbody></table>
-      {most[0]?.share > 0 && most.length > 1 && <p className="find-facts">Most of the spread: {most.slice(0, 3).filter(item => item.share > 0).map(item => `${item.name} ${Math.round(item.share * 100)} %`).join(', ')}.</p>}
+        <tr><td>{t('At nominal sizes')}</td><td><code>{length(found.nominal_m)}</code></td></tr>
+        <tr><td><i className="stack-key worst" />{t('Worst case')}</td><td><code>{length(found.worst_m[0])} to {length(found.worst_m[1])}</code></td></tr>
+        <tr title={t('Root sum square: each tolerance taken as three standard deviations of a centred spread')}><td><i className="stack-key likely" />{t('Likely (99.7 %)')}</td><td><code>{length(found.statistical_m[0])} to {length(found.statistical_m[1])}</code></td></tr></tbody></table>
+      {most[0]?.share > 0 && most.length > 1 && <p className="find-facts">{t('Most of the spread:')} {most.slice(0, 3).filter(item => item.share > 0).map(item => `${item.name} ${Math.round(item.share * 100)} %`).join(', ')}.</p>}
       {known.can_save ? <form className="stack-save" onSubmit={event => { event.preventDefault(); if (form.name.trim()) keep({ stack: read.stack }); }}>
-        <input type="text" aria-label="Name of the stack" placeholder="Name, such as Lid gap" value={form.name} onChange={text('name')} /><button type="submit" className="button primary" disabled={!form.name.trim()}>Save</button>
-        {saved && <button type="button" className="button" onClick={() => { keep({ forget: true, name: form.name.trim() }); setForm(blankStack()); }}>Remove</button>}</form>
-        : <p className="dialog-hint">To keep a stack, save this model in a project of your User Library.</p>}
+        <input type="text" aria-label={t('Name of the stack')} placeholder={t('Name, such as Lid gap')} value={form.name} onChange={text('name')} /><button type="submit" className="button primary" disabled={!form.name.trim()}>{t('Save')}</button>
+        {saved && <button type="button" className="button" onClick={() => { keep({ forget: true, name: form.name.trim() }); setForm(blankStack()); }}>{t('Remove')}</button>}</form>
+        : <p className="dialog-hint">{t('To keep a stack, save this model in a project of your User Library.')}</p>}
     </section>}
     {note && <p className="dialog-hint" role="status">{note}</p>}
   </div>;
@@ -142,26 +150,26 @@ export function Watched({ path, draft, units, decimals, bodies }) {
   };
   const drop = async row => { try { await send('/api/harness/watch', { path, forget: true, name: row.name }); await measure(); } catch (failure) { setError(failure.message); } };
   const add = () => { setError(''); setForm({ key: all[0]?.key, name: '', args: {}, low: '', high: '', wanted: 'yes' }); };
-  if (!canSave) return <p className="dialog-hint" role="status">Watched values are kept with a project: save this model in your User Library first.</p>;
+  if (!canSave) return <p className="dialog-hint" role="status">{t('Watched values are kept with a project: save this model in your User Library first.')}</p>;
   return <div className="watched">
     {error && <p className="three-group-error" role="alert">{error}</p>}
-    {busy && !rows && <p className="dialog-hint" role="status">Measuring…</p>}
-    {rows?.length === 0 && !form && <p className="dialog-hint">Nothing is watched yet. Add a value and its limits. <InfoTip about="watched values">For example the mass, or the gap between two parts. It is measured again after every change.</InfoTip></p>}
-    {rows?.length > 0 && <ul className={`find-list${busy ? ' waiting' : ''}`} aria-label="Watched values">{rows.map(row => <li key={row.name} className={`find-card ${outside(row) ? 'open' : row.state === 'unknown' ? 'changed' : 'good'}`}>
-      <div className="watch-line"><span className="find-name">{row.name}</span><strong className={outside(row) ? 'bad' : ''}>{row.state === 'unknown' ? 'not measured' : show(row.value, row)}</strong></div>
-      <p className="find-facts">{row.state === 'unknown' ? row.note || 'It could not be measured.' : <>{outside(row) && <strong>{row.state === 'low' ? 'Too low. ' : row.state === 'high' ? 'Too high. ' : 'Not as wanted. '}</strong>}{range(row)}</>}</p>
-      <div className="find-actions"><button type="button" className="link-button" onClick={() => { setError(''); setForm({ ...watchForm(row, scale), was: row.name }); }}>Change</button><button type="button" className="link-button" onClick={() => drop(row)}>Stop watching</button></div></li>)}</ul>}
+    {busy && !rows && <p className="dialog-hint" role="status">{t('Measuring…')}</p>}
+    {rows?.length === 0 && !form && <p className="dialog-hint">{t('Nothing is watched yet. Add a value and its limits.')} <InfoTip about={t('watched values')}>{t('For example the mass, or the gap between two parts. It is measured again after every change.')}</InfoTip></p>}
+    {rows?.length > 0 && <ul className={`find-list${busy ? ' waiting' : ''}`} aria-label={t('Watched values')}>{rows.map(row => <li key={row.name} className={`find-card ${outside(row) ? 'open' : row.state === 'unknown' ? 'changed' : 'good'}`}>
+      <div className="watch-line"><span className="find-name">{row.name}</span><strong className={outside(row) ? 'bad' : ''}>{row.state === 'unknown' ? t('not measured') : show(row.value, row)}</strong></div>
+      <p className="find-facts">{row.state === 'unknown' ? row.note || t('It could not be measured.') : <>{outside(row) && <strong>{row.state === 'low' ? 'Too low. ' : row.state === 'high' ? 'Too high. ' : 'Not as wanted. '}</strong>}{range(row)}</>}</p>
+      <div className="find-actions"><button type="button" className="link-button" onClick={() => { setError(''); setForm({ ...watchForm(row, scale), was: row.name }); }}>{t('Change')}</button><button type="button" className="link-button" onClick={() => drop(row)}>{t('Stop watching')}</button></div></li>)}</ul>}
     {form ? <form className="watch-form" onSubmit={save}>
-      <label>Watch<select autoFocus value={form.key || ''} onChange={event => setForm({ ...form, key: event.target.value, args: {}, low: '', high: '' })}>
+      <label>{t('Watch')}<select autoFocus value={form.key || ''} onChange={event => setForm({ ...form, key: event.target.value, args: {}, low: '', high: '' })}>
         {choices.map(([group, list]) => <optgroup key={group} label={group}>{list.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</optgroup>)}</select></label>
       {choice && Object.entries(choice.evaluator.args || {}).map(([name, spec]) => <label key={name} title={spec.description}>{ARGUMENT[name] || name.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())}
         <input type="text" list={['a', 'b', 'body'].includes(name) ? 'watch-bodies' : undefined} placeholder={spec.default == null || spec.default === '' ? '' : String(spec.default)} value={form.args[name] ?? ''} onChange={event => setForm({ ...form, args: { ...form.args, [name]: event.target.value } })} /></label>)}
       <datalist id="watch-bodies">{bodies.map(body => <option key={body.id} value={body.label} />)}</datalist>
-      {choice?.output.kind === 'bool' ? <label>Should be<select value={form.wanted} onChange={event => setForm({ ...form, wanted: event.target.value })}><option value="yes">yes</option><option value="no">no</option></select></label>
-        : choice && <div className="stack-limits">From <input type="text" aria-label="Lowest value allowed" value={form.low} onChange={event => setForm({ ...form, low: event.target.value })} /> to <input type="text" aria-label="Highest value allowed" value={form.high} onChange={event => setForm({ ...form, high: event.target.value })} /> {shownUnit(choice.output.unit, units)}</div>}
-      <label>Name<input type="text" placeholder={choice?.label || ''} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
-      <div className="find-actions"><button type="submit" className="button primary">{form.was ? 'Save' : 'Watch it'}</button><button type="button" className="button" onClick={() => { setForm(null); setError(''); }}>Cancel</button></div>
-    </form> : all.length > 0 && <button type="button" className="link-button stack-add" onClick={add}><Plus size={12} /> Watch a value</button>}
+      {choice?.output.kind === 'bool' ? <label>{t('Should be')}<select value={form.wanted} onChange={event => setForm({ ...form, wanted: event.target.value })}><option value="yes">yes</option><option value="no">no</option></select></label>
+        : choice && <div className="stack-limits">{t('From')} <input type="text" aria-label={t('Lowest value allowed')} value={form.low} onChange={event => setForm({ ...form, low: event.target.value })} /> to <input type="text" aria-label={t('Highest value allowed')} value={form.high} onChange={event => setForm({ ...form, high: event.target.value })} /> {shownUnit(choice.output.unit, units)}</div>}
+      <label>{t('Name')}<input type="text" placeholder={choice?.label || ''} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
+      <div className="find-actions"><button type="submit" className="button primary">{form.was ? t('Save') : t('Watch it')}</button><button type="button" className="button" onClick={() => { setForm(null); setError(''); }}>{t('Cancel')}</button></div>
+    </form> : all.length > 0 && <button type="button" className="link-button stack-add" onClick={add}><Plus size={12} /> {t('Watch a value')}</button>}
   </div>;
 }
 
@@ -184,7 +192,7 @@ export function WatchChip({ path, draft, built, onOpen, notify }) {
         const { rows: now } = await analyse(path, 'watched', {}, text.current);
         if (ticket !== job.current) return;
         const left = newlyOutside(last.current, now);
-        if (left.length) notify(`${left.join(', ')} left the range you set (Review > Watched values).`);
+        if (left.length) notify(`${left.join(', ')} left the range you set (Review > Model check > Watched values).`);
         last.current = now; setRows(now);
       } catch { /* the model does not build: the Problems list says so */ }
     }, 1200);
@@ -193,5 +201,5 @@ export function WatchChip({ path, draft, built, onOpen, notify }) {
   if (!rows?.length) return null;
   const bad = rows.filter(outside).length, unknown = rows.filter(row => row.state === 'unknown').length;
   return <button type="button" className={`status-watched${bad ? ' bad' : ''}`} title={rows.map(row => `${row.name}: ${outside(row) ? 'out of range' : row.state === 'unknown' ? 'not measured' : 'in range'}`).join('\n')} onClick={onOpen}>
-    <Gauge size={12} aria-hidden="true" /> {bad ? `${bad} watched ${bad === 1 ? 'value' : 'values'} out of range` : unknown ? `${unknown} watched ${unknown === 1 ? 'value' : 'values'} not measured` : `${rows.length} watched, in range`}</button>;
+    <Gauge size={12} aria-hidden="true" /> {bad ? `${bad} watched ${bad === 1 ? 'value' : 'values'} out of range` : unknown ? `${unknown} watched ${unknown === 1 ? 'value' : 'values'} not measured` : t('{length} watched, in range', { length: rows.length })}</button>;
 }

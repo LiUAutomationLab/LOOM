@@ -12,6 +12,7 @@ nothing. All text from outside is written inside MT strings, so it is data and c
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -28,8 +29,17 @@ MODES = ('archive', 'link')
 LEAF_KINDS = {'paragraph', 'item', 'table', 'requirement', 'decision'}
 
 
+def _ascii(text: str) -> str:
+    """Leverantörsavtal -> Leverantorsavtal: the one folding of letters for names, as starters.file_name does (R2-F37)."""
+    import unicodedata
+    return unicodedata.normalize('NFKD', str(text)).encode('ascii', 'ignore').decode()
+
+
 def _slug(text: str, limit: int = 60) -> str:
-    return re.sub(r'[^A-Za-z0-9]+', '-', text).strip('-')[:limit] or 'document'
+    return re.sub(r'[^A-Za-z0-9]+', '-', _ascii(text)).strip('-')[:limit] or 'document'
+
+
+STORED_ONLY = {'.exe', '.dll', '.bat', '.cmd', '.com', '.scr', '.msi', '.ps1', '.vbs', '.js', '.jar', '.sh', '.lnk'}
 
 
 def _class_name(text: str) -> str:
@@ -80,6 +90,18 @@ def _find_thread(base: Path, key: str) -> Path | None:
     return None
 
 
+def _find_same(base: Path, digest: str) -> Path | None:
+    """The document in `base` already holding a raw file with these bytes (its `sha256` line), if any."""
+    marker = f'sha256 {mt(digest)};'
+    for path in sorted(base.glob('*/*.mt')) if base.is_dir() else []:
+        try:
+            if marker in path.read_text(encoding='utf-8-sig')[:6000]:
+                return path
+        except OSError:
+            continue
+    return None
+
+
 def _add_attachments(outline: Outline, folder: Path, written: list):
     """Store the attachments of a message beside the document and list them in the message."""
     if not outline.attachments:
@@ -97,6 +119,22 @@ def _add_attachments(outline: Outline, folder: Path, written: list):
                        'sha256': hashlib.sha256(item['data']).hexdigest(), 'locator': {}})
 
 
+def _claim(base: Path, stem: str) -> Path:
+    """A new folder `stem`, `stem-2`, ... made here and now: mkdir refuses a folder another import made a moment ago, so each import has its own."""
+    from mtstudio.language.mt_names import case_clash
+    base.mkdir(parents=True, exist_ok=True)
+    number = 1
+    while True:
+        folder = base / (stem if number == 1 else f'{stem}-{number}')
+        if not case_clash(base, folder.name):      # a folder that differs only in case is the same one on Windows
+            try:
+                folder.mkdir()
+                return folder
+            except FileExistsError:
+                pass
+        number += 1
+
+
 def import_file(root: Path, filename: str, data: bytes, *, project: str | None = None, origin: str = 'external', info: dict | None = None) -> dict:
     """Store `data` as the raw file and write its MT translation. `project` None puts it in the shared Standards collection."""
     root = Path(root).resolve()
@@ -106,6 +144,11 @@ def import_file(root: Path, filename: str, data: bytes, *, project: str | None =
         raise ValueError(f'The origin is one of {", ".join(ORIGINS)}.')
     if project is not None and project not in _projects(root):
         raise ValueError('Choose a project from the User Library.')
+    filename = re.split(r'[\\/]', str(filename or ''))[-1].strip()   # only the name: "../../x.csv" is x.csv (R2-F19)
+    if not filename or filename in {'.', '..'} or not Path(filename).stem:
+        raise ValueError('The file has no name: give it one, such as parts.csv.')
+    if Path(filename).suffix.lower() in STORED_ONLY:   # a program is not a document (R2-F20)
+        raise ValueError(f'{Path(filename).suffix} files are programs, not documents, so they are not imported.')
     adapter = registry.find(filename) or registry.RECORD
     base = (root / USER / project / 'Documents' / 'inbox') if project else (root / STANDARDS)
     key = None
@@ -114,22 +157,31 @@ def import_file(root: Path, filename: str, data: bytes, *, project: str | None =
     except Exception as error:   # a file the adapter cannot read at all is reported as such, not as a crash
         raise ValueError(f'{Path(filename).name} could not be read as {adapter.label.lower() or adapter.id}: {error}') from error
     existing = _find_thread(base, key) if key else None
+    if existing is None and (same := _find_same(base, hashlib.sha256(data).hexdigest())) is not None:   # the same bytes again: one document, not two with one id
+        result = read(root, same.relative_to(root).as_posix())
+        result['import'] = {'adapter': adapter.id, 'level': adapter.level, 'notes': ['This file was imported before: its document is opened, nothing is written.'],
+                            'skipped': {}, 'proposals': 0, 'dropped_proposals': 0, 'unverified': 0, 'merged': False, 'duplicate': True}
+        return result
     stem = _slug(Path(filename).stem)
+    native_name = re.sub(r'[^A-Za-z0-9._-]+', '_', _ascii(Path(filename).name)).strip('_') or 'native'
     if existing is not None:
         folder = existing.parent
-    else:
-        folder, number = base / stem, 1
-        from mtstudio.language.mt_names import case_clash
-        while folder.exists() or case_clash(base, folder.name):      # a folder that differs only in case is the same one on Windows
-            number += 1
-            folder = base / f'{stem}-{number}'
-    raw_dir = folder / adapter.raw_dir if adapter.raw_dir else folder
-    native_name = re.sub(r'[^A-Za-z0-9._-]+', '_', Path(filename).name) or 'native'
-    if raw_dir.is_dir():
-        native_name = _unique(raw_dir, native_name, data)
+        raw_dir = folder / adapter.raw_dir if adapter.raw_dir else folder
+        if raw_dir.is_dir():
+            native_name = _unique(raw_dir, native_name, data)
+    else:   # the folder is chosen only when it is made (below): a check first and a make later let two imports of one name share a folder
+        folder = raw_dir = None
     raw = Raw(native_name, data, {**(info or {})})
     outline = adapter.translate(raw)
     outline.container['origin'] = origin
+    plain = ' '.join(Path(filename).stem.replace('_', ' ').split())
+    if ' '.join(str(outline.container.get('title') or '').replace('_', ' ').split()) == ' '.join(Path(native_name).stem.replace('_', ' ').split()):
+        outline.container['title'] = plain   # the name as written, with its own letters: "Parts list ÅÖ", not "Parts list " (R2-F18)
+        for block in outline.blocks:
+            if block.get('kind') == 'table' and ' '.join(str(block.get('title') or '').replace('_', ' ').split()) == ' '.join(Path(native_name).stem.replace('_', ' ').split()):
+                block['title'] = plain
+    if adapter is registry.RECORD:
+        outline.notes.append('Stored only: this kind of file is kept as it is and nothing in it was read.')
     added = interpret.apply(outline.blocks, conversation=outline.container['profile'] == 'conv') if adapter.level >= 2 else 0
     dropped, unverified = verify_blocks(outline.blocks, adapter, raw)
     if adapter.level >= 2 and adapter.id in {'markdown', 'text'} and any(block_kind(outline.blocks, 'requirement')):
@@ -139,6 +191,9 @@ def import_file(root: Path, filename: str, data: bytes, *, project: str | None =
 
     written: list[Path] = []
     created = not existing
+    if created:
+        folder = _claim(base, stem)
+        raw_dir = folder / adapter.raw_dir if adapter.raw_dir else folder
     try:
         folder.mkdir(parents=True, exist_ok=True)
         raw_dir.mkdir(parents=True, exist_ok=True)
@@ -183,6 +238,20 @@ def block_kind(blocks: list, kind: str):
         yield from block_kind(block.get('children', []), kind)
 
 
+def _find_link(base: Path, uri: str) -> Path | None:
+    """A link record already kept for this address."""
+    if not base.is_dir():
+        return None
+    said = f'uri {json.dumps(uri, ensure_ascii=False)}'
+    for path in base.rglob('*.mt'):
+        try:
+            if said in path.read_text(encoding='utf-8-sig'):
+                return path
+        except OSError:
+            continue
+    return None
+
+
 def attach_link(root: Path, project: str | None, *, uri: str, title: str, system: str = '', origin: str = 'external', identifier: str = '', revision: str = 'snapshot',
                 rights: str = '') -> dict:
     """A record of a document that stays where it is (mode link): its address, what it is, and no copy. Units come from citing it."""
@@ -194,14 +263,20 @@ def attach_link(root: Path, project: str | None, *, uri: str, title: str, system
     if project is not None and project not in _projects(root):
         raise ValueError('Choose a project from the User Library.')
     base = (root / USER / project / 'Documents' / 'inbox') if project else (root / STANDARDS)
-    folder, number = base / _slug(title), 1
-    while folder.exists():
-        number += 1
-        folder = base / f'{_slug(title)}-{number}'
+    same = _find_link(base, uri.strip())
+    if same is not None:   # the same address again: its record, not a second one with the same id (R2-F14)
+        result = read(root, same.relative_to(root).as_posix())
+        result['duplicate'] = True
+        return result
+    folder = _claim(base, _slug(title))
     outline = Outline(container={'id': identifier.strip() or 'LINK-' + _slug(title).upper()[:40], 'title': title.strip(), 'revision': revision, 'status': 'as-received', 'date': '',
                                  'profile': 'narr', 'genre': 'description', 'origin': origin, 'file': ''}, blocks=[],
                       summary=f'{title.strip()}: kept in {system or "its own system"}; this is a record of it, with no copy.')
     extra = {'system': system, 'uri': uri.strip(), 'retrieved': date.today().isoformat(), 'rights': rights}
     source = render_document(_class_name(title), outline, native=None, sha256=None, mode='link', pipeline='link', extra_source=extra)
     relative = (folder / f'{_class_name(title)}.mt').relative_to(root).as_posix()
-    return write_source(root, relative, source, create=True)
+    try:
+        return write_source(root, relative, source, create=True)
+    except BaseException:
+        folder.rmdir()   # the folder was made for this record only
+        raise

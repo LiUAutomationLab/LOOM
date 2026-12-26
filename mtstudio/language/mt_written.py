@@ -7,6 +7,7 @@ invalid: <file>: <parser message>", and the job or command fails with it.
 from __future__ import annotations
 
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 
 class GeneratedMTError(ValueError):
@@ -66,4 +67,4 @@ def check_written(paths, root=None) -> list[Path]:
 
 def check_folder(folder, root=None) -> list[Path]:
     """check_written for every .mt file under `folder`."""
-    return check_written(sorted(Path(folder).rglob('*.mt')), root)
+    return check_written(sorted(mt_files(Path(folder))), root)

@@ -1,0 +1,4 @@
+knowledge Documents.Types.Analysis.SimulationReport {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to report a simulation, such as an FE or motion study: what was run, what it found and what it means.";
+}

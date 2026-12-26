@@ -1,4 +1,5 @@
 knowledge Geometry.Operations.FaceDistance {
+  useWhen "Use it to set the distance between two parallel flat faces of an imported body, unlike PressPullFaces which moves a face by an amount.";
   input solid "the part to change, often an imported one";
   input fromAt "a click on the face that stays";
   input at "a click on the face that moves, parallel to the first";

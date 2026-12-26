@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Quote {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a document repeats words exactly as written elsewhere, such as a clause from a standard, with their source.";
+}

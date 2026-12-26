@@ -1,0 +1,7 @@
+knowledge Simulation.Interfaces.AnalysisModel {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "the model a study ran on: its file, revision and parameter values";
+  aliases { "analysis model"; "simulation model"; "idealised model"; }
+  works "Save as study fills it from the run: the file, the revision hashed when the run was made, and the parameter values then";
+  notFor "the geometry itself: the study points at the model file";
+}

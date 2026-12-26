@@ -1,0 +1,4 @@
+knowledge Documents.Types.Verification.MeasurementReport {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to report an item's measured values against their limits, unlike MeasurementData which only records readings.";
+}

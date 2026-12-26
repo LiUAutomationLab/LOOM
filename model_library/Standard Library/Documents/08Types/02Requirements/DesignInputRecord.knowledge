@@ -1,0 +1,4 @@
+knowledge Documents.Types.Requirements.DesignInputRecord {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record and sign the design inputs agreed for a project, as a form rather than a full specification.";
+}

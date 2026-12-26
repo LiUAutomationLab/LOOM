@@ -9,4 +9,9 @@ knowledge Geometry.SheetMetal.SheetMetalFlange {
   aliases { "bent bracket"; "l bracket"; "angle bracket"; "bent plate"; }
   works "a base leg and an upright flange joined by a bend, extruded along +Y by the width";
   notFor "a full sheet-metal part with flat pattern rules: use BaseFlange";
+  input kFactor "where the neutral line lies in the bend (0.44 as a steel default)";
+  input rule "a named shop rule that sets thickness, bend radius, K-factor and material together; empty to give them yourself";
+  input onSolid "the body whose face at clicks on";
+  input at "a click on a face of onSolid: the bracket's corner goes there, base on the face, flange along the outward normal";
+  input spin "turns the bracket about the clicked face's normal (with at)";
 }

@@ -1,3 +1,4 @@
+import { reveal } from './reveal.js';
 // Select Other: a list of everything under the pointer, nearest first: bodies behind each other, the faces the ray goes through, edges near the cursor, sketch lines and points.
 // Alt + click, a click held still, or the "Select other" item of the right-click menu opens it; a pick in the list selects that thing. The list is built from the ray hits
 // (pure, tested in ui/test-select-other.mjs); the popup is a plain DOM list so the scene needs no React for it.
@@ -54,7 +55,7 @@ export function showSelectOther(container, x, y, entries, { onPick, onHover } = 
   const mark = index => {
     active = index;
     buttons.forEach((button, i) => button.classList.toggle('so-active', i === index));
-    if (index >= 0) { buttons[index].scrollIntoView?.({ block: 'nearest' }); onHover?.(entries[index]); }
+    if (index >= 0) { reveal(buttons[index], { block: 'nearest' }); onHover?.(entries[index]); }
   };
   const onKey = event => {
     if (event.key === 'Escape') { event.stopPropagation(); close(); return; }

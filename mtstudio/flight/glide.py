@@ -20,14 +20,15 @@ paper gliders (speeds of 3 to 8 m/s, glide ratios of 3 to 5).
 import math
 
 AIR_DENSITY = 1.225        # kg/m3, sea level, 15 C
-GRAVITY = 9.81             # m/s2
+GRAVITY = 9.80665          # m/s2, standard gravity as in every simulation (audit SIM-025)
 CD0 = 0.03                 # friction and edge drag of a folded paper wing, per wing area
 CM_ELEVATOR = 0.25         # nose-up pitch moment coefficient per radian of trailing edge bent up
 CMQ = -1.2                 # pitch damping of a tailless wing, per (pitch rate * chord / (2 * speed))
 STEP = 0.002               # s, integration step (the pitch oscillation of a 5 g plane is about 2 Hz)
 SAMPLE = 0.02              # s, spacing of the returned samples
-LAUNCH = {'speed': 6.0, 'angle': 5.0, 'height': 1.6, 'elevator': 3.0, 'duration': 20.0}
-LIMITS = {'speed': (0.5, 30.0), 'angle': (-60.0, 80.0), 'height': (0.1, 100.0), 'elevator': (-15.0, 25.0), 'duration': (1.0, 60.0)}
+LAUNCH = {'speed': 6.0, 'angle': 5.0, 'height': 1.6, 'elevator': 3.0, 'duration': 20.0, 'wind': 0.0}
+LIMITS = {'speed': (0.5, 30.0), 'angle': (-60.0, 80.0), 'height': (0.1, 100.0), 'elevator': (-15.0, 25.0), 'duration': (1.0, 60.0), 'wind': (-10.0, 10.0)}
+# wind: m/s of steady head wind along the flight (audit SIM-023); a tail wind is negative. The air moves, the ground stays: distance is over the ground.
 
 
 def lift_slope(aspect_ratio):
@@ -86,24 +87,26 @@ def simulate(plane, launch=None):
     """Fly the plane from a throw until it lands or the time runs out.
 
     launch: speed (m/s), angle (degrees above the horizon; the plane points along the throw), height (m, of the centre of mass),
-    elevator (degrees of trailing edge up), duration (s, the longest flight to follow).
+    elevator (degrees of trailing edge up), duration (s, the longest flight to follow), wind (m/s of head wind; negative: tail wind).
     Returns samples [time, distance, height, pitch_deg, speed, alpha_deg] every 0.02 s and a summary."""
     p, start = _checked(plane), _launch(launch)
     mass, inertia, area, chord = p['mass_kg'], p['inertia_pitch_kg_m2'], p['wing_area_m2'], p['mean_chord_m']
     slope = lift_slope(p['span_m'] ** 2 / area)
     arm = p['centre_of_mass_x_m'] - p['neutral_point_x_m']
     elevator = CM_ELEVATOR * math.radians(start['elevator'])
+    wind = start['wind']
 
     def rates(state):
         _x, _z, vx, vz, pitch, rate = state
-        speed = math.hypot(vx, vz)
+        ax = vx + wind   # the plane's speed through the air: a head wind adds to it
+        speed = math.hypot(ax, vz)
         if speed < 1e-9:
             return (vx, vz, 0.0, -GRAVITY, rate, 0.0)
-        alpha = pitch - math.atan2(vz, vx)
+        alpha = pitch - math.atan2(vz, ax)
         pressure = 0.5 * AIR_DENSITY * speed * speed * area
         normal = pressure * slope * math.sin(alpha)
         friction = pressure * CD0
-        fx = -normal * math.sin(pitch) - friction * vx / speed
+        fx = -normal * math.sin(pitch) - friction * ax / speed
         fz = normal * math.cos(pitch) - friction * vz / speed - mass * GRAVITY
         moment = -normal * arm + pressure * chord * (elevator + CMQ * rate * chord / (2 * speed))
         return (vx, vz, fx / mass, fz / mass, rate, moment / inertia)
@@ -117,11 +120,11 @@ def simulate(plane, launch=None):
 
     def sample(time, state):
         x, z, vx, vz, pitch, _rate = state
-        alpha = (pitch - math.atan2(vz, vx) + math.pi) % (2 * math.pi) - math.pi
+        alpha = (pitch - math.atan2(vz, vx + wind) + math.pi) % (2 * math.pi) - math.pi
         return [round(time, 4), round(x, 4), round(z, 4), round(math.degrees(pitch), 3), round(math.hypot(vx, vz), 4), round(math.degrees(alpha), 3)]
 
     angle = math.radians(start['angle'])
-    state = (0.0, start['height'], start['speed'] * math.cos(angle), start['speed'] * math.sin(angle), angle, 0.0)
+    state = (0.0, start['height'], start['speed'] * math.cos(angle) - wind, start['speed'] * math.sin(angle), angle, 0.0)   # thrown at `speed` through the air
     time, samples, landed = 0.0, [sample(0.0, state)], False
     every, count, steps = round(SAMPLE / STEP), 0, round(start['duration'] / STEP)
     highest, largest_alpha = state[1], 0.0

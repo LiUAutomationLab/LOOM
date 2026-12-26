@@ -13,4 +13,5 @@ knowledge Geometry.SheetMetal.BaseFlange {
   input bendValue "the allowance or deduction value, used for those bend methods";
   input material "what the sheet is made of, for the mass and the nest; empty: give it later with Assign material";
   aliases { "base flange"; "sheet metal plate"; "start sheet metal"; "base tab"; }
+  input bendTable "the shop bend table read when bendMethod is table (CSV or Excel in Specs/bend_tables)";
 }

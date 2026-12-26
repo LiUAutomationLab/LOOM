@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ListTree } from 'lucide-react';
 import { featurePanelOpen } from './featurePicking.js';
 import { flyoutNeeded, flyoutPlace, flyoutRows } from './flyoutTree.js';
+import { t } from './i18n/index.js';
 
 const rectOf = element => { const r = element?.getBoundingClientRect?.(); return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null; };
 
@@ -25,11 +26,11 @@ export default function FlyoutTree({ modules, name }) {
     return () => { window.clearInterval(timer); window.removeEventListener('mt-feature-panel', follow); };
   }, []);
   const rows = flyoutRows(modules);
-  return <div ref={ref} className="flyout-tree" hidden={!shown || !rows.length} style={shown || undefined} aria-label="Feature tree">
-    <button type="button" className="flyout-tree-head" aria-expanded={open} title={open ? 'Close the feature list' : 'The features of the model: click one to use it in the panel'} onClick={() => setOpen(value => !value)}>
-      {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}<ListTree size={13} /><span>{name || 'Features'}</span></button>
+  return <div ref={ref} className="flyout-tree" hidden={!shown || !rows.length} style={shown || undefined} aria-label={t('Feature tree')}>
+    <button type="button" className="flyout-tree-head" aria-expanded={open} title={open ? t('Close the feature list') : t('The features of the model: click one to use it in the panel')} onClick={() => setOpen(value => !value)}>
+      {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}<ListTree size={13} /><span>{name || t('Features')}</span></button>
     {open && <ul className="flyout-tree-rows">{rows.map(row => <li key={row.name}>
-      <button type="button" title={`Use ${row.name} (${row.kind}) in the panel's field`}
+      <button type="button" title={t('Use {name} ({kind}) in the panel\'s field', { name: row.name, kind: row.kind })}
         onMouseEnter={() => window.dispatchEvent(new CustomEvent('mt-tree-hover', { detail: { modules: [row.name] } }))}
         onMouseLeave={() => window.dispatchEvent(new CustomEvent('mt-tree-hover', { detail: { modules: [] } }))}
         onClick={() => window.dispatchEvent(new CustomEvent('mt-object-picked', { detail: { module: row.name } }))}>{row.name}<small>{row.kind}</small></button></li>)}</ul>}

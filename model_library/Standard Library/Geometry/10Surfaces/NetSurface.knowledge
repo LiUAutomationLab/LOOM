@@ -1,0 +1,10 @@
+knowledge Geometry.Surfaces.NetSurface {
+  input along "curves one way, side by side; each crosses every across curve";
+  input across "curves the other way, side by side; each crosses every along curve";
+  input adjacent "neighbouring surfaces the outer curves lie on, for a smooth join";
+  input continuity "how an outer edge meets the neighbour it lies on: C0 sharp, G1 tangent, G2 same curvature, G3 the change of curvature too";
+  input continuities "four, one per outer edge: first along, last along, first across, last across";
+  aliases { "net surface"; "curve network surface"; "network surface"; "gordon surface"; "surface from curves in two directions"; "grid of curves"; }
+  works "lays one smooth skin through two sets of crossing curves";
+  returns "new";
+}

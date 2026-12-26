@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { t } from './i18n/index.js';
 
 // `rows`: the commands that have keys now, with the user's own bindings: [{ keys: 'F6', label, text, group }].
 // A cheat sheet: tabs (All, General, View, Window, Features), a search box, headings for each group and a card for each key. The long
@@ -23,17 +24,17 @@ export default function ShortcutsDialog({ rows = [], onClose }) {
   }
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <div className="modal shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
-      <div className="modal-heading"><h2 id="shortcuts-title">Keyboard shortcuts</h2><button type="button" className="icon-button" title="Close" aria-label="Close" onClick={onClose}><X size={16} /></button></div>
+      <div className="modal-heading"><h2 id="shortcuts-title">{t('Keyboard shortcuts')}</h2><button type="button" className="icon-button" title={t('Close')} aria-label={t('Close')} onClick={onClose}><X size={16} /></button></div>
       <div className="shortcut-tools">
-        <div className="shortcut-tabs" role="tablist" aria-label="Kinds of shortcut">{TABS.map(name => <button type="button" role="tab" key={name} aria-selected={tab === name} className={tab === name ? 'on' : ''} onClick={() => setTab(name)}>{name}</button>)}</div>
-        <label className="shortcut-search"><Search size={13} aria-hidden="true" /><input type="search" autoFocus aria-label="Search shortcuts" placeholder="Search shortcuts" value={query} spellCheck={false} onChange={event => setQuery(event.target.value)} /></label>
+        <div className="shortcut-tabs" role="tablist" aria-label={t('Kinds of shortcut')}>{TABS.map(name => <button type="button" role="tab" key={name} aria-selected={tab === name} className={tab === name ? 'on' : ''} onClick={() => setTab(name)}>{name}</button>)}</div>
+        <label className="shortcut-search"><Search size={13} aria-hidden="true" /><input type="search" autoFocus aria-label={t('Search shortcuts')} placeholder={t('Search shortcuts')} value={query} spellCheck={false} onChange={event => setQuery(event.target.value)} /></label>
       </div>
       <div className="modal-body shortcut-sheet">
         {groups.map(group => <section key={group.name}><h3>{group.name}</h3>
           <div className="shortcut-cards">{group.rows.map(row => <div className="shortcut-card" key={row.label + row.keys} title={row.text ? `${row.label}: ${row.text}` : row.label}>
             <span className="shortcut-keys">{row.keys.split(' / ').map(key => <kbd key={key}>{key}</kbd>)}</span><span className="shortcut-name">{row.label}</span></div>)}</div></section>)}
-        {!groups.length && <p className="dialog-hint" role="status">No shortcut matches “{query}”.</p>}
-        <p><button type="button" className="button" title="Open Preferences, Shortcuts" onClick={() => { onClose(); window.dispatchEvent(new CustomEvent('mt-action', { detail: { action: 'preferences:shortcuts' } })); }}>Change shortcuts</button></p>
+        {!groups.length && <p className="dialog-hint" role="status">{t('No shortcut matches “{query}”.', { query: query })}</p>}
+        <p><button type="button" className="button" title={t('Open Preferences, Shortcuts')} onClick={() => { onClose(); window.dispatchEvent(new CustomEvent('mt-action', { detail: { action: 'preferences:shortcuts' } })); }}>{t('Change shortcuts')}</button></p>
       </div>
     </div>
   </div>;

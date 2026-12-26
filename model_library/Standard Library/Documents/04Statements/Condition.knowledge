@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Condition {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a statement that says when another applies, such as a state, load case or phase that switches a requirement on.";
+}

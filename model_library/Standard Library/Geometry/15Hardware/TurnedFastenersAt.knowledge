@@ -1,5 +1,6 @@
 knowledge Geometry.Hardware.TurnedFastenersAt {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to place the same turned fastener at many places each with its own direction, such as rivets through a curved skin.";
   input xs "x of where each fastener starts";
   input ys "y of where each fastener starts";
   input zs "z of where each fastener starts";

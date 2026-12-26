@@ -1,0 +1,10 @@
+knowledge Geometry.Curves.RebuildCurve {
+  input curve "the curve to draw again";
+  input count "control points; 0 takes the fewest within the tolerance";
+  input degree "3 is usual, 5 smoother";
+  input tolerance "how far it may stray from the old curve";
+  input keepEnds "keep the direction at both ends";
+  aliases { "rebuild curve"; "simplify curve"; "smooth curve"; "reduce control points"; }
+  works "draws a curve again with fewer control points";
+  returns "new";
+}

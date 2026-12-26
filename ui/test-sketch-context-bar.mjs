@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { applicableRelations, dimensionStart } from './src/sketch/sketchMenus.js';
 import { edgesOf, readSketch } from './src/sketch/sketchModel.js';
+import { readSource } from './testSource.mjs';
 
 const model = readSketch(['point a 0 0', 'point b 0.04 0', 'point c 0.04 0.03', 'point d 0 0.03', 'point e 0.02 0.05', 'point f 0.07 0.04',
   'line l1 a b', 'line l2 b c', 'line l3 d c', 'line l4 a e', 'circle k f 0.005']);
@@ -33,8 +34,8 @@ test('Equal is offered for two lines', () => {
 });
 
 test('the editor shows Dimension and Construction in a 28 px bar', () => {
-  const source = readFileSync(new URL('./src/sketch/SketchContextBar.jsx', import.meta.url), 'utf8');      // moved out of SketchEditor.jsx (audit SK-046)
-  const css = readFileSync(new URL('./src/sketch/sketchContextBar.css', import.meta.url), 'utf8');
+  const source = readSource(new URL('./src/sketch/SketchContextBar.jsx', import.meta.url), 'utf8');      // moved out of SketchEditor.jsx (audit SK-046)
+  const css = readSource(new URL('./src/sketch/sketchContextBar.css', import.meta.url), 'utf8');
   assert.match(source, /dimensionStart\(model, pts, rows\)/);
   assert.match(source, /aria-label="Dimension" onClick=\{\(\) => \{ const start = contextBar\.dim; setTool\('dimension'\);/);
   assert.match(source, /p3Command\('construction-toggle'\)/);

@@ -18,13 +18,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from mtstudio.language.kg2_methods import compile_catalog, parse_mt, _without_comments
-from mtstudio.knowledge.mt_class_extraction import extract_class
 from mtstudio.language.mt_descriptor import DescriptorError, parse_descriptor, qualified_name
 from mtstudio.language.mt_names import check_name, check_free_name, check_path_case, free_name
 from mtstudio.language.mt_composite_recipe import instantiate_composite
 from mtstudio.language.mt_source_document import content_hash, read_source, require_local_frame
 from mtstudio.studio.studio_library import library_details, library_folder_details, library_shape, library_folders, library_inventory, library_modified, library_projects, reveal_folder, library_source, source_path
 from mtstudio.studio.studio_project_tags import project_tags, set_tag as set_project_tag
+from mtstudio.studio.studio_project_groups import change_groups, project_groups
 from mtstudio.studio.studio_library_workspace import evaluate_library_workspace
 from mtstudio.studio.open_parts import window
 from mtstudio.studio.studio_source_editing import SOURCE_LOCK, authored_workspace, project_source, save_source
@@ -34,6 +34,7 @@ from mtstudio.knowledge.mt_reuse_match import match_line_group
 from mtstudio.knowledge.mt_reuse_plan import apply_reuse, preview_reuse, undo_reuse
 from mtstudio.knowledge.mt_duplicate_plan import preview_duplicate, preview_group_between
 from mtstudio.knowledge.mt_profile_replace_plan import preview_profile_replacement
+from mtstudio.language.path_scope import mt_files
 
 ROOT = REPO_ROOT
 # Windows' registry often lacks these, so fonts would go out as application/octet-stream (and uncompressed)
@@ -42,9 +43,12 @@ for _type, _suffix in (('font/ttf', '.ttf'), ('font/otf', '.otf'), ('font/woff',
     mimetypes.add_type(_type, _suffix)
 
 
-def project_folder(root: Path, name: str, *, existing: bool) -> Path:
+def project_folder(root: Path, name: str, *, existing: bool, draft: bool = False) -> Path:
     if not existing:      # a new project's name becomes `MT <name>` and `<name>.<class>`: it must be a usable MT name, not only a folder name
         check_name(name, 'project name')
+        from mtstudio.studio.blank_files import reserved
+        if reserved(name) and not draft:      # .gitignore leaves these out: a project with such a name would be hidden from git
+            raise ValueError(f'{name} is the name of a blank draft. Give the project a name of its own.')
     if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
         raise ValueError('Project name must start with a letter or underscore and contain only letters, digits, or underscores')
     if name=='standard':
@@ -58,21 +62,22 @@ def project_folder(root: Path, name: str, *, existing: bool) -> Path:
     if not existing:
         check_free_name(root / 'User Library', name)      # `table` beside `Table`: the same folder on Windows and macOS
         if folder.exists():
+            from mtstudio.studio.studio_library import is_leftover
+            if is_leftover(folder):      # not in the Library's list, so say what is in the way
+                raise ValueError(f'The folder {name} is still there, with saved studies or results of a project that was removed. Choose another name, or move that folder away')
             raise ValueError('That project already exists')
     return folder
 
 
-def create_project(root: Path, name: str) -> dict:
+def create_project(root: Path, name: str, *, draft: bool = False) -> dict:
     prepare_new_project(root)      # a busy knowledge index is not waited for (mt_knowledge.register_project_soon)
     with SOURCE_LOCK:
-        folder = project_folder(root, name, existing=False)
+        folder = project_folder(root, name, existing=False, draft=draft)
         folder.parent.mkdir(parents=True, exist_ok=True)
         folder.mkdir()
-        (folder / 'library').mkdir()
         try:
             register_project_soon(root, name)
         except Exception:   # do not leave an empty folder that looks like a project but cannot be used
-            (folder / 'library').rmdir()
             folder.rmdir()
             raise
     return {'name': name, 'path': folder.relative_to(root.resolve()).as_posix()}
@@ -102,14 +107,17 @@ def copy_project(root: Path, payload: dict) -> dict:
             # and a `User Library/<Name>/` path. A segment in the middle of a dotted name is someone else's class: a project
             # named Solids must leave `Geometry.Solids.Box` alone.
             pattern = re.compile(rf'(?<![\w.]){re.escape(source)}(?!\w)')
-            for path in folder.rglob('*.mt'):
+            for path in mt_files(folder):
                 text = path.read_text(encoding='utf-8-sig')
                 renamed = pattern.sub(name, text)
                 if renamed != text:
                     path.write_text(renamed, encoding='utf-8', newline='\n')
             from mtstudio.language.mt_written import check_folder
             check_folder(folder, root)      # a copy that does not parse fails here, not when it is opened
-            (folder / 'project.json').write_text(json.dumps({'tag': 'product'}, indent=2) + '\n', encoding='utf-8')
+            from mtstudio.studio.library_main import chosen
+            main = chosen(root, source)
+            kept = {'main': f'{name}.mt' if main == f'{source}.mt' else main} if main else {}
+            (folder / 'project.json').write_text(json.dumps({'tag': 'product', **kept}, indent=2) + '\n', encoding='utf-8')
             register_project_soon(root, name)
         except Exception:   # leave no half-copied project behind
             shutil.rmtree(folder, ignore_errors=True)
@@ -119,23 +127,25 @@ def copy_project(root: Path, payload: dict) -> dict:
     return {'name': name, 'outside': outside(root, name), 'path': folder.relative_to(root.resolve()).as_posix(), 'source_path': root_file if (folder / f'{name}.mt').is_file() else None}
 
 
-def create_file(root: Path, relative: str, source: str, *, create_project: bool = False) -> dict:
+def create_file(root: Path, relative: str, source: str, *, create_project: bool = False, draft: bool = False) -> dict:
     prepare_new_project(root)      # a busy knowledge index is not waited for: it once held a new file 30 s, then failed it
-    root = root.resolve()
+    from mtstudio.language.path_scope import real_path
+    root = real_path(root)
     requested = Path(relative)
-    path = (root / requested).resolve()
+    path = real_path(root / requested)      # not resolve(): it now and then keeps the \\?\ prefix, and the file was then "outside the library"
     if not relative or requested.is_absolute() or requested.drive or not path.is_relative_to(root) or path.suffix != '.mt':
         raise ValueError('Choose a relative .mt path inside the library')
     check_path_case(root, relative)      # every folder and the file, before anything resolves 'table' to the existing 'Table'
     parts = requested.parts
     if parts and parts[0] == 'User Library':
+        from mtstudio.studio.project_places import is_part_place
         if len(parts) < 3:
             raise ValueError('User MT files must belong to a project folder')
-        # A new project's first file is in the project folder, or in its library/ for a part (a project named apart from it: Pen, with the part
+        # A new project's first file is in the project folder, or in Parts/ for a part (a project named apart from it: Pen, with the part
         # Barrel). Project and file are made in this one call: made in two, a refused file left an empty project that then blocked the retry.
-        if create_project and not (len(parts) == 3 or (len(parts) == 4 and parts[2] == 'library')):
-            raise ValueError("A new project's first file belongs in the project folder or in its library folder")
-        project_folder(root, parts[1], existing=not create_project)
+        if create_project and not (len(parts) == 3 or is_part_place(parts[2:-1])):
+            raise ValueError("A new project's first file belongs in the project folder or in its folder for parts")
+        project_folder(root, parts[1], existing=not create_project, draft=draft)
     elif create_project:
         raise ValueError('New projects must be created inside User Library')
     from mtstudio.studio.studio_naming import check_new_name
@@ -146,11 +156,11 @@ def create_file(root: Path, relative: str, source: str, *, create_project: bool 
     if path.stem != record['name']:
         raise ValueError('The filename must match the MT class name')
     with SOURCE_LOCK:
-        folder = project_folder(root, parts[1], existing=not create_project) if parts[0] == 'User Library' else None
+        folder = project_folder(root, parts[1], existing=not create_project, draft=draft) if parts[0] == 'User Library' else None
         if path.exists(): raise ValueError('That MT file already exists; no file was overwritten')
         if create_project:
             folder.mkdir(parents=True)      # a fresh library may not have its User Library folder yet
-            (folder / 'library').mkdir()
+            path.parent.mkdir(parents=True, exist_ok=True)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -188,7 +198,7 @@ def mt_references(source: str) -> set[str]:
 def referencing_files(root: Path, targets: set[Path]) -> list[str]:
     names = {qualified_name(root, path) for path in targets}
     dependents = []
-    for candidate in root.rglob('*.mt'):
+    for candidate in mt_files(root):
         if candidate.resolve() in targets:
             continue
         if names & mt_references(read_source(candidate)):
@@ -228,16 +238,27 @@ def delete_file(root: Path, payload: dict) -> dict:
         if waiting:   # their steps replay on this file: deleting it loses every one of them (2026-12-10, CloudTest/Part.mt)
             raise ValueError(f'{waiting} agent proposal{"s wait" if waiting > 1 else " waits"} on this model in Orchestrate > Proposals. '
                              'Apply or reject them first, or open them as copies to compare.')
-        path.unlink()
-        from mtstudio.studio.studio_drafts import clear_empty
-        clear_empty(root, Path(relative).parts[1])      # a draft with nothing else in it goes with its file
-    return {'deleted_source_path': relative}
+        from mtstudio.studio.studio_drafts import is_draft
+        from mtstudio.studio.studio_trash import put
+        project = Path(relative).parts[1]
+        whole = is_draft(root, project) and not any(other != path for other in mt_files(root / 'User Library' / project))
+        readers = file_readers_outside(root, f'User Library/{project}') if whole else []
+        if readers:
+            raise ValueError('Files of this draft are read by models outside it: ' + ', '.join(readers[:8]))
+        entry = put(root, f'User Library/{project}' if whole else relative)      # a draft goes with its file: its builds and pictures belong to no other model
+    return {'deleted_source_path': relative, 'trash': entry}
 
 
 def rename_model(root: Path, payload: dict) -> dict:
     """A new name for a model where it is (studio_drafts.rename); its chats follow."""
     from mtstudio.studio import studio_drafts
     return studio_drafts.rename(root, payload, chats=lambda *moved: chat_service(root).files_moved(*moved))
+
+
+def rename_library_folder(root: Path, payload: dict) -> dict:
+    """A new name for a project or a folder in one (studio_drafts.rename_folder); its chats follow."""
+    from mtstudio.studio import studio_drafts
+    return studio_drafts.rename_folder(root, payload, chats=lambda *moved: chat_service(root).files_moved(*moved))
 
 
 def move_model(root: Path, payload: dict) -> dict:
@@ -302,7 +323,7 @@ def file_readers_outside(root: Path, folder_path: str) -> list[str]:
     folder = (root / folder_path).resolve()
     needle = folder.relative_to(root).as_posix().rstrip('/') + '/'
     readers = []
-    for path in (root / 'User Library').rglob('*.mt'):
+    for path in mt_files((root / 'User Library')):
         if folder in path.resolve().parents:
             continue
         try:
@@ -330,66 +351,9 @@ def delete_folder(root: Path, payload: dict) -> dict:
         if readers:      # a STEP, mesh or image file in this folder that another project reads (a copied project pointing back at it)
             raise ValueError('Files in this folder are read by models outside it, which would stop building: ' + ', '.join(readers[:8])
                              + (f' and {len(readers) - 8} more' if len(readers) > 8 else '') + '. Copy the files into those projects first.')
-        shutil.rmtree(path)
-        return {'deleted_folder_path': manifest['source_path'], 'deleted_source_paths': manifest['mt_files']}
-
-
-def extract_and_save(root: Path, payload: dict) -> dict:
-    with SOURCE_LOCK:
-        origin = source_path(root, payload['source_path'])
-        expected_hash = payload['content_hash']
-        if content_hash(read_source(origin)) != expected_hash:
-            raise ValueError('The MT file changed on disk. Reload or reconcile it before extracting.')
-        catalog = compile_catalog(root)
-        catalog['catalog_revision_id'] = 0
-        result = extract_class(root, payload, catalog)
-        created = create_file(root, result['source_path'], result['source'])
-        new_path = source_path(root, result['source_path'])
-        try:
-            result['recipe']['catalog_revision_id'] = 0
-            projected = project_source(root, {**payload, 'geometry': result['geometry'],
-                                              'recipe': result['recipe'], 'catalog': created['catalog']})
-            if projected.get('compilation_error'):
-                raise ValueError(projected['compilation_error'])
-            workspace = save_source(root, payload['source_path'], projected['source'], expected_hash,
-                                    node_positions=payload.get('node_positions'))
-        except Exception:
-            if content_hash(read_source(origin)) == expected_hash and new_path.is_file() and content_hash(read_source(new_path)) == content_hash(result['source']):
-                new_path.unlink()
-            raise
-        return {'source_path': result['source_path'], 'root_object_id': result['root_object_id'],
-                'input_ports': result['input_ports'], 'output_ports': result['output_ports'],
-                'workspace': workspace}
-
-
-def create_reusable_group(root: Path, payload: dict) -> dict:
-    relative = payload['source_path']
-    source_path(root, relative)
-    parts = Path(relative).parts
-    if len(parts) < 3 or parts[0] != 'User Library':
-        raise ValueError('Reusable groups must be created from a User Library project MT file')
-    project_folder(root, parts[1], existing=True)
-    selected = payload['object_ids']
-    if (not isinstance(selected, list) or len(selected) < 2 or any(not isinstance(item, str) for item in selected)
-            or len(selected) != len(set(selected))):
-        raise ValueError('Select at least two distinct geometry objects')
-    name = payload['name']
-    if not isinstance(name, str) or len(name) > 80:
-        raise ValueError('Group name must be an MT class identifier')
-    check_name(name, 'group name')
-    current = authored_workspace(root, relative, payload['source'])
-    if current.get('compilation_error'):
-        raise ValueError(current['compilation_error'])
-    available = {row['id'] for row in current['geometry']['geometry_objects']}
-    if not set(selected) <= available:
-        raise ValueError('Selection contains objects outside this MT file')
-    return extract_and_save(root, {
-        'source_path': relative, 'class_name': name,
-        'class_path': f'User Library/{parts[1]}/library/{name}.mt',
-        'source': payload['source'], 'content_hash': payload['content_hash'],
-        'geometry': current['geometry'], 'recipe': current['recipe'],
-        'node_ids': selected, 'node_positions': payload.get('node_positions') or {},
-    })
+        from mtstudio.studio.studio_trash import put
+        entry = put(root, manifest['source_path'])
+        return {'deleted_folder_path': manifest['source_path'], 'deleted_source_paths': manifest['mt_files'], 'trash': entry}
 
 
 def shared_transport(headers):
@@ -573,8 +537,13 @@ class StudioHandler(BaseHTTPRequestHandler):
         built = time.perf_counter()
         from mtstudio.language.mt_cancel import BuildCancelled
         try:
-            with window():
-                result = authored_workspace(self.library_root, relative)
+            from mtstudio.documents.role import is_document_file
+            if is_document_file(self.library_root / relative):      # the open file of a project with only documents: read in the Documents workspace, nothing to build
+                from mtstudio.studio.studio_library_workspace import unread_workspace
+                result = {**unread_workspace(self.library_root, relative, ''), 'unread': False, 'warnings': []}
+            else:
+                with window():
+                    result = authored_workspace(self.library_root, relative)
         except BuildCancelled:
             raise
         except ValueError as exc:      # its text does not read: it opens with the text and the reason, to be repaired in the Code view
@@ -585,8 +554,22 @@ class StudioHandler(BaseHTTPRequestHandler):
         body = encode_json(self.headers, result, timing)
         send_json_bytes(self, body, timing=timing)
         if cache is not None:
-            # what is saved must be whole: a reply that leaves out what this browser holds is of no use to the next one
-            cache.put(relative, variant, encode_json(self.headers, result, delta=False) if self.headers.get('X-MT-Delta') else body, stamp)
+            # what is saved must be whole: a reply that leaves out what this browser holds is of no use to the next one. A browser that
+            # sent X-MT-Delta got a shortened body, so the whole one is written again: on a thread of its own, so this connection is free
+            # for the browser's next request (a bicycle's whole encode is 0.2-0.4 s; speed audit SPD-005)
+            if self.headers.get('X-MT-Delta'):
+                import threading
+                headers = {'X-MT-Transport': self.headers.get('X-MT-Transport')} if self.headers.get('X-MT-Transport') else {}
+                threading.Thread(target=lambda: cache.put(relative, variant, encode_json(headers, result, delta=False), stamp),
+                                 name='workspace-cache-save', daemon=True).start()
+            else:
+                cache.put(relative, variant, body, stamp)
+        stats = (result.get('evaluation_stats') or [{}])[0] if isinstance(result, dict) and isinstance(result.get('evaluation_stats'), list) else {}
+        if isinstance(stats, dict) and stats.get('reused_calls') and not stats.get('executed_calls'):
+            # the whole model came from its held results in one call: fill the calls inside it behind the reply, as after a saved reply,
+            # so the first edit does not run all of them (speed audit SPD-001)
+            from mtstudio.studio.call_warmup import warm_after_saved_open
+            warm_after_saved_open(self.library_root, relative)
 
     def send_saved_reply(self, gzipped, plain_length, lists, variant, timing, arrays=None):
         """Send a saved workspace reply. A browser that keeps track of what it holds (X-MT-Delta) gets the records named, as in a built
@@ -631,12 +614,6 @@ class StudioHandler(BaseHTTPRequestHandler):
         def invalid_constant(value): raise ValueError('JSON values must be finite')
         value = json.loads(self.rfile.read(length), parse_constant=invalid_constant)
         if not isinstance(value, dict): raise ValueError('Request must be a JSON object')
-        if isinstance(value.get('source'), str):
-            # MT text in a form MT no longer reads is upgraded once, here, so every edit works on the same text the parser read
-            # (files are upgraded where they are read: mt_source_document.read_source)
-            from mtstudio.language.mt_descriptor import upgraded
-            try: value['source'] = upgraded(value['source'])
-            except ValueError: pass
         return value
 
     def send_response(self, code, message=None):
@@ -756,6 +733,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.path == '/api/forming/status':
                 from mtstudio.forming import manager as forming
                 self.json_response(forming.status())
+            elif route.path == '/api/motion/simulate/status':
+                from mtstudio.motion import run as motion_run
+                self.json_response(motion_run.status())
             elif route.path == '/api/motion/clashes/status':
                 from mtstudio.motion import clashes as motion_clashes
                 self.json_response(motion_clashes.status())
@@ -771,17 +751,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.json_response(TWIN.state())
             elif route.path.startswith('/api/optimization/'):
                 from mtstudio.optimization import manager
-                from mtstudio.optimization.mt_adapter import model_parameters
-                query = parse_qs(route.query)
-                path = query.get('path', [''])[0]
-                kind = route.path.rsplit('/', 1)[-1]
-                if kind == 'parameters': result = model_parameters(self.library_root, path)
-                elif kind == 'study': result = {'study': manager.load_study(path)}
-                elif kind == 'runs': result = {'runs': manager.list_runs(path)}
-                elif kind == 'active': result = {'run': manager.active_run()}
-                elif kind == 'studies': result = {'studies': manager.list_studies(), 'examples': [{'id': row['id'], 'title': row['title'], 'model': row['model']} for row in manager.examples()], 'models': manager.optimisable_models(self.library_root)}
-                elif kind == 'run': result = manager.snapshot(query.get('id', [''])[0], path)
-                else: self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND); return
+                try:
+                    result = manager.handle_get(self.library_root, route.path.rsplit('/', 1)[-1], parse_qs(route.query))
+                except LookupError:
+                    self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND); return
                 self.json_response(result)
             elif route.path == '/api/git/status':
                 from mtstudio.studio import studio_git
@@ -802,7 +775,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 project, kind = query.get('project'), route.path
                 if kind == '/api/versions': result = versions.overview(self.library_root)
                 elif kind == '/api/versions/status': result = versions.status(self.library_root, project)
-                elif kind == '/api/versions/history': result = versions.history(self.library_root, project, query.get('path') or None, query.get('limit') or 60, checkpoints=query.get('checkpoints') == '1')
+                elif kind == '/api/versions/history': result = versions.history(self.library_root, project, query.get('path') or None, query.get('limit') or 60, checkpoints=query.get('checkpoints') == '1', skip=query.get('skip') or 0)
                 elif kind == '/api/versions/diff': result = versions.diff(self.library_root, project, query.get('path'), query.get('before') or 'HEAD', query.get('after') or versions.WORKING)
                 elif kind == '/api/versions/mermaid': result = {'mermaid': versions.history_mermaid(self.library_root, project)}
                 elif kind == '/api/agentic/lifecycle': result = {'mermaid': studio_agent_runs.lifecycle_mermaid(), 'states': studio_agent_runs.STATES}
@@ -829,7 +802,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 elif route.path == '/api/docs/table-card': result = documents.table_card_of(self.library_root, query.get('path'), query.get('anchor'), query.get('project'))
                 elif route.path == '/api/docs/table-graph': result = documents.table_graph_of(self.library_root, query.get('path'), query.get('anchor'), query.get('detail'), query.get('project'))
                 elif route.path == '/api/docs/applicable': result = documents.applicable(self.library_root, query.get('path'), query.get('anchor'), query.get('project'))
-                elif route.path == '/api/docs/lookup': result = documents.lookup_table(self.library_root, query.get('ref', ''), json.loads(query.get('where') or '{}'), query.get('column'), query.get('project'))
+                elif route.path == '/api/docs/lookup': result = documents.lookup_table(self.library_root, query.get('ref', ''), query.get('where') or '{}', query.get('column'), query.get('project'))
                 else: result = documents.find(self.library_root, query.get('q', ''), query.get('project'), query.get('kind'))
                 self.json_response(result)
             elif route.path == '/api/help/models':   # the Ollama models the helper can be tried with (Helper answers: model alone / with the manual)
@@ -840,8 +813,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.json_response(studio_help_log.digest(self.library_root))
             elif route.path == '/api/help/voice':   # can Oscar speak here, and if not, why not
                 from mtstudio.studio import studio_voice
-                query = {key: values[0] for key, values in parse_qs(route.query).items()}
-                self.json_response(studio_voice.statuses(query.get('url') or None, query.get('model') or None, fresh=query.get('fresh') == '1'))
+                self.json_response(studio_voice.statuses())
             elif route.path == '/api/harness/skills/from-words':   # a skill a model is writing: how far, and the draft (harness/skill_from_words.py)
                 from mtstudio.harness import skill_from_words
                 try:
@@ -871,10 +843,22 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route.path == '/api/harness/mcp-servers':   # a project's MCP servers (harness/mcp.json) and the ones enabled plugins suggest
                 from mtstudio.studio import studio_plugins
                 query = {key: values[0] for key, values in parse_qs(route.query).items()}
+                if query.get('project'):   # PG-018
+                    from mtstudio.harness import brief as project_briefs
+                    try:
+                        project_briefs.project_folder(self.library_root, query['project'])
+                    except ValueError as error:
+                        self.json_response({'error': str(error)}, status=HTTPStatus.BAD_REQUEST); return
                 self.json_response(studio_plugins.mcp_page(self.library_root, query.get('project') or ''))
-            elif route.path in {'/api/harness/brief', '/api/harness/evaluators', '/api/harness/runs', '/api/harness/runs/read', '/api/harness/runs/activity', '/api/harness/runs/live', '/api/harness/evidence', '/api/harness/loadcases', '/api/harness/rules', '/api/harness/baselines', '/api/harness/sources', '/api/harness/spec', '/api/harness/skills', '/api/harness/skills/evals', '/api/harness/models', '/api/harness/missions', '/api/harness/agents', '/api/harness/project-memory', '/api/harness/project-file', '/api/harness/automations', '/api/harness/usage', '/api/harness/project-agents'}:
+            elif route.path in {'/api/harness/inbox', '/api/harness/brief', '/api/harness/evaluators', '/api/harness/runs', '/api/harness/runs/read', '/api/harness/runs/activity', '/api/harness/runs/live', '/api/harness/evidence', '/api/harness/loadcases', '/api/harness/rules', '/api/harness/baselines', '/api/harness/sources', '/api/harness/spec', '/api/harness/skills', '/api/harness/skills/evals', '/api/harness/models', '/api/harness/missions', '/api/harness/agents', '/api/harness/project-memory', '/api/harness/project-file', '/api/harness/automations', '/api/harness/usage', '/api/harness/project-agents'}:
                 from mtstudio.studio import studio_harness as harness, studio_agents as agents
                 query = {key: values[0] for key, values in parse_qs(route.query).items()}
+                if query.get('project'):   # every project route answers an unknown or '..' project the same way: 400 with the reason (PG-018)
+                    from mtstudio.harness import brief as project_briefs
+                    try:
+                        project_briefs.project_folder(self.library_root, query['project'])
+                    except ValueError as error:
+                        self.json_response({'error': str(error)}, status=HTTPStatus.BAD_REQUEST); return
                 if route.path.endswith('/skills'): self.json_response(agents.skills_list(self.library_root, query.get('project') or '')); return
                 if route.path.endswith('/skills/evals'): self.json_response(agents.skills_evals_read(query.get('project') or '', query.get('name') or '', self.library_root)); return
                 if route.path.endswith('/models'): self.json_response(agents.models(self.library_root, query.get('model') or '')); return
@@ -882,7 +866,21 @@ class StudioHandler(BaseHTTPRequestHandler):
                 if route.path.endswith('/usage') or route.path.endswith('/project-agents'):   # what a project's runs cost; the agents written for it (harness/agents.py)
                     from mtstudio.harness import agents as definitions
                     name = query.get('project') or ''
-                    self.json_response(definitions.usage(self.library_root, name) if route.path.endswith('/usage') else definitions.project_agents(self.library_root, name)); return
+                    if route.path.endswith('/usage') and query.get('export') == 'jsonl':   # the runs and their tool calls as JSON Lines (HB-031)
+                        import tempfile
+                        from mtstudio.harness import run_stats
+                        with tempfile.TemporaryDirectory() as scratch:
+                            out = Path(scratch) / 'runs.jsonl'
+                            run_stats.export(self.library_root, name, out)
+                            self.json_response({'jsonl': out.read_text(encoding='utf-8')}); return
+                    if route.path.endswith('/usage'):   # with outcomes over time, by week or by what a person picked (HB-031)
+                        from mtstudio.harness import run_stats
+                        by = query.get('by') if query.get('by') in run_stats.BY else 'week'
+                        self.json_response({**definitions.usage(self.library_root, name), 'outcomes': run_stats.stats(self.library_root, name, by)}); return
+                    self.json_response(definitions.project_agents(self.library_root, name)); return
+                if route.path == '/api/harness/inbox':   # what needs the person now, across projects (LD-006)
+                    from mtstudio.harness import inbox
+                    self.json_response(inbox.items(self.library_root)); return
                 if route.path.endswith('/automations'):   # what a person switched on for the project and what it did (harness/automations.py)
                     from mtstudio.harness import automations
                     self.json_response({**automations.state(self.library_root, query.get('project') or ''), **({} if query.get('catalog') == '0' else {'catalog': automations.catalog()})}); return
@@ -923,16 +921,31 @@ class StudioHandler(BaseHTTPRequestHandler):
                 if whole:      # only the explicit whole-library read fills an empty cache on all cores (library_prewarm); the shape never does
                     from mtstudio.studio import library_prewarm
                     library_prewarm.prewarm(self.library_root)
-                from mtstudio.studio.library_files import library_files
+                from mtstudio.studio.library_files import library_elsewhere, library_files
+                from mtstudio.studio import library_main
                 folders = library_folders(self.library_root)
-                self.json_response({'entries': library_inventory(self.library_root) if whole else library_shape(self.library_root),
+                entries = library_inventory(self.library_root) if whole else library_shape(self.library_root)
+                self.json_response({'entries': entries, **library_main.listing(self.library_root, entries),
                                     'projects': library_projects(self.library_root),
-                                    'folders': folders, 'files': library_files(self.library_root, folders), 'tags': project_tags(self.library_root),
-                                    'modified': library_modified(self.library_root), 'lazy': not whole})
+                                    'folders': folders, 'files': library_files(self.library_root, folders), 'elsewhere': library_elsewhere(self.library_root, folders), 'tags': project_tags(self.library_root),
+                                    'groups': project_groups(self.library_root), 'modified': library_modified(self.library_root), 'lazy': not whole})
+            elif route.path == '/api/library/trash':
+                from mtstudio.studio import studio_trash
+                self.json_response({'trash': studio_trash.listing(self.library_root)})
             elif route.path == '/api/library/details':      # the parsed summaries of one folder's models, or of the named files: parsed now, kept in the index
                 query = parse_qs(route.query)
                 paths = query.get('path', [])
                 self.json_response({'entries': library_details(self.library_root, paths) if paths else library_folder_details(self.library_root, query.get('folder', [''])[0])})
+            elif route.path == '/api/library/changes':      # what changed on disk since the page last asked (diskWatch.js)
+                from mtstudio.studio.library_changes import library_changes
+                self.json_response(library_changes(self.library_root, parse_qs(route.query).get('open', [])))
+            elif route.path == '/api/library/structure':      # a project as its main assembly is put together; counted=1 builds it for the counts the code does not give
+                from mtstudio.studio import library_structure
+                query = parse_qs(route.query)
+                self.json_response((library_structure.counted if query.get('counted', [''])[0] == '1' else library_structure.structure)(self.library_root, query.get('project', [''])[0]))
+            elif route.path == '/api/library/blank':   # an Untitled draft: still empty, and the project it was opened from
+                from mtstudio.studio.blank_files import describe
+                self.json_response(describe(self.library_root, parse_qs(route.query).get('path', [''])[0]))
             elif route.path == '/api/library/new-model':   # where a new model goes and a name that is free on disk right now
                 from mtstudio.studio.studio_new_model import suggest_new_model
                 query = parse_qs(route.query)
@@ -1025,6 +1038,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 if native['type'] != 'application/pdf':   # Chrome's own PDF viewer does not run inside a sandbox; every other file type is shown sandboxed
                     self.send_header('Content-Security-Policy', "sandbox")
+                else:   # the viewer still shows the PDF; scripts in the page it makes never run (DOC-094)
+                    self.send_header('Content-Security-Policy', "script-src 'none'; object-src 'self'; base-uri 'none'; form-action 'none'")
                 self.send_header('Cache-Control', 'no-cache')
                 self.end_headers()
                 self.wfile.write(native['data'])
@@ -1095,6 +1110,14 @@ class StudioHandler(BaseHTTPRequestHandler):
                 if not isinstance(options, dict):
                     raise ValueError('options must be a JSON object')
                 self.json_response(run_analysis(self.library_root, query.get('path', [''])[0], query.get('kind', [''])[0], options))
+            elif route.path.startswith('/api/robotics/'):   # the Robotics workspace (studio_robotics)
+                from mtstudio.studio import studio_robotics
+                try:
+                    self.json_response(studio_robotics.handle_get(self.library_root, route.path, {key: values[0] for key, values in parse_qs(route.query).items()}))
+                except KeyError:
+                    self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
+                except (ValueError, OSError) as error:
+                    self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
             elif route.path.startswith('/api/p6/'):   # rules dialogs, links, slicer (studio_p6)
                 from mtstudio.studio import studio_p6
                 self.json_response(studio_p6.handle_get(self.library_root, route.path, {key: values[0] for key, values in parse_qs(route.query).items()}))
@@ -1219,24 +1242,25 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def _post(self):
         route = urlparse(self.path).path
-        allowed = {'/api/library/analysis', '/api/library/face-makers', '/api/library/cancel', '/api/library/preview-difference', '/api/library/input-ghost', '/api/library/sheet-measure', '/api/sketch/solve', '/api/library/command', '/api/library/edit', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/connect', '/api/library/graph/add', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/generator/propose', '/api/library/generator/keep', '/api/library/evaluate', '/api/library/group', '/api/library/delete', '/api/library/rename', '/api/library/folder/delete',
-                   '/api/library/create', '/api/library/open-file', '/api/library/new-model/discard', '/api/library/open-files', '/api/library/move', '/api/library/projects', '/api/library/project/copy', '/api/library/tag', '/api/library/convert/step', '/api/library/rebuild/step', '/api/library/reveal',
+        allowed = {'/api/library/analysis', '/api/library/face-makers', '/api/library/mark', '/api/library/cancel', '/api/library/preview-difference', '/api/library/input-ghost', '/api/library/sheet-measure', '/api/sketch/solve', '/api/library/command', '/api/library/edit', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/connect', '/api/library/graph/add', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/generator/propose', '/api/library/generator/keep', '/api/library/evaluate', '/api/library/delete', '/api/library/rename', '/api/library/folder/delete', '/api/library/folder/rename', '/api/library/projects/delete', '/api/library/trash/restore', '/api/library/trash/empty',
+                   '/api/library/create', '/api/library/open-file', '/api/library/new-model/discard', '/api/library/blank', '/api/library/blank/settle', '/api/library/open-files', '/api/library/move', '/api/library/projects', '/api/library/project/copy', '/api/library/tag', '/api/library/main', '/api/library/groups', '/api/library/convert/step', '/api/library/rebuild/step', '/api/library/reveal',
                    '/api/drawings/render', '/api/drawings/place', '/api/drawings/size-behind', '/api/drawings/size-change', '/api/drawings/new', '/api/drawings/revision', '/api/drawings/today', '/api/drawings/save', '/api/presentations/save', '/api/presentations/image', '/api/presentations/reveal', '/api/drawings/critique', '/api/drawings/bake', '/api/drawings/faces', '/api/drawings/propose', '/api/drawings/roundtrip',
-                   '/api/library/classes/extract', '/api/model/expand-composite',
+                   '/api/model/expand-composite',
                    '/api/knowledge/index','/api/knowledge/match','/api/knowledge/graph',
                    '/api/chat/context', '/api/chat/slash', '/api/chat/drawing-pages', '/api/chat/drawing-answer', '/api/chat/history', '/api/chat/delete', '/api/chat/message', '/api/chat/message/stream', '/api/chat/model', '/api/chat/model/test', '/api/chat/guided/build', '/api/chat/guided/check', '/api/chat/assembly/build', '/api/chat/agent/start', '/api/chat/agent/status', '/api/chat/agent/stop', '/api/chat/thread', '/api/chat/search', '/api/chat/notes', '/api/chat/notes/save',
                    '/api/reuse/preview', '/api/reuse/apply', '/api/reuse/undo',
                    '/api/construction/preview', '/api/construction/group-between/preview',
                    '/api/profile-replacement/preview',
                    '/api/optimization/study', '/api/optimization/start', '/api/optimization/example', '/api/optimization/preview', '/api/optimization/cancel', '/api/optimization/apply', '/api/optimization/surrogate', '/api/optimization/verify', '/api/twin/configure',
-                   '/api/forming/start', '/api/forming/cancel', '/api/forming/predict', '/api/flight/simulate', '/api/motion/simulate', '/api/motion/clashes/start', '/api/motion/clashes/cancel', '/api/studies/save', '/api/materials/import', '/api/materials/clear', '/api/materials/prices/refresh', '/api/materials/prices/apply', '/api/materials/prices/mine',
+                   '/api/optimization/resume', '/api/optimization/delete', '/api/optimization/check', '/api/optimization/robust', '/api/optimization/report',
+                   '/api/forming/start', '/api/forming/cancel', '/api/forming/predict', '/api/flight/simulate', '/api/simulation/frame', '/api/simulation/frame/check', '/api/simulation/solid', '/api/simulation/solid/check', '/api/simulation/joint-stress', '/api/simulation/joint-stress/check', '/api/simulation/joint-stress/parts', '/api/simulation/joint-stress/glue', '/api/simulation/large', '/api/simulation/large/check', '/api/simulation/buckling', '/api/simulation/buckling/check', '/api/simulation/thermal', '/api/simulation/thermal/check', '/api/simulation/thermal-stress', '/api/simulation/thermal-stress/check', '/api/simulation/heat-over-time', '/api/simulation/heat-over-time/check', '/api/motion/simulate', '/api/motion/simulate/start', '/api/motion/simulate/cancel', '/api/motion/clashes/start', '/api/motion/clashes/cancel', '/api/studies/save', '/api/studies/report', '/api/materials/import', '/api/materials/clear', '/api/materials/prices/refresh', '/api/materials/prices/apply', '/api/materials/prices/mine',
                    '/api/git/remote', '/api/git/commit', '/api/git/push', '/api/studio/update',
-                   '/api/versions/start', '/api/versions/checkpoint', '/api/versions/branch', '/api/versions/restore', '/api/versions/before-change', '/api/diagrams/save', '/api/agentic/model-diagram',
+                   '/api/versions/start', '/api/versions/checkpoint', '/api/versions/branch', '/api/versions/branch-switch', '/api/versions/branch-delete', '/api/versions/branch-compare', '/api/versions/branch-merge', '/api/versions/restore', '/api/versions/before-change', '/api/diagrams/save', '/api/agentic/model-diagram',
                    '/api/help/answer', '/api/help/outcome', '/api/help/model', '/api/help/speak', '/api/feedback/create', '/api/feedback/update', '/api/feedback/delete', '/api/feedback/share', '/api/feedback/config',
                    '/api/feedback/import', '/api/feedback/collect', '/api/feedback/signals', '/api/feedback/suggest',
-                   '/api/harness/brief/save', '/api/harness/project-file/save', '/api/harness/guard', '/api/harness/automations/save', '/api/harness/automations/workflow', '/api/harness/automations/remove', '/api/harness/automations/enable', '/api/harness/automations/run', '/api/harness/automations/cancel', '/api/harness/project-agents/save', '/api/harness/project-agents/remove', '/api/harness/requirement', '/api/harness/requirement/decide', '/api/harness/requirement/answer', '/api/harness/baselines/sign', '/api/harness/requirement/remove', '/api/harness/verify',
-                   '/api/harness/rules/save', '/api/harness/clash', '/api/harness/stack', '/api/harness/watch', '/api/harness/runs/start', '/api/harness/live/start', '/api/harness/live/status', '/api/harness/live/tell', '/api/harness/runs/resume', '/api/harness/runs/recheck', '/api/harness/runs/apply', '/api/harness/runs/reject', '/api/harness/runs/chat-applied', '/api/harness/runs/scratch', '/api/harness/lessons/remove', '/api/harness/runs/cancel', '/api/harness/runs/build-plan', '/api/harness/runs/discard-plan', '/api/harness/evidence/assert', '/api/harness/loadcases/save', '/api/harness/loadcases/remove', '/api/harness/sources/save', '/api/harness/sources/remove', '/api/harness/attachments/save', '/api/harness/spec/read', '/api/harness/spec/save', '/api/harness/spec/accept', '/api/harness/spec/model', '/api/harness/spec/build', '/api/harness/instructions/draft', '/api/harness/skills/evals',
-                   '/api/docs/cite-file', '/api/docs/import', '/api/docs/trial', '/api/docs/save', '/api/docs/preview', '/api/docs/review', '/api/docs/new', '/api/docs/check', '/api/docs/to-brief', '/api/docs/publish', '/api/docs/attach', '/api/docs/bind', '/api/docs/applies-answer', '/api/docs/compile-pack', '/api/docs/countersign'}
+                   '/api/harness/brief/save', '/api/harness/project-file/save', '/api/harness/guard', '/api/harness/automations/save', '/api/harness/automations/pause', '/api/harness/inbox/dismiss', '/api/harness/automations/workflow', '/api/harness/automations/remove', '/api/harness/automations/enable', '/api/harness/automations/run', '/api/harness/automations/cancel', '/api/harness/project-agents/save', '/api/harness/project-agents/remove', '/api/harness/requirement', '/api/harness/requirement/decide', '/api/harness/requirement/answer', '/api/harness/baselines/sign', '/api/harness/requirement/remove', '/api/harness/verify',
+                   '/api/harness/rules/save', '/api/harness/clash', '/api/harness/stack', '/api/harness/watch', '/api/harness/runs/start', '/api/harness/live/start', '/api/harness/live/picture', '/api/harness/live/status', '/api/harness/live/drop-files', '/api/harness/live/running', '/api/harness/live/tell', '/api/harness/runs/resume', '/api/harness/runs/recheck', '/api/harness/runs/apply', '/api/harness/runs/reject', '/api/harness/runs/chat-applied', '/api/harness/runs/scratch', '/api/harness/lessons/remove', '/api/harness/runs/cancel', '/api/harness/runs/archive', '/api/harness/runs/export', '/api/harness/runs/archived', '/api/harness/runs/build-plan', '/api/harness/runs/discard-plan', '/api/harness/evidence/assert', '/api/harness/loadcases/save', '/api/harness/loadcases/remove', '/api/harness/sources/save', '/api/harness/sources/remove', '/api/harness/attachments/save', '/api/harness/spec/read', '/api/harness/spec/save', '/api/harness/spec/accept', '/api/harness/spec/model', '/api/harness/spec/build', '/api/harness/instructions/draft', '/api/harness/skills/evals',
+                   '/api/docs/cite-file', '/api/docs/measure', '/api/docs/export', '/api/docs/pictures', '/api/docs/keep-picture', '/api/docs/import', '/api/docs/trial', '/api/docs/save', '/api/docs/preview', '/api/docs/review', '/api/docs/new', '/api/docs/check', '/api/docs/to-brief', '/api/docs/publish', '/api/docs/attach', '/api/docs/bind', '/api/docs/applies-answer', '/api/docs/compile-pack', '/api/docs/countersign', '/api/docs/move', '/api/docs/delete', '/api/docs/save-template', '/api/docs/revise', '/api/docs/trash', '/api/docs/restore'}
         if route in ('/api/harness/skills/from-words/start', '/api/harness/skills/from-words/check', '/api/harness/skills/from-words/try', '/api/harness/skills/from-words/stop'):   # a skill written from a description; saved with from-runs/save
             try:
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
@@ -1369,7 +1393,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 from mtstudio.harness import opencode_acp
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
                     raise ValueError('This setting is only changed from the LOOM window')
-                opencode_acp.save_use(self.library_root, str(self.read_json().get('use') or ''))
+                asked = self.read_json()
+                if 'builders' in asked:
+                    opencode_acp.save_builders(self.library_root, asked['builders'])
+                if 'use' in asked or 'builders' not in asked:
+                    opencode_acp.save_use(self.library_root, str(asked.get('use') or ''))
                 self.json_response(opencode_acp.status(self.library_root))
             except ValueError as error:
                 self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
@@ -1415,12 +1443,28 @@ class StudioHandler(BaseHTTPRequestHandler):
             except ValueError as error:
                 self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
             return
+        if route.startswith('/api/robotics/'):   # the Robotics workspace (studio_robotics): it writes station files, so only from the Studio window itself
+            try:
+                from mtstudio.studio import studio_robotics
+                if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
+                    raise ValueError('These commands are only accepted from the LOOM window')
+                self.json_response(studio_robotics.handle_post(self.library_root, route, self.read_json()))
+            except KeyError:
+                self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
+            except InterruptedError:
+                self.json_response({'error': 'Stopped'}, HTTPStatus.BAD_REQUEST)
+            except (ValueError, OSError) as error:
+                self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
+            return
         if route.startswith('/api/p6/'):   # rules dialogs, links, slicer (studio_p6): they write files, so only from the Studio window itself
             try:
                 from mtstudio.studio import studio_p6
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
                     raise ValueError('These commands are only accepted from the LOOM window')
-                self.json_response(studio_p6.handle_post(self.library_root, route, self.read_json()))
+                payload = self.read_json()
+                if route == '/api/p6/slicer' and not _on_this_computer(self):
+                    payload = {**payload, 'launch': False}      # the browser is on another machine: the slicer is opened there, from the download (audit PRD-023)
+                self.json_response(studio_p6.handle_post(self.library_root, route, payload))
             except KeyError:
                 self.json_response({'error': 'Unknown endpoint'}, HTTPStatus.NOT_FOUND)
             except (ValueError, OSError) as error:
@@ -1482,6 +1526,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                     from mtstudio.studio.chat import compatible
                     result = compatible.test(self.library_root, payload)
                 elif route.endswith('/test'): result = chat_model.test_connection(payload.get('base_url'), payload.get('model'), bool(payload.get('ping')))
+                elif isinstance(payload.get('advanced'), dict):   # how a message starts and the context size (CH-013)
+                    given = payload['advanced']
+                    result = {'saved': chat_model.save_advanced(self.library_root, given.get('start_mode'), given.get('router'), given.get('num_ctx')),
+                              'effective': chat_service(self.library_root).status()}
                 else: result = {'saved': chat_model.save(self.library_root, payload.get('provider'), payload.get('model'), payload.get('base_url'), payload.get('include_source', True),
                                                          payload.get('api_key', ''), payload.get('confirm_host', '')),
                                 'effective': chat_service(self.library_root).status()}
@@ -1514,7 +1562,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                 elif name == 'create': result = feedback.create(self.library_root, payload)
                 elif name == 'update': result = feedback.update(self.library_root, payload.get('id'), payload.get('status'), payload.get('resolution'))
                 elif name == 'delete': result = feedback.delete(self.library_root, payload.get('id'))
-                elif name == 'share': result = feedback.share(self.library_root, payload.get('ids') or None)
+                elif name == 'share': result = feedback.share(self.library_root, payload.get('ids') or None, again=payload.get('again') is True)   # only the new ones unless again (PG-015)
                 elif name == 'config': result = feedback.save_config(self.library_root, payload)
                 elif name == 'import': result = feedback.import_bundle(self.library_root, payload.get('bundle'))
                 elif name == 'collect': result = feedback.collect_inbox(self.library_root)
@@ -1531,6 +1579,12 @@ class StudioHandler(BaseHTTPRequestHandler):
                     result = versions.checkpoint(self.library_root, project, payload.get('message'), path=payload.get('path'), editor=payload.get('editor'),
                                                  author=studio_person.from_header(self.headers.get('X-MT-Person')))
                 elif route.endswith('/branch'): result = versions.create_branch(self.library_root, project, payload.get('name'), payload.get('at') or 'HEAD')
+                elif route.endswith('/branch-switch'): result = versions.switch_branch(self.library_root, project, payload.get('name'))   # PG-020
+                elif route.endswith('/branch-delete'): result = versions.delete_branch(self.library_root, project, payload.get('name'), payload.get('force') is True)
+                elif route.endswith('/branch-compare'): result = versions.compare_branch(self.library_root, project, payload.get('name'))
+                elif route.endswith('/branch-merge'):
+                    from mtstudio.studio import studio_person
+                    result = versions.merge_branch(self.library_root, project, payload.get('name'), author=studio_person.from_header(self.headers.get('X-MT-Person')))
                 elif route == '/api/versions/before-change':   # a saved Chat change: the version before it, what restoring undoes, and (confirm) its text as a draft
                     from mtstudio.studio import studio_rewind
                     result = studio_rewind.before_change(self.library_root, project, payload.get('path'), version=payload.get('version'),
@@ -1553,10 +1607,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                     from mtstudio.harness import project_file
                     if payload.get('path') not in (None, '/'.join(project_file.FILE_PATH)):
                         raise ValueError('Only the project\'s harness/PROJECT.md is written here.')
-                    result = project_file.write(self.library_root, project, payload.get('text'))
+                    result = project_file.write(self.library_root, project, payload.get('text'), base=payload.get('base'))   # PG-034
                 elif route in ('/api/harness/project-agents/save', '/api/harness/project-agents/remove'):   # a person writes an agent for the project
                     from mtstudio.harness import agents as definitions
-                    result = definitions.save_agent(self.library_root, project, payload.get('name'), payload.get('agent') or {}) if route.endswith('/save') else definitions.remove_agent(self.library_root, project, payload.get('name'))
+                    result = definitions.save_agent(self.library_root, project, payload.get('name'), payload.get('agent') or {}, replace=payload.get('replace') is True, mine=payload.get('mine') is True) if route.endswith('/save') else definitions.remove_agent(self.library_root, project, payload.get('name'))
                 elif route == '/api/harness/automations/save':   # a person's switches (harness/automations.py)
                     from mtstudio.harness import automations
                     automations.write(self.library_root, project, payload.get('settings'))
@@ -1566,9 +1620,16 @@ class StudioHandler(BaseHTTPRequestHandler):
                     job = ''
                     if route.endswith('/workflow'): automations.save_workflow(self.library_root, project, payload.get('workflow'))
                     elif route.endswith('/remove'): automations.remove_workflow(self.library_root, project, str(payload.get('id') or ''))
-                    elif route.endswith('/enable'): automations.set_enabled(self.library_root, project, str(payload.get('key') or ''), bool(payload.get('on')))
+                    elif route.endswith('/enable'): automations.set_enabled(self.library_root, project, str(payload.get('key') or ''), payload.get('on') is True or str(payload.get('on')).lower() in ('true', '1', 'on', 'yes'))   # "false" is off (PG-009)
                     else: job = automations.run_now(self.library_root, project, str(payload.get('key') or ''), str(payload.get('source_path') or ''))
                     result = {**automations.state(self.library_root, project), **({'job': job} if job else {})}
+                elif route == '/api/harness/inbox/dismiss':   # LD-006
+                    from mtstudio.harness import inbox
+                    result = inbox.dismiss(self.library_root, payload.get('id'))
+                elif route == '/api/harness/automations/pause':   # every schedule of the project held or freed (PG-026)
+                    from mtstudio.harness import automations
+                    automations.pause_schedules(self.library_root, project, payload.get('paused') is True)
+                    result = automations.state(self.library_root, project)
                 elif route == '/api/harness/automations/cancel':   # a person stops an automation job or a mission waiting in the GPU queue (audit AW-012)
                     from mtstudio.harness import automations
                     done = automations.cancel(self.library_root, project, str(payload.get('job') or ''), str(payload.get('queue') or ''))
@@ -1582,21 +1643,30 @@ class StudioHandler(BaseHTTPRequestHandler):
                 elif route == '/api/harness/requirement/decide': result = harness.decide(self.library_root, project, payload.get('id'), payload.get('status'), payload.get('by'), payload.get('reason'))
                 elif route == '/api/harness/requirement/remove': result = harness.remove(self.library_root, project, payload.get('id'))
                 elif route == '/api/harness/runs/recheck': result = harness.run_recheck(self.library_root, project, payload.get('id'))
-                elif route == '/api/harness/runs/resume': result = harness.run_resume(self.library_root, project, payload.get('id'), payload.get('model') or '', payload.get('carry') is not False)
+                elif route == '/api/harness/runs/resume': result = harness.run_resume(self.library_root, project, payload.get('id'), payload.get('model') or '', payload.get('carry') is not False, payload.get('upto'))   # upto: back to step N (HB-030)
                 elif route == '/api/harness/runs/start': result = harness.run_start(self.library_root, project, payload.get('source_path'), payload.get('task'), payload.get('budget'), payload.get('objective'), payload.get('model') or '', bool(payload.get('escalate')), int(payload.get('variants') or 1), bool(payload.get('safe')), payload.get('attachments') or None, bool(payload.get('spec')), str(payload.get('agent') or ''), bool(payload.get('plan_first')), variant_models=payload.get('variant_models') or None, goal=str(payload.get('goal') or ''), show_thinking=bool(payload.get('show_thinking')))
                 elif route == '/api/harness/live/start':   # /live in the Chat: a design agent on the open file's draft, each edit sent back (harness/live_build.py)
                     from mtstudio.harness import live_build
                     result = live_build.start(self.library_root, project, payload.get('source_path'), payload.get('source'), payload.get('task'), payload.get('model') or '',
-                                              conversation=payload.get('conversation') or '', goal=payload.get('goal') or '', images=payload.get('images') or None,
+                                              conversation=payload.get('conversation') or '', pointed=payload.get('pointed') or '', only=payload.get('only') or None, looking=payload.get('looking') or None, goal=payload.get('goal') or '', images=payload.get('images') or None,
                                               attachments=payload.get('attachments') or None, reader_model=str(payload.get('reader_model') or '')[:80],
                                               agent=str(payload.get('agent') or ''), agent_session=str(payload.get('agent_session') or '')[:120],
                                               recent=payload.get('recent') or None, think=str(payload.get('think') or '')[:10], studio_url=f'http://127.0.0.1:{self.server.server_port}/mcp')
                 elif route == '/api/harness/live/tell':   # a person's words and picks for a working live build (hybrid building)
                     from mtstudio.harness import runs as agent_runs
                     result = agent_runs.tell(self.library_root, project, payload.get('id'), payload.get('text') or '', payload.get('picks'))
+                elif route == '/api/harness/live/running':   # the live builds still working on this file: the Chat shows their card again after a reload (CH-004)
+                    from mtstudio.harness import live_build
+                    result = {'running': live_build.running(self.library_root, project, str(payload.get('source_path') or ''))}
                 elif route == '/api/harness/live/status':
                     from mtstudio.harness import live_build
-                    result = live_build.status(self.library_root, project, payload.get('id'), int(payload.get('after') or 0), int(payload.get('events_after') or 0))
+                    result = live_build.status(self.library_root, project, payload.get('id'), int(payload.get('after') or 0), int(payload.get('events_after') or 0), int(payload.get('part_after') or 0))
+                elif route == '/api/harness/live/drop-files':   # Undo, the part files too (CH-015)
+                    from mtstudio.harness import live_build
+                    result = live_build.drop_files(self.library_root, project, payload.get('id'))
+                elif route == '/api/harness/live/picture':   # one finished part, for its tile under the 3D view (ui/src/chat/PartStrip.jsx)
+                    from mtstudio.harness import product_tools
+                    result = {'picture': product_tools.picture(self.library_root, project, payload.get('name'))}
                 elif route == '/api/harness/runs/build-plan': result = harness.run_build_plan(self.library_root, project, payload.get('id'), payload.get('plan') or '', payload.get('model') or '', payload.get('by') or '')
                 elif route == '/api/harness/runs/discard-plan': result = harness.run_discard_plan(self.library_root, project, payload.get('id'), payload.get('by') or '')
                 elif route == '/api/harness/attachments/save': result = harness.attachment_save(self.library_root, project, payload.get('name'), payload.get('data'))
@@ -1619,12 +1689,17 @@ class StudioHandler(BaseHTTPRequestHandler):
                 elif route == '/api/harness/lessons/remove': result = harness.lesson_remove(self.library_root, project, payload.get('id'))
                 elif route == '/api/harness/runs/scratch': result = harness.run_scratch(self.library_root, project, payload.get('id'))
                 elif route == '/api/harness/runs/cancel': result = harness.run_cancel(self.library_root, project, payload.get('id'), bool(payload.get('all')))
+                elif route in ('/api/harness/runs/archive', '/api/harness/runs/export', '/api/harness/runs/archived'):   # PG-022
+                    from mtstudio.harness import runs as run_files
+                    if route.endswith('/archive'): result = run_files.archive(self.library_root, project, payload.get('id'), back=payload.get('back') is True)
+                    elif route.endswith('/export'): result = run_files.export(self.library_root, project, payload.get('id'))
+                    else: result = {'runs': run_files.archived(self.library_root, project)}
                 elif route == '/api/harness/sources/save': result = harness.sources_declare(self.library_root, project, payload.get('source'))
                 elif route == '/api/harness/sources/remove': result = harness.sources_forget(self.library_root, project, payload.get('id'))
                 elif route == '/api/harness/rules/save': result = harness.rules_save(self.library_root, project, payload.get('protected'), payload.get('allow'))
-                elif route == '/api/harness/clash': result = harness.clash_accept(self.library_root, payload)   # Review > Interference: accept a pair, or take it back
-                elif route == '/api/harness/stack': result = harness.stack_keep(self.library_root, payload)   # Review > Tolerance stack-up
-                elif route == '/api/harness/watch': result = harness.watch_keep(self.library_root, payload)   # Review > Watched values
+                elif route == '/api/harness/clash': result = harness.clash_accept(self.library_root, payload)   # Analysis > Check > Interference: accept a pair, or take it back
+                elif route == '/api/harness/stack': result = harness.stack_keep(self.library_root, payload)   # Analysis > Check > Tolerance stack-up
+                elif route == '/api/harness/watch': result = harness.watch_keep(self.library_root, payload)   # Review > Model check > Watched values
                 elif route == '/api/harness/loadcases/save': result = harness.loadcases_save(self.library_root, project, payload.get('name'), payload.get('case'))
                 elif route == '/api/harness/loadcases/remove': result = harness.loadcases_remove(self.library_root, project, payload.get('name'))
                 elif route == '/api/harness/evidence/assert': result = harness.assert_value(self.library_root, project, payload.get('quantity'), payload.get('value'), payload.get('unit'), payload.get('by'), payload.get('reason'), payload.get('source_path'))
@@ -1632,11 +1707,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                     from mtstudio.studio import studio_agents
                     result = studio_agents.skills_evals_start(self.library_root, project or '', payload.get('name'))
                 else: result = harness.verify(self.library_root, project, payload.get('source_path'))
-            elif route == '/api/help/speak':   # Oscar's voice: the answer's prose as WAV audio, from Ollama's speech endpoint
+            elif route == '/api/help/speak':   # the helper's voice: the answer's prose as WAV audio, from Phonon (ptts) on this computer
                 from mtstudio.studio import studio_voice
                 if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':   # only the Studio page itself: another site cannot send this header
                     raise ValueError('Speech is only accepted from the LOOM window')
-                audio = studio_voice.speak(payload.get('text'), payload.get('url') or None, payload.get('model') or None, payload.get('voice') or None, payload.get('engine') or 'phonon')
+                audio = studio_voice.speak(payload.get('text'), payload.get('voice') or None)
                 self.send_response(HTTPStatus.OK)
                 self.send_header('Content-Type', 'audio/wav')
                 self.send_header('Content-Length', str(len(audio)))
@@ -1672,31 +1747,54 @@ class StudioHandler(BaseHTTPRequestHandler):
                 from mtstudio.flight import glide
                 result = glide.fly(self.library_root, payload)
                 from mtstudio.studio import studio_studies   # kept so Save as study can save this glide (LIBRARY_ROOTS 3.6 step 4)
-                studio_studies.remember('flight', payload.get('source_path') or payload.get('path') or '', payload, result)
+                studio_studies.remember('flight', payload.get('source_path') or payload.get('path') or '', payload, result, self.library_root)
+            elif route in ('/api/simulation/frame', '/api/simulation/frame/check'):   # Analysis > Strength > Frame check (audit SIM-002)
+                from mtstudio.studio import studio_simulation
+                result = (studio_simulation.check if route.endswith('/check') else studio_simulation.frame)(self.library_root, payload)
+            elif route in ('/api/simulation/solid', '/api/simulation/solid/check'):   # Analysis > Strength > Solid stress (audit SIM-042)
+                from mtstudio.studio import studio_simulation
+                result = (studio_simulation.solid_check if route.endswith('/check') else studio_simulation.solid)(self.library_root, payload)
+            elif route.startswith('/api/simulation/joint-stress'):   # Simulation > Dynamics > Joint forces > Send to Solid stress
+                from mtstudio.studio import joint_stress
+                result = (joint_stress.parts if route.endswith('/parts') else joint_stress.check if route.endswith('/check') else joint_stress.glue if route.endswith('/glue') else joint_stress.run)(self.library_root, payload)
+            elif route in ('/api/simulation/large', '/api/simulation/large/check'):   # Bending and yielding
+                from mtstudio.studio import studio_simulation
+                result = (studio_simulation.large_check if route.endswith('/check') else studio_simulation.large)(self.library_root, payload)
+            elif route in ('/api/simulation/buckling', '/api/simulation/buckling/check'):
+                from mtstudio.studio import studio_simulation
+                result = (studio_simulation.buckling_check if route.endswith('/check') else studio_simulation.buckling)(self.library_root, payload)
+            elif route in ('/api/simulation/heat-over-time', '/api/simulation/heat-over-time/check'):
+                from mtstudio.studio import studio_simulation
+                result = (studio_simulation.heat_over_time_check if route.endswith('/check') else studio_simulation.heat_over_time)(self.library_root, payload)
+            elif route in ('/api/simulation/thermal-stress', '/api/simulation/thermal-stress/check'):
+                from mtstudio.studio import studio_simulation
+                result = (studio_simulation.thermal_stress_check if route.endswith('/check') else studio_simulation.thermal_stress)(self.library_root, payload)
+            elif route in ('/api/simulation/thermal', '/api/simulation/thermal/check'):   # Analysis > Thermal > Temperature (audit SIM-043)
+                from mtstudio.studio import studio_simulation
+                result = (studio_simulation.thermal_check if route.endswith('/check') else studio_simulation.thermal)(self.library_root, payload)
             elif route == '/api/motion/simulate':
                 from mtstudio.motion import run as motion_run
                 result = motion_run.simulate(self.library_root, payload)
                 from mtstudio.studio import studio_studies
-                studio_studies.remember('motion', result.get('source_path') or '', payload, result)
+                studio_studies.remember('motion', result.get('source_path') or '', payload, result, self.library_root)
+            elif route in ('/api/motion/simulate/start', '/api/motion/simulate/cancel'):   # in the background, with Stop (audit SIM-015)
+                from mtstudio.motion import run as motion_run
+                result = motion_run.start(self.library_root, payload) if route.endswith('/start') else motion_run.cancel()
             elif route in ('/api/motion/clashes/start', '/api/motion/clashes/cancel'):
                 from mtstudio.motion import clashes as motion_clashes
                 result = motion_clashes.start(self.library_root, payload) if route.endswith('/start') else motion_clashes.cancel()
             elif route == '/api/studies/save':
                 from mtstudio.studio import studio_studies
                 result = studio_studies.save(self.library_root, payload)
+            elif route == '/api/studies/report':   # a SimulationReport document from a saved study (audit SIM-031)
+                from mtstudio.studio import simulation_report
+                result = simulation_report.make(self.library_root, str(payload.get('project') or ''), str(payload.get('name') or ''), payload.get('report'))
             elif route == '/api/twin/configure':
                 from mtstudio.robotics.twin import TWIN
                 result = TWIN.configure(payload.get('model'), payload.get('source'), payload.get('host'), payload.get('arm'))
             elif route.startswith('/api/optimization/'):
                 from mtstudio.optimization import manager
-                if route.endswith('/apply'): result = manager.apply_design(self.library_root, payload)
-                elif route.endswith('/surrogate'): result = manager.surrogate(payload)
-                elif route.endswith('/verify'): result = manager.verify(self.library_root, payload)
-                elif route.endswith('/study'): result = {'study': manager.save_study(payload['path'], payload['study'])}
-                elif route.endswith('/start'): result = manager.start(self.library_root, payload['study'])
-                elif route.endswith('/preview'): result = manager.preview_design(self.library_root, payload)   # a design shown in 3D without being applied (and compared with the start)
-                elif route.endswith('/example'): result = manager.try_example(str(payload.get('id') or ''))   # Try an example: its study, saved for its model unless that model has one
-                else: result = manager.cancel(payload['id'])
+                result = manager.handle_post(self.library_root, route.rsplit('/', 1)[-1], payload)   # every Optimise action (optimization/manager.py)
             elif route == '/api/reuse/preview':
                 result = preview_reuse(self.library_root, knowledge_index(self.library_root), payload)
             elif route == '/api/reuse/apply':
@@ -1780,6 +1878,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 from mtstudio.studio.studio_face_makers import face_makers
                 with window():      # the window's own build: asking for the whole one would build the parts that are not open
                     result = face_makers(self.library_root, payload)
+            elif route == '/api/library/mark':   # a spot, circle, line or arrow drawn on the view, in words for the Chat (mark_words.py)
+                from mtstudio.studio.mark_words import describe
+                with window():
+                    result = describe(self.library_root, payload)
             elif route == '/api/library/input-ghost':   # a feature's input drawn faded while its panel is open (Thicken's surface)
                 from mtstudio.studio.studio_input_ghost import input_ghost
                 with window():
@@ -1822,8 +1924,6 @@ class StudioHandler(BaseHTTPRequestHandler):
             elif route == '/api/library/graph/add':
                 from mtstudio.language.mt_graph_connect import add_node
                 result = add_node(self.library_root, payload)
-            elif route == '/api/library/group':
-                result = create_reusable_group(self.library_root, payload)
             elif route == '/api/library/delete':
                 result = delete_file(self.library_root, payload)
             elif route == '/api/library/rename':
@@ -1832,8 +1932,19 @@ class StudioHandler(BaseHTTPRequestHandler):
                 result = move_model(self.library_root, payload)
             elif route == '/api/library/folder/delete':
                 result = delete_folder(self.library_root, payload)
+            elif route == '/api/library/folder/rename':
+                result = rename_library_folder(self.library_root, payload)
+            elif route in {'/api/library/projects/delete', '/api/library/trash/restore', '/api/library/trash/empty'}:   # the Library's trash (studio_trash.py)
+                from mtstudio.studio import studio_trash
+                act = {'delete': studio_trash.delete_projects, 'restore': studio_trash.restore, 'empty': studio_trash.empty}[route.rsplit('/', 1)[1]]
+                result = act(self.library_root, payload)
             elif route == '/api/library/tag':
                 result = set_project_tag(self.library_root, payload)
+            elif route == '/api/library/main':   # the assembly shown first in its project
+                from mtstudio.studio.library_main import set_main
+                result = set_main(self.library_root, payload)
+            elif route == '/api/library/groups':   # the Library's own folders around projects; no file moves
+                result = change_groups(self.library_root, payload)
             elif route == '/api/library/project':
                 result = project_source(self.library_root, payload)
             elif route in {'/api/library/generator/propose', '/api/library/generator/keep'}:   # carry an edit of a generated file into its script
@@ -1889,10 +2000,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 result = if_drawn_today(self.library_root, payload['source_path'])
             elif route == '/api/drawings/new':
                 from mtstudio.studio.studio_drawings import new_drawing, new_piping_drawings
-                result = new_piping_drawings(self.library_root, payload['subject_path']) if payload.get('kind') == 'piping' else new_drawing(self.library_root, payload['subject_path'], payload.get('name') or None, payload.get('after') or None)
+                result = new_piping_drawings(self.library_root, payload['subject_path']) if payload.get('kind') == 'piping' else new_drawing(self.library_root, payload['subject_path'], payload.get('name') or None, payload.get('after') or None, payload.get('kind') or None)
             elif route == '/api/presentations/save':
                 from mtstudio.studio.studio_presentations import save_presentation
-                result = save_presentation(self.library_root, payload.get('model', ''), payload.get('shots'), payload.get('path') or None, payload.get('title', ''))
+                result = save_presentation(self.library_root, payload.get('model', ''), payload.get('shots'), payload.get('path') or None, payload.get('title', ''), payload.get('expected_hash') or None)
             elif route == '/api/presentations/image':
                 from mtstudio.studio.studio_presentations import save_image
                 result = save_image(self.library_root, payload.get('path', ''), payload.get('shot', ''), payload.get('data', ''), payload.get('format', 'png'))
@@ -1916,8 +2027,15 @@ class StudioHandler(BaseHTTPRequestHandler):
                     from mtstudio.studio.studio_drafts import create as create_draft
                     result = create_draft(self.library_root, Path(payload['source_path']).stem, payload['source'])
                 else:
-                    result = create_file(self.library_root, payload['source_path'], payload['source'],
+                    from mtstudio.studio.blank_files import beside
+                    result = create_file(self.library_root, beside(self.library_root, payload['source_path']), payload['source'],
                                          create_project=payload.get('create_project', False))
+            elif route == '/api/library/blank':   # New, the plus button and a build from the Chat: the empty Untitled draft (blank_files.py)
+                from mtstudio.studio.blank_files import open_blank
+                result = open_blank(self.library_root, payload)
+            elif route == '/api/library/blank/settle':   # it is a part, an assembly, a skeleton or a document: a real file of a project
+                from mtstudio.studio.blank_files import settle
+                result = settle(self.library_root, payload, chats=lambda *moved: chat_service(self.library_root).files_moved(*moved))
             elif route == '/api/library/new-model/discard':   # a new model's tab closed: remove the file if it is still the untouched starter
                 from mtstudio.studio.studio_new_model import discard_untouched
                 result = discard_untouched(self.library_root, payload.get('source_path', ''), payload.get('page', ''))
@@ -1926,22 +2044,20 @@ class StudioHandler(BaseHTTPRequestHandler):
                 open_files.note(payload.get('page', ''), payload.get('paths'))
                 result = {'ok': True}
             elif route == '/api/library/projects':
-                result = create_project(self.library_root, payload.get('name'))
+                result = create_project(self.library_root, payload.get('name'), draft=bool(payload.get('draft')))
                 if payload.get('draft'):      # a document made with no project chosen
                     from mtstudio.studio.studio_drafts import mark as mark_draft
                     mark_draft(self.library_root, result['name'], True)
             elif route == '/api/library/project/copy':
                 result = copy_project(self.library_root, payload)
             elif route == '/api/library/reveal':
-                result = reveal_folder(self.library_root, str(payload.get('section', '')))
+                result = reveal_folder(self.library_root, str(payload.get('section', '')), payload.get('folder'))
             elif route == '/api/library/rebuild/step':   # the measured facts of an imported part, for the Chat's Rebuild
                 from mtstudio.studio import step_facts
                 result = step_facts.rebuild_request(self.library_root, str(payload.get('source_path', '')))
             elif route == '/api/library/convert/step':
                 from mtstudio.studio import step_import
                 result = step_import.start_convert(self.library_root, str(payload.get('source_path', '')))
-            elif route == '/api/library/classes/extract':
-                result = extract_and_save(self.library_root, payload)
             else:
                 catalog = compile_catalog(self.library_root)
                 catalog['catalog_revision_id'] = 0
@@ -1972,7 +2088,10 @@ class StudioHandler(BaseHTTPRequestHandler):
         if not path.is_relative_to(root):
             self.send_error(HTTPStatus.NOT_FOUND)
             return
-        if not path.is_file(): path = root / 'index.html'
+        if not path.is_file() and (path.parent == root / 'assets' or path.suffix):   # a file that is not there (an older build's chunk asked for by a
+            self.send_error(HTTPStatus.NOT_FOUND)   # tab opened before a rebuild): the start page in its place is no script, and broke the sketch editor
+            return
+        if not path.is_file(): path = root / 'index.html'   # an address of the app itself
         if not path.is_file():
             self.send_error(HTTPStatus.NOT_FOUND, 'Build the UI first')
             return
@@ -2093,9 +2212,19 @@ def register_studio(port, library_root, host):
     threading.Thread(target=work, daemon=True).start()
 
 
+def use_library(root):
+    """Serve this library: the handler's root, and the kernel's, where the files a model reads (STEP, meshes, DXF, pictures) are looked up.
+    Left at the checkout's own library, a Studio on another library built every imported file from the wrong folder (audit EXC-001)."""
+    from mtstudio.kernel import geometry_kernel
+    StudioHandler.library_root = Path(root).resolve()
+    geometry_kernel.STEP_ROOT = StudioHandler.library_root
+
+
 def main():
-    from mtstudio.kernel.native_workers import enable
+    import threading
+    from mtstudio.kernel.native_workers import enable, prestart
     enable()
+    threading.Thread(target=prestart, daemon=True, name='native-worker-prestart').start()   # workers ready (OCP imported) before the first build (SPD-027)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=3031)
@@ -2114,7 +2243,7 @@ def main():
         # The wrong Python (the system one, not the project's .venv) has no Open CASCADE: a Studio started with it looks fine and
         # then fails on every solid. Refuse at once instead, before the port is taken.
         raise SystemExit('STOPPED: ' + missing_message('This Studio') + r' Start it with .\studio.ps1 (Windows) or ./studio.sh, which use the project Python.')
-    StudioHandler.library_root = args.library_root.resolve()
+    use_library(args.library_root)
     StudioHandler.static_root = args.static.resolve()
     from mtstudio.studio import studio_about
     studio_about.LAUNCH.update(no_warm=bool(args.no_warm),

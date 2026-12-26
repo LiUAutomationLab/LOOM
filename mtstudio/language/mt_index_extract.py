@@ -93,11 +93,13 @@ class Extractor:
             self.add(parent + '.' + key, 'Field', parent, value_number=number, value_text=text,
                      unit=unit, expression_text=value)
         self.bind(parent, key, value, 'Membership' if key == 'members' else 'Property')
-        if node and node['kind']=='call' and node['name']=='bind' and len(node['arguments'])==2 and node['arguments'][0]['kind']=='ref':
+        if node and node['kind']=='call' and node['name']=='bind' and len(node['arguments']) in (2,3) and node['arguments'][0]['kind']=='ref':
             from mtstudio.language.mt_collection_components import expression_source
             symbol=self.add(parent+'.'+key+'.callable','BoundMethod',parent,
                             construction_name='.'.join(node['arguments'][0]['path']),source_text=value)
-            self.bind(symbol,'context',expression_source(node['arguments'][1]),'BoundContext')
+            self.bind(symbol,'context',expression_source(node['arguments'][1]),'BoundContext')     # the context, or the inputs by name ({x: item})
+            if len(node['arguments'])==3:      # the output a named bind collects
+                self.bind(symbol,'output',expression_source(node['arguments'][2]),'BoundContext')
 
     def walk(self, body, parent, section):
         parts=statements(body)
@@ -318,7 +320,8 @@ class Extractor:
             for scope in method.get('execution_sections', ['geometry']):
                 if scope=='components':continue  # Declarations are not an executable body.
                 block=next((b for b in sections(self.source) if b['name']==scope),None)
-                self.add(scope + '.body', 'Computation', operation_name='mtCompute',
+                # '@body', not 'body': a step named body (the usual name of a part's solid) took this row's kind and dropped out of every lint (2026-12-22)
+                self.add(scope + '.@body', 'Computation', operation_name='mtCompute',
                          source_text=block['body'] if block else None)
         for block in sections(self.source):
             if block['name'] == 'methodSignature': continue

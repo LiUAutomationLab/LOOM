@@ -1,5 +1,6 @@
 knowledge Geometry.Hardware.TurnedFasteners {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to place the same turned fastener at many points all along one direction, unlike TurnedFastenersAt with per-fastener directions.";
   input at "the points where a fastener starts, all running along dx, dy, dz";
   input dx "x component of the direction the fastener runs";
   input dy "y component of the direction the fastener runs";

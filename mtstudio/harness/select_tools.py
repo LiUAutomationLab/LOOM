@@ -186,21 +186,22 @@ def _body_rows(context, solids) -> list[dict]:
     return rows
 
 
-def _select(context: ToolContext, kind='face', facing='', near='', type='', limit=12, show=False):   # noqa: A002  (the parameter name the model sends)
+def _select(context: ToolContext, kind='face', facing='', near='', type='', limit=12, show=False, source_path=''):   # noqa: A002  (the parameter name the model sends)
     from mtstudio.harness.part_tools import _draft_solids
     from mtstudio.harness.draft_tools import _draft
+    from mtstudio.harness import studio_tools
     kind = str(kind or 'face').strip().lower().rstrip('s')
     kind = {'vertex': 'point', 'corner': 'point', 'solid': 'body', 'sketch': 'profile', 'datum': 'plane'}.get(kind, kind)
     if kind not in KINDS:
         raise ToolError(f'kind is one of {", ".join(KINDS)} (got {kind!r}).')
-    draft = _draft(context)
+    draft = studio_tools.subject(context, source_path) if source_path or context.state.get('draft') is None else _draft(context)   # a saved file too (TL-004)
     limit = max(1, min(int(limit or 12), LIMIT))
     if kind in ('plane', 'profile'):
         rows = _module_rows(draft, kind)
         return result({'kind': kind, 'found': len(rows), 'items': rows[:limit],
                        'use': 'Give the name as `plane` (part_sketch, part_offset_plane, part_mirror) or `sketch` (part_extrude, part_cut).'},
                       [source('model', draft.source_path)])
-    solids = _draft_solids(context)
+    solids = _draft_solids(context, source_path)
     rows = {'face': _face_rows, 'edge': _edge_rows, 'point': _point_rows}[kind](solids) if kind != 'body' else _body_rows(context, solids)
     direction, centre = _facing(facing), _point(near)
     if direction and kind in ('face', 'edge'):
@@ -224,7 +225,7 @@ def _select(context: ToolContext, kind='face', facing='', near='', type='', limi
     envelope = result(data, [source('model', draft.source_path)])
     if show and marks:   # the marks on a picture (a person following in their 3D view sees them too)
         from mtstudio.harness import tools
-        look = tools.call('view.look', context, {'marks': marks, 'side': 'iso'})
+        look = tools.call('view.look', context, {'marks': marks, 'side': 'iso', **({'source_path': draft.source_path} if source_path else {})})
         if look.get('ok'):
             envelope['data']['picture'] = 'drawn: the marks M1, M2 ... are the items in order'
             for key in ('image', 'images'):
@@ -268,7 +269,8 @@ def register_all() -> None:
                    Param('near', 'string', 'Nearest first to this point, "x, y, z" in mm', False, default=''),
                    Param('type', 'string', 'Only this type: planar, cylindrical, conical, straight, circular', False, default=''),
                    Param('limit', 'integer', 'At most this many (1 to 40)', False, default=12),
-                   Param('show', 'boolean', 'Also draw them as marks on a picture', False, default=False)),
+                   Param('show', 'boolean', 'Also draw them as marks on a picture', False, default=False),
+                   Param('source_path', 'string', 'A saved model to select on instead of the open draft (optional)', False, default='')),
                   _select, access='read', returns='{kind, found, items: [{pick | point | name, at_mm, type, area_mm2 | length_mm, mark}]}',
                   example='view_select(kind="edge", facing="top", type="straight")'))
     register(Tool('view.person_selection', "What the person picked", 'What the person picked in their Studio window just now: faces and edges (as Pick(...) MT takes), '

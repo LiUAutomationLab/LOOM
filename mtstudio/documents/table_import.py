@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from pathlib import Path
 import re
 from html.parser import HTMLParser
 
@@ -219,15 +220,19 @@ def write_document(root, project: str, name: str, proposal: dict) -> dict:
     from mtstudio.documents import library, links
     if not proposal.get('verified'):
         raise ValueError('Only a verified import is written: ' + str(proposal.get('reason', 'it did not round-trip')))
+    if not isinstance(project, str) or project not in library._projects(Path(root).resolve()):   # a name such as "../Standards" or a folder that is not a project is refused
+        raise ValueError('Choose a project from the User Library.')
     slug = re.sub(r'[^A-Za-z0-9]+', '-', name).strip('-') or 'TABLE'
     index = links.index_for(root, project)
     identifier, n = f'IMPORT-{slug}', 1
     while index.by_id.get(links.id_key(identifier)):
         n += 1
         identifier = f'IMPORT-{slug}-{n}'
-    path = f'{library.USER}/{project}/Documents/{slug}.mt'
+    words = ''.join(part[:1].upper() + part[1:] for part in slug.split('-'))
+    class_name = words if words[:1].isalpha() else f'Import{words}'     # the file's own name, as every other MT file has (not Import1 for all)
+    path = f'{library.USER}/{project}/Documents/{class_name}.mt'
     facts = '; '.join(f"{f['kind']}: {f.get('meaning') or f.get('text') or ''}".replace('"', "'") for f in proposal['facts'])
-    source = (f'MT Import{n} {{\n  descriptor {{ role Document; id {_quote(identifier)}; title {_quote(proposal["title"])}; revision A; status draft; profile norm; genre specification; origin external; }}\n'
+    source = (f'MT {class_name} {{\n  descriptor {{ role Document; id {_quote(identifier)}; title {_quote(proposal["title"])}; revision A; status draft; profile norm; genre specification; origin external; }}\n'
               f'  about {{ summary {_quote("Imported table, proposed by the importer: every row waits for review. " + (("To confirm: " + facts) if facts else ""))}; }}\n'
               f'  document {{\n    section "1 Imported table" {{\n' + '\n'.join('      ' + line for line in proposal['source'].split('\n')) + '\n    }\n  }\n}\n')
     library.write_source(root, path, source, create=True)

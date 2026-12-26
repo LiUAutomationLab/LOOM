@@ -6,7 +6,7 @@ import { api } from '../model.js';
 import { runAction } from '../actions.js';
 import { getSetting, subscribe as subscribeSettings, updateSetting } from '../settings.js';
 import Mascot from './Mascot.jsx';
-import { PERSONAS, PERSONA_IDS, kokoroVoiceFor, personaOf } from './personas.js';
+import { PERSONAS, PERSONA_IDS, personaOf, voiceFor } from './personas.js';
 import { byline, handoffLine, planHandoff } from './handoff.js';
 import { current as guideStep, onEvent as guideEvent, startGuide, toggle as guideToggle } from './guide.js';
 import ChatMarkdown from '../chat/ChatMarkdown.jsx';
@@ -14,6 +14,7 @@ import { lastError, onFriction, startRecorder, subscribe } from './recorder.js';
 import ReportForm, { context } from './ReportForm.jsx';
 import { greeting, speak, stopSpeaking } from './voice.js';
 import './helpbot.css';
+import { t } from '../i18n/index.js';
 
 const MOOD_TEXT = { idle: 'Here to help', thinking: 'Looking it up…', talking: 'Answering', happy: 'Glad to help', confused: 'Not sure about that one', alert: 'Spotted an error', reporting: 'Taking notes', sleeping: 'Resting', nodding: 'Glad that helped', annoyed: 'Sorry, I will do better', greet: 'Hi!' };
 
@@ -95,13 +96,13 @@ function AnswerModes() {
       setModels(null);   // (read again: what is loaded now)
     } catch (failure) { setNote(failure.message); }
   };
-  return <div className="hb-modes" role="group" aria-label="Quick settings">
-    <label>Answers <InfoTip about="the answers">{mode === 'app' ? 'The app looks the answer up; the model only picks among what it found.' : mode === 'assistant' ? 'The app checks the question first (errors, spelling, changes for Chat, made-up names), then the model reads the app’s pages and answers from them; it can ask what you mean or send you to Chat.' : mode === 'graph' ? 'The model finds its way through the app’s pages (buttons, classes, tutorials, FAQ) and answers from what it read. Needs a model that uses tools.' : 'Not checked against the app: for comparing. Switching the model unloads the last one.'}</InfoTip></label>
-    <select value={mode} aria-label="How the helper answers" onChange={event => { updateSetting('assistant.helperAnswers', event.target.value); setMode(event.target.value); }}>
-      <option value="app">From the app</option><option value="assistant">Assistant (app checks + graph)</option><option value="graph">Model + knowledge graph</option><option value="manual">Model + whole manual</option><option value="bare">Model alone</option></select>
-    <label>Model</label>
-    <select value={model} aria-label="Model to answer with" onChange={event => pickModel(event.target.value)}>
-      <option value="">{mode === 'app' ? 'automatic (the smallest)' : mode === 'assistant' ? 'qwen3.5:4b (default)' : `helper model${getSetting('assistant.helperModel') ? ` (${getSetting('assistant.helperModel')})` : ''}`}</option>
+  return <div className="hb-modes" role="group" aria-label={t('Quick settings')}>
+    <label>{t('Answers')} <InfoTip about={t('the answers')}>{mode === 'app' ? t('The app looks the answer up; the model only picks among what it found.') : mode === 'assistant' ? t('The app checks the question first (errors, spelling, changes for Chat, made-up names), then the model reads the app’s pages and answers from them; it can ask what you mean or send you to Chat.') : mode === 'graph' ? t('The model finds its way through the app’s pages (buttons, classes, tutorials, FAQ) and answers from what it read. Needs a model that uses tools.') : t('Not checked against the app: for comparing. Switching the model unloads the last one.')}</InfoTip></label>
+    <select value={mode} aria-label={t('How the helper answers')} onChange={event => { updateSetting('assistant.helperAnswers', event.target.value); setMode(event.target.value); }}>
+      <option value="app">{t('From the app')}</option><option value="assistant">{t('Assistant (app checks + graph)')}</option><option value="graph">{t('Model + knowledge graph')}</option><option value="manual">{t('Model + whole manual')}</option><option value="bare">{t('Model alone')}</option></select>
+    <label>{t('Model')}</label>
+    <select value={model} aria-label={t('Model to answer with')} onChange={event => pickModel(event.target.value)}>
+      <option value="">{mode === 'app' ? t('automatic (the smallest)') : mode === 'assistant' ? t('qwen3.5:4b (default)') : `helper model${getSetting('assistant.helperModel') ? ` (${getSetting('assistant.helperModel')})` : ''}`}</option>
       {model && !(models || []).some(row => row.name === model) && <option value={model}>{model}</option>}
       {(models || []).map(row => <option key={row.name} value={row.name}>{row.name} · {row.gb} GB{row.loaded ? ' · loaded' : ''}</option>)}</select>
     {note && <small className="hb-fine">{note}</small>}
@@ -237,7 +238,7 @@ export default function HelpBot({ getSource }) {
   const notedVoice = useRef(new Set());
   useEffect(() => { if (!open) stopSpeaking(); }, [open]);   // closing the panel stops the voice
   useEffect(() => stopSpeaking, []);
-  const voiceOptions = as => ({ engine: getSetting('assistant.voiceEngine'), url: getSetting('assistant.voiceUrl'), model: getSetting('assistant.voiceModel'), voice: getSetting('assistant.voiceName'), kokoroVoice: kokoroVoiceFor(as, getSetting('assistant.voiceKokoro'), getSetting(`assistant.voiceOf.${as.id}`)), persona: as });
+  const voiceOptions = as => ({ engine: getSetting('assistant.voiceEngine'), voice: voiceFor(as, getSetting('assistant.voiceName'), getSetting(`assistant.voiceOf.${as.id}`)), persona: as });
   const speakLine = (text, as) => new Promise(resolve => {   // a helper says a line and we wait until it is finished (a short pause with the voice off)
     if (!getSetting('assistant.voice')) { window.setTimeout(resolve, 1500); return; }
     const limit = window.setTimeout(resolve, 9000);
@@ -430,41 +431,41 @@ export default function HelpBot({ getSource }) {
   const recording = Boolean(getSetting('assistant.recording')), voiceOn = Boolean(getSetting('assistant.voice'));
   const error = lastError();
   return <>
-    {open && <section className="hb-panel" role="dialog" data-space={space} style={panelStyle} aria-label={`${NAME}, quick help`}>
-      <header className="hb-head"><b className="hb-name" role="button" tabIndex={0} title={`Say hi to ${NAME}`} onClick={() => react('greet', 1800)} onKeyDown={event => { if (event.key === 'Enter') react('greet', 1800); }}>{NAME}</b><small>{MOOD_TEXT[mood]}</small>
-        <button type="button" className={`hb-voice hb-change ${picking ? 'on' : ''}`} aria-pressed={picking} aria-label="Change who helps" title="Change who helps: Oscar, Aref, Mehdi or Hamideh" onClick={() => setPicking(value => !value)}><Users size={14} /></button>
-        <button type="button" className={`hb-voice ${voiceOn ? 'on' : ''}`} aria-pressed={voiceOn} aria-label={voiceOn ? `Turn off ${NAME}'s voice` : `Let ${NAME} read the answers aloud`}
-          title={voiceOn ? `${NAME} reads the answers aloud. Click to turn the voice off (choose the voice in Settings).` : `Let ${NAME} read the answers aloud`} onClick={toggleVoice}>{voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}</button>
-        <button type="button" className={`hb-voice ${tall ? 'on' : ''}`} aria-pressed={tall} aria-label={tall ? 'Make the panel shorter' : 'Make the panel taller'} title={tall ? 'Shorter' : 'Taller: more of a long answer at once'} onClick={() => setTall(value => !value)}>{tall ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
-        <button type="button" className="hb-close" aria-label="Close help" onClick={() => setOpen(false)}><X size={14} /></button></header>
+    {open && <section className="hb-panel" role="dialog" data-space={space} style={panelStyle} aria-label={t('{NAME}, quick help', { NAME: NAME })}>
+      <header className="hb-head"><b className="hb-name" role="button" tabIndex={0} title={t('Say hi to {NAME}', { NAME: NAME })} onClick={() => react('greet', 1800)} onKeyDown={event => { if (event.key === 'Enter') react('greet', 1800); }}>{NAME}</b><small>{MOOD_TEXT[mood]}</small>
+        <button type="button" className={`hb-voice hb-change ${picking ? 'on' : ''}`} aria-pressed={picking} aria-label={t('Change who helps')} title={t('Change who helps: Oscar, Aref, Mehdi or Hamideh')} onClick={() => setPicking(value => !value)}><Users size={14} /></button>
+        <button type="button" className={`hb-voice ${voiceOn ? 'on' : ''}`} aria-pressed={voiceOn} aria-label={voiceOn ? t('Turn off {NAME}\'s voice', { NAME: NAME }) : t('Let {NAME} read the answers aloud', { NAME: NAME })}
+          title={voiceOn ? t('{NAME} reads the answers aloud. Click to turn the voice off (choose the voice in Settings).', { NAME: NAME }) : t('Let {NAME} read the answers aloud', { NAME: NAME })} onClick={toggleVoice}>{voiceOn ? <Volume2 size={14} /> : <VolumeX size={14} />}</button>
+        <button type="button" className={`hb-voice ${tall ? 'on' : ''}`} aria-pressed={tall} aria-label={tall ? t('Make the panel shorter') : t('Make the panel taller')} title={tall ? t('Shorter') : t('Taller: more of a long answer at once')} onClick={() => setTall(value => !value)}>{tall ? <ChevronsDown size={14} /> : <ChevronsUp size={14} />}</button>
+        <button type="button" className="hb-close" aria-label={t('Close help')} onClick={() => setOpen(false)}><X size={14} /></button></header>
       <div className="hb-sub"><RunsOn open={quick} onToggle={() => setQuick(value => !value)} /></div>
       {quick && <AnswerModes />}
-      {picking && <div className="hb-people" role="radiogroup" aria-label="Who helps">
+      {picking && <div className="hb-people" role="radiogroup" aria-label={t('Who helps')}>
         {PERSONA_IDS.map(id => <button key={id} type="button" role="radio" aria-checked={id === who.id} className={id === who.id ? 'on' : ''} title={PERSONAS[id].blurb} onClick={() => choose(id)}>
           <Mascot persona={id} mood="idle" size={32} follow={false} animate={false} /><span>{PERSONAS[id].name}</span></button>)}
       </div>}
       <div className="hb-list" ref={listRef}>
         {!items.length && !form && <p className="hb-hello">Ask me about LOOM or .mt. For your model, use the Chat panel.</p>}
         {items.map(row => <article key={row.id} className="hb-item">
-          {(row.question || row.error) && <p className="hb-q">{row.error && !row.question ? <><span className="hb-tag">Error</span>{row.error.split('\n')[0]}</> : row.question}</p>}
-          {row.result?.spelling && <p className="hb-fine hb-spelling">Read {Object.entries(row.result.spelling).map(([typed, read]) => `“${typed}” as “${read}”`).join(', ')}</p>}
+          {(row.question || row.error) && <p className="hb-q">{row.error && !row.question ? <><span className="hb-tag">{t('Error')}</span>{row.error.split('\n')[0]}</> : row.question}</p>}
+          {row.result?.spelling && <p className="hb-fine hb-spelling">{t('Read')} {Object.entries(row.result.spelling).map(([typed, read]) => `“${typed}” as “${read}”`).join(', ')}</p>}
           {row.handoff && <p className="hb-handoff"><b>{PERSONAS[row.handoff.from].name}</b> {row.handoff.line}</p>}
-          {row.pending ? <p className="hb-a hb-wait">{row.handoff?.stage === 'looking' ? `${PERSONAS[row.handoff.to].name} is looking…` : row.handoff ? '…' : 'Looking it up…'}</p> : <div className={`hb-a ${row.result.kind}`}>
+          {row.pending ? <p className="hb-a hb-wait">{row.handoff?.stage === 'looking' ? t('{name} is looking…', { name: PERSONAS[row.handoff.to].name }) : row.handoff ? '…' : t('Looking it up…')}</p> : <div className={`hb-a ${row.result.kind}`}>
             {row.by && <small className="hb-by">{byline(PERSONAS[row.by].name, PERSONAS[row.askedBy].name)}</small>}
             {row.result.title && <b>{row.result.title}</b>}<ChatMarkdown text={row.result.answer} />
             {row.result.read && <small><BookOpen size={11} /> {row.result.read}{row.result.worded_by_model ? ' · AI-worded' : ''}{row.rewording ? (row.checking ? ' · checking the feature records…' : row.result.kind === 'gap' ? ' · asking the assistant…' : ' · polishing…') : ''}</small>}
-            {!row.result.read && row.rewording && row.result.kind === 'gap' && <small>{row.checking ? 'Checking the feature records…' : 'Asking the assistant…'}</small>}
+            {!row.result.read && row.rewording && row.result.kind === 'gap' && <small>{row.checking ? t('Checking the feature records…') : t('Asking the assistant…')}</small>}
             <div className="hb-actions">
-              {row.result.tutorial && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('mt-learn', { detail: { page: row.result.tutorial.id, step: row.result.tutorial.step || '' } }))} title={`Open tutorial ${row.result.tutorial.number}${row.result.tutorial.step ? ' at the step' : ''} in the Learn panel`}><BookOpen size={13} /> Open tutorial {row.result.tutorial.number}{row.result.tutorial.title ? `: ${row.result.tutorial.title}` : ''}</button>}
+              {row.result.tutorial && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('mt-learn', { detail: { page: row.result.tutorial.id, step: row.result.tutorial.step || '' } }))} title={`Open tutorial ${row.result.tutorial.number}${row.result.tutorial.step ? ' at the step' : ''} in the Learn panel`}><BookOpen size={13} /> {t('Open tutorial')} {row.result.tutorial.number}{row.result.tutorial.title ? `: ${row.result.tutorial.title}` : ''}</button>}
               {(row.result.options || []).map((option, index) => <button key={`${index}:${option.label}`} type="button" className="hb-option" disabled={option.action === 'explain-error' && !lastError()}
-                title={option.action === 'explain-error' && !lastError() ? 'There is no error to explain' : undefined} onClick={() => runOption(option, row)}>{option.action === 'chat' && <MessageSquarePlus size={13} />} {option.label}</button>)}
+                title={option.action === 'explain-error' && !lastError() ? t('There is no error to explain') : undefined} onClick={() => runOption(option, row)}>{option.action === 'chat' && <MessageSquarePlus size={13} />} {option.label}</button>)}
               {row.result.kind === 'clarify' || row.result.kind === 'route' ? null : row.result.kind === 'gap' || row.result.kind === 'failed'
-                ? (row.saved ? <span className="hb-ok">Saved as a question for the developers</span> : <button type="button" onClick={() => saveGap(row)}><MessageSquarePlus size={13} /> Save as a question</button>)
-                : <><button type="button" className={row.verdict === 'helped' ? 'on' : ''} aria-pressed={row.verdict === 'helped'} onClick={() => { if (row.verdict === 'helped') return; setItems(list => list.map(item => item.id === row.id ? { ...item, verdict: 'helped' } : item)); react('nodding', 2600); logTurn(row, 'helped'); }}><ThumbsUp size={13} /> Helped</button><button type="button" className={row.verdict === 'missed' ? 'on miss' : ''} aria-pressed={row.verdict === 'missed'} onClick={() => { if (row.verdict === 'missed') return; setItems(list => list.map(item => item.id === row.id ? { ...item, verdict: 'missed' } : item)); react('annoyed', 2400); saveGap(row); }}><ThumbsDown size={13} /> {row.saved ? 'Saved' : 'Didn\'t help'}</button></>}
-              {row.error && <button type="button" onClick={() => setForm({ kind: 'bug', error: row.error })}><Bug size={13} /> Report it</button>}
+                ? (row.saved ? <span className="hb-ok">{t('Saved as a question for the developers')}</span> : <button type="button" onClick={() => saveGap(row)}><MessageSquarePlus size={13} /> {t('Save as a question')}</button>)
+                : <><button type="button" className={row.verdict === 'helped' ? 'on' : ''} aria-pressed={row.verdict === 'helped'} onClick={() => { if (row.verdict === 'helped') return; setItems(list => list.map(item => item.id === row.id ? { ...item, verdict: 'helped' } : item)); react('nodding', 2600); logTurn(row, 'helped'); }}><ThumbsUp size={13} /> {t('Helped')}</button><button type="button" className={row.verdict === 'missed' ? 'on miss' : ''} aria-pressed={row.verdict === 'missed'} onClick={() => { if (row.verdict === 'missed') return; setItems(list => list.map(item => item.id === row.id ? { ...item, verdict: 'missed' } : item)); react('annoyed', 2400); saveGap(row); }}><ThumbsDown size={13} /> {row.saved ? t('Saved') : t('Didn\'t help')}</button></>}
+              {row.error && <button type="button" onClick={() => setForm({ kind: 'bug', error: row.error })}><Bug size={13} /> {t('Report it')}</button>}
             </div>
-            {row.sentToChat && <p className="hb-fine">Sent to the Chat panel.</p>}
-            {row.noRibbon && <p className="hb-fine">Open a model first (or press New MT file): its ribbon has the button. Then press Show me again.</p>}
+            {row.sentToChat && <p className="hb-fine">{t('Sent to the Chat panel.')}</p>}
+            {row.noRibbon && <p className="hb-fine">{t('Open a model first (or press New MT file): its ribbon has the button. Then press Show me again.')}</p>}
             {row.guiding && <div className="hb-guide" role="group" aria-label={row.guiding.title}>
               <b>{row.guiding.finished ? 'Done. ' : ''}{row.guiding.title}</b>
               <ol>{row.guiding.steps.map((step, index) => <li key={index} className={row.guiding.done[index] ? 'done' : index === guideStep(row.guiding) ? 'now' : ''}>
@@ -475,27 +476,27 @@ export default function HelpBot({ getSource }) {
             {row.saveProblem && <p className="hb-problem">{row.saveProblem}</p>}
           </div>}
         </article>)}
-        {voiceNote && <p className="hb-fine hb-voice-note" role="status">{voiceNote} <button type="button" className="hb-link" onClick={() => setVoiceNote('')}>Dismiss</button></p>}
-        {form && (form.done ? <div className="hb-item hb-done"><p><b>Saved.</b> {form.done.share_problem ? `Not shared: ${form.done.share_problem}` : form.done.shared?.length ? 'And shared to the destination set up in Learn › Feedback.' : 'It is on this computer. Share it from Learn › Feedback, or download it.'}</p>
-          <div className="hb-row"><button type="button" className="button" onClick={async () => downloadJson(`mt-feedback-${form.done.id}.json`, await api(`/api/feedback/bundle?ids=${form.done.id}`))}><Download size={14} /> Download</button>
-            <button type="button" className="button" onClick={() => { setOpen(false); setForm(null); runAction('feedback'); }}><Share2 size={14} /> Open Feedback</button>
-            <button type="button" className="button" onClick={() => { setForm(null); setMood('idle'); }}>Ask something else</button></div></div>
+        {voiceNote && <p className="hb-fine hb-voice-note" role="status">{voiceNote} <button type="button" className="hb-link" onClick={() => setVoiceNote('')}>{t('Dismiss')}</button></p>}
+        {form && (form.done ? <div className="hb-item hb-done"><p><b>{t('Saved.')}</b> {form.done.share_problem ? t('Not shared: {share_problem}', { share_problem: form.done.share_problem }) : form.done.shared?.length ? t('And shared to the destination set up in Agentic › Feedback.') : t('It is on this computer. Share it from Agentic › Feedback, or download it.')}</p>
+          <div className="hb-row"><button type="button" className="button" onClick={async () => downloadJson(`mt-feedback-${form.done.id}.json`, await api(`/api/feedback/bundle?ids=${form.done.id}`))}><Download size={14} /> {t('Download')}</button>
+            <button type="button" className="button" onClick={() => { setOpen(false); setForm(null); runAction('feedback'); }}><Share2 size={14} /> {t('Open Feedback')}</button>
+            <button type="button" className="button" onClick={() => { setForm(null); setMood('idle'); }}>{t('Ask something else')}</button></div></div>
           : <ReportForm kind={form.kind} error={form.error} getSource={getSource} onCancel={() => { setForm(null); setMood('idle'); }} onDone={report => { setForm({ done: report }); settle('happy'); }} />)}
       </div>
       {!form && <div className="hb-dock">
         <form className="hb-ask" onSubmit={event => { event.preventDefault(); if (question.trim()) { ask({ text: question.trim() }); setQuestion(''); } }}>
-          <input value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about LOOM…" aria-label={`Ask ${NAME}`} />
-          <button type="submit" className="hb-send" aria-label="Ask" title="Ask (Enter)" disabled={!question.trim()}><Send size={12} /></button></form>
+          <input value={question} onChange={event => setQuestion(event.target.value)} placeholder={t('Ask about LOOM…')} aria-label={t('Ask {NAME}', { NAME: NAME })} />
+          <button type="submit" className="hb-send" aria-label={t('Ask')} title={t('Ask (Enter)')} disabled={!question.trim()}><Send size={12} /></button></form>
         <div className="hb-chips">
-          {error && <button type="button" onClick={() => ask({ error })}>Explain error</button>}
-          <button type="button" title="Report a problem" onClick={() => { setForm({ kind: 'bug' }); setMood('reporting'); }}><Bug size={12} /> Report</button>
-          <button type="button" title="Suggest an idea" onClick={() => { setForm({ kind: 'idea' }); setMood('reporting'); }}><Lightbulb size={12} /> Idea</button>
-          <label className="hb-rec" title="Record errors to improve LOOM (counts only, never what you type)"><input type="checkbox" checked={recording} onChange={event => { updateSetting('assistant.recording', event.target.checked); setTick(n => n + 1); }} /> Record errors</label>
+          {error && <button type="button" onClick={() => ask({ error })}>{t('Explain error')}</button>}
+          <button type="button" title={t('Report a problem')} onClick={() => { setForm({ kind: 'bug' }); setMood('reporting'); }}><Bug size={12} /> {t('Report')}</button>
+          <button type="button" title={t('Suggest an idea')} onClick={() => { setForm({ kind: 'idea' }); setMood('reporting'); }}><Lightbulb size={12} /> {t('Idea')}</button>
+          <label className="hb-rec" title={t('Record errors to improve LOOM (counts only, never what you type)')}><input type="checkbox" checked={recording} onChange={event => { updateSetting('assistant.recording', event.target.checked); setTick(n => n + 1); }} /> {t('Record errors')}</label>
         </div>
       </div>}
     </section>}
     <div className={`hb ${open ? 'hb-open' : ''}`} data-space={space} style={{ right: pos.right, bottom: pos.bottom, ...launcherStyle({ tucked, inert, open }) }} aria-hidden={tucked && !open ? true : undefined}>      {/* while a face or point is being picked in the 3D view, or a sketch is open, he does not take the clicks that land on him */}
-    <button ref={launcherRef} type="button" className="hb-launcher" aria-expanded={open} aria-label={open ? `Hide ${NAME}` : `Ask ${NAME} for help`} title={`${NAME}: quick help and bug reports. Drag to move; double-click to put back.`}
+    <button ref={launcherRef} type="button" className="hb-launcher" aria-expanded={open} aria-label={open ? t('Hide {NAME}', { NAME: NAME }) : t('Ask {NAME} for help', { NAME: NAME })} title={t('{NAME}: quick help and bug reports. Drag to move; double-click to put back.', { NAME: NAME })}
       onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd} onDoubleClick={resetPos}
       onClick={() => { if (suppressClick.current) return; setOpen(value => !value); if (!open && mood === 'alert') setMood('idle'); if (!open) sayIt({ kind: 'answer', answer: greeting(getSetting('assistant.voiceGreeting'), who.greeting), mood: 'happy' }); }}>
       <Mascot persona={who.id} mood={open ? (mood === 'idle' ? 'happy' : mood) : mood} size={HELPER_SIZE} />

@@ -1,0 +1,4 @@
+knowledge Documents.Types.Verification.FirstArticleInspection {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record the full check of the first parts made against their drawing, before series production.";
+}

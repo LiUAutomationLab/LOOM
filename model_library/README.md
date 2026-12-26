@@ -1,13 +1,13 @@
 # Model Library
 
 `Standard Library` contains shared MT definitions grouped by domain:
-Collections, Geometry, Materials, Engineering, Analysis, Optimization, Production,
+Collections, Geometry, Materials, Engineering, Simulation, Optimization, Production,
 Robotics, Mechatronics, Systems and Documents, plus `Specs` (JSON rule tables, not
 classes). `User Library` contains one folder per user project. The GUI mirrors these
 Windows folders.
 
 The collection classes are grouped the same way: Inputs, Outputs, Sequences (Range,
-Series, stations), Lists (including Count and CountItems), Maps (Map, LegacyMap),
+Series, stations), Lists (including Count and CountItems), Maps (Map),
 Math, Comparison, Logic and Grids, so `Collections.Sequences.Range` and
 `Collections.Maps.Map`.
 
@@ -15,11 +15,10 @@ The geometry classes are grouped by what they make: Interfaces, Points, Planes, 
 Assembly, Surfaces, Sketches, SheetMetal (flanges, hem, miter flange, jog, rip, vent, slot, tab, flat pattern), Weldments and Joints
 (rigid, revolute, slider, cylindrical). Their numeric prefixes are not part of the class names (`Geometry.SheetMetal.BaseFlange`).
 
-Start with `User Library/B2SimpleTruss/B2SimpleTruss.mt`. B1–B5 are the active
-benchmark projects included in the User Library. User definitions retain
+Start with `User Library/Table/TableAssembly.mt`. User definitions retain
 their project namespaces; they do not become shared Standard Library classes.
 
-The derived SQL/KG index enables the active benchmark and demonstration projects
+The derived SQL/KG index enables the Table project
 and follows their explicit dependencies. Newly created projects are registered
 automatically. Archived projects are not the default chat reference set.
 MT source files remain authoritative. See the root [student guide](../README.md)

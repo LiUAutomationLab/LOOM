@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Message {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a document records a conversation: one mail or chat message with sender, recipients, date and the text it quotes.";
+}

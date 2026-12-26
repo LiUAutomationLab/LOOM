@@ -1,20 +1,21 @@
 // Audit SK-032 (2026-12-08): the Linear pattern box's fields (sketchPatternFields.js) and its direction arrows in the view.
 import React from 'react';
 import { patternArrow, patternFields, patternText } from './sketchPatternFields.js';
+import { t } from '../i18n/index.js';
 
 const ROWS = [['count', 'Copies', ''], ['spacing', 'Spacing', 'mm'], ['angle', 'Angle', '°']];
 
 // Fields for direction 1 and 2 above the pattern text. A text they cannot show (to p3, vary ...) leaves them out, with a word why.
 export function PatternFields({ text, onText }) {
   const fields = patternFields(text);
-  if (!fields) return <small className="sk-pattern-note">Typed form (to, vary ...): edit the text below.</small>;
+  if (!fields) return <small className="sk-pattern-note">{t('Typed form (to, vary ...): edit the text below.')}</small>;
   const set = (key, value) => { const number = Number(value); if (value === '' || !Number.isFinite(number)) return; onText(patternText({ ...fields, [key]: key.startsWith('count') ? Math.max(1, Math.round(number)) : number })); };
   const row = suffix => ROWS.map(([key, label, unit]) => <label key={key + suffix} className="sk-pattern-field"><span>{label}</span>
     <input type="number" aria-label={`${label}${suffix ? ' (direction 2)' : ''}`} value={fields[key + suffix]} min={key === 'count' ? (suffix ? 1 : 2) : undefined} step={key === 'count' ? 1 : 'any'}
       onChange={event => set(key + suffix, event.target.value)} />{unit && <small>{unit}</small>}</label>);
-  return <div className="sk-pattern-fields" role="group" aria-label="Linear pattern">
-    <div className="sk-pattern-dir"><b>Direction 1</b>{row('')}</div>
-    <div className="sk-pattern-dir"><b>Direction 2</b>{row('2')}</div>
+  return <div className="sk-pattern-fields" role="group" aria-label={t('Linear pattern')}>
+    <div className="sk-pattern-dir"><b>{t('Direction 1')}</b>{row('')}</div>
+    <div className="sk-pattern-dir"><b>{t('Direction 2')}</b>{row('2')}</div>
   </div>;
 }
 

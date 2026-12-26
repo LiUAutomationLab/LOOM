@@ -1,0 +1,4 @@
+knowledge Mechatronics.Wiring.WiringHarness {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare the wires and connectors carrying signals and power between elements; its routed shape is a Geometry cable.";
+}

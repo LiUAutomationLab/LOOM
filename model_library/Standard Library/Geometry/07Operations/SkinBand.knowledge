@@ -1,0 +1,10 @@
+knowledge Geometry.Operations.SkinBand {
+  input solid "the body whose skin is followed";
+  input within "a solid that marks the region, such as an outline extruded through the skin";
+  input plane "the plane of the outline; only skin that faces the way of its normal is used";
+  input thickness "how thick the layer is";
+  input side "outside stands on the skin, inside lies under it";
+  aliases { "skin band"; "layer on skin"; "pad on curved face"; }
+  works "a layer of one thickness on the skin of a body under an outline";
+  returns "new";
+}

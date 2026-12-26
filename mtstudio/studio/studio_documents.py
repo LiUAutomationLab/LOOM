@@ -6,6 +6,7 @@ reading functions through their own tools later; they never mark a unit reviewed
 from __future__ import annotations
 
 import base64
+import json
 import binascii
 from pathlib import Path
 
@@ -59,9 +60,16 @@ def conflicts(root: Path, path: str | None, project: str | None) -> dict:
 CONFLICT_LIMIT = 200
 
 
-def lookup_table(root: Path, ref: str, where: dict | None, column: str | None, project: str | None) -> dict:
+def lookup_table(root: Path, ref: str, where: dict | str | None, column: str | None, project: str | None) -> dict:
     """A lookup in a table, for the Library's look-up panel; the same function the doc.lookup tool calls."""
     index = links.index_for(root, project or None)
+    if isinstance(where, str):
+        try:
+            where = json.loads(where or '{}')
+        except ValueError:
+            where = 'bad'
+    if where is not None and not isinstance(where, dict):
+        raise ValueError('where is the row to find, as JSON such as {"Size": "M8"}.')   # not the JSON reader's own words (R2-F40)
     try:
         return lookup.lookup(index, ref, where or {}, column or None)
     except lookup.LookupError_ as error:
@@ -190,7 +198,18 @@ def save(root: Path, payload: dict) -> dict:
         library.safe_path(root, payload.get('path'))
         save_drawing(root, payload['path'], payload['source'], payload.get('content_hash'))
         return library.read(root, payload['path'])
-    return library.write_source(root, payload.get('path'), payload.get('source'), expected_hash=payload.get('content_hash'))
+    source = payload.get('source')
+    if isinstance(source, str):   # a person's save: a descriptor with no title, or status approved, is said before it is written, not found later
+        from mtstudio.documents.parser import DocumentError, descriptor_issues, parse_document
+        try:
+            wrong = descriptor_issues(parse_document(source)['descriptor'])
+        except DocumentError:
+            wrong = []   # write_source reports the parse error itself
+        if wrong:
+            raise ValueError('Not saved: ' + ' '.join(wrong))
+    if not payload.get('content_hash'):   # without it a save would go over whatever is on disk unseen (R2-F21)
+        raise ValueError('Not saved: the save names no version of the file (content_hash). Read the document again and save.')
+    return library.write_source(root, payload.get('path'), source, expected_hash=payload.get('content_hash'), seen=True)
 
 
 def preview(root: Path, payload: dict) -> dict:
@@ -206,18 +225,37 @@ def review(root: Path, payload: dict) -> dict:
     project = payload.get('project') or library.project_of(payload.get('path') or '')
     if payload.get('anchor'):
         return evidence.review_unit(root, project, payload.get('path'), payload['anchor'], payload.get('state'), payload.get('by'))
-    return evidence.review_line(root, project, payload.get('path'), payload.get('line'), payload.get('state'), payload.get('by'))
+    return evidence.review_line(root, project, payload.get('path'), payload.get('line'), payload.get('state'), payload.get('by'), payload.get('content_hash'))
 
 
 def new_document(root: Path, payload: dict) -> dict:
     """A new document in `<project>/Documents/`: the specification template, or with `source` that text (File > New MT file > Document,
     whose starter the person may have edited in the dialog), or with `kind` the first text of that type (documents/starters.py)."""
+    if payload.get('template'):   # a template of the project or the Standards (DOC-083)
+        from mtstudio.documents import starters
+        return starters.from_template(root, payload.get('project'), payload['template'], payload.get('title'), payload.get('about') or None)
     if payload.get('kind') is not None:
         from mtstudio.documents import starters
         return starters.start(root, payload.get('project'), payload['kind'], payload.get('title'), payload.get('about') or None)
     if payload.get('source') is not None:
         return library.new_document_from_source(root, payload.get('project'), payload.get('name'), payload['source'])
     return library.new_specification(root, payload.get('project'), payload.get('name'), subject=payload.get('subject') or None)
+
+
+def move_document(root: Path, payload: dict) -> dict:
+    """Rename or move a document within its project (DOC-011); who cites it is shown first."""
+    return library.move_document(root, payload.get('path'), payload.get('to'), confirmed=payload.get('confirmed') is True)
+
+
+def save_template(root: Path, payload: dict) -> dict:
+    """Keep a copy of a document as a template (DOC-083)."""
+    from mtstudio.documents import starters
+    return starters.save_as_template(root, payload.get('path'), shared=payload.get('shared') is True)
+
+
+def delete_document(root: Path, payload: dict) -> dict:
+    """Move a document to its project's .trash (DOC-011); who cites it is shown first."""
+    return library.delete_document(root, payload.get('path'), confirmed=payload.get('confirmed') is True)
 
 
 def check(root: Path, payload: dict) -> dict:
@@ -232,6 +270,21 @@ def publish(root: Path, payload: dict) -> dict:
     return requirements.publish(root, payload.get('path'))
 
 
+def revise(root: Path, payload: dict) -> dict:
+    """The next revision of a document as a new draft (R2-F07)."""
+    return requirements.revise(root, payload.get('path'), payload.get('change') or '')
+
+
+def trash(root: Path, payload: dict) -> dict:
+    """What is in a project's trash (R2-F27)."""
+    return {'trash': library.trash_of(root, None if payload.get('shared') else payload.get('project'))}
+
+
+def restore(root: Path, payload: dict) -> dict:
+    """A document back from the trash (R2-F27)."""
+    return library.restore_document(root, payload.get('trash'))
+
+
 def attach(root: Path, payload: dict) -> dict:
     """A record of a document that stays where it is: its address and what it is, with no copy (docs/architecture/MT_DOCUMENTS.md §14.3)."""
     return importer.attach_link(root, None if payload.get('shared') else (payload.get('project') or None), uri=payload.get('uri') or '', title=payload.get('title') or '',
@@ -244,5 +297,44 @@ def cite_file(root: Path, payload: dict) -> dict:
     return cite_file_module.cite(root, payload.get('path'), payload.get('page'), payload.get('quote'), kind=payload.get('kind') or 'paragraph', expected_hash=payload.get('content_hash'))
 
 
-POST = {'/api/docs/cite-file': cite_file, '/api/docs/import': import_file, '/api/docs/trial': trial, '/api/docs/save': save, '/api/docs/preview': preview, '/api/docs/review': review, '/api/docs/new': new_document,
+def measure(root: Path, payload: dict) -> dict:
+    """Build the models a document's values come from (mass, size, the parts list) and keep what they give until each model changes.
+    `models`: paths of models in the document's project (read()['measure_needed']). Nothing is written to the document."""
+    from mtstudio.documents import model_values
+    path = payload.get('path') or ''
+    library.safe_path(root, path)
+    project = library.project_of(path)
+    models = payload.get('models')
+    if not isinstance(models, list) or not models or len(models) > 8 or not all(isinstance(model, str) for model in models):
+        raise ValueError('Name the models to measure (at most 8).')
+    errors, done = [], []
+    for model in models:
+        file = library.safe_path(root, model)
+        if library.project_of(model) != project or file.suffix != '.mt' or library.is_document_file(file):
+            raise ValueError(f'{model} is not a model of this document\'s project.')
+        found = model_values.measure(root, model)
+        (errors.append(found['error']) if found.get('error') else done.append(model))
+    return {'path': path, 'measured': done, 'errors': errors}
+
+
+def export_document(root: Path, payload: dict) -> dict:
+    """The saved document as a file to download: Markdown, HTML, Word or PDF (documents/export.py), sent as base64 in the reply."""
+    from mtstudio.documents import export
+    made = export.export(root, payload.get('path') or '', str(payload.get('format') or ''))
+    return {'filename': made['filename'], 'type': made['type'], 'data': base64.b64encode(made['data']).decode('ascii'), 'bytes': len(made['data'])}
+
+
+def pictures(root: Path, payload: dict) -> dict:
+    """The pictures a figure of the document can show (its Figures folder, the project's Presentations shots)."""
+    from mtstudio.documents import figures
+    return figures.choices(root, payload.get('path') or '')
+
+
+def keep_picture(root: Path, payload: dict) -> dict:
+    """A picture uploaded, or the 3D view, kept in the document's Figures folder for a figure to show."""
+    from mtstudio.documents import figures
+    return figures.keep_picture(root, payload.get('path') or '', payload.get('name') or 'picture', payload.get('data'))
+
+
+POST = {'/api/docs/revise': revise, '/api/docs/trash': trash, '/api/docs/restore': restore, '/api/docs/pictures': pictures, '/api/docs/keep-picture': keep_picture, '/api/docs/export': export_document, '/api/docs/measure': measure, '/api/docs/cite-file': cite_file, '/api/docs/import': import_file, '/api/docs/trial': trial, '/api/docs/save': save, '/api/docs/preview': preview, '/api/docs/review': review, '/api/docs/new': new_document, '/api/docs/move': move_document, '/api/docs/delete': delete_document, '/api/docs/save-template': save_template,
         '/api/docs/check': check, '/api/docs/to-brief': to_brief, '/api/docs/publish': publish, '/api/docs/attach': attach, '/api/docs/bind': bind_value, '/api/docs/applies-answer': answer_applies, '/api/docs/compile-pack': compile_pack, '/api/docs/countersign': countersign}

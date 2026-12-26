@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { carryRadius, edgeCallouts, edgeRadiusRows, fitRadii, listItems, perEdgeRow, radiusToggleFor, setEdgeRadius } from './src/multiRadius.js';
+import { readSource } from './testSource.mjs';
 
 const pick = (x, y, z) => `Pick(${x}, ${y}, ${z}, 1, 0, 0)`;
 const AT3 = `[${pick(0.01, 0, 0)}, ${pick(0, 0.02, 0)}, ${pick(0, 0, 0.03)}]`, AT2 = `[${pick(0.01, 0, 0)}, ${pick(0, 0.02, 0)}]`;
@@ -48,13 +49,13 @@ test('the 3D view gets a callout per picked edge, at the pick, with its radius',
 });
 
 test('the panel draws the boxes and the tick, and the 3D view draws and answers the callouts', () => {
-  const form = readFileSync(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
+  const form = readSource(new URL('./src/ModuleForm.jsx', import.meta.url), 'utf8');
   assert.match(form, /return <EdgeRadii at=\{values\.at\} radii=\{values\[row\.name\]\}/);
   assert.match(form, /new CustomEvent\('mt-pick-callouts'/);
   assert.match(form, /const isStep = row => perEdgeRow\(module\.class, row\.name\) \|\| isPrimary\(row\)/);
   assert.match(form, /addEventListener\('mt-pick-callout-value'/);
   assert.match(form, /aria-label="Multiple radius" checked=\{radiusToggleFor\(module\.class\)\.on\}/);
-  const view = readFileSync(new URL('./src/ThreeWireframe.jsx', import.meta.url), 'utf8');
+  const view = readSource(new URL('./src/ThreeWireframe.jsx', import.meta.url), 'utf8');
   assert.match(view, /window\.addEventListener\('mt-pick-callouts', onCallouts\)/);
   assert.match(view, /new CustomEvent\('mt-pick-callout-value'/);
   assert.match(view, /drawCallouts\(\); \};/);      // follows the camera every frame

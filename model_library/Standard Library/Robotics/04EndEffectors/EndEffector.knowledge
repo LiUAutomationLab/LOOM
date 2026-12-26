@@ -1,0 +1,7 @@
+knowledge Robotics.EndEffectors.EndEffector {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "what a robot holds at its tool flange: gripper, vacuum cup, torch, spindle";
+  aliases { "end effector"; "gripper"; "tool"; "EOAT"; "TCP"; }
+  works "its tool point and mass are kept in the station (Tool point page); a two-finger gripper is what the Grasps page searches with";
+  notFor "where to take hold of a part: use Grasp";
+}

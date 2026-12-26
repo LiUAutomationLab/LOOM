@@ -1,0 +1,4 @@
+knowledge Documents.Types.Correspondence.MailThread {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to keep mail messages on one subject as one document, with what each message quotes, unlike MeetingMinutes.";
+}

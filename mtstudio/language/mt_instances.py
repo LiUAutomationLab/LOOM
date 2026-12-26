@@ -29,6 +29,33 @@ FOLDER = 'Studies'
 NUMBER_TYPES = {'Integer', 'Real', 'Length', 'Mass', 'Angle', 'Ratio', 'Time', 'Speed', 'Force', 'Pressure', 'Area', 'Volume'}
 
 
+# The library folder Analysis became Simulation on 2026-12-23 (the Analysis workspace checks the model as drawn; these classes are of loads, heat and
+# motion). A study saved before that names its classes the old way: it is read with the names of today, and its file is left as it is.
+_ANALYSIS_NAME = re.compile(r'^Analysis\.(?=(?:Interfaces|Materials|Idealisation|Loads|Supports|Structural|Dynamics|Thermal|Fluids|Checks)\.)')
+
+
+def current_class(name):
+    """The name a library class has today: `Analysis.Loads.Load` is `Simulation.Loads.Load`. Any other value is returned as it is."""
+    return _ANALYSIS_NAME.sub('Simulation.', name) if isinstance(name, str) else name
+
+
+def with_current_classes(record):
+    """A record, and the parts in it, with the class names of today. Only `class` is looked at: values and data are kept as they were saved."""
+    if isinstance(record, list):
+        return [with_current_classes(item) for item in record]
+    if not isinstance(record, dict):
+        return record
+    changed = {**record, 'class': current_class(record['class'])} if 'class' in record else dict(record)
+    if isinstance(record.get('parts'), dict):
+        changed['parts'] = {member: with_current_classes(part) for member, part in record['parts'].items()}
+    return changed
+
+
+def read_instance(path: Path) -> dict:
+    """One saved study as a record of today's classes."""
+    return with_current_classes(json.loads(Path(path).read_text(encoding='utf-8')))
+
+
 def quantity(expression) -> tuple[float, str] | None:
     """(value, unit) of a parameter's default or bound as the MT parser reads it: `20 s`, `-60 deg` (a minus in front of a number)
     and `10 m/s` (a number in metres divided by s), or None when it is not a plain quantity."""
@@ -195,7 +222,7 @@ def slug(text: str) -> str:
 def save_instance(library_root: Path, project_folder: Path, record: dict, *, catalog: dict | None = None) -> Path:
     """Write a checked record to `<project>/Studies/<id>.instance.json` and return the path. Raises ValueError when it is not valid."""
     from mtstudio.language.kg2_methods import compile_catalog
-    record = {'mtInstance': VERSION, **record}
+    record = {'mtInstance': VERSION, **with_current_classes(record)}
     record.setdefault('created', datetime.now(timezone.utc).isoformat(timespec='seconds'))
     record.setdefault('id', slug(record.get('title') or record['class'].rsplit('.', 1)[-1]) + '-' + record['created'][:19].replace(':', ''))
     problems = check_instance(catalog or compile_catalog(Path(library_root)), record)
@@ -213,7 +240,7 @@ def load_instances(project_folder: Path) -> list[dict]:
     rows = []
     for path in sorted((Path(project_folder) / FOLDER).glob('*.instance.json')):
         try:
-            record = json.loads(path.read_text(encoding='utf-8'))
+            record = read_instance(path)
         except (OSError, ValueError) as error:
             rows.append({'path': path.name, 'problems': [str(error)]})
             continue

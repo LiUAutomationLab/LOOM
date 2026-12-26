@@ -14,6 +14,8 @@ import SheetFlatPanel from '../SheetFlatPanel.jsx';
 import LineListDialog from '../LineListDialog.jsx';
 import ExplodedPanel from './ExplodedPanel.jsx';
 import { CopyDesignDialog, OpenPartsDialog, PackDialog, UsedInDialog } from './ModelFiles.jsx';
+import { drawFabrication } from '../drawingStage.js';
+import { BuildDialog, StepsDialog, CamDialog, PackagingDialog, PreviewDialog, PrintDialog, ShopDialog } from './ProductionDialogs.jsx';
 
 const PLAY_PAUSE_MS = 700;   // how long each frame of an exploded view's Play stays on screen
 
@@ -27,21 +29,27 @@ const PLAY_PAUSE_MS = 700;   // how long each frame of an exploded view's Play s
 //                                          right-click menu, or the part picked in the dialog
 //   manage:validate-materials, manage:export-library   the materials check and the design library zip (no model needed)
 //   make:slicer                            the model as 3MF, opened in the slicer on this machine (or downloaded)
+//   make:shop, rules:shop                  the shop and the number of products the outputs are for; the shop profiles (Specs/shop.json)
+//   make:steps                             the work steps: each part made, then how the parts go together, with the tools
+//   make:build                             the product table: every part, made or bought, its process and stock
+//   make:cam, make:preview, make:print     milling options with the toolpath; an output shown before it is saved; the 3D print file and figures
+//   packaging:container                    capacity, pallet count and portions of a container (target {focus})
 //   sheet:flat-export                      the flat-pattern DXF with its options (layers, curves, names, bend notes, form marks, a file per part)
 //   pipes:lines                            the line list of a P&ID read from a spreadsheet and compared with the pipes
 //   sheet:flat-view                        the parts drawn flat beside the 3D view, with the bend list (audit SM-012)
-const MODEL_ACTIONS = new Set(['pipes:lines', 'manage:checkpoint', 'manage:restore', 'manage:links', 'manage:exploded', 'manage:pcb-sketch', 'manage:appearance', 'manage:material', 'make:slicer', 'sheet:flat-export', 'sheet:flat-view']);
+const MODEL_ACTIONS = new Set(['make:build', 'make:steps', 'make:cam', 'make:preview', 'make:print', 'packaging:container', 'pipes:lines', 'manage:checkpoint', 'manage:restore', 'manage:links', 'manage:exploded', 'manage:pcb-sketch', 'manage:appearance', 'manage:material', 'make:slicer', 'sheet:flat-export', 'sheet:flat-view']);
 const FILE_ACTIONS = { 'manage:pack': PackDialog, 'manage:copy-design': CopyDesignDialog, 'manage:used-in': UsedInDialog, 'manage:open-parts': OpenPartsDialog };
-const OWN = new Set([...Object.keys(FILE_ACTIONS), 'rules:sheet', 'rules:plastic', 'rules:profiles', 'manage:validate-materials', 'manage:export-library', ...MODEL_ACTIONS]);
+const OWN = new Set([...Object.keys(FILE_ACTIONS), 'make:shop', 'rules:shop', 'rules:sheet', 'rules:plastic', 'rules:profiles', 'manage:validate-materials', 'manage:export-library', ...MODEL_ACTIONS]);
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 const projectOf = path => (/^User Library\/([^/]+)\//.exec(path || '') || [])[1] || '';
 const mm = value => `${Math.round(value * 1e9) / 1e6} mm`;
 
-export default function P6Dialogs({ sourcePath, tools, onDraft, notify, fail }) {
+export default function P6Dialogs({ sourcePath, unsaved = false, tools, onDraft, notify, fail }) {
   const [open, setOpen] = useState(null);
   useEffect(() => {
     const on = event => {
       const action = event.detail?.action || '';
+      if (action === 'make:fabdrawing') { if (sourcePath) drawFabrication(sourcePath); else fail(['Open a model first.']); return; }   // no dialog: the drawing opens in Documents
       if (!OWN.has(action)) return;
       if (MODEL_ACTIONS.has(action) && (!sourcePath || !tools)) { fail(['Open a model first.']); return; }
       if (FILE_ACTIONS[action] && !event.detail?.target?.path && !sourcePath) { fail(['Open a model first.']); return; }
@@ -57,6 +65,14 @@ export default function P6Dialogs({ sourcePath, tools, onDraft, notify, fail }) 
   if (open.action === 'rules:sheet') return <RulesDialog pack="sheet_rules" title="Sheet metal rules" {...shared} />;
   if (open.action === 'rules:plastic') return <RulesDialog pack="plastic_rules" title="Plastic rules" {...shared} />;
   if (open.action === 'rules:profiles') return <RulesDialog pack="frame_profiles" title="Profile sizes" {...shared} />;
+  if (open.action === 'rules:shop') return <RulesDialog pack="shop" title="Shop profiles" {...shared} />;
+  if (open.action === 'make:shop') return <ShopDialog Frame={Frame} {...shared} />;
+  if (open.action === 'make:steps') return <StepsDialog key={open.at} Frame={Frame} unsaved={unsaved} {...shared} />;
+  if (open.action === 'make:build') return <BuildDialog key={open.at} Frame={Frame} unsaved={unsaved} {...shared} />;
+  if (open.action === 'make:cam') return <CamDialog Frame={Frame} {...shared} />;
+  if (open.action === 'make:preview') return <PreviewDialog key={open.at} Frame={Frame} {...shared} />;
+  if (open.action === 'make:print') return <PrintDialog Frame={Frame} {...shared} />;
+  if (open.action === 'packaging:container') return <PackagingDialog key={open.at} Frame={Frame} {...shared} />;
   if (open.action === 'manage:checkpoint' || open.action === 'manage:restore') return <CheckpointDialog restore={open.action === 'manage:restore'} {...shared} />;
   const FileDialog = FILE_ACTIONS[open.action];
   if (FileDialog) return <FileDialog key={`${open.action}${open.at}`} path={open.target?.path || sourcePath} {...shared} />;
@@ -233,7 +249,7 @@ function RulesDialog({ pack, title, onClose }) {
   const start = row => { setProblem(''); setEditing({ name: row?.name || '', original: row?.name || null, values: Object.fromEntries((state.fields || []).map(field => [field.name, text(row?.values?.[field.name])])) }); };
   const run = async (path, body) => { setProblem(''); try { const result = await post(path, { pack, ...body }); setState(result); setDone(result.done); setEditing(null); } catch (failure) { setProblem(failure.message); } };
   return <Frame title={title} onClose={onClose} wide>
-    <p className="dialog-hint">{{ sheet_rules: 'One rule for all sheet parts.', plastic_rules: 'One rule for all plastic parts.', frame_profiles: 'The sizes Structural member offers. Add your own, or change one.' }[pack]} <InfoTip about="the rules">{pack === 'sheet_rules' ? 'A rule sets a Base flange\'s material, thickness, inside bend radius and K-factor together; minBendRatio is the least inside radius, in thicknesses, the radius check accepts.' : pack === 'frame_profiles' ? 'Width is the leg or flange width (the outside diameter of a round one), height the web height. The radii are drawn when Corner radii is on. For a section of your own shape leave the profile empty and give its corners as outline: 0 0, 40 0, 40 5 and so on. Every file that uses a size changes with it.' : 'A rule sets the wall band, the least draft and the pull direction the Mould check judges a part by. Assign plastic rule gives a part its rule; the others take default.'} {state && <> Your rules are kept in <code>{state.file}</code>; a built-in one you change is saved there too.</>}</InfoTip></p>
+    <p className="dialog-hint">{{ sheet_rules: 'One rule for all sheet parts.', plastic_rules: 'One rule for all plastic parts.', frame_profiles: 'The sizes Structural member offers. Add your own, or change one.', shop: 'The rates the cost, nest, route and G-code use. Add your own shop, then choose it in Shop and batch.' }[pack]} <InfoTip about="the rules">{pack === 'sheet_rules' ? 'A rule sets a Base flange\'s material, thickness, inside bend radius and K-factor together; minBendRatio is the least inside radius, in thicknesses, the radius check accepts.' : pack === 'frame_profiles' ? 'Width is the leg or flange width (the outside diameter of a round one), height the web height. The radii are drawn when Corner radii is on. For a section of your own shape leave the profile empty and give its corners as outline: 0 0, 40 0, 40 5 and so on. Every file that uses a size changes with it.' : 'A rule sets the wall band, the least draft and the pull direction the Mould check judges a part by. Assign plastic rule gives a part its rule; the others take default.'} {state && <> Your rules are kept in <code>{state.file}</code>; a built-in one you change is saved there too.</>}</InfoTip></p>
     {problem && <p className="three-group-error" role="alert">{problem}</p>}
     {done && !problem && <p className="dialog-hint" role="status">{done}</p>}
     {state && !editing && <>

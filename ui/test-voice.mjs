@@ -23,18 +23,14 @@ test('Oscar greets in English unless a greeting is set', () => {
 });
 
 test('which voices are tried, in order, and why one is left out', () => {
-  const both = { phonon: { available: true }, kokoro: { available: true } };
-  const windows = { phonon: { available: false, reason: 'phonon is not on the Ollama.', hint: 'Needs Apple Silicon.' }, kokoro: { available: true } };
-  const neither = { phonon: { available: false, reason: 'no phonon' }, kokoro: { available: false, reason: 'no kokoro', hint: 'Run setup.' } };
-  assert.deepEqual(enginePlan('auto', both).order, ['phonon', 'kokoro', 'browser']);
-  assert.deepEqual(enginePlan('auto', windows), { order: ['kokoro', 'browser'], skipped: { phonon: 'phonon is not on the Ollama. Needs Apple Silicon.' } });
-  assert.deepEqual(enginePlan('auto', neither).order, ['browser']);
-  assert.deepEqual(Object.keys(enginePlan('auto', neither).skipped), ['phonon', 'kokoro']);
-  assert.deepEqual(enginePlan('kokoro', both).order, ['kokoro', 'browser']);   // a named voice is used alone, then the computer's voice
-  assert.deepEqual(enginePlan('phonon', windows), { order: ['browser'], skipped: { phonon: 'phonon is not on the Ollama. Needs Apple Silicon.' } });   // not swapped for Kokoro
-  assert.deepEqual(enginePlan('browser', both), { order: ['browser'], skipped: {} });
-  assert.deepEqual(enginePlan('auto', undefined).order, ['browser']);   // the Studio could not say: the computer's voice
-  assert.match(enginePlan('kokoro', {}).skipped.kokoro, /cannot speak/);
+  const ready = { phonon: { available: true } };
+  const missing = { phonon: { available: false, reason: 'The ptts package (Phonon) is not installed.', hint: 'Run: pip install ptts.' } };
+  assert.deepEqual(enginePlan('phonon', ready), { order: ['phonon', 'browser'], skipped: {} });
+  assert.deepEqual(enginePlan('phonon', missing), { order: ['browser'], skipped: { phonon: 'The ptts package (Phonon) is not installed. Run: pip install ptts.' } });
+  assert.deepEqual(enginePlan('browser', ready), { order: ['browser'], skipped: {} });
+  for (const old of ['auto', 'kokoro']) assert.deepEqual(enginePlan(old, ready).order, ['phonon', 'browser'], old);   // the choices before Phonon ran here
+  assert.deepEqual(enginePlan('phonon', undefined).order, ['browser']);   // the Studio could not say: the computer's voice
+  assert.match(enginePlan('phonon', {}).skipped.phonon, /cannot speak/);
 });
 
 test('a long answer is cut at a sentence', () => {
@@ -47,21 +43,21 @@ test('a long answer is cut at a sentence', () => {
 test('the voice settings: off by default, every one valid, and free text is checked', () => {
   const defaults = defaultValues();
   assert.equal(defaults['assistant.voice'], false);
-  assert.equal(defaults['assistant.voiceEngine'], 'auto');
-  assert.equal(defaults['assistant.voiceKokoro'], '');   // empty: the helper's own voice (Oscar's is bm_george, see test-personas.mjs)
-  assert.deepEqual(BY_ID.get('assistant.voiceEngine').options.map(row => row.value), ['auto', 'phonon', 'kokoro', 'browser']);   // the first that can speak, a named voice, or the voice of this computer
-  assert.equal(defaults['assistant.voiceModel'], 'phonon');
-  for (const id of ['assistant.voice', 'assistant.voiceEngine', 'assistant.voiceUrl', 'assistant.voiceModel', 'assistant.voiceName', 'assistant.voiceKokoro', 'assistant.voiceGreeting']) {
+  assert.equal(defaults['assistant.voiceEngine'], 'phonon');
+  assert.equal(defaults['assistant.voiceName'], '');   // empty: the helper's own voice (Oscar's is Edwin, see test-personas.mjs)
+  assert.deepEqual(BY_ID.get('assistant.voiceEngine').options.map(row => row.value), ['phonon', 'browser']);   // Phonon on this computer, or the browser's voice
+  for (const gone of ['assistant.voiceUrl', 'assistant.voiceModel', 'assistant.voiceKokoro']) assert.equal(BY_ID.get(gone), undefined, gone);   // the Ollama route and Kokoro are gone
+  for (const id of ['assistant.voice', 'assistant.voiceEngine', 'assistant.voiceName', 'assistant.voiceGreeting']) {
     const row = BY_ID.get(id);
     assert.ok(row, id);
     assert.equal(row.scope, 'computer', `${id} belongs to this computer, not a profile`);
     assert.notEqual(clean(row, row.default), undefined, `${id} default does not validate`);
   }
-  const url = BY_ID.get('assistant.voiceUrl');
-  assert.equal(clean(url, 'http://192.168.1.20:11434'), 'http://192.168.1.20:11434');
-  assert.equal(clean(url, 'x'.repeat(201)), undefined);
-  assert.equal(clean(url, 'a\nb'), undefined);
-  assert.equal(clean(url, 3), undefined);
+  const name = BY_ID.get('assistant.voiceName');
+  assert.equal(clean(name, 'Maeve'), 'Maeve');
+  assert.equal(clean(name, 'x'.repeat(41)), undefined);
+  assert.equal(clean(name, 'a\nb'), undefined);
+  assert.equal(clean(name, 3), undefined);
   assert.equal(clean(BY_ID.get('assistant.voiceEngine'), 'shout'), undefined);
   assert.ok(SETTINGS.every(row => row.type !== 'text' || row.max > 0));
 });
@@ -72,19 +68,19 @@ test('an answer that is still being made never plays over the next one', async (
   URL.createObjectURL = () => 'blob:x'; URL.revokeObjectURL = () => {};
   globalThis.Audio = class { constructor() { this.n = plays.length; } play() { plays.push(this.n); return Promise.resolve(); } pause() {} };
   globalThis.fetch = (address, init) => {
-    if (String(address).includes('/api/help/voice')) return Promise.resolve({ ok: true, json: async () => ({ engines: { kokoro: { available: true } } }) });
-    const slow = JSON.parse(init.body).text.startsWith('First');   // the first request is slow, as Kokoro is while it works
+    if (String(address).includes('/api/help/voice')) return Promise.resolve({ ok: true, json: async () => ({ engines: { phonon: { available: true } } }) });
+    const slow = JSON.parse(init.body).text.startsWith('First');   // the first request is slow, as Phonon is while it loads
     return new Promise((resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
       setTimeout(() => resolve({ ok: true, blob: async () => new Blob(['x']) }), slow ? 60 : 5);
     });
   };
   try {
-    const options = { engine: 'kokoro', url: 'u', model: 'm' };
+    const options = { engine: 'phonon', voice: 'Edwin' };
     const first = speak('First answer.', options), second = speak('Second answer.', options);
     const [a, b] = await Promise.all([first, second]);
     assert.equal(a.superseded, true);
-    assert.equal(b.engine, 'kokoro');
+    assert.equal(b.engine, 'phonon');
     assert.equal(plays.length, 1, 'only the latest answer is played');
     const third = speak('First again.', options); stopSpeaking();   // closing the panel
     assert.equal((await third).superseded, true);

@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { splitCommand, joinCommand, serverRow } from './src/agentic/mcpCommand.js';
+import { readSource } from './testSource.mjs';
 
-const read = name => readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8');
+const read = name => readSource(new URL(`./src/${name}`, import.meta.url), 'utf8');
 const tree = read('agentic/RunTree.jsx'), proposals = read('agentic/ProposalsTab.jsx'), agents = read('agentic/AgentsPages.jsx'), automations = read('agentic/AutomationsPage.jsx');
 const workspace = read('agentic/AgenticWorkspace.jsx'), actions = read('actions.js'), project = read('agentic/ProjectPage.jsx'), facts = read('agentic/SuggestedFacts.jsx');
 const feedback = read('agentic/FeedbackTab.jsx'), mcpCard = read('agentic/McpServersCard.jsx'), library = read('LibraryWorkspace.jsx');
@@ -29,8 +30,8 @@ test('AW-030/031: the MCP card can edit a server, connect it, and says when it i
 });
 
 test('AW-002/020: a variant run is cancelled alone, the rest on request, and a requested cancel is shown', () => {
-  assert.match(proposals, /Cancel this variant/);
-  assert.match(proposals, /Cancel all variants/);
+  assert.match(proposals, /Cancel this proposal/);
+  assert.match(proposals, /Cancel all proposals/);
   assert.match(proposals, /cancel_requested/);
 });
 

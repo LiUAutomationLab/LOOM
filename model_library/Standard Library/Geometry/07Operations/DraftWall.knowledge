@@ -1,0 +1,9 @@
+knowledge Geometry.Operations.DraftWall {
+  input solid "the half part, standing on the parting plane";
+  input plane "the parting plane; its normal is the way the mould opens";
+  input angle "the least lean every wall gets";
+  aliases { "draft a curved wall"; "draft from parting line"; "isocline draft"; "draft freeform"; "mould draft on curved faces"; }
+  works "adds a drafted wall under the line where a curved skin leans too little";
+  notFor "flat faces: use DraftFaces";
+  returns "changed";
+}

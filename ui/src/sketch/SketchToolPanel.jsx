@@ -5,6 +5,7 @@
 import React from 'react';
 import { SquareDashed } from 'lucide-react';
 import { CONSTRUCTION_TOOLS, TOOL_TITLES, shortLabel } from './sketchToolPanel.js';
+import { t } from '../i18n/index.js';
 
 // Small drawings for the ways of the drawing tools (16 x 16, the line colour): what the way asks for, a dot for each click.
 const dot = (x, y) => <circle key={`${x},${y}`} cx={x} cy={y} r="1.6" fill="currentColor" stroke="none" />;
@@ -69,18 +70,18 @@ export default function SketchToolPanel({ tool, choices, polygonModes, variants,
   const construction = CONSTRUCTION_TOOLS.includes(tool);
   return <section className="sk-tool-panel" aria-label={`${TOOL_TITLES[tool] || tool} options`} onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}>
     <h3 className="sk-tool-title">{TOOL_TITLES[tool] || tool}</h3>
-    {choices && <Ways tool={tool} ways={choices} value={variants[tool]} label={`${tool} method`} onPick={id => onVariant(tool, id)} />}
+    {choices && <Ways tool={tool} ways={choices} value={variants[tool]} label={t('{tool} method', { tool: tool })} onPick={id => onVariant(tool, id)} />}
     {tool === 'polygon' && <>
-      <Ways tool="polygonMode" ways={polygonModes} value={variants.polygonMode || 'inscribed'} label="polygon size" onPick={id => onVariant('polygonMode', id)} />
-      <label className="sk-tool-option" title="Any number of sides, 3 to 64">Sides <input type="number" min="3" max="64" step="1" aria-label="polygon sides"
+      <Ways tool="polygonMode" ways={polygonModes} value={variants.polygonMode || 'inscribed'} label={t('polygon size')} onPick={id => onVariant('polygonMode', id)} />
+      <label className="sk-tool-option" title={t('Any number of sides, 3 to 64')}>{t('Sides')} <input type="number" min="3" max="64" step="1" aria-label={t('polygon sides')}
         value={Number(variants.polygon || 6)} onChange={event => { const sides = Math.round(Number(event.target.value)); if (sides >= 3 && sides <= 64) onVariant('polygon', String(sides)); }} /></label>
     </>}
     {tool === 'trim' && <>
-      <label className="sk-tool-option" title="The part that is cut away stays as construction geometry (Trim PropertyManager)"><input type="checkbox" aria-label="Keep trimmed entities as construction geometry" checked={!!palette.trimKeep} onChange={event => setPalette({ trimKeep: event.target.checked })} /> Keep cut</label>
-      <label className="sk-tool-option" title="Construction geometry is not trimmed"><input type="checkbox" aria-label="Ignore trimming of construction geometry" checked={!!palette.trimIgnore} onChange={event => setPalette({ trimIgnore: event.target.checked })} /> Skip constr.</label>
+      <label className="sk-tool-option" title={t('The part that is cut away stays as construction geometry (Trim PropertyManager)')}><input type="checkbox" aria-label={t('Keep trimmed entities as construction geometry')} checked={!!palette.trimKeep} onChange={event => setPalette({ trimKeep: event.target.checked })} /> {t('Keep cut')}</label>
+      <label className="sk-tool-option" title={t('Construction geometry is not trimmed')}><input type="checkbox" aria-label={t('Ignore trimming of construction geometry')} checked={!!palette.trimIgnore} onChange={event => setPalette({ trimIgnore: event.target.checked })} /> {t('Skip constr.')}</label>
     </>}
     {construction && <button type="button" className={`sk-tool-construction${palette.drawConstruction ? ' on' : ''}`} aria-pressed={Boolean(palette.drawConstruction)}
-      title="Draw as construction (Shift+Q): the lines and curves this tool draws are dashed and Extrude leaves them out. (To switch shapes already drawn, select them and use Construction on the ribbon.)"
-      aria-label="Draw as construction" onMouseDown={keepFocus} onClick={() => setPalette({ drawConstruction: !palette.drawConstruction })}><SquareDashed size={14} /> Construction</button>}
+      title={t('Draw as construction (Shift+Q): the lines and curves this tool draws are dashed and Extrude leaves them out. (To switch shapes already drawn, select them and use Construction on the ribbon.)')}
+      aria-label={t('Draw as construction')} onMouseDown={keepFocus} onClick={() => setPalette({ drawConstruction: !palette.drawConstruction })}><SquareDashed size={14} /> {t('Construction')}</button>}
   </section>;
 }

@@ -45,6 +45,7 @@ function pieces(value, into, depth = 0) {
     if (from && to) { into.curves.push([from, to]); into.kinds.add('lines'); }
     return into;
   }
+  if (value.picture?.source) { into.pictures.push(value.picture); into.kinds.add('pictures'); return into; }   // a picture standing in the view (Geometry.Decals.PicturePlane)
   if (xyz(value.origin) && xyz(value.normal)) { into.planes.push({ origin: xyz(value.origin), normal: xyz(value.normal) }); into.kinds.add('planes'); return into; }
   if (xyz(value.coordinates)) { into.points.push(xyz(value.coordinates)); into.kinds.add('points'); return into; }
   return into;
@@ -86,7 +87,8 @@ export function constructionItems(trace = [], modules = [], exposed = new Set(),
     const name = path[1], row = live.get(name);
     if (!row || exposed.has(name) && !datums.has(name)) continue;
     const sketch = isSketch(row.class);
-    const found = pieces(sketch ? sketchOutputs(entry.outputs) : Object.values(entry.outputs || {}), { curves: [], points: [], planes: [], kinds: new Set() });
+    const found = pieces(sketch ? sketchOutputs(entry.outputs) : Object.values(entry.outputs || {}), { curves: [], points: [], planes: [], pictures: [], kinds: new Set() });
+    if (found.pictures.length) { items.push({ module: name, cls: row.class, kind: 'pictures', used: false, curves: [], points: [], planes: [], pictures: found.pictures }); continue; }
     if (found.curves.length || found.planes.length) found.points = [];   // a profile's corner points are part of it, not points of their own
     if (!found.curves.length && !found.points.length && !found.planes.length) continue;
     const kind = sketch ? 'sketches' : /\.Profiles\./.test(row.class) ? 'profiles' : ['profiles', 'curves', 'lines', 'planes', 'points'].find(id => found.kinds.has(id));
@@ -113,6 +115,10 @@ export const planeSquare = ({ origin, normal }) => {
   const at = (a, b) => origin.map((value, index) => value + PLANE_HALF * (a * u[index] + b * v[index]));
   return [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), at(-1, -1)];
 };
+
+// The pictures to model over that are shown: [{id, module, ...record}]. Its eye in the Browser hides one; the construction kinds do not, since a picture is put there to be seen.
+export const shownPictures = (items = [], display = {}) => items.filter(item => item.pictures && isShown(item, display))
+  .flatMap(item => item.pictures.map((picture, index) => ({ ...picture, id: `picture:${item.module}:${index}`, module: item.module })));
 
 // The wireframe with the shown construction geometry added as curves and points (ids `construction:<module>:<n>`), so the 3D view draws,
 // picks and lights them as it does any curve. Declared plane and point outputs of a hidden kind are taken out too. `also`: features drawn

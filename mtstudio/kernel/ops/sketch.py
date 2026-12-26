@@ -263,6 +263,10 @@ def op_iso_curve(raw):
     samples = wire_samples(wire, length)
     out = {'backend': 'Open CASCADE', 'status': 'valid', 'valid': True, 'kind': 'iso curve', 'length': length, 'closed': False, 'segment_count': 1,
            'points': [{'coordinates': samples[0]}, {'coordinates': samples[-1]}], 'samples': samples}
+    from mtstudio.kernel.geometry_section_curves import exact_recipe
+    exact = exact_recipe(wire)
+    if exact:
+        out['curve_spec'] = exact
     return {'curve': out, 'length': length}
 
 

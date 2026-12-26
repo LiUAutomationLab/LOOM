@@ -54,6 +54,8 @@ time. Most bad edits get the new size right and break one of those.
   stops it and names the check that failed. Fix the model so the check passes; do not route round it.
 - **Project memory**: facts in the opening message (units, materials, names, suppliers) are decisions already made: follow them.
 - **Plan first**: when a person approved your plan, follow it in order and say where you had to depart from it.
+- **`change only: seat` in the message**: only that part may change, and a step that touches another is refused. Write the value on the
+  part's own step instead of a parameter others read; if that cannot do it, stop and say which part must change too and why.
 - A narrow side question (which step makes this face, what it weighs now): ask the helper sub-agent (`agent_delegate` in a run,
   `ask_helper` in the Chat) rather than guessing.
 
@@ -80,7 +82,7 @@ worked out by hand.
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can compare with `/diff` and rerun with `/check`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can compare with `/diff` and rerun with `/check`.
 
 - `model.builds`: no warning the model did not have before.
 - `geometry.mass`: the volume changed by what you worked out (or not at all, for a move).

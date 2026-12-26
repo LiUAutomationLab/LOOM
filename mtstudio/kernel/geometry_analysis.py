@@ -8,6 +8,7 @@ says how many pairs that were. Parts marked Reference only are not counted.
 import time
 
 TOLERANCE_VOLUME = 1e-9      # m3: overlaps smaller than this are numerical noise
+SKIN = 1e-5                  # m: a mesh point this near the other part's skin is on it (two copies turned about an axis meet to 0.0004 mm, not exactly)
 MAX_CANDIDATES = 6000
 
 
@@ -45,18 +46,18 @@ def _volume_props(shape):
     return props
 
 
-def part_properties(shape):
-    props = _volume_props(shape)
+def part_properties(shape, props=None):
+    props = props or _volume_props(shape)
     centre = props.CentreOfMass()
     return props.Mass(), (centre.X(), centre.Y(), centre.Z())
 
 
 def inertia_matrix(weighted):
-    """weighted: [(shape, density)] -> the 3x3 inertia matrix (kg m2) about the centre of mass of all of them, in the model axes."""
+    """weighted: [(volume properties of a shape, density)] -> the 3x3 inertia matrix (kg m2) about the centre of mass of all of them, in the model axes."""
     from OCP.GProp import GProp_GProps
     total = GProp_GProps()
-    for shape, density in weighted:
-        total.Add(_volume_props(shape), density)
+    for props, density in weighted:
+        total.Add(props, density)
     matrix = total.MatrixOfInertia()
     return [[matrix.Value(row, column) for column in (1, 2, 3)] for row in (1, 2, 3)]
 
@@ -85,13 +86,18 @@ def mass_properties(parts):
     by_material, total_volume, volume_moment = {}, 0.0, [0.0, 0.0, 0.0]
     mass_total, mass_moment, unassigned, weighted = 0.0, [0.0, 0.0, 0.0], 0, []
     for mesh, shape in parts:
-        volume, centre = part_properties(shape)
+        props = _volume_props(shape)      # once: measuring a part with spline faces can be slow
+        volume, centre = part_properties(shape, props)
+        density, whole = mesh.get('density'), volume
+        if (mesh.get('properties') or {}).get('Weld look') == 'simple' and volume > 0:      # a weld drawn as a thin line weighs what the weld does
+            from mtstudio.kernel.geometry_bond_layer import filler_mass
+            whole = filler_mass(mesh['properties'], 1.0)
+        volume, scale = whole, whole / volume if volume else 1.0
         total_volume += volume
         volume_moment = [m + c * volume for m, c in zip(volume_moment, centre)]
-        density = mesh.get('density')
         if density:
             mass = volume * density
-            weighted.append((shape, density))
+            weighted.append((props, density * scale))
             mass_total += mass
             mass_moment = [m + c * mass for m, c in zip(mass_moment, centre)]
             row = by_material.setdefault(mesh.get('material', 'unnamed'), {'parts': 0, 'volume_m3': 0.0, 'mass_kg': 0.0})
@@ -114,15 +120,44 @@ def mass_properties(parts):
     }
 
 
+def _cosmetic(spec):
+    """A build spec with its modelled threads drawn as cosmetic ones; the same object when it has none."""
+    if isinstance(spec, dict):
+        made = {key: 'cosmetic' if key == 'detail' and value == 'modeled' else _cosmetic(value) for key, value in spec.items()}
+        return made if any(made[key] is not spec[key] for key in spec) else spec
+    if isinstance(spec, (list, tuple)) and any(isinstance(item, (dict, list, tuple)) for item in spec):
+        made = [_cosmetic(item) for item in spec]
+        return type(spec)(made) if any(new is not old for new, old in zip(made, spec)) else spec
+    return spec
+
+
+def without_helices(parts):
+    """The (mesh, shape) pairs with every modelled thread as a cosmetic one. Two helices that lie on each other took 13 s for one M8 screw, and what the check
+    asks of a threaded joint (the right thread, how far in) is read from the plain form."""
+    from mtstudio.kernel.geometry_kernel import build_shape
+    out = []
+    for mesh, shape in parts:
+        build = mesh.get('build')
+        plain = _cosmetic(build) if build else build
+        if plain is not build:
+            try:
+                shape = build_shape(plain)
+            except (ValueError, KeyError):
+                pass      # the part only builds with its helix: checked as it is
+        out.append((mesh, shape))
+    return out
+
+
 def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30.0, exclude=None, keep_shapes=False):
     """Pairs whose volumes overlap (and, if clearance > 0, pairs closer than that distance). `exclude`: pairs of part names never checked
     (a press fit, a thread engaged on purpose), either order; `time_budget` seconds caps the exact checks (the report says truncated).
-    `keep_shapes`: each row also carries 'shape', the exact overlap, for drawing it (never part of a report that is written out)."""
+    `keep_shapes`: each row also carries 'shape', the exact overlap, for drawing it (never part of a report that is written out). 'index': the
+    two parts' places among those counted (the reference ones left out)."""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from mtstudio.kernel.kernel_options import tuned_boolean
     from mtstudio.kernel.true_distance import distance as true_distance
     given = len(parts)
-    parts = [row for row in parts if not row[0].get('reference_only')]
+    parts = without_helices([row for row in parts if not row[0].get('reference_only')])
     margin = max(clearance, 0.0)
     order = sorted(range(len(parts)), key=lambda i: parts[i][0]['bounds'][0])
     candidates, same_group = [], 0
@@ -139,7 +174,7 @@ def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30
                 continue
             if _boxes_overlap(bi, bj, margin):
                 candidates.append((i, j))
-    from mtstudio.kernel.interference import meant
+    from mtstudio.kernel.interference import WHY, engagement, meant
     started, overlaps, close, checked, unmeasured = time.monotonic(), [], [], 0, 0
     truncated = len(candidates) > MAX_CANDIDATES
     for i, j in candidates[:MAX_CANDIDATES]:
@@ -158,12 +193,17 @@ def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30
             unmeasured += 1    # the boolean failed, the meshes say they cross: report it rather than pass it
             ba, bb = _box_of(parts[i][1]), _box_of(parts[j][1])
             box = [max(ba[k], bb[k]) for k in range(3)] + [min(ba[k + 3], bb[k + 3]) for k in range(3)]     # where the two parts' boxes overlap
-            overlaps.append({'a': a, 'b': b, 'overlap_m3': 0.0, 'unmeasured': True, 'centre_m': [(box[k] + box[k + 3]) / 2 for k in range(3)], 'box_m': box,
+            overlaps.append({'a': a, 'b': b, 'index': (i, j), 'overlap_m3': 0.0, 'unmeasured': True, 'centre_m': [(box[k] + box[k + 3]) / 2 for k in range(3)], 'box_m': box,
                              'note': 'overlap found on the meshes; the exact boolean could not measure its volume'})
             continue
         if volume > TOLERANCE_VOLUME:
-            overlaps.append({'a': a, 'b': b, 'overlap_m3': volume, 'centre_m': list(where), 'box_m': box,   # where it is, so a fix can move the right way
-                             **({'meant': why} if (why := meant(parts[i], parts[j], common.Shape())) else {}), **({'shape': common.Shape()} if keep_shapes else {})})
+            why = meant(parts[i], parts[j], common.Shape())
+            reach = None
+            if why == WHY['thread']:
+                screw = next((part for part in (parts[i], parts[j]) if (part[0].get('properties') or {}).get('Thread')), None)
+                reach = engagement(*screw, common.Shape()) if screw else None
+            overlaps.append({'a': a, 'b': b, 'index': (i, j), 'overlap_m3': volume, 'centre_m': list(where), 'box_m': box,   # where it is, so a fix can move the right way
+                             **({'meant': why} if why else {}), **({'engagement_m': reach} if reach else {}), **({'shape': common.Shape()} if keep_shapes else {})})
         elif margin > 0:
             measure = true_distance(parts[i][1], parts[j][1])
             if measure.IsDone() and measure.Value() < clearance:
@@ -197,14 +237,21 @@ def _faces(shape):
     return count
 
 
-def _nodes_inside(faces, solid, limit=400):
-    """Whether any mesh node of these faces lies strictly inside `solid` (a node on its skin is a touch, not an overlap)."""
+def _nodes_inside(faces, solid, skin, limit=400):
+    """Whether any mesh node of these faces lies inside `solid`, deeper than SKIN (a node on its skin is a touch, not an overlap).
+    `skin`: the faces of `solid` that these faces meet, the only ones a touching node can be on."""
     from OCP.BRep import BRep_Tool
     from OCP.BRepClass3d import BRepClass3d_SolidClassifier
     from OCP.TopAbs import TopAbs_IN
     from OCP.TopLoc import TopLoc_Location
     from mtstudio.kernel.occ_compat import occ_face
-    classifier, tested = BRepClass3d_SolidClassifier(solid), 0
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+
+    def deep(point):
+        vertex = BRepBuilderAPI_MakeVertex(point).Vertex()
+        return all(gap.Value() > SKIN for gap in (BRepExtrema_DistShapeShape(vertex, face) for face in skin) if gap.IsDone())
+    classifier = BRepClass3d_SolidClassifier(solid)
     for face in faces:
         face = occ_face(face)
         location = TopLoc_Location()
@@ -213,9 +260,9 @@ def _nodes_inside(faces, solid, limit=400):
             continue
         step = max(1, mesh.NbNodes() // max(1, limit // max(1, len(faces))))
         for index in range(1, mesh.NbNodes() + 1, step):
-            classifier.Perform(mesh.Node(index).Transformed(location.Transformation()), 1e-6)
-            tested += 1
-            if classifier.State() == TopAbs_IN:
+            point = mesh.Node(index).Transformed(location.Transformation())
+            classifier.Perform(point, 1e-6)
+            if classifier.State() == TopAbs_IN and deep(point):
                 return True
     return False
 
@@ -233,7 +280,7 @@ def overlap_without_volume(a, b):
             return False
         hits = [proximity.GetSubShape1(i) for i in range(_faces(first)) if proximity.OverlapSubShapes1().IsBound(i)]
         other = [proximity.GetSubShape2(i) for i in range(_faces(second)) if proximity.OverlapSubShapes2().IsBound(i)]
-        return _nodes_inside(hits, second) or _nodes_inside(other, first)
+        return _nodes_inside(hits, second, other) or _nodes_inside(other, first, hits)
     except Exception:
         return False
 
@@ -276,6 +323,7 @@ def analyze_model(root, source_path, *, ignore_same_group=None, clearance=0.0, t
     parts, skipped = _shapes(mark_parts(meshes, root))
     if not parts:
         raise ValueError('Nothing to analyse: the model produced no reconstructible solids')
-    return {'source_path': source_path, 'skipped': skipped, 'warnings': warnings,
-            'mass_properties': mass_properties(parts),
-            'interference': interference(parts, ignore_same_group=ignore_same_group, clearance=clearance, time_budget=time_budget, exclude=exclude)}
+    found = interference(parts, ignore_same_group=ignore_same_group, clearance=clearance, time_budget=time_budget, exclude=exclude)
+    rows = found['interferences']      # a screw in its thread is not a clash: it has a list of its own, with how far it reaches in
+    found['interferences'], found['expected'] = [row for row in rows if not row.get('meant')], [row for row in rows if row.get('meant')]
+    return {'source_path': source_path, 'skipped': skipped, 'warnings': warnings, 'mass_properties': mass_properties(parts), 'interference': found}

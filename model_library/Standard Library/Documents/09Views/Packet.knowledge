@@ -1,0 +1,4 @@
+knowledge Documents.Views.Packet {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to bundle document units with their context for one use, such as an answer with its citations.";
+}

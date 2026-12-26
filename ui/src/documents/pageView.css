@@ -98,4 +98,43 @@
 @media print { .dc-desk { overflow: visible; padding: 0; background: none; } .pg { max-width: none; box-shadow: none; } }
 /* the line shown in Inspect */
 .pg [aria-current=true] { background: rgba(255, 214, 64, .28); box-shadow: 0 0 0 4px rgba(255, 214, 64, .28); border-radius: 2px; }
-@media print { .pg [aria-current=true] { background: none; box-shadow: none; } }
+@media print { .pg [aria-current=true] { background: none; box-shadow: none; } .dc-lang, .dc-swap, .dc-file, .dc-measure { display: none !important; } }
+.pg-pending { color: #888; border-bottom: 1px dotted currentColor; cursor: help; }
+.pg-id { font-weight: 600; margin-right: .45em; font-variant-numeric: tabular-nums; }
+/* the revision history and approvals (DOC-088) */
+.pg-history { margin-top: 2.2em; break-inside: avoid; }
+.pg-history h2 { font-size: 1em; margin: 1.2em 0 .4em; }
+.pg-approvals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 18px; margin: 0; }
+.pg-approvals dt { font-size: .8em; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.pg-approvals dd { margin: 2px 0 0; border-top: 1px solid currentColor; padding-top: 3px; }
+.pg-approvals small { opacity: .7; margin-left: .4em; }
+/* equations, quotes, footnotes, contents and page breaks (DOC-087, DOC-089) */
+.pg-equation { display: flex; justify-content: center; gap: 2em; font-family: Cambria, "Cambria Math", "STIX Two Math", serif; font-style: italic; margin: .9em 0; }
+.pg-eqno { font-style: normal; margin-left: auto; }
+.pg-quote { margin: .9em 1.6em; padding-left: .9em; border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent); font-style: italic; }
+.pg-quote footer { font-style: normal; font-size: .85em; opacity: .75; margin-top: .3em; }
+.pg-quote footer::before { content: "— "; }
+.pg-footnotes { margin-top: 2em; padding-top: .6em; border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent); font-size: .85em; }
+.pg-contents { margin: 1em 0 1.6em; }
+.pg-contents h2 { font-size: 1.05em; } .pg-contents h3 { font-size: .95em; margin: .8em 0 .3em; }
+.pg-contents ol, .pg-contents ul { margin: 0; padding-left: 1.2em; } .pg-contents li.sub { margin-left: 1.2em; list-style: circle; }
+.pg-pagebreak { border-top: 1px dashed color-mix(in srgb, currentColor 30%, transparent); margin: 1.4em 0; }
+@media print { .pg-pagebreak { border: 0; margin: 0; break-before: page; } }
+/* a cover page (titlepage) and code shown as written (DOC-087, DOC-089) */
+.pg-cover { min-height: 18em; display: flex; flex-direction: column; justify-content: center; padding: 2em 0; border-bottom: 1px dashed color-mix(in srgb, currentColor 30%, transparent); margin-bottom: 1.6em; }
+.pg-cover-title { font-size: 2em; font-weight: 600; margin: 0 0 .3em; }
+.pg-cover-line { font-size: 1.15em; margin: 0 0 1.4em; opacity: .85; }
+.pg-cover dl { display: grid; grid-template-columns: max-content 1fr; gap: .2em 1.2em; margin: 0; font-size: .92em; }
+.pg-cover dt { opacity: .7; } .pg-cover dd { margin: 0; }
+@media print { .pg-cover { min-height: 230mm; border: 0; break-after: page; margin: 0; } }
+.pg-code { margin: .8em 0; }
+.pg-code figcaption { font-size: .78em; opacity: .7; margin-bottom: .2em; }
+.pg-code pre { margin: 0; padding: .6em .9em; overflow-x: auto; font: .88em/1.45 Consolas, "Courier New", monospace; background: color-mix(in srgb, currentColor 6%, transparent); border-radius: 4px; white-space: pre; }
+@media print { .pg-code pre { white-space: pre-wrap; } }
+
+/* a contents entry goes to its place (R2-U34); a requirement's verdict after Check, on screen only (R2-U12) */
+.pg-goto { all: unset; cursor: pointer; } .pg-goto:hover, .pg-goto:focus-visible { text-decoration: underline; }
+.pg-verdict { display: inline-block; min-width: 1.1em; margin-right: .3em; font-weight: 700; text-align: center; }
+.pg-verdict-pass { color: #1a7f37; } .pg-verdict-fail { color: #c62828; } .pg-verdict-uncertain, .pg-verdict-unknown { color: #b26a00; }
+@media print { .pg-verdict { display: none; } }
+.pg td[tabindex]:focus-visible { outline: 2px solid var(--accent, #3b82f6); outline-offset: -2px; }

@@ -1,7 +1,7 @@
 // The tutorials the Learn panel offers. Each page is an HTML fragment in learn/content; each checkpoint is the project
 // exactly as it should be at the end of that tutorial (learn/checkpoints), loaded into the User Library on request.
 // A page shows a whole project file with <!--file:Name.mt-->, so the text a student copies is the file that is tested:
-// tests/test_learn_content.py runs every checkpoint, and SimpleFuselage, through the engine.
+// tests/test_learn_content.py runs every checkpoint through the engine.
 import { stepIds } from './learnModel.js';
 import overview from './content/overview.html?raw';
 import tour from './content/00-tour.html?raw';
@@ -18,6 +18,7 @@ import pipeAndCable from './content/10-pipe-and-cable.html?raw';
 import weldedPost from './content/11-welded-post.html?raw';
 import bentBracket from './content/12-bent-bracket.html?raw';
 import mouldedTray from './content/13-moulded-tray.html?raw';
+import simulateIt from './content/14-simulate-it.html?raw';
 import Plate from './checkpoints/manual/Plate.mt?raw';
 import FrameLoft from './checkpoints/frames/FrameLoft.mt?raw';
 import DrilledPlate from './checkpoints/drilling/DrilledPlate.mt?raw';
@@ -25,6 +26,7 @@ import DrilledPlate1 from './checkpoints/drilling/DrilledPlate1.mt?raw';
 import DrilledPlate2 from './checkpoints/drilling/DrilledPlate2.mt?raw';
 import MouldedTray from './checkpoints/plastic/MouldedTray.mt?raw';
 import MouldedTray1 from './checkpoints/plastic/MouldedTray1.mt?raw';
+import SteelBar from './checkpoints/simulation/SteelBar.mt?raw';
 import BentBracket from './checkpoints/sheetmetal/BentBracket.mt?raw';
 import BentBracket1 from './checkpoints/sheetmetal/BentBracket1.mt?raw';
 import WeldedPost from './checkpoints/weldments/WeldedPost.mt?raw';
@@ -57,18 +59,18 @@ export const SERIES = {
 
 export const OVERVIEW = overview;
 
-const FILES = { Plate, FrameLoft, DrilledPlate, DrilledPlate1, DrilledPlate2, WeldedPost, WeldedPost1, BentBracket, BentBracket1, MouldedTray, MouldedTray1, PumpAndTank, PumpAndTank1, PumpAndTank2, MyFuselage, RoundSection, SkinAt, RingFrame, MyFuselageWithFrame, MyFuselageWithFrames, SkinStringer, MyFuselageStructure, MyFuselageStructureFrames, TubeFrame, TubeFrameFromItem, MyFuselageWithFramesMapped };
+const FILES = { SteelBar, Plate, FrameLoft, DrilledPlate, DrilledPlate1, DrilledPlate2, WeldedPost, WeldedPost1, BentBracket, BentBracket1, MouldedTray, MouldedTray1, PumpAndTank, PumpAndTank1, PumpAndTank2, MyFuselage, RoundSection, SkinAt, RingFrame, MyFuselageWithFrame, MyFuselageWithFrames, SkinStringer, MyFuselageStructure, MyFuselageStructureFrames, TubeFrame, TubeFrameFromItem, MyFuselageWithFramesMapped };
 const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const withFiles = html => html.replace(/<!--file:(\w+)\.mt-->/g, (_, name) => `<pre><code>${escape(FILES[name].trimEnd())}</code></pre>`);
 
 const page = (id, number, title, summary, time, source) => { const html = withFiles(source); return { id, number, title, summary, time, html, steps: stepIds(html) }; };
 
 // t0-t6 are the fuselage course; the rest are workshops, each tagged with the ribbon tab it teaches (shelves() in learnModel.js).
-const WORKSHOPS = { t7: 'Sketch', t8: 'Sketch', t9: 'Drilling', t10: 'Pipes', t11: 'Weldments', t12: 'Sheet metal', t13: 'Plastic' };
+const WORKSHOPS = { t7: 'Sketch', t8: 'Sketch', t9: 'Drilling', t10: 'Pipes', t11: 'Weldments', t12: 'Sheet metal', t13: 'Plastic', t14: 'Simulation' };
 const shelved = item => (WORKSHOPS[item.id] ? { ...item, shelf: 'workshop', topic: WORKSHOPS[item.id] } : { ...item, shelf: 'course' });
 
 export const TUTORIALS = [
-  page('t0', 0, 'A tour of LOOM', 'Explore the finished SimpleFuselage: views, parameters, the library.', '30–45 min', tour),
+  page('t0', 0, 'A tour of LOOM', 'Explore a finished table: views, parameters, the library.', '30–45 min', tour),
   page('t1', 1, 'Your first project', 'A project, an MT file and one round section; saving, errors, the node graph.', '60 min', firstProject),
   page('t2', 2, 'Sections from lists', 'Four sections from three lists in a loop, checked and configurable.', '60 min', sectionsFromLists),
   page('t3', 3, 'Skin and a solid', 'A lofted skin and one solid; what the 3D view shows and why.', '60 min', skinAndSolid),
@@ -82,6 +84,7 @@ export const TUTORIALS = [
   page('t11', 11, 'A welded post', 'A post on a plate, welded all round; then the cut list, the cut plan, the weld table and a check that the welds are in proportion.', '40 min', weldedPost),
   page('t12', 12, 'A bent bracket', 'A sheet-metal plate with one edge bent up and a hole through the flange; then the flat pattern, the bend table, the sheet check and the nest.', '40 min', bentBracket),
   page('t13', 13, 'A moulded tray', 'An ABS tray with an even wall, draft on its sides and a screw boss; then the mould check and the shop check say whether a mould maker would accept it.', '40 min', mouldedTray),
+  page('t14', 14, 'Simulate it', 'Throw a paper plane, swing an arm and load a steel bar, and check each answer against a number worked out by hand.', '40 min', simulateIt),
 ].map(shelved);
 
 const project = 'FuselageTutorial';
@@ -98,6 +101,7 @@ export const CHECKPOINTS = {
   t5: { project, files: t5Files, open: 'MyFuselageWithFrames.mt' },
   t6: { project, files: t6Files, open: 'MyFuselageStructure.mt' },
   t7: { project: 'ManualPart', files: files('Plate'), open: 'Plate.mt' },
+  t14: { project: 'SimTutorial', files: files('SteelBar'), open: 'SteelBar.mt' },
   t13: { project: 'MouldTutorial', files: files('MouldedTray'), open: 'MouldedTray.mt' },
   t12: { project: 'SheetTutorial', files: files('BentBracket'), open: 'BentBracket.mt' },
   t11: { project: 'WeldTutorial', files: files('WeldedPost'), open: 'WeldedPost.mt' },

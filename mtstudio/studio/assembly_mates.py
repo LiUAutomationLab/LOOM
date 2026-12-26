@@ -24,7 +24,9 @@ import re
 GROUPING = 'Geometry.Assembly.Component'
 FASTENERS = re.compile(r'^Geometry\.Hardware\.(FastenerPart|FastenerInHole|FastenersInHoles|IsoScrew|IsoHexBolt|IsoNut|IsoWasher|IsoFastenerStack|IsoFastenerSeries|'
                        r'IsoThreadedRod|StandardPart|TurnedFastener|TurnedFasteners|TurnedFastenersAt)$')
-WELDS = re.compile(r'Weld(?!ment)|WeldAtContact|Bead')
+WELDS = re.compile(r'Weld(?!ment|ed)|WeldAtContact|Bead')
+WELD_JOINT = 'Geometry.Joints.WeldJoint'      # weld tube to plate size 4 mm; (language/mt_weld_lines)
+TURNS_OR_SLIDES = re.compile(r'^Geometry\.Joints\.(Revolute|Rotate|Slider|Cylindrical|Ball|Planar|PinSlot|Universal)Joint$')
 MATE = re.compile(r'^Geometry\.(?:Assembly\.MateSolids?|Joints\.(?!JointOrigin$|JointPosition$|OriginPoint$|ContactSet$|MotionTrace$|MotionLink$)\w+)$')
 GROUND = re.compile(r'^Geometry\.Joints\.Ground(?:Solid)?$')
 IN_PLACE = re.compile(r'^Geometry\.(?:Joints\.(AsBuiltJoint|ScrewJoint|CamFollower|GearCoupling|RackPinion)|Joints\.RotateJoint)$')
@@ -180,7 +182,7 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
     loops = _Loops(source)
     statements, loop_items = loops.statements(), loops.items       # piece__loop0 -> hinge.foldingParts
     scoped = {module['name']: {port: loops.scoped(text, loops.place(module)) for port, text in (module.get('bindings') or {}).items()
-                               if port in ('solid', 'solids', 'target', 'parent', 'parts', 'ground')} for module in live}
+                               if port in ('solid', 'solids', 'target', 'parent', 'parts', 'ground', 'solidsA', 'solidsB')} for module in live}
 
     # a part made in context: a project class that makes a solid from another part's output (the cola from glass.inside)
     def in_context(module):
@@ -256,6 +258,7 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
 
     components = [module for module in live if is_part(module) and module['name'] not in inside]
     mates, grounded, mated, parents, placed, set_in_world = [], set(), set(), set(), {}, set()
+    welds = []      # [(part, part)]: held together for good, moved by neither
     from mtstudio.language import mt_place
     for module in components:      # placed by its own bindings (placeDx ..., audit AS-014): read before a PlaceSolid that reads it
         if mt_place.texts(module.get('bindings')):
@@ -270,6 +273,12 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
                 placed.setdefault(part, module['name'])
             continue
         if not is_mate(module):
+            continue
+        if module['class'] == WELD_JOINT:
+            ends = [reached(joined.get(port)) for port in ('solidsA', 'solidsB')]
+            welds += [(one, other) for one in ends[0] for other in ends[1] if one != other]
+            mates.append({'name': module['name'], 'class': module['class'], 'part': (ends[0] or [None])[0], 'parts': ends[0], 'parent': (ends[1] or [None])[0],
+                          'target': 'weld', 'target_ref': '', 'leaves': '', 'count': repeat(module)})
             continue
         if GROUND.match(module['class']):
             grounded.update(moved)
@@ -289,6 +298,8 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
     except Exception:       # noqa: BLE001 - a descriptor that does not read fixes nothing
         fixed_here = set()
 
+    welded_on = set()
+
     def state(module):
         name, bindings = module['name'], module.get('bindings') or {}
         if name in grounded or name in fixed_here or str(bindings.get('grounded', '')).strip() == 'true':
@@ -303,11 +314,16 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
             return 'mated'
         if name in parents:
             return 'fixed'                          # others are mated onto it (and nothing mates it onto another part)
+        if name in welded_on:
+            return 'welded'                         # its weld holds it to a part that is held
         if name in set_in_world:
             return 'placed'
         if (module['class'] == GROUPING and bindings.get('at')) or name in placed:
             return 'placed'
         return 'free'
+    firm = {module['name'] for module in components if state(module) not in ('free', 'placed')} if welds else set()
+    while more := {other for pair in welds for one, other in (pair, pair[::-1]) if one in firm | welded_on} - firm - welded_on:
+        welded_on |= more
 
     from mtstudio.studio.component_marks import unlisted_names
     unlisted = unlisted_names(source or '')      # Reference only, Not in parts list
@@ -338,8 +354,34 @@ def record(modules: list[dict], source: str = '', facts=None) -> dict:
                 if open_ended:
                     row['more'] = True
     return {'components': rows, 'mates': mates, 'parts_list': sorted(counts.values(), key=lambda row: row['part']),
+            'welded_together': _one_piece([row['name'] for row in rows if row['name'] not in unlisted], welds),
             'base': [row['name'] for row in rows if row['state'] == 'fixed'],
             'said_fixed': sorted(fixed_here | {row['name'] for row in live if str((row.get('bindings') or {}).get('grounded', '')).strip() == 'true'})}
+
+
+def _one_piece(names: list[str], welds: list[tuple]) -> bool:
+    """Whether welds join all of these parts into one: such an assembly cannot be taken apart, so the assembly above it counts it as one item."""
+    if len(names) < 2 or not welds:
+        return False
+    reached, todo = {names[0]}, [names[0]]
+    while todo:
+        here = todo.pop()
+        for pair in welds:
+            if here in pair:
+                todo += [name for name in pair if name not in reached]
+                reached |= set(pair)
+    return set(names) <= reached
+
+
+def welded_together(source: str) -> bool:
+    """The same of an assembly's text, read only when it has a weld between parts."""
+    if not re.search(r'(?m)(?:^|[;{}])\s*weld\s+\w|\bWeldJoint\b', source):
+        return False
+    from mtstudio.studio.studio_commands import list_modules
+    try:
+        return record(list_modules(source), source)['welded_together']
+    except ValueError:
+        return False
 
 
 def _transform(module: dict | None) -> dict:
@@ -393,8 +435,34 @@ def findings(found: dict) -> list[dict]:
             out.append({'kind': 'typed target', 'item': row['name'],
                         'detail': f"{row['name']} mates onto coordinates written in the assembly ({row['target_ref']}): give the parent a frame "
                                   '(JointOrigin, or a Point output of its file) and mate onto that, so the part follows it'})
-        if not row['part']:
+        if not row['part'] and row['target'] != 'weld':
             out.append({'kind': 'no part', 'item': row['name'], 'detail': f"{row['name']} moves nothing that is a part of the assembly"})
+    out += _torn(found)
+    return out
+
+
+def _torn(found: dict) -> list[dict]:
+    """A weld and a joint that say different things: the joint moves a part, and a weld holds that part to one the joint does not move."""
+    welds = [(row['name'], row['part'], row['parent']) for row in found['mates'] if row['target'] == 'weld' and row['part'] and row['parent']]
+    if not welds:
+        return []
+    goes_with = {}      # part: the parts mated onto it
+    for row in found['mates']:
+        if row['target'] != 'weld' and row['parent']:
+            for part in row['parts']:
+                goes_with.setdefault(row['parent'], set()).add(part)
+    out = []
+    for joint in found['mates']:
+        if not TURNS_OR_SLIDES.match(joint['class']) or not joint['parent']:
+            continue
+        moved = set(joint['parts'])
+        while more := {part for one in moved for part in goes_with.get(one, ())} - moved:
+            moved |= more
+        for name, one, other in welds:
+            if (one in moved) != (other in moved):
+                moves, stays = (one, other) if one in moved else (other, one)
+                out.append({'kind': 'weld against joint', 'item': name,
+                            'detail': f"{moves} is welded to {stays}, but {joint['name']} moves only {moves}: fix {stays} onto {moves} if it goes along, or take the weld away"})
     return out
 
 

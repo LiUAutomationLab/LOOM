@@ -20,10 +20,15 @@ def _bounds(study):
 
 
 def _point(study, vector):
+    """A vector as a design: inside the bounds, whole numbers rounded, a set snapped to its nearest value, a choice to its nearest option."""
     point = {}
     for value, v in zip(vector, study['variables']):
         value = min(max(float(value), v['low']), v['high'])
-        point[v['name']] = float(round(value)) if v['kind'] == 'int' else value
+        if v['kind'] == 'set':
+            value = min(v['values'], key=lambda allowed: abs(allowed - value))
+        elif v['kind'] in {'int', 'choice'}:
+            value = float(round(value))
+        point[v['name']] = value
     return point
 
 
@@ -92,10 +97,61 @@ def _rank_and_crowd(designs):
     return rank, crowd
 
 
+def _reference_points(objectives, count):
+    """Das-Dennis points on the unit simplex, about `count` of them (NSGA-III)."""
+    divisions = 1
+    while math.comb(divisions + objectives, objectives - 1) <= count:
+        divisions += 1
+    divisions = max(1, divisions - 1)
+    points = []
+    for cut in __import__('itertools').combinations(range(divisions + objectives - 1), objectives - 1):
+        edges = [-1, *cut, divisions + objectives - 1]
+        points.append([(edges[i + 1] - edges[i] - 1) / divisions for i in range(objectives)])
+    return np.array(points)
+
+
+def _niche_pick(chosen, last, count, designs):
+    """NSGA-III: fill the last places from the last front by the reference directions that have the fewest designs, so a front of three or
+    more goals stays spread (crowding distance stops working there) (OPT-038)."""
+    every = chosen + last
+    f = np.array([designs[i]['objectives'] for i in every], dtype=float)
+    ideal = f.min(axis=0)
+    span = np.where(f.max(axis=0) - ideal > 1e-12, f.max(axis=0) - ideal, 1.0)
+    unit = (f - ideal) / span
+    refs = _reference_points(f.shape[1], max(count, 4))
+    norms = np.linalg.norm(refs, axis=1)
+    directions = refs / np.where(norms > 0, norms, 1.0)[:, None]
+    along = unit @ directions.T
+    distance = np.sqrt(np.maximum((unit ** 2).sum(axis=1)[:, None] - along ** 2, 0.0))
+    niche, gap = distance.argmin(axis=1), distance.min(axis=1)
+    counts = np.zeros(len(refs), dtype=int)
+    for k in range(len(chosen)):
+        counts[niche[k]] += 1
+    open_rows = list(range(len(chosen), len(every)))
+    picked = []
+    while len(picked) < count - len(chosen) and open_rows:
+        wanted = [r for r in range(len(refs)) if any(niche[k] == r for k in open_rows)]
+        target = min(wanted, key=lambda r: counts[r])
+        members = [k for k in open_rows if niche[k] == target]
+        k = min(members, key=lambda k: gap[k]) if counts[target] == 0 else members[0]
+        picked.append(every[k])
+        open_rows.remove(k)
+        counts[target] += 1
+    return picked
+
+
 def _select(designs, count):
-    """Environmental selection: fill by front, break the last front by crowding distance."""
+    """Environmental selection: fill by front, break the last front by crowding distance (or, for three goals or more, by reference
+    directions as NSGA-III does)."""
     rank, crowd = _rank_and_crowd(designs)
     order = sorted(range(len(designs)), key=lambda i: (rank[i], -crowd[i]))
+    objectives = len(designs[0]['objectives']) if designs else 0
+    if objectives >= 3 and len(designs) > count:
+        cut = rank[order[count - 1]]
+        chosen = [i for i in order if rank[i] < cut]
+        last = [i for i in order if rank[i] == cut and math.isfinite(cut)]
+        if last and len(chosen) < count:
+            return [designs[i] for i in chosen + _niche_pick(chosen, last, count, designs)]
     return [designs[i] for i in order[:count]]
 
 
@@ -219,6 +275,11 @@ def surrogate_assisted(study, evaluator, seeds):
             out = {r: v[0] for r, v in model.predict([[inputs[n] for n in names]]).items()}
             return {**constant, **out}
 
+        if len(study['objectives']) == 1:   # one goal: build where the expected improvement is largest (the surface's doubt counts too)
+            picks = _expected_improvement(study, evaluator, known, count, config['seed'] + generation)
+            if picks:
+                evaluator.evaluate_many(picks + explore[:count - len(picks)], 'optimiser', generation=generation)
+                continue
         inner_study = {**study, 'derived': [], 'algorithm': {'method': 'nsga2', 'budget': 1200, 'population': 40, 'seed': config['seed'] + generation}}
         inner = Evaluator(inner_study, predicted, 1240)
         start = doe.scale(doe.unit_samples('latin_hypercube', 40, len(low), config['seed'] + generation), study['variables'])
@@ -239,8 +300,151 @@ def surrogate_assisted(study, evaluator, seeds):
         evaluator.evaluate_many(picks, 'optimiser', generation=generation)
 
 
+def _expected_improvement(study, evaluator, known, count, seed):
+    """Up to `count` new designs where a Gaussian process of the goal expects the most improvement on the best feasible design so far,
+    times the chance that each limit holds. Empty when the goal cannot be fitted."""
+    from scipy.stats import norm
+    from mtstudio.optimization import surrogate as sg
+    objective = study['objectives'][0]
+    wanted = {objective['response'], *(c['response'] for c in study['constraints'])}
+    try:
+        model = sg.fit({**study, 'responses': [r for r in study['responses'] if r in wanted]}, known, 'gp')
+    except ValueError:
+        return []
+    if objective['response'] not in model.models:
+        return []
+    low, high = _bounds(study)
+    rng = np.random.default_rng(seed)
+    rows = (low + rng.random((2000, len(low))) * (high - low)).tolist()
+    mean, spread = np.array(model.predict(rows)[objective['response']]), np.array(model.uncertainty(rows)[objective['response']])
+    sign = -1.0 if objective['goal'] == 'max' else 1.0
+    if objective['goal'] == 'target':
+        mean, sign = np.abs(mean - objective['value']), 1.0
+    feasible = [d for d in known if d.get('feasible')] or known
+    best = min(d['objectives'][0] for d in feasible)
+    gain = best - sign * mean
+    z = gain / np.maximum(spread, 1e-12)
+    score = gain * norm.cdf(z) + spread * norm.pdf(z)
+    for c in study['constraints']:
+        if c['response'] in model.models and c['op'] != '=':
+            m, sd = np.array(model.predict(rows)[c['response']]), np.maximum(np.array(model.uncertainty(rows)[c['response']]), 1e-12)
+            score = score * (norm.cdf((c['value'] - m) / sd) if c['op'] == '<=' else norm.cdf((m - c['value']) / sd))
+    tried = [(_vector(study, d['inputs']) - low) / (high - low) for d in evaluator.designs]
+    picks = []
+    for i in np.argsort(-score):
+        point = _point(study, rows[i])
+        unit = (_vector(study, point) - low) / (high - low)
+        if all(np.max(np.abs(unit - t)) > 1e-3 for t in tried):
+            picks.append(point)
+            tried.append(unit)
+        if len(picks) >= count:
+            break
+    return picks
+
+
 def doe_only(study, evaluator, seeds):
     """A DOE study: the sampling is the whole run."""
 
 
-ALGORITHMS = {'nsga2': nsga2, 'random_search': random_search, 'simplex': simplex, 'surrogate': surrogate_assisted, 'none': doe_only}
+def cmaes(study, evaluator, seeds):
+    """CMA-ES for one objective: a cloud of designs that learns which directions pay and how far to step. Constraints rank feasible designs
+    first, as the simplex does. Works in the unit cube so variables of any size are alike."""
+    low, high = _bounds(study)
+    n = len(low)
+    span = high - low
+    rng = np.random.default_rng(study['algorithm']['seed'])
+    usable = sorted((d for d in seeds if _usable(d)), key=_score)
+    mean = (_vector(study, usable[0]['inputs']) - low) / span if usable else np.full(n, 0.5)
+    sigma = 0.3
+    lam = max(4, min(study['algorithm']['population'], 4 + int(3 * math.log(n))))
+    mu = lam // 2
+    weights = np.log(mu + 0.5) - np.log(np.arange(1, mu + 1))
+    weights /= weights.sum()
+    mueff = 1.0 / (weights ** 2).sum()
+    cc, cs = (4 + mueff / n) / (n + 4 + 2 * mueff / n), (mueff + 2) / (n + mueff + 5)
+    c1 = 2 / ((n + 1.3) ** 2 + mueff)
+    cmu = min(1 - c1, 2 * (mueff - 2 + 1 / mueff) / ((n + 2) ** 2 + mueff))
+    damps = 1 + 2 * max(0.0, math.sqrt((mueff - 1) / (n + 1)) - 1) + cs
+    pc, ps, cov = np.zeros(n), np.zeros(n), np.eye(n)
+    chi = math.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n))
+    generation = 0
+    while evaluator.remaining() > 0 and not evaluator.cancelled():
+        generation += 1
+        values, vectors = np.linalg.eigh((cov + cov.T) / 2)
+        root = vectors @ np.diag(np.sqrt(np.maximum(values, 1e-20)))
+        steps = rng.standard_normal((lam, n)) @ root.T
+        samples = np.clip(mean + sigma * steps, 0.0, 1.0)
+        points = [_point(study, low + x * span) for x in samples]
+        done = evaluator.evaluate_many(points[:max(1, evaluator.remaining())], 'optimiser', generation=generation)
+        if len(done) < 2:
+            return
+        scored = sorted(((_score(d), (_vector(study, d['inputs']) - low) / span) for d in done), key=lambda p: p[0])
+        best = np.array([x for _, x in scored[:mu]])
+        w = weights[:len(best)] / weights[:len(best)].sum()
+        old = mean
+        mean = w @ best
+        shift = (mean - old) / sigma
+        inverse_root = vectors @ np.diag(1 / np.sqrt(np.maximum(values, 1e-20))) @ vectors.T
+        ps = (1 - cs) * ps + math.sqrt(cs * (2 - cs) * mueff) * inverse_root @ shift
+        hsig = np.linalg.norm(ps) / math.sqrt(1 - (1 - cs) ** (2 * generation)) / chi < 1.4 + 2 / (n + 1)
+        pc = (1 - cc) * pc + hsig * math.sqrt(cc * (2 - cc) * mueff) * shift
+        spread = (best - old) / sigma
+        cov = (1 - c1 - cmu) * cov + c1 * np.outer(pc, pc) + cmu * (spread.T * w) @ spread
+        sigma *= math.exp((cs / damps) * (np.linalg.norm(ps) / chi - 1))
+        if sigma < 1e-6:
+            return   # the cloud has shrunk onto one design
+
+
+def slsqp(study, evaluator, seeds):
+    """Gradient search (SLSQP) for one objective with the limits as constraints, from the best DOE design. Gradients come from finite
+    differences of 1 % of each range, so each step costs one build per variable: best for smooth responses and few variables."""
+    from scipy.optimize import minimize
+    from mtstudio.optimization.pareto import broken_by
+    from mtstudio.optimization.runner import Stopped
+    low, high = _bounds(study)
+    span = high - low
+    usable = sorted((d for d in seeds if _usable(d)), key=_score)
+    start = (_vector(study, usable[0]['inputs']) - low) / span if usable else np.full(len(low), 0.5)
+    generation = [0]
+
+    def design(x):
+        if evaluator.remaining() <= 0 or evaluator.cancelled():
+            raise Stopped()
+        done = evaluator.evaluate_many([_point(study, low + np.clip(x, 0, 1) * span)], 'optimiser', generation=generation[0])
+        if not done:
+            raise Stopped()
+        return done[0]
+
+    def objective(x):
+        d = design(x)
+        return float(d['objectives'][0]) if _usable(d) else 1e30
+
+    def limit(c):
+        scale = abs(c['value']) or 1.0
+        return lambda x: (-broken_by(c, float(design(x)['outputs'].get(c['response'], math.inf))) / scale) if _usable(design(x)) else -1.0
+    constraints = [{'type': 'ineq', 'fun': limit(c)} for c in study['constraints']]
+
+    def advanced(_):
+        generation[0] += 1
+    minimize(objective, start, method='SLSQP', bounds=[(0.0, 1.0)] * len(low), constraints=constraints, callback=advanced,
+             options={'maxiter': 200, 'ftol': 1e-6, 'eps': 0.01})
+
+
+def choose(study, evaluator):
+    """Automatic (OPT-038): pick the optimiser from the number of goals and variables and the time a design took in the DOE, and say why."""
+    seconds = [d['seconds'] for d in evaluator.designs if d.get('status') == 'ok' and not d.get('reused')]
+    each = float(np.median(seconds)) if seconds else 1.0
+    objectives, variables = len(study['objectives']), len(study['variables'])
+    discrete = any(v['kind'] in {'set', 'choice'} for v in study['variables'])
+    slow = each * study['algorithm']['budget'] > 600   # the budget would take more than ten minutes
+    if slow and not discrete:
+        return 'surrogate', f'designs take {each:.1f} s each, so a response surface chooses which ones to build'
+    if objectives > 1 or discrete:
+        return 'nsga2', ('several goals: NSGA-II finds the trade-off' if objectives > 1 else 'some variables take only listed values: NSGA-II handles those')
+    if variables <= 3:
+        return 'simplex', f'one goal and {variables} variable{"s" if variables > 1 else ""}: the simplex search is quickest'
+    return 'cmaes', f'one goal and {variables} variables: CMA-ES learns the good directions'
+
+
+ALGORITHMS = {'nsga2': nsga2, 'random_search': random_search, 'simplex': simplex, 'surrogate': surrogate_assisted, 'none': doe_only,
+              'cmaes': cmaes, 'slsqp': slsqp}

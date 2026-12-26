@@ -114,3 +114,8 @@ export function tableNotes(unit) {
   if (read.between && read.between !== 'refuse') notes.push({ kind: 'between', label: 'between rows', text: `${read.between}${read.interpolate ? ` along ${read.interpolate}` : ''}` });
   return notes;
 }
+
+/** A heading split at its units: "Measured [mA]" -> [{ text: 'Measured ' }, { text: '[mA]', unit: true }]. A caps look upper-cases the words, never a unit (mA is not MA). */
+export function unitParts(text) {
+  return String(text ?? '').split(/(\[[^\][]*\])/).filter(Boolean).map(part => /^\[[^\][]*\]$/.test(part) ? { text: part, unit: true } : { text: part });
+}

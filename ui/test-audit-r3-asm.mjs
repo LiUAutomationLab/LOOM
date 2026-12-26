@@ -166,6 +166,6 @@ test('AS-027: timeline tracks read from step: value keys; the Motor run asks for
   assert.match(scrubFrame({ parameter: 'crank', frames: [{ ok: true, text: 'crank 10 deg, lift 40 mm', values: { crank: 10, lift: 40 }, contacts: [] }] }, 0).label, /^crank 10 deg, lift 40 mm/);
   const player = source('motion/MotionPlayer.jsx');
   assert.match(player, /\['motors', 'Motor'\]/);
-  assert.match(player, /\.\.\.\(mode === 'motors' \? \{ motors: motorDrives\(joint, motorSpeed\) \} : \{\}\)/);
+  assert.match(player, /\.\.\.\(mode === 'motors' \? \{ motors: motorDrives\(joint, motorSpeed, motorLimit\) \} : \{\}\)/);
   assert.match(source('AssemblyTabs.jsx'), /<JointTimeline joints=\{joints\} rows=\{tracks\} setRows=\{setTracks\}/);
 });

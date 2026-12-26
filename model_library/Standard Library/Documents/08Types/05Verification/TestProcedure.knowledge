@@ -1,0 +1,4 @@
+knowledge Documents.Types.Verification.TestProcedure {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to write how a test is done step by step: setup, actions, what to measure and the pass criteria.";
+}

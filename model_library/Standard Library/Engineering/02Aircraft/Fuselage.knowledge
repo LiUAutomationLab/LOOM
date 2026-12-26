@@ -1,0 +1,4 @@
+knowledge Engineering.Aircraft.Fuselage {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it as the aircraft body in an architecture, giving attachment ports for wings, tail surfaces and landing gear.";
+}

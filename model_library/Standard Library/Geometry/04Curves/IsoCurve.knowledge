@@ -6,5 +6,7 @@ knowledge Geometry.Curves.IsoCurve {
   input fraction "where across the face the curve lies, from 0 to 1";
   aliases { "iso curve"; "isoparametric curve"; "iso line"; }
   works "draws the iso-parametric curve across the solid face nearest a point";
+  input surface "the surface to read, in place of solid";
+  needs "always: solid | surface";
   returns "new";
 }

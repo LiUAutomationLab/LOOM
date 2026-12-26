@@ -166,6 +166,14 @@ def _mujoco():
         raise Unavailable('Motion needs MuJoCo: pip install mujoco in the Studio environment.') from error
 
 
+def _run(call, *args):
+    """A sim run with the agent's numbers checked by the sim (audit SIM-014): a refused option is not applicable, with the reason."""
+    try:
+        return call(*args)
+    except ValueError as error:
+        raise NotApplicable(str(error)) from error
+
+
 def _stands(context, height, duration, joints):
     _mujoco()
     if joints not in ('locked', 'free'):
@@ -174,7 +182,7 @@ def _stands(context, height, duration, joints):
     meshes = _meshes(context)
     f = found(context)
     use = f if joints == 'free' else _locked(f, meshes)
-    out = sim.drop(meshes, use, {'height': float(height), 'duration': float(duration)})['summary']
+    out = _run(sim.drop, meshes, use, {'height': height, 'duration': duration})['summary']
     note = (f'MuJoCo drop from {height * 1000:g} mm, {duration:g} s, joints {joints}' + (f' ({len(f["joints"])} joint(s) free, lightly damped)' if joints == 'free' else '')
             + f'; floor contact only, each part by its convex hull. {out["why"]}')
     return [measurement('stands', out['verdict'] == 'stands', '', note=note), measurement('tilt', out['tilt_deg'], 'deg', note='The base\'s tilt from upright at the end.'),
@@ -298,11 +306,12 @@ def _joint_load(context, joint, duration):
     from mtstudio.motion import sim
     j = _joint(context, joint)
     meshes = _meshes(context)
-    out = sim.sweep(meshes, found(context), j['parameter'], {'duration': float(duration)})
+    out = _run(sim.sweep, meshes, found(context), j['parameter'], {'duration': duration})
     mine = next(row for row in out['summary']['peaks'] if row['joint'] == j['parameter'])
     unit = 'nm' if j['type'] == 'hinge' else 'n'
     note = out['summary']['why'] + ' Rigid bodies, no friction; the base is held.'
     return [measurement('peak_load', mine['peak'], unit, note=note), measurement('hold_load', mine['hold'], unit, note='The most it must give to hold a pose still (gravity only).'),
+            measurement('inertia_load', mine['inertia'], unit, note='The most the motion adds on top of holding: speeding up and slowing down.'),
             measurement('hold_at', mine['hold_at'], 'deg' if j['unit'] == 'deg' else 'm', note='Where holding it is hardest.')]
 
 
@@ -337,7 +346,7 @@ def register_motion():
                              'start': {'type': 'number', 'default': None, 'description': 'First value (default: the lower limit)'}, 'end': {'type': 'number', 'default': None, 'description': 'Last value (default: the upper limit)'},
                              'clearance': {'type': 'number', 'default': 0.0, 'description': 'Also report pairs closer than this, m'}}))
     register(Evaluator('motion.joint_load', 'Joint load', 'Drive a joint across its range (MuJoCo inverse dynamics, base held): the torque or force it needs moving and held still.',
-                       (Output('peak_load', 'nm', 'number', 'Largest torque while moving (N for a slider)'), Output('hold_load', 'nm', 'number', 'Largest torque to hold a pose (N for a slider)'),
+                       (Output('peak_load', 'nm', 'number', 'Largest torque while moving (N for a slider)'), Output('hold_load', 'nm', 'number', 'Largest torque to hold a pose (N for a slider)'), Output('inertia_load', 'nm', 'number', 'Largest torque the motion adds to holding (N for a slider)'),
                         Output('hold_at', 'deg', 'number', 'Joint value where holding is hardest')),
                        _joint_load, requires=('model', 'mujoco'), fidelity=3, cost={'seconds': 5.0, 'money': 0.0},
                        args={'joint': JOINT, 'duration': {'type': 'number', 'default': 3.0, 'description': 'Time for the sweep out and back, s'}}))

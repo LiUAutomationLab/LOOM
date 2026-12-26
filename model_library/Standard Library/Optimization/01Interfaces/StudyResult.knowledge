@@ -1,0 +1,4 @@
+knowledge Optimization.Interfaces.StudyResult {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to pass all runs of a study, with inputs, outputs and status, from OptimizationProblem or ParameterSweep to ParetoFront or Surrogate.";
+}

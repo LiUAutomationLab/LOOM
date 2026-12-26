@@ -1,5 +1,5 @@
 import { StringStream } from '@codemirror/language';
-import { mtStream } from './mtLanguage.js';
+import { mtStream } from './mtStream.js';
 import { indexSource } from './mtSymbols.js';
 import { semanticRanges } from './mtSemantics.js';
 

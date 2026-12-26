@@ -186,7 +186,8 @@ def open_draft(root, source_path: str, source: str | None = None):
     """The right draft for a file: a drawing draft for a drawing, a model draft for anything else."""
     from mtstudio.harness.draft import Draft
     if source is None:
-        file = Path(root) / source_path
+        from mtstudio.harness.draft import inside_library
+        file = Path(root) / inside_library(root, source_path)
         text = file.read_text(encoding='utf-8-sig') if file.is_file() else ''
     else:
         text = source

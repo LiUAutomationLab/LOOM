@@ -149,6 +149,8 @@ def _thin(bead):
     if spec.get('op') not in ('weld', 'contact_weld') or 'Weld size' not in (bead.get('properties') or {}):
         return bead
     small = {**spec, 'size': min(LINE, spec['size'])}
+    if spec.get('cuts'):      # its ends are cut on the same slope
+        small['cuts'] = [[cut * small['size'] / spec['size'] for cut in end] for end in spec['cuts']]
     made = _carry(_same_edge(small, bead) if spec['op'] == 'contact_weld' else native_solid(small), bead)
     made['properties'] = {**bead['properties'], 'Weld look': 'simple'}
     return made
@@ -156,10 +158,10 @@ def _thin(bead):
 
 def _same_edge(spec, bead):
     """The thin bead on the edge this bead runs along. A thin one may fit on edges where the full one does not, so its number can differ."""
-    from mtstudio.kernel.geometry_contact_weld import _bead_volumes, _pair_key
+    from mtstudio.kernel.geometry_contact_weld import _bead_seams, _pair_key
     from mtstudio.kernel.geometry_kernel import native_solid
     middle = lambda solid: [(solid['bounds'][k] + solid['bounds'][k + 3]) / 2 for k in range(3)]
-    thin = [native_solid({**spec, 'index': k}) for k in range(len(_bead_volumes(_pair_key(spec))))]
+    thin = [native_solid({**spec, 'index': k}) for k in range(len(_bead_seams(_pair_key(spec))))]
     return min(thin, key=lambda solid: math.dist(middle(solid), middle(bead)), default=bead)
 
 

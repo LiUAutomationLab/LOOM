@@ -1,5 +1,6 @@
 knowledge Geometry.Curves.PolylineRows {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to make one polyline through each ordered row of points at once, such as section rows for a loft.";
   input rows "the ordered rows of points; one curve is made through each row";
   aliases { "polyline rows"; "polylines through rows"; }
   works "builds one polyline through each ordered row of points";

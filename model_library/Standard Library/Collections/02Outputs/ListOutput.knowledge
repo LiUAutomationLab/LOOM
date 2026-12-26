@@ -1,0 +1,4 @@
+knowledge Collections.Outputs.ListOutput {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to publish an ordered list of any declared item type unchanged as a named output, when no typed output like ProfileListOutput fits.";
+}

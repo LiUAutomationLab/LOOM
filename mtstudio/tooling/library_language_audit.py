@@ -8,6 +8,7 @@ from mtstudio.language.kg2_methods import compile_catalog
 from mtstudio.language.mt_descriptor import parse_descriptor, qualified_name
 from mtstudio.language.mt_source_document import require_local_frame, mask
 from mtstudio.language.mt_method_ports import public_outputs
+from mtstudio.language.path_scope import mt_files
 
 
 def audit(root):
@@ -15,7 +16,7 @@ def audit(root):
     catalog = compile_catalog(root)
     classes = {qualified_name(root, root / row['source_path']): row for row in catalog['templates']}
     rows = []
-    for path in sorted((root / 'Standard Library').rglob('*.mt')):
+    for path in sorted(mt_files((root / 'Standard Library'))):
         relative = path.relative_to(root).as_posix()
         if not relative.startswith(('Standard Library/Collections/', 'Standard Library/Geometry/', 'Standard Library/Math/')): continue
         errors = []

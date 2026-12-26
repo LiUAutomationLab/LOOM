@@ -5,6 +5,7 @@ import { ENTITY_MODES, describeEntities, nextMode, toggleFilters, modeTitle } fr
 import { ICONS } from './SceneMenu.jsx';
 import { useActive } from './Slots.jsx';
 import { quickMateInsert, quickMateKinds, quickMatePair } from './quickMates.js';
+import { t } from './i18n/index.js';
 
 // The 3D view's pick mode and the bar for picked faces, edges and corners. The mode (Bodies, Faces, Edges, All) says what a click in the 3D view takes; the scene reads it from
 // `readEntityMode` and hears changes as `mt-entity-mode`. Picked entities arrive as `mt-entities-picked` ({ entities: [{ kind, facts }] }); the buttons send `mt-entity-command`
@@ -64,29 +65,29 @@ export default function EntityTools({ quickFor, onQuick }) {
   const pair = quickMatePair(entities), mates = pair ? quickMateKinds(...pair) : [];
   const insertMate = id => { const made = quickMateInsert(pair[0], pair[1], id, { flip: mateFlip, lock: mateLock }); window.dispatchEvent(new CustomEvent('mt-insert-module', { detail: made })); };
   return <>
-    <div className="entity-modes" role="radiogroup" aria-label="What a click picks">
+    <div className="entity-modes" role="radiogroup" aria-label={t('What a click picks')}>
       {ENTITY_MODES.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={mode === id} className={mode === id ? 'on' : ''}
         title={modeTitle(id, { body: 'Click selects a body', face: 'Click picks a face', edge: 'Click picks an edge', vertex: 'Click picks a corner', all: 'Click picks a corner, edge or face, whichever is under the pointer' }[id]) + (id === 'body' ? '. F5 steps through the modes, F7 switches the filters off and on' : '')} onClick={() => choose(id)}>{label}</button>)}
     </div>
-    {summary && <div className="selection-bar entity-bar" role="toolbar" aria-label="Picked faces and edges">
+    {summary && <div className="selection-bar entity-bar" role="toolbar" aria-label={t('Picked faces and edges')}>
       <span className="sb-text" title={`${summary.title}: ${summary.text}`}><strong>{summary.title}</strong><span>{summary.text}</span></span>
-      {quick?.items?.length > 0 && <span className="sb-quick" role="group" aria-label="Commands for this pick">{quick.items.map(item => {
+      {quick?.items?.length > 0 && <span className="sb-quick" role="group" aria-label={t('Commands for this pick')}>{quick.items.map(item => {
         const Icon = ICONS[item.icon];
         return <button key={item.id} type="button" className="sb-icon" aria-label={item.label} title={`${QUICK_TITLES[item.id] || item.label}${item.key ? ` (${item.key})` : ''}`} onClick={() => onQuick?.(item, quick.target)}>{Icon ? <Icon size={15} /> : item.label}</button>;
       })}</span>}
-      {madeBy && last?.kind === 'face' && <span className="sb-made-by" title={`This face was made by ${madeBy.module}${madeBy.step.path !== `make_output.${madeBy.module}` ? ` (${madeBy.step.path.split('.').slice(2).join('.')})` : ''}${madeBy.step.entity ? `, from ${madeBy.step.entity} of ${String(madeBy.step.sketch || '').split('.').pop()}` : ''}`}><i />Made by <b>{madeBy.module}</b>{madeBy.step.entity ? ` · ${madeBy.step.entity}` : ''}</span>}
-      {madeBy && last?.kind === 'face' && <button type="button" title={`Select ${madeBy.module} in the Browser`} onClick={() => window.dispatchEvent(new CustomEvent('mt-scene-select', { detail: { modules: [madeBy.module] } }))}><LocateFixed size={14} />Go to step</button>}
-      {madeBy && last?.kind === 'face' && <button type="button" title={`Edit ${madeBy.module} (a double-click on the face shows its sizes on the model)`} onClick={() => window.dispatchEvent(new CustomEvent('mt-edit-module', { detail: { name: madeBy.module } }))}><Pencil size={14} />Edit</button>}
-      {last?.kind === 'face' && <button type="button" title="Add the faces that run smoothly on from this one" onClick={() => command('tangent')}><Link2 size={14} />Tangent faces</button>}
-      {last?.kind === 'face' && <button type="button" title="Pick the edges round this face" onClick={() => command('loop')}><Square size={14} />Loop</button>}
-      {last?.kind === 'edge' && <button type="button" title="Extend the pick along the edges that run smoothly on from it" onClick={() => command('tangent')}><Spline size={14} />Tangent chain</button>}
-      <button type="button" className="sb-clear" title="Clear the picks (Esc)" aria-label="Clear picks" onClick={() => command('clear')}><X size={14} /></button>
+      {madeBy && last?.kind === 'face' && <span className="sb-made-by" title={`This face was made by ${madeBy.module}${madeBy.step.path !== `make_output.${madeBy.module}` ? ` (${madeBy.step.path.split('.').slice(2).join('.')})` : ''}${madeBy.step.entity ? `, from ${madeBy.step.entity} of ${String(madeBy.step.sketch || '').split('.').pop()}` : ''}`}><i />{t('Made by')} <b>{madeBy.module}</b>{madeBy.step.entity ? ` · ${madeBy.step.entity}` : ''}</span>}
+      {madeBy && last?.kind === 'face' && <button type="button" title={t('Select {module} in the Browser', { module: madeBy.module })} onClick={() => window.dispatchEvent(new CustomEvent('mt-scene-select', { detail: { modules: [madeBy.module] } }))}><LocateFixed size={14} />{t('Go to step')}</button>}
+      {madeBy && last?.kind === 'face' && <button type="button" title={t('Edit {module} (a double-click on the face shows its sizes on the model)', { module: madeBy.module })} onClick={() => window.dispatchEvent(new CustomEvent('mt-edit-module', { detail: { name: madeBy.module } }))}><Pencil size={14} />{t('Edit')}</button>}
+      {last?.kind === 'face' && <button type="button" title={t('Add the faces that run smoothly on from this one')} onClick={() => command('tangent')}><Link2 size={14} />{t('Tangent faces')}</button>}
+      {last?.kind === 'face' && <button type="button" title={t('Pick the edges round this face')} onClick={() => command('loop')}><Square size={14} />{t('Loop')}</button>}
+      {last?.kind === 'edge' && <button type="button" title={t('Extend the pick along the edges that run smoothly on from it')} onClick={() => command('tangent')}><Spline size={14} />{t('Tangent chain')}</button>}
+      <button type="button" className="sb-clear" title={t('Clear the picks (Esc)')} aria-label={t('Clear picks')} onClick={() => command('clear')}><X size={14} /></button>
     </div>}
-    {mates.length > 0 && <div className="selection-bar entity-bar quick-mates" role="toolbar" aria-label="Quick mates">
-      <span className="sb-text"><strong>Mate</strong><span>{String(pair[0].solid).split('.')[0]} onto {String(pair[1].solid).split('.')[0]}</span></span>
+    {mates.length > 0 && <div className="selection-bar entity-bar quick-mates" role="toolbar" aria-label={t('Quick mates')}>
+      <span className="sb-text"><strong>{t('Mate')}</strong><span>{t('{value} onto {value2}', { value: String(pair[0].solid).split('.')[0], value2: String(pair[1].solid).split('.')[0] })}</span></span>
       {mates.map((mate, index) => <button key={mate.id} type="button" className={index === 0 ? 'likely' : undefined} title={`${mate.tip}${index === 0 ? ' (likely)' : ''}`} onClick={() => insertMate(mate.id)}>{index === 0 ? <b>{mate.label}</b> : mate.label}</button>)}
-      <label title="Turn the part round: faces against each other become flush, a pin goes in from the other end"><input type="checkbox" checked={mateFlip} onChange={event => setMateFlip(event.target.checked)} />Flip</label>
-      {mates.some(mate => mate.id === 'concentric') && <label title="Concentric as a rigid joint: the part cannot turn about the axis"><input type="checkbox" checked={mateLock} onChange={event => setMateLock(event.target.checked)} />Lock rotation</label>}
+      <label title={t('Turn the part round: faces against each other become flush, a pin goes in from the other end')}><input type="checkbox" checked={mateFlip} onChange={event => setMateFlip(event.target.checked)} />{t('Flip')}</label>
+      {mates.some(mate => mate.id === 'concentric') && <label title={t('Concentric as a rigid joint: the part cannot turn about the axis')}><input type="checkbox" checked={mateLock} onChange={event => setMateLock(event.target.checked)} />{t('Lock rotation')}</label>}
     </div>}
   </>;
 }

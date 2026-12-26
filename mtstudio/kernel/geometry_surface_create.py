@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from mtstudio.kernel.geometry_surface_recipes import (curve_edges, curve_recipe, curve_wire, edges_of, face_normal, faces, kind, make,
+from mtstudio.kernel.geometry_surface_recipes import (curve_edges, curve_recipe, curve_wire, edges_of, face_normal, faces, joints, kind, make,
                                                      nearest, recipe_of, shape, spline_edge, vector, wire_of)
 
 CONTINUITY = ('C0', 'G1', 'G2')
@@ -144,9 +144,6 @@ def _supporting_edge(edge, supports, tolerance):
 
 @kind('boundary')
 def _boundary(r):
-    from OCP.BRepFill import BRepFill_Filling
-    from OCP.GeomAbs import GeomAbs_C0
-    from OCP.gp import gp_Pnt
     rows = [(index, edge) for index, row in enumerate(r['curves']) for edge in curve_edges(row)]
     edges = [edge for _, edge in rows]
     if r.get('method') == 'coons':
@@ -166,7 +163,46 @@ def _boundary(r):
         if not any(order >= 3 for _,_,order in constraints):
             raise ValueError('No boundary edge meets a support for the requested continuity.')
         seed = _boundary({**r, 'adjacent': [], 'continuity': 'C0', 'per': []})
-        return constrained_patch(seed,constraints,r.get('through') or [])
+        from mtstudio.kernel.geometry_surface_hermite import fair_patch
+        from mtstudio.kernel.geometry_surface_joints import best
+        through = r.get('through') or []
+        return best([lambda: fair_patch(seed,constraints,through), lambda: constrained_patch(seed,constraints,through)], constraints)
+    joints = _boundary_joints(r, rows, supports)
+    if not joints:
+        return _filled_boundary(r, rows, supports)
+    from mtstudio.kernel.geometry_surface_hermite import fair_patch
+    from mtstudio.kernel.geometry_surface_joints import best
+    held = [next(((edge, face, order) for other, face, order in joints if other is edge), (edge, None, 0)) for _, edge in rows]
+    seed = lambda: _filled_boundary({**r, 'continuity': 'C0', 'per': []}, rows, [])
+    ways = [lambda corner=corner: fair_patch(seed(), held, r.get('through') or [], corner) for corner in (0.0, 0.04, 0.12)]
+    if all(order < 2 for _, _, order in joints):      # Open CASCADE's filling refuses G2, and its G1 was 12 to 21 degrees off (2026-12-17)
+        ways.append(lambda: _filled_boundary(r, rows, supports))
+    return best(ways, joints)
+
+
+@joints('boundary', 'boundary surface')
+def _boundary_said(r):
+    if r.get('method') == 'coons' or not r.get('adjacent'):
+        return []
+    rows = [(index, edge) for index, row in enumerate(r['curves']) for edge in curve_edges(row)]
+    return _boundary_joints(r, rows, [with_pcurves(face) for recipe in r['adjacent'] for face in faces(shape(recipe))])
+
+
+def _boundary_joints(r, rows, supports):
+    """[(boundary edge, the neighbour it runs along, 1 or 2)] of the edges that ask for G1 or G2 and have a neighbour."""
+    per, out = r.get('per'), []
+    for index, edge in rows:
+        rule = str(per[index] if per else r.get('continuity') or ('G1' if supports else 'C0')).upper()
+        face = _supporting_edge(edge, supports, r.get('tolerance', 1e-5))[1] if supports and rule not in ('C0', 'G0') else None
+        if face is not None:
+            out.append((edge, face, int(rule[-1])))
+    return out
+
+
+def _filled_boundary(r, rows, supports):
+    from OCP.BRepFill import BRepFill_Filling
+    from OCP.GeomAbs import GeomAbs_C0
+    from OCP.gp import gp_Pnt
     order = _continuity(r.get('continuity', 'G1' if supports else 'C0'))
     per = r.get('per')      # a continuity for each boundary curve, where it meets a neighbouring surface
     filling = BRepFill_Filling()
@@ -262,6 +298,12 @@ def _offset(r):
     from OCP.BRepOffset import BRepOffset_Skin
     from OCP.BRepOffsetAPI import BRepOffsetAPI_MakeOffsetShape
     from OCP.GeomAbs import GeomAbs_Arc
+    from mtstudio.kernel.geometry_wall import has_sharp_edge, offset_skin
+    if has_sharp_edge(shape(r['surface'])):
+        try:
+            return offset_skin(shape(r['surface']), r['distance'])
+        except ValueError as error:
+            raise ValueError(f'The surface could not be offset by that distance: {error}') from None
     maker = BRepOffsetAPI_MakeOffsetShape()
     maker.PerformByJoin(shape(r['surface']), r['distance'], r.get('tolerance', 1e-7), BRepOffset_Skin, False, False, GeomAbs_Arc, False)
     if not maker.IsDone():
@@ -309,19 +351,37 @@ def picked_edge(surface_shape, point):
 
 @kind('blend')
 def _blend(r):
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
-    from OCP.BRepFill import BRepFill_Filling
-    from OCP.GeomAbs import GeomAbs_C0
-    from OCP.gp import gp_Pnt
     edge_a, face_a = picked_edge(shape(r['surfaceA']), r['nearA'])
     edge_b, face_b = picked_edge(shape(r['surfaceB']), r['nearB'])
     a0, a1 = _edge_ends(edge_a)
     b0, b1 = _edge_ends(edge_b)
+    from mtstudio.kernel.geometry_surface_hermite import EdgeSupport, between
+    from mtstudio.kernel.geometry_surface_joints import best
+    order = int(r.get('continuity', 'G1')[1])
+    second = int(r['continuityB'][1]) if r.get('continuityB') else order
+    exact = lambda: between(EdgeSupport(edge_a, face_a), EdgeSupport(edge_b, face_b), order, second)
     if math.dist(a0, a1) < 1e-8 or math.dist(b0, b1) < 1e-8:
-        from mtstudio.kernel.geometry_surface_hermite import EdgeSupport, between
-        order = int(r.get('continuity', 'G1')[1])
-        second = int(r['continuityB'][1]) if r.get('continuityB') else order
-        return between(EdgeSupport(edge_a, face_a), EdgeSupport(edge_b, face_b), order, second)
+        return exact()
+    # Open CASCADE's filling is the second way: its "tangent" was 3 to 21 degrees off along curved edges, and it refuses G2 (2026-12-17)
+    ways = [exact] if 2 in (order, second) else [exact, lambda: _filled_blend(r, edge_a, face_a, edge_b, face_b)]
+    return best(ways, [(edge_a, face_a, order), (edge_b, face_b, second)])
+
+
+@joints('blend', 'blend')
+def _blend_joints(r):
+    edge_a, face_a = picked_edge(shape(r['surfaceA']), r['nearA'])
+    edge_b, face_b = picked_edge(shape(r['surfaceB']), r['nearB'])
+    order = int(r.get('continuity', 'G1')[1])
+    return [(edge_a, face_a, order), (edge_b, face_b, int(r['continuityB'][1]) if r.get('continuityB') else order)]
+
+
+def _filled_blend(r, edge_a, face_a, edge_b, face_b):
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+    from OCP.BRepFill import BRepFill_Filling
+    from OCP.GeomAbs import GeomAbs_C0
+    from OCP.gp import gp_Pnt
+    a0, a1 = _edge_ends(edge_a)
+    b0, b1 = _edge_ends(edge_b)
     edge_a, face_a = as_support(edge_a, face_a)
     edge_b, face_b = as_support(edge_b, face_b)
     if math.dist(a0, b1) + math.dist(a1, b0) < math.dist(a0, b0) + math.dist(a1, b1):

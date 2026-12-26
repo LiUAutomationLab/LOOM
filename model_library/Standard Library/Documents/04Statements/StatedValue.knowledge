@@ -1,0 +1,4 @@
+knowledge Documents.Statements.StatedValue {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a single value a document states, marked as computed, nominal, cited, measured or asserted, such as a nominal thickness.";
+}

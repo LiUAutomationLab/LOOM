@@ -4,8 +4,9 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { endControls, operationChoices, operationValues, operationWord } from './src/featureGuide.js';
 import { rowShown } from './src/extrudeGroups.js';
+import { readSource } from './testSource.mjs';
 
-const source = name => readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8');
+const source = name => readSource(new URL(`./src/${name}`, import.meta.url), 'utf8');
 const OPERATION = { name: 'operation', type: 'String', domain: { options: ['new', 'join', 'cut', 'intersect'] } };
 
 // Audit PF-001 (round 3): the operation is a choice of the Extrude panel, not only the Cut button
@@ -27,7 +28,7 @@ test('depthFrom shows in the From group only for a start plane', () => {
   const valueOf = values => name => values[name] ?? '';
   assert.equal(rowShown('Geometry.Solids.Extrude', 'depthFrom', valueOf({ from: '"plane"' }), new Set()), true);
   assert.equal(rowShown('Geometry.Solids.Extrude', 'depthFrom', valueOf({ from: '"offset"' }), new Set()), false);
-  const mt = readFileSync(new URL('../model_library/Standard Library/Geometry/06Solids/Extrude.mt', import.meta.url), 'utf8');
+  const mt = readSource(new URL('../model_library/Standard Library/Geometry/06Solids/Extrude.mt', import.meta.url), 'utf8');
   assert.match(mt, /parameter String depthFrom domain \["sketch plane", "start"\] default "sketch plane";/);   // the default keeps older files as they built
 });
 

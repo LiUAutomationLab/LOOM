@@ -1,5 +1,6 @@
 import React from 'react';
 import { currentKind, kindTabs, kindsIn, mateTypes } from './mateKindTabs.js';
+import { t } from './i18n/index.js';
 
 // A small picture for each type of mate: the part in the accent colour, the part it goes onto in grey (GAP-078).
 const GREY = { fill: 'currentColor', opacity: .35 }, PART = { fill: 'var(--sc-accent, #3bb28f)' }, LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.3 }, AXIS = { ...LINE, strokeDasharray: '3 2', opacity: .8 };
@@ -33,10 +34,10 @@ export default function MateKindTabs({ kinds: given, cls, values, onKind }) {
   const shown = kindsIn(kinds, tab);
   const choose = kind => kind && kind !== now && onKind(kind.class, values, kind.bindings || null);
   return <div className="mate-kind-tabs">
-    <div className="mate-kind-tab-row" role="tablist" aria-label="Mate kinds">
+    <div className="mate-kind-tab-row" role="tablist" aria-label={t('Mate kinds')}>
       {tabs.map(name => <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
     </div>
-    <div className="mate-types" role="radiogroup" aria-label="Type of mate">
+    <div className="mate-types" role="radiogroup" aria-label={t('Type of mate')}>
       {shown.map(kind => <button key={kind.name} type="button" role="radio" aria-checked={kind === now} className={kind === now ? 'active' : ''} title={kind.tip} onClick={() => choose(kind)}>
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">{PICTURES[kind.picture] || PICTURES.mate}</svg><span>{kind.name}</span></button>)}
     </div>

@@ -1,0 +1,4 @@
+knowledge Documents.Statements.Result {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for what was computed or derived, with the method it came from, for example a safety factor, unlike Observation which is measured.";
+}

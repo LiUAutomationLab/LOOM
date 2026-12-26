@@ -167,13 +167,20 @@ def names(scene: dict) -> dict:
     return {'bodies': [name_of(m) for m in scene['bodies']], 'paths': [str(p.get('id') or '') for p in scene['paths']]}
 
 
+STRIPES = 24      # bands over the half circle a surface can mirror
+
+
 # ---- drawing -----------------------------------------------------------------------------------------------------------------------
 def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, hidden: tuple = (), only: tuple = (), highlight: tuple = (),
-           section: dict | None = None, paths: bool = True, marks: list | None = None, axes: bool = True, outlines: bool = False):
+           section: dict | None = None, paths: bool = True, marks: list | None = None, axes: bool = True, outlines: bool = False, stripes: bool = False,
+           values: dict | None = None, light: dict | None = None):
     """(PNG bytes, facts, hits) of the scene through the camera. `hidden` leaves bodies out, `only` draws just these, `highlight` draws
     these in a strong colour; `section` {'normal': [x, y, z], 'point_m': [x, y, z]} takes away what lies on the normal's side of that plane;
+    `stripes` draws the zebra: light and dark bands as a shiny skin mirrors them, from each body's `normals` (one per vertex, else the triangle's own);
     `paths` draws the model's curves on top, numbered; `marks` are [x, y, z] points in metres drawn as numbered dots. `hits` maps each
-    pixel to the triangle it shows, for `pick`."""
+    pixel to the triangle it shows, for `pick`. `values` {'min', 'max', 'reverse'} colours each body by its own `values` (one per vertex), blue
+    at min to red at max (the other way with reverse): a curvature picture. `light` {'direction': [x, y, z] towards the key light in the model's
+    frame, 'key', 'ambient'} lights the skin as the window's Review > View > Light does; empty keeps the light that follows the camera."""
     import numpy as np
     from PIL import Image, ImageDraw
 
@@ -182,6 +189,7 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
     right, upward, forward = camera.axes()
     target = np.asarray(camera.target, dtype=float)
     scale = big_h / camera.height                   # pixels per metre
+    normal_list, value_list = [], []
     corners_list, colour_list, owner_list, face_list, drawn, solidity = [], [], [], [], [], []      # solidity: 1, or less for a see-through body
     for index, mesh in enumerate(scene['bodies']):
         label = name_of(mesh)
@@ -202,6 +210,16 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
             continue
         colour = HIGHLIGHT if (label in highlight or mesh.get('id') in highlight) else _colour(mesh.get('color'))
         corners_list.append(points[faces])
+        if stripes:
+            at_vertices = np.asarray(mesh.get('normals') or [], dtype=float).reshape(-1, 3)
+            if len(at_vertices) == len(points):
+                normal_list.append(at_vertices[faces])
+            else:
+                own = np.cross(points[faces[:, 1]] - points[faces[:, 0]], points[faces[:, 2]] - points[faces[:, 0]])
+                normal_list.append(np.repeat(own[:, None, :], 3, axis=1))
+        if values is not None:
+            at_nodes = np.asarray(mesh.get('values') or [], dtype=float)
+            value_list.append(at_nodes[faces].mean(axis=1) if len(at_nodes) == len(points) else np.full(len(faces), np.nan))
         solidity.append(1.0 if colour == HIGHLIGHT else see_through(mesh))
         colour_list.append(np.repeat(np.asarray([colour], dtype=float), len(faces), axis=0))
         owner_list.append(np.full(len(faces), index, dtype=np.int64))
@@ -218,16 +236,21 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
     if corners_list:
         corners, colour = np.concatenate(corners_list), np.concatenate(colour_list)
         owner, face = np.concatenate(owner_list), np.concatenate(face_list)
+        if values is not None:       # each triangle coloured by its value instead of its body's colour
+            colour = ramp(np.concatenate(value_list), values['min'], values['max'], values.get('reverse', False))
+        skin = np.concatenate(normal_list) if stripes else None
         if section:
             normal = np.asarray(section.get('normal') or (0, 0, 1), dtype=float)
             normal /= np.linalg.norm(normal) or 1.0
             point = np.asarray(section.get('point_m') or target, dtype=float)
             kept = ((corners.mean(axis=1) - point) @ normal) <= 0
             corners, colour, owner, face = corners[kept], colour[kept], owner[kept], face[kept]
+            skin = skin[kept] if stripes else None
         if len(corners) > MAX_TRIANGLES:
             sampled = True
             keep = np.linspace(0, len(corners) - 1, MAX_TRIANGLES).astype(np.int64)
             corners, colour, owner, face = corners[keep], colour[keep], owner[keep], face[keep]
+            skin = skin[keep] if stripes else None
         triangle_owner, triangle_face, triangle_corners = owner, face, corners
         flat = corners - target
         x, y, depth = flat @ right, flat @ upward, flat @ forward
@@ -235,9 +258,15 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
         lengths = np.linalg.norm(normals, axis=1)
         good = lengths > 0
         normals[good] /= lengths[good, None]
-        light = forward * 0.75 + upward * 0.45 + right * 0.25
-        light /= np.linalg.norm(light)
-        shade = np.clip(0.38 + 0.62 * np.abs(normals @ light), 0, 1)
+        if light:
+            aim = np.asarray(light['direction'], dtype=float)
+            aim /= np.linalg.norm(aim)
+            facing = np.where((normals @ forward < 0)[:, None], -normals, normals)         # the side the eye sees
+            shade = np.clip(0.3 * float(light.get('ambient', 1.1)) + 0.7 * float(light.get('key', 1.0)) * np.clip(facing @ aim, 0, 1), 0, 1)
+        else:
+            headlight = forward * 0.75 + upward * 0.45 + right * 0.25
+            headlight /= np.linalg.norm(headlight)
+            shade = np.clip(0.38 + 0.62 * np.abs(normals @ headlight), 0, 1)
         shade = np.where(normals @ forward < 0, shade * 0.8, shade)
         fill = np.clip(colour * shade[:, None], 0, 255).astype(np.uint8)
         screen_x = x * scale + big_w / 2
@@ -245,12 +274,13 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
         number = np.arange(len(corners), dtype=np.int64)
         onscreen = ~(((screen_x < -big_w).all(axis=1)) | ((screen_x > 2 * big_w).all(axis=1)) | ((screen_y < -big_h).all(axis=1)) | ((screen_y > 2 * big_h).all(axis=1)))
         screen_x, screen_y, depth, fill, number = screen_x[onscreen], screen_y[onscreen], depth[onscreen], fill[onscreen], number[onscreen]
+        mirror = [(skin[onscreen] @ axis) for axis in (right, upward, forward)] if stripes else []
         budget = MAX_TRIANGLES * 3
         for _ in range(6):          # big triangles cut into four until small on the picture, so far-to-near order is right almost everywhere
             if not len(depth):
                 break
             edges = np.stack([np.hypot(screen_x[:, a] - screen_x[:, b], screen_y[:, a] - screen_y[:, b]) for a, b in ((0, 1), (1, 2), (2, 0))], axis=1).max(axis=1)
-            big = edges > 24 * SCALE
+            big = edges > (6 if stripes else 24) * SCALE
             if not big.any() or len(depth) + 3 * int(big.sum()) > budget:
                 break
 
@@ -260,8 +290,16 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
                 pieces = [np.stack(row, axis=1) for row in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))]
                 return np.concatenate([values[~big], *pieces])
             screen_x, screen_y, depth = split(screen_x), split(screen_y), split(depth)
+            mirror = [split(values) for values in mirror]
             fill = np.concatenate([fill[~big], *[fill[big]] * 4])
             number = np.concatenate([number[~big], *[number[big]] * 4])
+        if stripes:      # where the mirrored line of sight points, up and down, cut into bands
+            a, b, c = (values.mean(axis=1) for values in mirror)
+            size = np.sqrt(a * a + b * b + c * c)
+            size[size == 0] = 1.0
+            b, c = b / size, c / size
+            angle = np.arcsin(np.clip(2 * c * b, -1, 1))
+            fill = np.where((np.floor(angle / math.pi * STRIPES) % 2 == 0)[:, None], np.uint8(245), np.uint8(30)) * np.ones((1, 3), dtype=np.uint8)
         order = np.argsort(depth.mean(axis=1))
         pen, hit_pen = ImageDraw.Draw(image), ImageDraw.Draw(hits)
         glass_pen, behind_pen = (ImageDraw.Draw(glass), ImageDraw.Draw(behind)) if glass else (None, None)
@@ -318,6 +356,21 @@ def render(scene: dict, camera: Camera, *, width: int = 800, height: int = 600, 
              'bodies_drawn': len(drawn), 'sampled': sampled, 'in_view': in_view, 'paths': shown_paths,
              'section': section and {'normal': _unit(section.get('normal') or (0, 0, 1)), 'point_mm': [round(v * 1000, 3) for v in (section.get('point_m') or camera.target)]}}
     return buffer.getvalue(), facts, {'image': hits, 'owner': triangle_owner, 'face': triangle_face, 'corners': triangle_corners}
+
+
+def ramp(found, low, high, reverse=False):
+    """An (n, 3) colour per value: blue at low, through cyan, green and yellow, to red at high (the other way with reverse); grey where there is none."""
+    import numpy as np
+    stops = np.asarray([(40, 70, 200), (40, 170, 220), (60, 180, 80), (240, 200, 40), (215, 50, 40)], dtype=float)
+    share = np.clip((np.asarray(found, dtype=float) - low) / ((high - low) or 1.0), 0, 1)
+    if reverse:
+        share = 1 - share
+    at = share * (len(stops) - 1)
+    i = np.minimum(np.floor(np.nan_to_num(at)).astype(int), len(stops) - 2)
+    w = (np.nan_to_num(at) - i)[:, None]
+    out = stops[i] * (1 - w) + stops[i + 1] * w
+    out[np.isnan(share)] = (150, 150, 150)
+    return out
 
 
 def _length(points) -> float:

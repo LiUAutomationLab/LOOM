@@ -13,7 +13,7 @@
           0.5
         ]
       },
-      "why": "the library Pawn (User Library/ChessSet/library/Pawn.mt) builds to 11451.7 mm3; the copy lost its bottom line (open profile) and one fillet radius lost its unit (1 m)"
+      "why": "the library Pawn (User Library/ChessSet/Parts/Made/Pawn.mt) builds to 11451.7 mm3; the copy lost its bottom line (open profile) and one fillet radius lost its unit (1 m)"
     }
   ]
 }

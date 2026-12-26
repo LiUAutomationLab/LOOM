@@ -1,8 +1,9 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { askPlace } from './askPlace.js';
+import { t } from './i18n/index.js';
 
-// "Ask about this part", the first row of a right-click menu: it opens a one-line prompt bar just above the menu, a little wider than it, so every
+// "Ask about this", the first row of a right-click menu: it opens a one-line prompt bar just above the menu, a little wider than it, so every
 // other command stays in view. Near the top of the window the menu moves down to make room. Enter (or the arrow) sends the question to the chat;
 // Escape closes the bar.
 export default function AskFlyout({ name, onAsk, onClose }) {
@@ -15,9 +16,9 @@ export default function AskFlyout({ name, onAsk, onClose }) {
     setPlace({ left: found.left, top: found.top, width: found.width });
   }, []);
   const send = () => { if (text.trim()) onAsk(text.trim()); };
-  return <div ref={box} className="ask-bar" style={place} role="dialog" aria-label={`Ask about ${name}`}>
-    <input autoFocus value={text} placeholder={`Ask about ${name}…`} aria-label={`Ask about ${name}`} onChange={event => setText(event.target.value)}
+  return <div ref={box} className="ask-bar" style={place} role="dialog" aria-label={t('Ask about {name}', { name: name })}>
+    <input autoFocus value={text} placeholder={t('Ask about {name}…', { name: name })} aria-label={t('Ask about {name}', { name: name })} onChange={event => setText(event.target.value)}
       onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') send(); else if (event.key === 'Escape') onClose(); }} />
-    <button type="button" className="ask-send" aria-label="Send the question" title="Send (Enter)" onClick={send}><ArrowUp size={14} /></button>
+    <button type="button" className="ask-send" aria-label={t('Send the question')} title={t('Send (Enter)')} onClick={send}><ArrowUp size={14} /></button>
   </div>;
 }

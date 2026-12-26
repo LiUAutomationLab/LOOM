@@ -5,6 +5,7 @@ import ChatMarkdown from './chat/ChatMarkdown.jsx';
 import { fileTitle, fileUrl, localLink, picturesBeside, readable } from './libraryFiles.js';
 import './chat/chatCards.css';   // how ChatMarkdown's tables and code look
 import './libraryFileView.css';
+import { t } from './i18n/index.js';
 
 // A picture or a text document of a project, opened from the Library to look at: a picture as large as the window with the folder's other
 // pictures before and after it, a text document as a page. Nothing is changed from here.
@@ -40,25 +41,25 @@ export default function LibraryFileView({ file, files, onOpen, onClose }) {
     const target = localLink(part.href);
     if (!target) return null;
     const found = files.find(row => row.path === target.path), name = target.path.split('/').pop();
-    if (target.kind === 'picture' && found) return <button type="button" key={key} className="library-doc-picture" title={`Open ${name}`} onClick={() => onOpen(found)}><img src={fileUrl(found.path)} alt={fileTitle(found)} loading="lazy" /></button>;
-    if (found) return <button type="button" key={key} className="library-doc-link" title={`Open ${name}`} onClick={() => onOpen(found)}>{label}</button>;
-    if (/\.mt$/i.test(target.path)) return <button type="button" key={key} className="library-doc-link" title={`Open ${name}`} onClick={() => { onClose(); window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: target.path } })); }}>{label}</button>;
-    return <span key={key} title={`${target.path} is not a file the Library can open`}>{label}</span>;
+    if (target.kind === 'picture' && found) return <button type="button" key={key} className="library-doc-picture" title={t('Open {name}', { name: name })} onClick={() => onOpen(found)}><img src={fileUrl(found.path)} alt={fileTitle(found)} loading="lazy" /></button>;
+    if (found) return <button type="button" key={key} className="library-doc-link" title={t('Open {name}', { name: name })} onClick={() => onOpen(found)}>{label}</button>;
+    if (/\.mt$/i.test(target.path)) return <button type="button" key={key} className="library-doc-link" title={t('Open {name}', { name: name })} onClick={() => { onClose(); window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: target.path } })); }}>{label}</button>;
+    return <span key={key} title={t('{path} is not a file the Library can open', { path: target.path })}>{label}</span>;
   } };
   return createPortal(<div className="modal-backdrop library-file-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={box} tabIndex={-1} className={`library-file-view ${file.kind}`} role="dialog" aria-modal="true" aria-labelledby="library-file-title" onKeyDown={keys}>
       <header>
         <h2 id="library-file-title" title={file.path}>{fileTitle(file)}</h2>
         {pictures.length > 1 && <span className="library-file-count">{at + 1} of {pictures.length}</span>}
-        <button type="button" className="icon-button" aria-label="Close" title="Close (Esc)" onClick={onClose}><X size={17} /></button>
+        <button type="button" className="icon-button" aria-label={t('Close')} title={t('Close (Esc)')} onClick={onClose}><X size={17} /></button>
       </header>
       {error ? <p className="library-file-error" role="alert">{error}</p>
         : file.kind === 'picture' ? <div className="library-file-picture">
-          {pictures.length > 1 && <button type="button" className="icon-button" aria-label="Previous picture" title="Previous picture (left arrow)" onClick={() => step(-1)}><ChevronLeft size={20} /></button>}
+          {pictures.length > 1 && <button type="button" className="icon-button" aria-label={t('Previous picture')} title={t('Previous picture (left arrow)')} onClick={() => step(-1)}><ChevronLeft size={20} /></button>}
           <img key={file.path} src={fileUrl(file.path)} alt={fileTitle(file)} onError={() => setError(`${file.name} could not be shown.`)} />
-          {pictures.length > 1 && <button type="button" className="icon-button" aria-label="Next picture" title="Next picture (right arrow)" onClick={() => step(1)}><ChevronRight size={20} /></button>}
+          {pictures.length > 1 && <button type="button" className="icon-button" aria-label={t('Next picture')} title={t('Next picture (right arrow)')} onClick={() => step(1)}><ChevronRight size={20} /></button>}
         </div>
-        : <div className="library-doc" tabIndex={0} role="region" aria-label={fileTitle(file)}>{text === null ? <p>Opening…</p> : <ChatMarkdown text={readable(text, file.path)} links={links} />}</div>}
+        : <div className="library-doc" tabIndex={0} role="region" aria-label={fileTitle(file)}>{text === null ? <p>{t('Opening…')}</p> : <ChatMarkdown text={readable(text, file.path)} links={links} />}</div>}
     </section>
   </div>, document.body);
 }

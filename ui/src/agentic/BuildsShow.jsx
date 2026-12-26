@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy, RotateCcw } from 'lucide-react';
 import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
+import { t } from '../i18n/index.js';
 
 const times = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -18,20 +19,20 @@ export default function BuildsShow({ setNotice }) {
   const copy = () => navigator.clipboard.writeText(data.markdown).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }, () => setNotice?.('The report could not be copied.'));
   const found = data && (data.faults.length > 0 || data.refusals.length > 0);
   return <section className="ag-builds">
-    <h3>What the builds show</h3>
-    <p className="ag-muted">Faults seen in more than one build. <InfoTip about="the list">Faults that more than one build had, and calls a tool refused more than once, in every project. Each names the skill or tool to improve. Nothing is changed by itself.</InfoTip></p>
-    {problem && <p className="ag-warning">{problem} <button type="button" className="button" onClick={load}>Retry</button></p>}
-    {!data ? !problem && <p className="ag-muted">Reading the runs…</p> : <>
-      <div className="ag-toolbar"><span className="ag-muted">{times(data.runs, 'run')} read, {data.judged} with a build quality score{data.mean_score != null ? `, ${data.mean_score} of 100 on average` : ''}{data.once ? `. ${times(data.once, 'other finding')} seen only once` : ''}.</span>
-        <button type="button" className="button" onClick={load}><RotateCcw size={13} aria-hidden="true" /> Read again</button>
-        {found && <button type="button" className="button" title="Copy it as text, for a task or an issue" onClick={copy}>{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />} {copied ? 'Copied' : 'Copy report'}</button>}</div>
-      {data.judged === 0 && <p className="ag-muted">No build has a score yet: each one gets it from now on, when it ends.</p>}
-      {data.faults.length > 0 && <><h4 className="ag-group">Skills to improve <small className="ag-muted">{data.faults.length}</small></h4>
-        <ul className="ag-findings">{data.faults.map(row => <li key={row.kind} data-level={row.level}><b>{row.title}</b> <small className="ag-muted">{times(row.builds, 'build')}{row.mended ? `, ${row.mended} mended it when told` : ''} · skill <code>{row.skill}</code></small>
+    <h3>{t('What the builds show')}</h3>
+    <p className="ag-muted">{t('Faults seen in more than one build.')} <InfoTip about={t('the list')}>{t('Faults that more than one build had, and calls a tool refused more than once, in every project. Each names the skill or tool to improve. Nothing is changed by itself.')}</InfoTip></p>
+    {problem && <p className="ag-warning">{problem} <button type="button" className="button" onClick={load}>{t('Retry')}</button></p>}
+    {!data ? !problem && <p className="ag-muted">{t('Reading the runs…')}</p> : <>
+      <div className="ag-toolbar"><span className="ag-muted">{times(data.runs, 'run')} {t('read,')} {data.judged} {t('with a build quality score')}{data.mean_score != null ? t(', {mean_score} of 100 on average', { mean_score: data.mean_score }) : ''}{data.once ? `. ${times(data.once, 'other finding')} seen only once` : ''}.</span>
+        <button type="button" className="button" onClick={load}><RotateCcw size={13} aria-hidden="true" /> {t('Read again')}</button>
+        {found && <button type="button" className="button" title={t('Copy it as text, for a task or an issue')} onClick={copy}>{copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />} {copied ? t('Copied') : t('Copy report')}</button>}</div>
+      {data.judged === 0 && <p className="ag-muted">{t('No build has a score yet: each one gets it from now on, when it ends.')}</p>}
+      {data.faults.length > 0 && <><h4 className="ag-group">{t('Skills to improve')} <small className="ag-muted">{data.faults.length}</small></h4>
+        <ul className="ag-findings">{data.faults.map(row => <li key={row.kind} data-level={row.level}><b>{row.title}</b> <small className="ag-muted">{times(row.builds, 'build')}{row.mended ? t(', {mended} mended it when told', { mended: row.mended }) : ''} {t('· skill')} <code>{row.skill}</code></small>
           <p>{row.suggestion}</p><Evidence row={row} /></li>)}</ul></>}
-      {data.refusals.length > 0 && <><h4 className="ag-group">Tools to improve <small className="ag-muted">{data.refusals.length}</small></h4>
+      {data.refusals.length > 0 && <><h4 className="ag-group">{t('Tools to improve')} <small className="ag-muted">{data.refusals.length}</small></h4>
         <ul className="ag-findings">{data.refusals.map(row => <li key={`${row.tool} ${row.said}`} data-level="medium"><b><code>{row.tool}</code></b> <small className="ag-muted">refused {times(row.times, 'time')} in {times(row.builds, 'run')}</small>
           <p className="ag-said">{row.example}</p><p>{row.suggestion}</p><Evidence row={row} /></li>)}</ul></>}
-      {!found && <p className="ag-muted">Nothing happened more than once yet.</p>}</>}
+      {!found && <p className="ag-muted">{t('Nothing happened more than once yet.')}</p>}</>}
   </section>;
 }

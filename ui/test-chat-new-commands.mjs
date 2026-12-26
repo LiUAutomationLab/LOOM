@@ -64,7 +64,7 @@ test('/part and /assembly open New MT file on their tile with the name and summa
   assert.match(card.lines[0], /Choose a name/);
 });
 
-test('/document opens New specification in Documents with the name, and writes nothing', () => {
+test('/document opens New document in Documents with the name, and writes nothing', () => {
   const { fired, fire } = recorder();
   const card = noWrites(() => openNewDocument('wing spar specification', { sourcePath: 'User Library/Wing/Wing.mt', project: 'Wing' }, fire));
   assert.deepEqual(fired.map(row => row.name), ['mt-workspace-change', 'mt-docs']);
@@ -96,6 +96,6 @@ test('the panel, the dialog and the Documents form are wired to these flows', ()
   assert.ok(listener.includes('setCreateOpen(true)') && listener.includes('withSummary(starter.source, summary)'));
   assert.ok(!/api\(|create\(/.test(listener), 'the listener only opens the dialog');
   const take = docs.slice(docs.indexOf('const takeAsked'), docs.indexOf('useEffect(takeAsked'));
-  assert.ok(take.includes('takeNewDocument()') && take.includes('setName(wanted.name)'));
+  assert.ok(take.includes('takeNewDocument()') && take.includes("'mt-docs-new'"), 'the one New document window opens (DOC-068)');
   assert.ok(!/api\(|create\(/.test(take), 'the form is only filled in');
 });

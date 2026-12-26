@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
 import { contextItems, pushRecent } from './src/sketch/sketchMenus.js';
 import { enterAction } from './src/sketch/sketchInput.js';
 import * as hints from './src/sketch/sketchHints.js';
+import { readSource } from './testSource.mjs';
 
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const editor = read('./src/sketch/SketchEditor.jsx'), keys = read('./src/sketch/sketchKeyHandler.js');      // the key handler (audit SK-046)
 const line = (name, a, b) => ({ name, t: 'line', a, b });
 

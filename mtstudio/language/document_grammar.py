@@ -6,7 +6,8 @@ the way the 3D sketch forms are a second list in sketch_grammar.py.
 
 Each form says where it is written (`place`) so the tests put its example there and hold it to the real parser:
     file      a section of the file, beside descriptor            document  a block inside document { }
-    words     words that may follow any block, before its ;      table     a line inside a table's { }
+    words     words that may follow a block, before its ;        table     a line inside a table's { }
+              (which block takes which word: parser.BLOCK_WORDS, printed by block_words())
     drawing   a block of a drawing                                views     a line inside a drawing's views { }
 The prose (why, and what each part means in depth) stays in docs/architecture/MT_DOCUMENT_GRAMMAR.md; the forms are here."""
 from __future__ import annotations
@@ -41,6 +42,10 @@ FORMS: list[Form] = [
       'requires { "ISO 273"; "ISO 4762@B"; }'),
     F('languages', 'file', 'languages { written <code>; show <code>; <code> { "<label>" = "<translation>"; } }', 'translations of labels; '
       'without it a document is in one language', 'languages { written en; show sv; sv { "Scope" = "Omfattning"; } }'),
+    F('revisions', 'file', 'revisions { <rev> "<YYYY-MM-DD>" "<what changed>" [by "<name>"]; ... }', 'the revision history, oldest first; '
+      'its last row is the revision the descriptor says', 'revisions { A "2026-11-12" "First issue" by "Ann Berg"; }'),
+    F('approvals', 'file', 'approvals { prepared|reviewed|checked|approved "<name>" ["<YYYY-MM-DD>"]; ... }', 'who signed the document '
+      'for what', 'approvals { prepared "Ann Berg" "2026-11-12"; approved "Cia Lund"; }'),
     # ---- blocks inside document { }
     F('section', 'document', 'section|clause|procedure ["<anchor>"] "<title>" { <blocks> }', 'a part of the document holding blocks; a clause '
       'or procedure may have an anchor first', 'section "1 Scope" { paragraph "What the dart must achieve."; }'),
@@ -79,6 +84,20 @@ FORMS: list[Form] = [
       'identity I-1 resolved "CL-4 plate" same "CL4-P02" basis "same drawing number";'),
     F('attachment', 'document', 'attachment <ID> "<name>" file "<path>" [type "<mime>"] [bytes <n>] [sha256 "<hash>"];', 'a file the document '
       'carries', 'attachment F-9 "drawing.pdf" file "attachments/drawing.pdf" type "application/pdf";'),
+    F('equation', 'document', 'equation [<ID>] "<formula>";', 'a formula as written; with an id (E-1) it is numbered and can be cited',
+      'equation E-1 "F = m * a";'),
+    F('quote', 'document', 'quote "<words>" [source "<where they come from>"];', 'words taken as they were written elsewhere',
+      'quote "Bolts shall be tightened dry." source "ISO 898-1, 9.2";'),
+    F('footnote', 'document', 'footnote <ID> "<text>";', 'a note at the foot of the page; the text cites it as {#<ID>} and shows its number',
+      'footnote N-1 "Measured at 20 °C.";'),
+    F('contents', 'document', 'contents;', 'the table of contents: sections, tables and figures with their numbers', 'contents;'),
+    F('pagebreak', 'document', 'pagebreak;', 'on paper, what follows starts on a new page', 'pagebreak;'),
+    F('titlepage', 'document', 'titlepage ["<line under the title>"];', 'a cover page from the descriptor (title, id, revision, status, date, owner), then a new page',
+      'titlepage "For the design review board";'),
+    F('code', 'document', 'code [<ID>] "<lines>" [language "<language>"];', 'code or a command shown as written; the quotes may hold several lines',
+      'code "python -m mtstudio.studio.studio_server --port 3031" language "shell";'),
+    F('{#id}', 'document', '"... {#<ID>} ..."', 'a reference inside text: {#T-1} prints Table 1, {#F-2} Figure 2, {#4.2} the clause, '
+      '{#N-1} the footnote number; it follows a renumbering', 'paragraph "The loads are in {#T-1}.";'),
     # ---- words after a block (before its semicolon)
     F('at', 'words', 'at page <n> [line <n>] | at sheet "<name>" cell "<A1>" | ...', 'where the block came from in the raw file (also bbox, '
       'message, paragraph)', 'paragraph "Text read from page 2." at page 2 line 14;'),
@@ -202,9 +221,21 @@ def _rows(forms: list[Form]) -> list[str]:
         f"| `{form.pattern.replace('|', '&#124;')}` | {form.place} | {form.meaning.replace('|', '&#124;')} | `{form.example.replace('|', '&#124;')}` |" for form in forms]
 
 
+def block_words() -> list[str]:
+    """Which words each block takes, from the table the parser reads with (parser.BLOCK_WORDS): not every word follows every block."""
+    words = sorted({word for allowed in _doc.BLOCK_WORDS.values() for word in allowed})
+    blocks: dict = {}
+    for block, allowed in _doc.BLOCK_WORDS.items():
+        blocks.setdefault(tuple(sorted(allowed)), []).append(block)
+    return ['| Blocks | ' + ' | '.join(f'`{word}`' for word in words) + ' |', '|---|' + '---|' * len(words)] + [
+        f"| {', '.join(names)} | " + ' | '.join('yes' if word in allowed else '' for word in words) + ' |' for allowed, names in blocks.items()]
+
+
 def reference() -> str:
     """docs/architecture/MT_DOCUMENT_STATEMENTS.md, written by tools/gen_mt_statements.py."""
     return '\n'.join(['# MT documents and drawings: the statements', '',
                       'Generated from mtstudio/language/document_grammar.py by tools/gen_mt_statements.py; every example is read by the parser '
                       '(tests/test_mt_grammar.py). Why and how in depth: MT_DOCUMENT_GRAMMAR.md and MT_DRAWINGS.md.', '',
-                      '## Documents', ''] + _rows(FORMS) + ['', '## Drawings (a document of profile draw)', ''] + _rows(DRAWING_FORMS)) + '\n'
+                      '## Documents', ''] + _rows(FORMS) + ['', '## Words after each block', '',
+                      'A word not marked for a block is refused there. A table row and a table statement take at, confidence, review, applies, mark and means.', ''] + block_words()
+                     + ['', '## Drawings (a document of profile draw)', ''] + _rows(DRAWING_FORMS)) + '\n'

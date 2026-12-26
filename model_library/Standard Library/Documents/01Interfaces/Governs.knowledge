@@ -1,0 +1,6 @@
+knowledge Documents.Interfaces.Governs {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person; reserved-for-SPS2027 answer from the user 2026-12-21";
+  useWhen "Use it to type how a document clause constrains a model parameter, with its clause, parameter and rule; it is an interface only.";
+  works "reserved for the SPS2027 adapter: no class implements it yet, and its SPS mapping is a placeholder";
+  notFor "saying what governs a model today: a knowledge object's governedBy does that";
+}

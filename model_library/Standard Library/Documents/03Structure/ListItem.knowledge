@@ -1,0 +1,4 @@
+knowledge Documents.Structure.ListItem {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for one item of a document list, with its text and its place in the list, inside a List.";
+}

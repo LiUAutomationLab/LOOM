@@ -3,7 +3,7 @@ MT TableAssembly {
   descriptor { role Assembly; version "0.1"; usage Template; }
 
   // What the assembly is and what it is for, as the library shows it.
-  about { summary "The parametric table as an assembly: an oak top lifted to leg height, four round legs fixed under its corners, and a storage box and a glass cup standing on it. Each part is its own file in library/."; }
+  about { summary "The parametric table as an assembly: an oak top lifted to leg height, four round legs fixed under its corners, and a storage box and a glass cup standing on it. Each part is its own file in Parts/Made/."; }
 
   // What comes out: each part, as the joints placed it.
   outputs {
@@ -16,7 +16,7 @@ MT TableAssembly {
     output Solid cup source steps.cupOnTop.solid;
   }
 
-  // Changeable inputs: the same names as Table.mt, so a study can move between them.
+  // Changeable inputs: the sizes of the table.
   parameters {
     parameter Length tableLength domain [0.1 m,10 m] default 1.6 m;
     parameter Length tableWidth domain [0.1 m,10 m] default 0.9 m;
@@ -28,38 +28,23 @@ MT TableAssembly {
 
   // Steps: bring in the parts, lift the top to leg height, then fix the legs under it and the box and cup on it.
   steps {
-    // parts, each from its own file in library/
-    module Table.library.OakTableTop topPart;
+    // parts, each from its own file in Parts/Made/
+    module Table.Parts.Made.OakTableTop topPart;
     topPart.length = inputs.tableLength;
     topPart.width = inputs.tableWidth;
     topPart.thickness = inputs.topThickness;
-    module Table.library.TableLeg legPart;
+    topPart.inset = inputs.inset;
+    module Table.Parts.Made.TableLeg legPart;
     legPart.height = inputs.legHeight;
     legPart.radius = inputs.legRadius;
-    module Table.library.StorageBox boxPart;
-    module Table.library.Cup cupPart;
+    module Table.Parts.Made.StorageBox boxPart;
+    module Table.Parts.Made.Cup cupPart;
 
-    // frames on the parts: each part's own origin, and the head of a leg
+    // each part's own origin, and the place of the top's corner: at leg height
     module Geometry.Points.PointXYZ partOrigin;
     partOrigin.x = 0 m; partOrigin.y = 0 m; partOrigin.z = 0 m;
-    module Geometry.Points.PointXYZ legHead;
-    legHead.x = 0 m; legHead.y = 0 m; legHead.z = inputs.legHeight;
-
-    // frames in the table: the top's corner at leg height, the four leg places under it, the two places on it
     module Geometry.Points.PointXYZ underCorner;
     underCorner.x = 0 m; underCorner.y = 0 m; underCorner.z = inputs.legHeight;
-    module Geometry.Points.PointXYZ under_1;
-    under_1.x = inputs.inset; under_1.y = inputs.inset; under_1.z = inputs.legHeight;
-    module Geometry.Points.PointXYZ under_2;
-    under_2.x = inputs.tableLength - inputs.inset; under_2.y = inputs.inset; under_2.z = inputs.legHeight;
-    module Geometry.Points.PointXYZ under_3;
-    under_3.x = inputs.inset; under_3.y = inputs.tableWidth - inputs.inset; under_3.z = inputs.legHeight;
-    module Geometry.Points.PointXYZ under_4;
-    under_4.x = inputs.tableLength - inputs.inset; under_4.y = inputs.tableWidth - inputs.inset; under_4.z = inputs.legHeight;
-    module Geometry.Points.PointXYZ boxPlace;
-    boxPlace.x = 0.5 m; boxPlace.y = 0.3 m; boxPlace.z = inputs.legHeight + inputs.topThickness;
-    module Geometry.Points.PointXYZ cupPlace;
-    cupPlace.x = 1.1 m; cupPlace.y = 0.45 m; cupPlace.z = inputs.legHeight + inputs.topThickness;
 
     // the top: its corner lifted to leg height
     module Geometry.Joints.RigidJoint topOnLegs;
@@ -67,26 +52,26 @@ MT TableAssembly {
     topOnLegs.fromPoint = partOrigin.point;
     topOnLegs.toPoint = underCorner.point;
 
-    // the legs: each leg's head fixed under the top, inset from a corner
+    // the legs: each leg's head fixed to its place under the top, so it follows the top
     module Geometry.Joints.RigidJoint leg1Under;
     leg1Under.solid = legPart.solid; leg1Under.parent = topOnLegs.solid;
-    leg1Under.fromPoint = legHead.point; leg1Under.toPoint = under_1.point;
+    leg1Under.fromPoint = legPart.top; leg1Under.toPoint = topPart.leg1; leg1Under.toFrame = "parent";
     module Geometry.Joints.RigidJoint leg2Under;
     leg2Under.solid = legPart.solid; leg2Under.parent = topOnLegs.solid;
-    leg2Under.fromPoint = legHead.point; leg2Under.toPoint = under_2.point;
+    leg2Under.fromPoint = legPart.top; leg2Under.toPoint = topPart.leg2; leg2Under.toFrame = "parent";
     module Geometry.Joints.RigidJoint leg3Under;
     leg3Under.solid = legPart.solid; leg3Under.parent = topOnLegs.solid;
-    leg3Under.fromPoint = legHead.point; leg3Under.toPoint = under_3.point;
+    leg3Under.fromPoint = legPart.top; leg3Under.toPoint = topPart.leg3; leg3Under.toFrame = "parent";
     module Geometry.Joints.RigidJoint leg4Under;
     leg4Under.solid = legPart.solid; leg4Under.parent = topOnLegs.solid;
-    leg4Under.fromPoint = legHead.point; leg4Under.toPoint = under_4.point;
+    leg4Under.fromPoint = legPart.top; leg4Under.toPoint = topPart.leg4; leg4Under.toFrame = "parent";
 
-    // the box and the cup stand on the top
+    // the box and the cup stand in their places on the top
     module Geometry.Joints.RigidJoint boxOnTop;
     boxOnTop.solid = boxPart.solid; boxOnTop.parent = topOnLegs.solid;
-    boxOnTop.fromPoint = partOrigin.point; boxOnTop.toPoint = boxPlace.point;
+    boxOnTop.fromPoint = partOrigin.point; boxOnTop.toPoint = topPart.box; boxOnTop.toFrame = "parent";
     module Geometry.Joints.RigidJoint cupOnTop;
     cupOnTop.solid = cupPart.solid; cupOnTop.parent = topOnLegs.solid;
-    cupOnTop.fromPoint = partOrigin.point; cupOnTop.toPoint = cupPlace.point;
+    cupOnTop.fromPoint = partOrigin.point; cupOnTop.toPoint = topPart.cup; cupOnTop.toFrame = "parent";
   }
 }

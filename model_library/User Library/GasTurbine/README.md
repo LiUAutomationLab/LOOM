@@ -4,7 +4,7 @@ A single-shaft industrial gas turbine of about 50 MW, written in MT. Every stage
 in detail: blade roots, platforms, slots, hooks, seals, and cooling holes in the first two turbine stages. The burners, bearings, casings and piping are simpler.
 
 **A study model of our own design**, sized from public figures and our own gas path calculation. It is not certified and cannot be built from.
-The [specification](Docs/Specification.md) says which numbers are public, calculated or assumed, and the [breakdown](Docs/Breakdown.md) says how detailed
+The [specification](Documents/Specification.md) says which numbers are public, calculated or assumed, and the [breakdown](Documents/Breakdown.md) says how detailed
 each section is and what is missing.
 
 ![The casing fades away over the compressor, the burners and the combustor](Pictures/02-casing-fades-away.jpg)

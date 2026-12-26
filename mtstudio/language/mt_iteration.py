@@ -25,6 +25,9 @@ def field_of(kind, name):
         import difflib
         near = difflib.get_close_matches(name, sorted(fields), 1)
         what = f"{kind} has no declared field or output '{name}'" if isinstance(kind, str) else f"There is no declared field or input named '{name}'"   # a record type is named; a plain dict is a set of inputs or a module's outputs
+        if name == 'parts' and isinstance(kind, dict) and any(value in ('Solid', 'List<Solid>') for value in fields.values()):      # not an assembly: no parts list
+            what += '. Only an assembly (role Assembly) gives a parts list; solidsOf(<module>) takes every solid this one gives, solidsOf(<module>, "", "Fastener") all but some'
+            near = []
         raise DescriptorError(what + (f". Did you mean '{near[0]}'?" if near else '') + (f" It has: {', '.join(sorted(fields))}" if fields else ''))
     return fields[name]
 
@@ -83,10 +86,53 @@ def said(kind):
 
 
 FUNCTIONS = {'range': 'whole numbers (Integer): for a number worked out from sizes write range(floor(a / b)), or ceil or round', 'count': 'one list', 'contains': 'a list and a value', 'distinct': 'one list', 'zipStrict': 'two or more lists',
-             'enumerate': 'one list', 'sortBy': 'a list and a field name in quotes', 'greaterOrEqual': 'two values with the same unit', 'bind': 'a method and its context',
+             'enumerate': 'one list', 'concat': 'lists (or single values) of one type, to join in order', 'flatten': 'one list of lists', 'solidsOf': 'a module, then optionally the start of the output names to take and of those to leave out, in quotes', 'sortBy': 'a list and a field name in quotes', 'greaterOrEqual': 'two values with the same unit', 'bind': 'a method and its context, or a class and its inputs by name ({x: item, y: 0 m}) with the output to collect',
              'invoke': 'a method and its item', 'specNames': 'the name of a spec pack in quotes', 'Pick': 'three lengths, then optionally three direction numbers and the name of a face or edge in quotes',
              'Face': 'the name of a face of the part in quotes, then optionally three lengths: a point near it'}
 OTHER_WORDS = {'len': 'count', 'length': 'count', 'size': 'count', 'int': 'trunc', 'ceiling': 'ceil', 'power': 'pow', 'sum': None}
+
+
+def _module_name(item):
+    path = [part for part in item.get('path') or [] if part not in ('algorithm', 'steps', 'geometry')]
+    return '.'.join(path) or 'this module'
+
+
+def list_kind(node, args):
+    """concat(a, b, ...): lists, or single values, of one type joined in order; flatten(xs): a list of lists made one list;
+    solidsOf(m[, "Prefix"[, "Not"]]): every Solid and List<Solid> output of the module m, in the order it declares them (only those whose name
+    starts with Prefix, and not with Not). The runtime is mt_compute.list_function."""
+    name = node['name']
+    if name == 'concat':
+        if not args:
+            raise DescriptorError('concat takes one or more lists, such as concat(a.parts, [b.solid])')
+        kinds = []
+        for item, actual in zip(node['arguments'], args):
+            if isinstance(actual, dict):
+                raise DescriptorError(f"concat takes lists or single values; {_module_name(item)} is a whole module result. "
+                                      'Name the output (m.parts), or take every solid with solidsOf(m)')
+            try: kinds.append(element_of(actual))
+            except DescriptorError: kinds.append(actual)
+        known = [kind for kind in kinds if kind != 'Unknown']
+        common = next((kind for kind in known if isinstance(kind, str) and all(isinstance(other, str) and compatible(other, kind) for other in known)), None)
+        if known and common is None:
+            raise DescriptorError('concat joins lists of one type; it was given ' + ', '.join(str(said(kind)) for kind in kinds))
+        return list_of(common or 'Unknown')
+    if name == 'flatten':
+        if len(args) != 1:
+            raise DescriptorError('flatten takes one list of lists, such as flatten([a.parts, b.parts])')
+        return list_of(element_of(element_of(args[0])))
+    if not args or not isinstance(args[0], dict) or len(args) > 3 or any(arg != 'String' for arg in args[1:]):
+        raise DescriptorError('solidsOf takes a module (its name, such as wingbeam), then optionally the start of the output names to take '
+                              'and the start of those to leave out: solidsOf(wingbeam), solidsOf(wingbeam, "Fastener"), solidsOf(wingbeam, "", "Fastener")')
+    solid = sorted(key for key, kind in args[0].items() if kind in ('Solid', 'List<Solid>') and not (key == 'parts' and len(args) > 1))   # a name filter chooses among the outputs, not the assembly's whole list
+    if not solid:
+        raise DescriptorError('solidsOf found no Solid output on ' + _module_name(node['arguments'][0]))
+    words = [item.get('value') if item.get('kind') == 'string' else None for item in node['arguments'][1:]]
+    if words and all(word is not None for word in words):
+        take, leave = (words + [''])[:2]
+        if not any(key.startswith(take) and not (leave and key.startswith(leave)) for key in solid):
+            raise DescriptorError(f'solidsOf takes no output with these names; its solid outputs are: {", ".join(solid[:40])}')
+    return 'List<Solid>'
 
 
 def _call_problem(name, args):
@@ -112,6 +158,49 @@ def _unknown_name(path, env):
     near = difflib.get_close_matches(path[0], sorted(names), 1)
     if path[0] in (env.get('inputs') or {}): near = ['inputs.' + path[0]]
     return 'Unknown MT symbol ' + '.'.join(path) + (f': there is no module or value called {path[0]}' if len(path) > 1 else '') + (f". Did you mean {'.'.join([near[0], *path[1:]])}?" if near else '')
+
+
+def is_named_bind(node):
+    return node.get('kind') == 'call' and node.get('name') == 'bind' and len(node['arguments']) in (2, 3) and node['arguments'][1].get('kind') == 'record'
+
+
+def named_bind_type(node, env, expected):
+    """bind(Geometry.Points.PointXYZ, {x: item, y: 0 m}, point) given to a Method<T, R> input: each named input is checked with `item` a T,
+    and the output collected must be an R. Returns `expected` when it fits (mt_compute.named_bind runs it)."""
+    from mtstudio.language.mt_composites import method_class
+    from mtstudio.language.mt_types import split_type
+    _, wanted = split_type(expected) if expected.startswith('Method<') else (None, [])
+    if len(wanted) != 2:
+        raise DescriptorError(f'bind with named inputs gives a method of one item: it cannot bind to {expected}')
+    head = node['arguments'][0]
+    if head.get('kind') != 'ref' or head['path'][0] in env or '@catalog' not in env:
+        raise DescriptorError('bind with named inputs takes a class name first, as bind(Geometry.Points.PointXYZ, {x: item})')
+    name = '.'.join(head['path'])
+    try:
+        definition = method_class(env['@catalog'], name)
+    except ValueError as exc:
+        raise DescriptorError(f'bind: no class {name}') from exc
+    signature = definition['method_signature']
+    inputs = {p['name']: p['type'] for p in [*signature['value_inputs'], *signature['geometry_inputs']]}
+    outputs = {p['name']: p['type'] for p in signature['outputs']}
+    if len(node['arguments']) == 3:
+        pick = node['arguments'][2]
+        output = pick['value'] if pick.get('kind') == 'string' else '.'.join(pick['path']) if pick.get('kind') == 'ref' else None
+    else:
+        output = next(iter(outputs)) if len(outputs) == 1 else None
+    if output not in outputs:
+        raise DescriptorError(f"bind: name the output of {name} to collect, one of {', '.join(outputs)}" if len(node['arguments']) == 2
+                              else f"bind: {name} has no output {output} (its outputs: {', '.join(outputs)})")
+    scope = {**env, 'item': wanted[0]}
+    for key, field in node['arguments'][1]['fields'].items():
+        if key not in inputs:
+            raise DescriptorError(f"bind: {name} has no input {key} (its inputs: {', '.join(inputs)})")
+        actual = infer(field, scope)
+        if not accepts(actual, inputs[key]):
+            raise DescriptorError(f'bind: {said(actual)} cannot bind to {inputs[key]} input {key} of {name}')
+    if not accepts(outputs[output], wanted[1]):
+        raise DescriptorError(f'bind: the output {output} of {name} is {outputs[output]}, not the {wanted[1]} this method must give')
+    return expected
 
 
 def infer(node, env):
@@ -192,6 +281,8 @@ def infer(node, env):
             if left!='Integer' or right!='Integer':raise DescriptorError('Remainder requires Integer operands')
             return 'Integer'
         if op=='+' and left==right=='String': return 'String'     # text joined: "Weld " + name
+        if op == '+' and any(isinstance(side, (str, tuple)) and str(side).startswith(('List<', "('List'")) for side in (left, right)):
+            raise DescriptorError('+ does not join lists: write concat(a, b), or flatten([a, b]) for a list of lists')
         if not dl or not dr: raise DescriptorError('Arithmetic requires scalar numeric operands')
         op = node['operator']
         if op in {'+', '-'} and dl == dr: return left if dl != 'scalar' or left == right == 'Integer' else 'Real'
@@ -204,6 +295,8 @@ def infer(node, env):
         if result: return TYPE_OF[result]
         raise DescriptorError('Incompatible units in MT arithmetic')
     if kind == 'call':
+        if is_named_bind(node):
+            raise DescriptorError('bind with named inputs goes straight to a method input, such as a Map\'s method: m.method = bind(Class, {x: item})')
         args = [infer(arg, env) for arg in node['arguments']]
         if node['name'] == 'fromSketch':      # layout.points.pivot: mt_sketch_names
             from mtstudio.language.mt_sketch_names import kind_of as sketch_kind
@@ -225,6 +318,8 @@ def infer(node, env):
             if not accepts(args[1],contract[0]): raise DescriptorError(f'{args[1]} cannot bind to {contract[0]} method item')
             return contract[1]
         if node['name'] == 'range' and 1 <= len(args) <= 3 and all(arg == 'Integer' for arg in args): return 'List<Integer>'
+        if node['name'] in {'concat', 'flatten', 'solidsOf'}:      # lists joined, a list of lists made one, every solid of a module (feedback 2026-12-21)
+            return list_kind(node, args)
         if node['name'] == 'count' and len(args) == 1:
             element_of(args[0]); return 'Integer'
         if node['name'] == 'contains' and len(args) == 2:
@@ -337,7 +432,7 @@ def validate_iterations(definition, catalog):
                         iterations[scope, statement['id']] = {'sequence_type': sequence_type, 'item_type': item_type}
                     for port, expression in statement['bindings'].items():
                         line = (statement.get('binding_lines') or {}).get(port) or statement['line']      # the line of the wrong input, not of its module (MT review E5)
-                        actual = infer(expression, env)
+                        actual = named_bind_type(expression, env, specs[port]) if is_named_bind(expression) else infer(expression, env)
                         if not accepts(actual, specs[port]): raise DescriptorError(f"{said(actual)} cannot bind to {specs[port]} input {port}{_field_hint(expression, actual, specs[port])}{_unit_hint(actual, specs[port])}{_whole_hint(actual, specs[port])}{_list_hint(expression, actual, specs[port])}")
                     from mtstudio.language.mt_assembly_parts import call_outputs   # with a sub-assembly's `parts` port (HA-07)
                     outputs = {p['name']: p['type'] for p in call_outputs(contract)}

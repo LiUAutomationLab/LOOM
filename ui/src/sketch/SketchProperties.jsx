@@ -9,6 +9,7 @@ import { DIM_WORDS } from './sketchDimBox.js';      // one glossary for the meas
 import { withPrefix } from '../expressionHints.js';
 import { angleNumber, displayUnit, lengthNumber, parseLength } from '../format.js';
 import { ORIGIN, curveFixed, heldByCurve, setCurveFixed, addRule, angleOf, dimensionText, evalAngle, evalCount, dimsOf, edgesOf, equalAll, evalDimension, measure, mergePoints, movePoint, moveTyped, pairDimension, pointAt, pointsOf, readDegrees, removeRule, ruleEach, rulesOf, setAngle, setDimension, setFixed, setSize, isConstruction, setConstruction, setEllipse, profileEdges } from './sketchModel.js';
+import { t } from '../i18n/index.js';
 
 // What is selected in the sketch and its numbers, to read and to type into. Every change goes back through `onChange` as a new sketch
 // model, the same path the drawing tools use, so the solver, undo and the MT statements stay the one mechanism.
@@ -61,7 +62,7 @@ function PointFields({ name, point, readOnly, onApply, display }) {
         if (event.key === 'Enter') { event.preventDefault(); apply(); event.target.blur(); }
         if (event.key === 'Escape') { event.stopPropagation(); typed.current = { u: false, v: false }; setTexts(shown); event.target.blur(); }
       }} /></label>;
-  if (readOnly) return <><div className="sp-row"><span>Across ({unit})</span><output>{shown.u}</output></div><div className="sp-row"><span>Up ({unit})</span><output>{shown.v}</output></div></>;
+  if (readOnly) return <><div className="sp-row"><span>{t('Across ({unit})', { unit: unit })}</span><output>{shown.u}</output></div><div className="sp-row"><span>{t('Up ({unit})', { unit: unit })}</span><output>{shown.v}</output></div></>;
   return <div className="sp-pair" ref={pair}>{box('u', `Across (${unit})`)}{box('v', `Up (${unit})`)}</div>;
 }
 
@@ -73,9 +74,9 @@ function sized2(model, points, kind, text, onChange, onProblem, parameters, unit
 
 function Rules({ model, kind, name, onChange }) {
   const rules = rulesOf(model, kind, name);
-  if (!rules.length) return <p className="sp-none">No relations on it.</p>;
+  if (!rules.length) return <p className="sp-none">{t('No relations on it.')}</p>;
   return <ul className="sp-rules">{rules.map(rule => <li key={rule.index}><span className="sp-rule-name">{rule.relation && <RelationIcon name={rule.relation} size={14} />}{rule.label}</span>
-    <button type="button" aria-label={`Remove ${rule.label}`} title="Remove this relation" onClick={() => onChange(removeRule(model, rule.index))}><X size={12} /></button></li>)}</ul>;
+    <button type="button" aria-label={t('Remove {label}', { label: rule.label })} title={t('Remove this relation')} onClick={() => onChange(removeRule(model, rule.index))}><X size={12} /></button></li>)}</ul>;
 }
 
 export default function SketchProperties({ model, selection, solved, parameters, onChange, onProblem, docked, snap, onSnap, labels = true, onLabels, ellipseAxes, inferenceRadius, onDisplayChange, display }) {
@@ -113,7 +114,7 @@ export default function SketchProperties({ model, selection, solved, parameters,
     onProblem(done.problem || '');
     if (done.model && done.model !== model) onChange(done.model);
   };
-  const sizeNameField = (list, index) => <Field label="Name" value={sizeName(model[list]?.[index])} onCommit={text => { if (text.trim() || sizeName(model[list]?.[index])) rename(list, index, text); }} hint="One word, such as width: the sketch and its other sizes read it" />;
+  const sizeNameField = (list, index) => <Field label={t('Name')} value={sizeName(model[list]?.[index])} onCommit={text => { if (text.trim() || sizeName(model[list]?.[index])) rename(list, index, text); }} hint={t('One word, such as width: the sketch and its other sizes read it')} />;
   const ellipseSize = (edge, key, text) => {
     const value = parseLength(text, display);
     if (!(value > 0)) { onProblem(`A half-axis is a length (a bare number is in ${unit}), more than zero.`); return; }
@@ -131,36 +132,36 @@ export default function SketchProperties({ model, selection, solved, parameters,
     title = name === ORIGIN ? 'Origin' : `Point ${name}`;
     body = !point ? null : <>
       <PointFields key={name} name={name} point={point} display={display} readOnly={name === ORIGIN || heldByCurve(model, name)} onApply={(u, v) => where(name, u, v)} />
-      {point.derived && <p className="sp-note">Made by fillet {point.fillet}: lines can start here and Coincident joins points to it; it moves with the fillet.</p>}
-      {name !== ORIGIN && !point.derived && <label className="sp-row sp-check"><span>Fixed in place</span><input type="checkbox" checked={Boolean(point.fixed)} onChange={event => onChange(setFixed(model, name, event.target.checked))} /></label>}
-      <h4>Relations</h4><Rules model={model} kind="p" name={name} onChange={onChange} /></>;
+      {point.derived && <p className="sp-note">{t('Made by fillet {fillet}: lines can start here and Coincident joins points to it; it moves with the fillet.', { fillet: point.fillet })}</p>}
+      {name !== ORIGIN && !point.derived && <label className="sp-row sp-check"><span>{t('Fixed in place')}</span><input type="checkbox" checked={Boolean(point.fixed)} onChange={event => onChange(setFixed(model, name, event.target.checked))} /></label>}
+      <h4>{t('Relations')}</h4><Rules model={model} kind="p" name={name} onChange={onChange} /></>;
   } else if (one?.startsWith('e:')) {
     const edge = edgesOf(model).find(row => row.name === one.slice(2));
     title = edge ? `${{ line: 'Line', axis: 'Centre line', arc: 'Arc', circle: 'Circle', ellipse: 'Ellipse', spline: 'Spline' }[edge.t]} ${edge.name}` : 'Sketch';
     const size = edge ? measure(model, edge) : {};
     body = !edge ? null : <>
-      <label className="sp-row sp-check"><span>Fixed curve</span><input type="checkbox" checked={curveFixed(model, edge.name)} onChange={event => onChange(setCurveFixed(model, edge.name, event.target.checked))} /></label>
+      <label className="sp-row sp-check"><span>{t('Fixed curve')}</span><input type="checkbox" checked={curveFixed(model, edge.name)} onChange={event => onChange(setCurveFixed(model, edge.name, event.target.checked))} /></label>
       <fieldset disabled={curveFixed(model, edge.name)} style={{ display: 'contents' }}>
-      {size.length !== undefined && <><Field label={`Length (${unit})`} value={mm(size.length)} onCommit={text => sized(edge, text)} hint="45 mm, inputs.height, or height = 120 mm" />
-        <Field label="Angle (°)" value={deg(half(angleOf(model, edge)))} onCommit={text => turned(edge, null, text)} hint="degrees counter-clockwise from the horizontal, like 30 or -45" /></>}
-      {size.radius !== undefined && <Field label={`Radius (${unit})`} value={mm(size.radius)} onCommit={text => sized(edge, text)} hint="45 mm, inputs.height, or height = 120 mm" />}
-      {polygonOf(model, edge.name) && <Field label="Sides" value={sidesOf(model, polygonOf(model, edge.name))} onCommit={text => { const made = setSides(model, edge.name, text, parameters); onProblem(made.error || ''); if (made.model) onChange(made.model); }} hint="3 to 64, or a parameter that holds a whole number" />}
-      {edge.t === 'spline' && <div className="sp-row"><span>Points</span><output>{edge.points.length}</output></div>}
+      {size.length !== undefined && <><Field label={t('Length ({unit})', { unit: unit })} value={mm(size.length)} onCommit={text => sized(edge, text)} hint={t('45 mm, inputs.height, or height = 120 mm')} />
+        <Field label={t('Angle (°)')} value={deg(half(angleOf(model, edge)))} onCommit={text => turned(edge, null, text)} hint={t('degrees counter-clockwise from the horizontal, like 30 or -45')} /></>}
+      {size.radius !== undefined && <Field label={t('Radius ({unit})', { unit: unit })} value={mm(size.radius)} onCommit={text => sized(edge, text)} hint={t('45 mm, inputs.height, or height = 120 mm')} />}
+      {polygonOf(model, edge.name) && <Field label={t('Sides')} value={sidesOf(model, polygonOf(model, edge.name))} onCommit={text => { const made = setSides(model, edge.name, text, parameters); onProblem(made.error || ''); if (made.model) onChange(made.model); }} hint={t('3 to 64, or a parameter that holds a whole number')} />}
+      {edge.t === 'spline' && <div className="sp-row"><span>{t('Points')}</span><output>{edge.points.length}</output></div>}
       {edge.t === 'ellipse' && <>
-        <Field label={`Half-axis (${unit})`} value={mm(edge.rx)} onCommit={text => ellipseSize(edge, 'rx', text)} hint="half the length along the ellipse's turn" />
-        <Field label={`Half-width (${unit})`} value={mm(edge.ry)} onCommit={text => ellipseSize(edge, 'ry', text)} hint="half the width across it" />
-        <Field label="Turn (°)" value={deg(edge.turn || 0)} onCommit={text => { const d = Number(text); if (!Number.isFinite(d)) { onProblem('A turn is a number of degrees.'); return; } onProblem(''); onChange(setEllipse(model, edge.name, { turn: d })); }} hint="degrees counter-clockwise from the horizontal" /></>}
+        <Field label={t('Half-axis ({unit})', { unit: unit })} value={mm(edge.rx)} onCommit={text => ellipseSize(edge, 'rx', text)} hint={t('half the length along the ellipse\'s turn')} />
+        <Field label={t('Half-width ({unit})', { unit: unit })} value={mm(edge.ry)} onCommit={text => ellipseSize(edge, 'ry', text)} hint={t('half the width across it')} />
+        <Field label={t('Turn (°)')} value={deg(edge.turn || 0)} onCommit={text => { const d = Number(text); if (!Number.isFinite(d)) { onProblem('A turn is a number of degrees.'); return; } onProblem(''); onChange(setEllipse(model, edge.name, { turn: d })); }} hint="degrees counter-clockwise from the horizontal" /></>}
       </fieldset>
-      {edge.t !== 'axis' && <label className="sp-row sp-check" title="Construction geometry guides the solver but is not part of the profile"><span>Construction</span>
+      {edge.t !== 'axis' && <label className="sp-row sp-check" title={t('Construction geometry guides the solver but is not part of the profile')}><span>{t('Construction')}</span>
         <input type="checkbox" checked={isConstruction(model, edge.name)} onChange={event => onChange(setConstruction(model, edge.name, event.target.checked))} /></label>}
-      <h4>Relations</h4><Rules model={model} kind="e" name={edge.name} onChange={onChange} /></>;
+      <h4>{t('Relations')}</h4><Rules model={model} kind="e" name={edge.name} onChange={onChange} /></>;
   } else if (one?.startsWith('r:')) {
     const item = model.items[Number(one.slice(2))];
     const rawWord = item?.t === 'raw' ? String(item.text || '').trim().split(/\s+/)[0] : '';      // a line the editor keeps as written (offset, include, intersect...): named by its own first word
     title = item?.t === 'dim' ? 'Dimension' : item?.t === 'fillet' ? `Fillet ${item.name}` : rawWord ? rawWord[0].toUpperCase() + rawWord.slice(1) : 'Relation';
     body = (item?.t === 'dim' || item?.t === 'fillet') && String(item.value).startsWith('#')
       ? <>{sizeNameField('dims', Number(item.value.slice(1)))}
-        <Field label="Value" value={sizeBody(model.dims[Number(item.value.slice(1))])} onCommit={text => changed(Number(item.value.slice(1)), text)} hint="45 mm, inputs.height, or height = 120 mm" /></>
+        <Field label={t('Value')} value={sizeBody(model.dims[Number(item.value.slice(1))])} onCommit={text => changed(Number(item.value.slice(1)), text)} hint={t('45 mm, inputs.height, or height = 120 mm')} /></>
       : item?.t === 'dim' && String(item.value).startsWith('@') ? sizeNameField('angles', Number(item.value.slice(1)))
       : <p className="sp-none">{item ? (item.t === 'raw' ? item.text : item.t) : ''}</p>;
   } else if (keys.length > 1) {
@@ -176,45 +177,45 @@ export default function SketchProperties({ model, selection, solved, parameters,
       const allFixed = points.every(name => pointAt(model, name)?.fixed);
       body = <>
         {pair && <>
-          <Field label={`Across (${unit})`} value={mm(Math.abs(pair[1].u - pair[0].u))} onCommit={text => sized2(model, points, 'dx', text, onChange, onProblem, parameters, unit)} hint="45 mm, inputs.height, or height = 120 mm" />
-          <Field label={`Up (${unit})`} value={mm(Math.abs(pair[1].v - pair[0].v))} onCommit={text => sized2(model, points, 'dy', text, onChange, onProblem, parameters, unit)} hint="45 mm, inputs.height, or height = 120 mm" />
-          <Field label={`${DIM_WORDS.distance} (${unit})`} value={mm(Math.hypot(pair[1].u - pair[0].u, pair[1].v - pair[0].v))} onCommit={text => sized2(model, points, 'distance', text, onChange, onProblem, parameters, unit)} hint="45 mm, inputs.height, or height = 120 mm" /></>}
-        <label className="sp-row sp-check"><span>All fixed in place</span><input type="checkbox" checked={allFixed} onChange={event => act(points.reduce((m, name) => name === ORIGIN ? m : setFixed(m, name, event.target.checked), model))} /></label>
+          <Field label={t('Across ({unit})', { unit: unit })} value={mm(Math.abs(pair[1].u - pair[0].u))} onCommit={text => sized2(model, points, 'dx', text, onChange, onProblem, parameters, unit)} hint={t('45 mm, inputs.height, or height = 120 mm')} />
+          <Field label={t('Up ({unit})', { unit: unit })} value={mm(Math.abs(pair[1].v - pair[0].v))} onCommit={text => sized2(model, points, 'dy', text, onChange, onProblem, parameters, unit)} hint={t('45 mm, inputs.height, or height = 120 mm')} />
+          <Field label={`${DIM_WORDS.distance} (${unit})`} value={mm(Math.hypot(pair[1].u - pair[0].u, pair[1].v - pair[0].v))} onCommit={text => sized2(model, points, 'distance', text, onChange, onProblem, parameters, unit)} hint={t('45 mm, inputs.height, or height = 120 mm')} /></>}
+        <label className="sp-row sp-check"><span>{t('All fixed in place')}</span><input type="checkbox" checked={allFixed} onChange={event => act(points.reduce((m, name) => name === ORIGIN ? m : setFixed(m, name, event.target.checked), model))} /></label>
         {pair && buttons([['Horizontal', () => act(addRule(model, 'horizontal', points)), 'Horizontal relation: the two points at the same height'], ['Vertical', () => act(addRule(model, 'vertical', points)), 'Vertical relation: the two points one above the other'], ['Join', () => act(mergePoints(model, points[0], points[1])), 'Make them one point']])}</>;
     } else if (edges.length >= 2 && !points.length && !others) {
       const lines = edges.every(edge => edge.t === 'line' || edge.t === 'axis'), round = edges.every(edge => edge.t === 'arc' || edge.t === 'circle');
       const names = edges.map(edge => edge.name);
       title = `${edges.length} ${lines ? 'lines' : round ? 'circles and arcs' : 'shapes'}`;
       body = <>
-        {edges.length === 2 && lines && <Field label="Angle (°)" value={deg(half(angleOf(model, edges[1], edges[0])))} onCommit={text => turned(edges[1], edges[0], text)} hint="from the first line to the second, counter-clockwise" />}
+        {edges.length === 2 && lines && <Field label={t('Angle (°)')} value={deg(half(angleOf(model, edges[1], edges[0])))} onCommit={text => turned(edges[1], edges[0], text)} hint={t('from the first line to the second, counter-clockwise')} />}
         {(lines || round) ? buttons([
           ...(lines ? [['Horizontal', () => act(ruleEach(model, 'horizontal', names)), 'Make each line level'], ['Vertical', () => act(ruleEach(model, 'vertical', names)), 'Make each line upright']] : []),
           ...(edges.length === 2 && !lines && edges.every(edge => ['line', 'axis', 'arc', 'circle'].includes(edge.t)) ? [['Tangent', () => act(addRule(model, 'tangent', names)), 'Make the two touch without crossing, on the side they are drawn']] : []),
           ...(lines && edges.length === 2 ? [['Parallel', () => act(addRule(model, 'parallel', names)), 'Make the two lines run the same way'], ['Perpendicular', () => act(addRule(model, 'perpendicular', names)), 'Make the two lines meet at a right angle']] : []),
           ['Equal', () => act(equalAll(model, names)), lines ? 'Give every line the length of the first' : 'Give every circle or arc the radius of the first'],
-        ]) : <p className="sp-none">Lines and circles cannot be made equal to each other.</p>}</>;
-    } else body = <p className="sp-none">Select shapes of one kind.</p>;
+        ]) : <p className="sp-none">{t('Lines and circles cannot be made equal to each other.')}</p>}</>;
+    } else body = <p className="sp-none">{t('Select shapes of one kind.')}</p>;
   } else {
     const rules = model.items.filter(item => !['point', 'line', 'axis', 'arc', 'circle', 'spline', 'dim'].includes(item.t)).length;
     body = <>
-      <div className="sp-row"><span>Points</span><output>{pointsOf(model).length}</output></div>
-      <div className="sp-row"><span>Shapes</span><output>{edgesOf(model).length}</output></div>
-      <div className="sp-row"><span>Relations</span><output>{rules}</output></div>
-      <div className="sp-row"><span>Dimensions</span><output>{dimsOf(model).filter(item => !item.linkedStatement).length}</output></div>
-      <div className="sp-row"><span>Free</span><output>{solved ? (solved.solved ? `${solved.dof} degree${solved.dof === 1 ? '' : 's'}` : 'no solution') : 'solving'}</output></div>
-      {sizeRows(model).length > 0 && <><h4>Sizes</h4>{sizeRows(model).map(row => <div className="sp-size" key={`${row.list}${row.index}`}>
-        <Field label={`Name of ${row.name || row.value}`} placeholder="name" value={row.name} onCommit={text => { if (text.trim() || row.name) rename(row.list, row.index, text); }} hint="Its name in this sketch" />
-        <Field label={`Value of ${row.name || row.value}`} value={row.value} onCommit={text => resize(row, text)} hint="45 mm, width / 2 or inputs.height" /></div>)}</>}
+      <div className="sp-row"><span>{t('Points')}</span><output>{pointsOf(model).length}</output></div>
+      <div className="sp-row"><span>{t('Shapes')}</span><output>{edgesOf(model).length}</output></div>
+      <div className="sp-row"><span>{t('Relations')}</span><output>{rules}</output></div>
+      <div className="sp-row"><span>{t('Dimensions')}</span><output>{dimsOf(model).filter(item => !item.linkedStatement).length}</output></div>
+      <div className="sp-row"><span>{t('Free')}</span><output>{solved ? (solved.solved ? `${solved.dof} degree${solved.dof === 1 ? '' : 's'}` : t('no solution')) : 'solving'}</output></div>
+      {sizeRows(model).length > 0 && <><h4>{t('Sizes')}</h4>{sizeRows(model).map(row => <div className="sp-size" key={`${row.list}${row.index}`}>
+        <Field label={`Name of ${row.name || row.value}`} placeholder="name" value={row.name} onCommit={text => { if (text.trim() || row.name) rename(row.list, row.index, text); }} hint={t('Its name in this sketch')} />
+        <Field label={`Value of ${row.name || row.value}`} value={row.value} onCommit={text => resize(row, text)} hint={t('45 mm, width / 2 or inputs.height')} /></div>)}</>}
       {/* the rules that repeat others get a line of their own across the panel: in the 84 px value column they made a tall narrow stack */}
-      {solved?.solved && solved.redundant?.length > 0 && <p className="sp-open sp-redundant">Over defined: {solved.redundant.join('; ')} {solved.redundant.length === 1 ? 'repeats' : 'repeat'} the others. Delete {solved.redundant.length === 1 ? 'it' : 'one of them'} or make a dimension a reference.</p>}
+      {solved?.solved && solved.redundant?.length > 0 && <p className="sp-open sp-redundant">{t('Over defined:')} {solved.redundant.join('; ')} {solved.redundant.length === 1 ? 'repeats' : 'repeat'} {t('the others. Delete')} {solved.redundant.length === 1 ? 'it' : t('one of them')} {t('or make a dimension a reference.')}</p>}
       {solved && !solved.closed && profileEdges(model).length > 0 && solved.profile_message && <p className="sp-open">{solved.profile_message}</p>}
-      <p className="sp-none">Click a shape or a point.</p></>;
+      <p className="sp-none">{t('Click a shape or a point.')}</p></>;
   }
-  return <aside className={`sk-props${docked ? ' docked' : ''}`} aria-label="Sketch properties" onPointerDown={event => event.stopPropagation()}>
+  return <aside className={`sk-props${docked ? ' docked' : ''}`} aria-label={t('Sketch properties')} onPointerDown={event => event.stopPropagation()}>
     <h3>{title}</h3>{body}
-    {onSnap && <label className="sp-row sp-check sp-snap"><span>Snap to grid</span><input type="checkbox" checked={snap} onChange={event => onSnap(event.target.checked)} /></label>}
+    {onSnap && <label className="sp-row sp-check sp-snap"><span>{t('Snap to grid')}</span><input type="checkbox" checked={snap} onChange={event => onSnap(event.target.checked)} /></label>}
     {onDisplayChange && <>
-      <label className="sp-row sp-check"><span>Show ellipse axes</span><input type="checkbox" checked={ellipseAxes} onChange={event => onDisplayChange({ ellipseAxes: event.target.checked })} /></label>
+      <label className="sp-row sp-check"><span>{t('Show ellipse axes')}</span><input type="checkbox" checked={ellipseAxes} onChange={event => onDisplayChange({ ellipseAxes: event.target.checked })} /></label>
     </>}
-    {onLabels && <label className="sp-row sp-check" title="Dimension values and relation icons (horizontal, vertical, equal, ...). Hide them when they cover the shapes; the dimensions still hold."><span>Show labels</span><input type="checkbox" checked={labels} onChange={event => onLabels(event.target.checked)} /></label>}</aside>;
+    {onLabels && <label className="sp-row sp-check" title={t('Dimension values and relation icons (horizontal, vertical, equal, ...). Hide them when they cover the shapes; the dimensions still hold.')}><span>{t('Show labels')}</span><input type="checkbox" checked={labels} onChange={event => onLabels(event.target.checked)} /></label>}</aside>;
 }

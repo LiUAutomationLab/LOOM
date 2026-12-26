@@ -47,3 +47,22 @@ export function overlayOf(overlay, no) {
 
 /** A pattern as a plain name: the server writes [ ] * ? of a part's name as one-letter sets. */
 export const plainName = pattern => String(pattern || '').replace(/\[([*?[])\]/g, '$1');
+
+/** Audit REV-004: the verdict line of the Interference panel, from what was looked at. tone: 'clear' (green) only when every pair was checked and
+ * nothing is open; 'partial' (amber) when pairs were left out or the time ran out; 'none' when there was nothing to check; null when rows are open. */
+export function clashVerdict(result, open, settled) {
+  if (open > 0) return null;
+  const c = result?.coverage;
+  if (!c) return { tone: 'clear', text: settled ? 'Nothing left to look at.' : 'No parts overlap.' };
+  if (c.bodies < 2) return { tone: 'none', text: 'One body: there is nothing to check it against.' };
+  const left = [];
+  if (c.truncated) left.push(`stopped at its time limit after ${c.pairs_checked} of ${c.candidate_pairs} pairs`);
+  if (c.same_group_left_out) left.push(`${c.same_group_left_out} pair${c.same_group_left_out === 1 ? '' : 's'} inside one part not checked`);
+  if (c.reference_left_out) left.push(`${c.reference_left_out} reference part${c.reference_left_out === 1 ? '' : 's'} left out`);
+  const gaps = c.clearance_m > 0 ? '' : ' Gaps were not looked at (clearance 0).';
+  const what = c.clearance_m > 0 ? 'No overlaps and no gaps under the clearance' : 'No overlaps';
+  if (left.length) return { tone: 'partial', text: `${what} found, but ${left.join('; ')}.${gaps}` };
+  if (!c.candidate_pairs) return { tone: 'clear', text: `No two parts come near each other: nothing overlaps.${gaps}` };
+  const head = settled ? 'Nothing left to look at' : what;
+  return { tone: 'clear', text: `${head} in ${c.pairs_checked} of ${c.candidate_pairs} pairs whose boxes meet.${gaps}` };
+}

@@ -1,0 +1,4 @@
+knowledge Optimization.Problem.Constraint {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to state a limit a design must keep to count as feasible, such as stress less than or equal to a value.";
+}

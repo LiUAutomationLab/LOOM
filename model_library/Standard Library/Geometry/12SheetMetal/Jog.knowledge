@@ -15,4 +15,9 @@ knowledge Geometry.SheetMetal.Jog {
   input startInset "how far the jog stops short of the edge start";
   input endInset "how far the jog stops short of the edge end";
   aliases { "jog"; "offset bend"; "z bend"; "joggle"; }
+  input bendTable "a shop bend table (CSV or Excel in Specs/bend_tables) for this feature's bends only; empty uses the part's bend method";
+  input kFactor "this feature's own K-factor (0 to 1), where the neutral line lies; empty uses the part's bend method";
+  input angle "how far each of the two bends turns; 90 deg steps square";
+  input position "where the bend sits against the edge: bend outside, material inside or material outside";
+  input direction "up steps the far side toward the base normal; down the other way";
 }

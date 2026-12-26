@@ -96,3 +96,12 @@ export function partOfBody({ chain, source, label, libraryPath }) {
   const maker = (Array.isArray(chain) ? chain : []).map(row => String(row?.instance_path || '').split('.').filter(part => !/^each_\w+\[\d+\]$/.test(part))[1]).find(Boolean);
   return maker ? partOfModule(source, maker, libraryPath) : partOfOutput(source, label, libraryPath);
 }
+
+/** What a question from the 3D view's right-click menu is about, in words: the clicked bodies, each with the part or sub-assembly file it comes from
+    (what Open in new tab opens). `bodies`: [{ label, file }]; a file named like its body is not said twice. */
+export function askedAbout(bodies) {
+  const stem = file => String(file || '').split('/').pop().replace(/\.mt$/, '');
+  const files = [...new Set(bodies.map(body => stem(body.file)).filter(Boolean))], labels = bodies.map(body => body.label);
+  const from = files.filter(name => !labels.includes(name));
+  return `${labels.length > 1 ? `${labels.length} selected bodies (${labels.join(', ')})` : labels[0] || 'this body'}${from.length ? `, from ${from.join(', ')}` : ''}`;
+}

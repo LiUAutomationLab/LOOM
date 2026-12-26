@@ -22,10 +22,11 @@ from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1]          # .../mtstudio
 REPO = PACKAGE.parent
-TTL = 5.0                                              # seconds a look at the disk is reused, so many windows polling cost one look
+TTL = 20.0                                             # seconds a look at the disk is reused, so many windows polling cost one look (a walk is ~0.1 s; the page asks every 30 s)
 SHOWN = 8                                              # changed files named in the answer
 
 _lock = threading.Lock()
+_walking = threading.Lock()                            # one walk at a time: pollers that arrive during it wait and reuse it (speed audit SPD-018)
 _started: dict[Path, dict[str, tuple[int, int]]] = {}  # package folder -> its files when the server started
 _looked: dict[Path, tuple[float, dict[str, tuple[int, int]]]] = {}
 
@@ -53,9 +54,14 @@ def note_start(package: Path = PACKAGE) -> None:
     the commit at the first About request, which can be long after the start, and so a newer commit than the code that was loaded."""
     with _lock:
         _started[package] = snapshot(package)
-    if package == PACKAGE:
-        from mtstudio.studio.studio_about import about
-        about()
+    if package == PACKAGE:      # on a thread: git takes 0.5 s or more, and the port should answer meanwhile (speed audit SPD-012)
+        def settle():
+            try:
+                from mtstudio.studio.studio_about import about
+                about()
+            except Exception:       # About works it out at its first call instead
+                pass
+        threading.Thread(target=settle, name='about-at-start', daemon=True).start()
 
 
 def _now(package: Path, clock=time.monotonic) -> dict:
@@ -64,9 +70,14 @@ def _now(package: Path, clock=time.monotonic) -> dict:
         held = _looked.get(package)
         if held and stamp - held[0] < TTL:
             return held[1]
-    fresh = snapshot(package)
-    with _lock:
-        _looked[package] = (clock(), fresh)
+    with _walking:
+        with _lock:
+            held = _looked.get(package)
+        if held and clock() - held[0] < TTL:       # another poller walked while this one waited
+            return held[1]
+        fresh = snapshot(package)
+        with _lock:
+            _looked[package] = (clock(), fresh)
     return fresh
 
 

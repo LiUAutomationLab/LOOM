@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
+import { t } from '../i18n/index.js';
 
 // Facts a run or an applied Chat change suggested remembering (harness/fact_proposals.py): read from what the run holds, no model call. They are
 // never in an assistant's instructions until a person accepts one here, into the remembered facts; a dismissed one is not suggested again.
@@ -25,11 +26,11 @@ export default function SuggestedFacts({ project, onAccepted, onError }) {
   };
   if (!rows || rows.length === 0) return null;
   return <section className="ag-suggested-facts">
-    <h3>Suggested facts <small className="ag-muted">{rows.length} waiting</small></h3>
-    <p className="ag-muted">Not used until you accept them. <InfoTip about="suggested facts">Read from agent runs and Chat changes you applied. A fact you accept joins the remembered facts.</InfoTip></p>
-    <ul className="br-notes">{rows.map(row => <li key={row.id}><span>{row.text} <small className="ag-muted">from {row.source?.kind === 'chat' ? 'a Chat change' : 'an agent run'}{row.source?.task ? `: ${row.source.task.slice(0, 80)}` : ''}</small></span>
-      <button type="button" className="button" disabled={busy === row.id} onClick={() => decide(row, true)}>Accept</button>{' '}
-      <button type="button" className="pr-link" disabled={busy === row.id} onClick={() => decide(row, false)}>Dismiss</button></li>)}</ul>
+    <h3>{t('Suggested facts')} <small className="ag-muted">{t('{length} waiting', { length: rows.length })}</small></h3>
+    <p className="ag-muted">{t('Not used until you accept them.')} <InfoTip about={t('suggested facts')}>{t('Read from agent runs and Chat changes you applied. A fact you accept joins the remembered facts.')}</InfoTip></p>
+    <ul className="br-notes">{rows.map(row => <li key={row.id}><span>{row.text} <small className="ag-muted">from {row.source?.kind === 'chat' ? t('a Chat change') : t('an agent run')}{row.source?.task ? `: ${row.source.task.slice(0, 80)}` : ''}</small></span>
+      <button type="button" className="button" disabled={busy === row.id} onClick={() => decide(row, true)}>{t('Accept')}</button>{' '}
+      <button type="button" className="pr-link" disabled={busy === row.id} onClick={() => decide(row, false)}>{t('Dismiss')}</button></li>)}</ul>
   </section>;
 }
 
@@ -58,17 +59,17 @@ export function FactUpkeep({ project, version, onChanged, onError }) {
   if (!doubled && !data.full && !data.removed?.length) return null;
   return <section className="ag-fact-upkeep">
     {doubled > 0 && <>
-      <h3>{doubled} facts look like duplicates <button type="button" className="button" disabled={!!busy} title="Keeps the newest fact of each group and forgets the older ones" onClick={() => act('merge', {}, 'all')}>Merge</button></h3>
-      <ul className="br-notes">{data.duplicates.map(group => <li key={group.key}><span>Keep “{group.keep.text}”; forget {group.drop.map(item => `“${item.text}”`).join(', ')}</span>
-        <button type="button" className="pr-link" disabled={!!busy} onClick={() => act('merge', { key: group.key }, group.key)}>Merge these</button></li>)}</ul>
+      <h3>{doubled} {t('facts look like duplicates')} <button type="button" className="button" disabled={!!busy} title={t('Keeps the newest fact of each group and forgets the older ones')} onClick={() => act('merge', {}, 'all')}>{t('Merge')}</button></h3>
+      <ul className="br-notes">{data.duplicates.map(group => <li key={group.key}><span>{t('Keep “')}{group.keep.text}{t('”; forget')} {group.drop.map(item => `“${item.text}”`).join(', ')}</span>
+        <button type="button" className="pr-link" disabled={!!busy} onClick={() => act('merge', { key: group.key }, group.key)}>{t('Merge these')}</button></li>)}</ul>
     </>}
     {data.full && <>
-      <p className="ag-warning">Memory is full: {data.count} of {data.cap} facts. The Chat remembers nothing new until you forget one. The oldest unused:</p>
-      <ul className="br-notes">{data.forget.map(item => <li key={item.id}><span>{item.text} <small className="ag-muted">{item.used ? `last used ${item.used.slice(0, 10)}` : 'never used'}</small></span>
-        <button type="button" className="pr-link" disabled={!!busy} onClick={() => act('forget', { id: item.id }, item.id)}>Forget</button></li>)}</ul>
+      <p className="ag-warning">{t('Memory is full: {count} of {cap} facts. The Chat remembers nothing new until you forget one. The oldest unused:', { count: data.count, cap: data.cap })}</p>
+      <ul className="br-notes">{data.forget.map(item => <li key={item.id}><span>{item.text} <small className="ag-muted">{item.used ? t('last used {value}', { value: item.used.slice(0, 10) }) : t('never used')}</small></span>
+        <button type="button" className="pr-link" disabled={!!busy} onClick={() => act('forget', { id: item.id }, item.id)}>{t('Forget')}</button></li>)}</ul>
     </>}
-    {data.removed?.length > 0 && <details><summary className="ag-muted">Recently forgotten or merged ({data.removed.length})</summary>
-      <ul className="br-notes">{data.removed.map((row, index) => <li key={index}><span>{row.kind === 'merge' ? `Merged into “${row.kept}”: ` : 'Forgot: '}{row.removed.join('; ')} <small className="ag-muted">{row.how === 'chat' ? 'in the Chat' : 'here'}, {String(row.at).slice(0, 10)}</small></span></li>)}</ul>
+    {data.removed?.length > 0 && <details><summary className="ag-muted">{t('Recently forgotten or merged ({length})', { length: data.removed.length })}</summary>
+      <ul className="br-notes">{data.removed.map((row, index) => <li key={index}><span>{row.kind === 'merge' ? `Merged into “${row.kept}”: ` : 'Forgot: '}{row.removed.join('; ')} <small className="ag-muted">{row.how === 'chat' ? t('in the Chat') : 'here'}, {String(row.at).slice(0, 10)}</small></span></li>)}</ul>
     </details>}
   </section>;
 }

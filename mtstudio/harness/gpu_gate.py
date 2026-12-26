@@ -24,7 +24,48 @@ from contextlib import contextmanager
 from pathlib import Path
 
 POLL = 5.0
-_HELD = {'count': 0, 'ticket': None}
+_HELD = {'count': 0, 'ticket': None, 'raced': False}
+_IN_USE: dict = {}   # model -> {'run': n, 'chat': n}: what this Studio's runs and Chat turns are using now; make_room never unloads them (HB-009)
+
+
+@contextmanager
+def using(model: str, who: str = 'run'):
+    """Mark a model as in use by a run or a Chat turn of this Studio while the block runs."""
+    model = str(model or '')
+    if not model:
+        yield
+        return
+    with _LOCK:
+        row = _IN_USE.setdefault(model, {'run': 0, 'chat': 0})
+        row[who] = row.get(who, 0) + 1
+    try:
+        yield
+    finally:
+        _release(model, who)
+
+
+_THREAD = threading.local()
+
+
+def _release(model: str, who: str) -> None:
+    with _LOCK:
+        row = _IN_USE.get(model) or {}
+        row[who] = max(0, row.get(who, 0) - 1)
+        if not any(row.values()):
+            _IN_USE.pop(model, None)
+
+
+def _mark_loaded(model: str) -> None:
+    """From now on this thread's run works on `model`: another run with a different model waits (turn() takes the mark back)."""
+    with _LOCK:
+        row = _IN_USE.setdefault(model, {'run': 0, 'chat': 0})
+        row['run'] = row.get('run', 0) + 1
+    _THREAD.loaded = [*getattr(_THREAD, 'loaded', []), model]
+
+
+def in_use(who: str | None = None) -> set:
+    with _LOCK:
+        return {model for model, row in _IN_USE.items() if (row.get(who, 0) if who else any(row.values()))}
 _LOCK = threading.Lock()
 
 
@@ -93,7 +134,10 @@ def _take(name: str, minutes: int, models: list) -> dict | None:
     try:
         place.mkdir(parents=True, exist_ok=True)
         handle = os.open(place / 'running.lock', os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except OSError:   # held (by a holder that started a moment ago, or one of ours) or not writable: the run goes on without a ticket
+    except FileExistsError:   # another process took the slot a moment ago (the race HB-010): turn() waits again
+        _HELD['raced'] = True
+        return None
+    except OSError:   # not writable: the run goes on without a ticket
         return None
     ticket = {'id': uuid.uuid4().hex[:8], 'name': name, 'owner': 'mt-studio', 'priority': 5, 'minutes': minutes, 'models': models, 'command': ['(an agent run in the Studio)'],
               'cwd': os.getcwd(), 'pid': os.getpid(), 'created': time.time(), 'started': time.time(), 'state': 'running', 'studio': True}
@@ -128,6 +172,7 @@ def holding(name: str, *, minutes: int = 10, models: list | None = None):
     with _LOCK:
         _HELD['count'] += 1
         if _HELD['count'] == 1:
+            _HELD['raced'] = False
             _HELD['ticket'] = _take(name, minutes, list(models or []))
     try:
         yield _HELD['ticket']
@@ -150,14 +195,34 @@ def turn(root, run: dict, job, client):
     def say(text):
         run['message'] = text
         runs.save(root, run)
-    if not wait_turn(job, say):   # cancelled while waiting: the work sees the cancel at once and records it
-        yield
-        return
+    model = str(run.get('model') or '')
+    while True:
+        if not wait_turn(job, say):   # cancelled while waiting: the work sees the cancel at once and records it
+            yield
+            return
+        held = holding(f"Studio run {run.get('id')} ({model})", minutes=max(1, int((run.get('budget') or {}).get('seconds') or 3600) // 60), models=[model] if model else [])
+        ticket = held.__enter__()
+        if ticket is None and lost_race():   # a queue job took the slot between the check and the take: never run beside it (HB-010)
+            held.__exit__(None, None, None)
+            time.sleep(min(POLL, 2.0))
+            continue
+        break
     if str(run.get('message') or '').startswith('Waiting:'):
         say('Starting: the GPU queue is free')
-    model = str(run.get('model') or '')
-    with holding(f"Studio run {run.get('id')} ({model})", minutes=max(1, int((run.get('budget') or {}).get('seconds') or 3600) // 60), models=[model] if model else []):
-        yield
+    try:
+        with using(model, 'queued'):   # its model is not unloaded by another run of this Studio while it waits or works (HB-009)
+            yield
+    finally:
+        for name in getattr(_THREAD, 'loaded', []):   # make_room marked the model it loaded as a working run's
+            _release(name, 'run')
+        _THREAD.loaded = []
+        held.__exit__(None, None, None)
+
+
+def lost_race() -> bool:
+    """Did this Studio's take of the queue's slot fail because another process holds it (rather than a folder it cannot write)?"""
+    with _LOCK:
+        return bool(_HELD.get('raced')) and _HELD['ticket'] is None and bool(holder())
 
 
 # ---- the run's model on the GPUs (2026-12-11) ----------------------------------------------------------------------------------------
@@ -181,22 +246,35 @@ def _ollama(base: str, path: str, body: dict | None = None, timeout: float = 10.
         return json.loads(response.read().decode('utf-8') or '{}')
 
 
-def make_room(client, say=None, *, load_seconds: float = LOAD_SECONDS, call=None) -> list[str]:
+def make_room(client, say=None, *, load_seconds: float = LOAD_SECONDS, call=None, stop=None, sleep=time.sleep, poll: float = POLL) -> list[str]:
     """Load the client's model, unloading the other loaded models first when it is not loaded. Returns the models unloaded. Raises
-    ModelNotLoaded when it does not load within `load_seconds`. A server that cannot be asked (an old Ollama, a test) is left alone."""
+    ModelNotLoaded when it does not load within `load_seconds`. A server that cannot be asked (an old Ollama, a test) is left alone.
+    A model another run or a Chat turn of this Studio is using is never unloaded; while another run uses a different model, this one waits
+    for it (one model on the GPUs at a time, not two runs reloading each other's) (HB-009)."""
     call = call or _ollama
     model = str(getattr(client, 'model', '') or '')
     url = str(getattr(client, 'url', '') or '')
     base = url[:-len('/api/chat')] if url.endswith('/api/chat') else url.rstrip('/')
     if not model or not base:
         return []
+    said = ''
+    while True:
+        busy = sorted(in_use('run') - {model})
+        if not busy or (stop is not None and stop()):
+            break
+        if say and said != busy[0]:
+            say(f'Waiting: another run of this Studio uses {busy[0]}; this run starts when it ends.')
+            said = busy[0]
+        sleep(poll)
     try:
         loaded = [row.get('name') or row.get('model') for row in (call(base, '/api/ps').get('models') or [])]
     except Exception:
         return []
     if model in loaded:
+        _mark_loaded(model)
         return []
-    others = [name for name in loaded if name]
+    kept = in_use()
+    others = [name for name in loaded if name and name not in kept]   # the Chat's model during its turn stays (HB-009)
     for name in others:
         if say:
             say(f'Starting: unloading {name} to make room for {model}')
@@ -212,4 +290,5 @@ def make_room(client, say=None, *, load_seconds: float = LOAD_SECONDS, call=None
         held = f' The GPUs were held by {", ".join(others)}, unloaded just before.' if others else ''
         raise ModelNotLoaded(f'The agent model {model} did not load in {int(load_seconds)} s ({error}).{held} Try again, or choose a smaller '
                              'model under Preferences > Assistant > Agent model.') from error
+    _mark_loaded(model)
     return others

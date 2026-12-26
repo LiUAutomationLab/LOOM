@@ -157,9 +157,24 @@ def _attach(context, part, to, joint='fix', how='', turn='', by='', start='', st
         if '.' not in text:
             raise ToolError(f'Say which face of {name}: {name}.top, .bottom, .front, .back, .left, .right, .round (the outside of a shaft) or .wall (the inside of a hole).',
                             hint='assembly_attach(part="lid.bottom", to="box.top"). To hold a part where it is drawn, with no face, use part_mate.')
+        # a number with no unit is in mm here, as everywhere in these tools; in the file it would be metres, and the part 600 m away (2026-12-17)
+        text = re.sub(r'\bnear\s*\(([^()]*)\)', lambda found: f'near ({", ".join(_with_unit(one, "mm") for one in found[1].split(","))})', text)
         faces.append((name, text))
     if faces[0][0] == faces[1][0]:
         raise ToolError('A part is attached to another part, not to itself.')
+    from mtstudio.harness.part_tools import _solid_ports
+    try:
+        many = len(_solid_ports(context, faces[0][0]))
+    except ToolError:
+        many = 1
+    if many > 1 and joint == 'fix' and ' near' not in faces[0][1]:
+        # one body's face of a group: the fix put that face's middle on the other face and moved the whole group with it; the agent undid it
+        # three times (tic-tac-toe, 2026-12-22)
+        raise ToolError(f'{faces[0][0]} is {many} bodies, so {faces[0][1]} is the face of one of them, and fixing it would move the whole group to put '
+                        f'that face on {faces[1][1]}. Nothing was changed.',
+                        hint=f'Drawn where it belongs: part_mate(part="{faces[0][0]}", to="{faces[1][0]}") holds it there. To move it: '
+                             f'assembly_attach(part="{faces[0][0]}.bottom near (x, y, z)", to="{faces[1][1]} near (x, y, z)"), the same point on both keeps it in place.')
+    earlier = [row['name'] for row in _record(context)['mates'] if row.get('part') == faces[0][0] and str(row.get('class', '')).rsplit('.', 1)[-1] in ('AsBuiltJoint', 'MateSolids')]   # a hold where drawn
     sides = [text.split(' near')[0].rsplit('.', 1)[-1] for _, text in faces]
     how = how or ('in' if all(side in ROUND for side in sides) else 'on')
     words = [joint, faces[0][1], how, faces[1][1]]
@@ -171,11 +186,16 @@ def _attach(context, part, to, joint='fix', how='', turn='', by='', start='', st
             words += [word, _with_unit(value, unit)]
     if flipped:
         words.append('flipped')
-    line, before = ' '.join(words) + ';', _names_now(context)
+    line = ' '.join(words) + ';'
+    for name in earlier:      # one placement per part: part_component(on=...) held it already, and the second mate fought the first (tic-tac-toe, 2026-12-22)
+        _run(context, 'module.delete', {'name': name})
+    before = _names_now(context)
     _run(context, 'module.mate', {'line': line})
     made = _added(context, before)
     leaves = next((row['leaves'] for row in _record(context)['mates'] if row['name'] == made), '')
-    return _answer(context, made, {'line': line, 'leaves': leaves or 'nothing',
+    slid = {'stands': f'The middles of the two faces are together now, so {faces[0][0]} may have moved along the slide. by="-100 mm" or by="100 mm" puts it somewhere else on it; '
+                      'the stops are counted from the middles too.'} if joint == 'slide' and not _said(by) else {}
+    return _answer(context, made, {'line': line, 'leaves': leaves or 'nothing', **slid, **({'replaced': f'{", ".join(earlier)}, which held {faces[0][0]} before'} if earlier else {}),
                                    'check': 'draft_measure(evaluator="geometry.interference"): a part on the wrong side overlaps; flipped=true turns it over.'})
 
 
@@ -266,11 +286,12 @@ def _explode(context, name='', distance='', steps=None, remove=False):
 def _group(context, parts, name):
     from mtstudio.harness.file_tools import _name, created
     from mtstudio.harness.outside_agent import project_of
+    from mtstudio.studio.project_places import part_file
     draft, names = _draft(context), [_part(context, part) for part in _names(parts)]
     if len(names) < 2:
         raise ToolError('A sub-assembly holds two parts or more.', hint='assembly_group(parts=["axle", "wheel"], name="WheelSet")')
     name = _name(name)
-    relative = f'User Library/{project_of(draft.source_path)}/library/{name}.mt'
+    relative = part_file(context.root, project_of(draft.source_path), name, 'assembly')
     file = Path(context.root) / relative
     if file.is_file() and relative not in created(context):      # one this run made and took back is written again only with the same text
         raise ToolError(f'There is a {name} in this project already.', hint='Choose another name: nothing was made.')
@@ -348,7 +369,7 @@ def register_tools():
                   (Param('part', 'string', 'The part that moves, with its face: lid.bottom'), Param('to', 'string', 'The part it goes onto, with its face: box.top'),
                    Param('joint', 'string', 'fix (default), hinge, slide or mate', False, JOINTS, default='fix'),
                    Param('how', 'string', 'on (flat against flat), in (round into a hole), or flush with, tangent to, parallel to, square to; worked out when left out', False, ('', *HOW)),
-                   Param('turn', 'value', 'Turned by this angle, such as 90 deg', False, default=''), Param('by', 'value', 'Off the face by this distance, or slid this far, such as 5 mm', False, default=''),
+                   Param('turn', 'value', 'Turned by this angle, such as 90 deg', False, default=''), Param('by', 'value', 'Off the face by this distance, such as 5 mm. For a slide, how far it stands from where the middles of the two faces meet: without it the part is moved there', False, default=''),
                    Param('start', 'value', 'hinge or slide: the first stop, such as 0 deg', False, default=''), Param('stop', 'value', 'hinge or slide: the last stop, such as 110 deg', False, default=''),
                    Param('along', 'string', 'slide: the edge it runs along, such as rail.edge(top, front)', False), Param('flipped', 'boolean', 'Turn the part over', False, default=False)),
                   _attach, access='propose', returns='{made, line, leaves, parts, build_says}',

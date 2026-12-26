@@ -1,11 +1,11 @@
-import { HeartPulse, BookOpen, BadgeCheck, Blocks, Bolt, Box, Bug, ClipboardCheck, Cog, Eye, Factory, FileInput, FileSearch, FileText, Handshake, History, Layers, Lightbulb,
+import { HeartPulse, BookOpen, SearchCheck, Waves, BadgeCheck, Blocks, Bolt, Box, Bug, ClipboardCheck, Cog, Eye, Factory, FileInput, FileSearch, FileText, Handshake, History, Layers, Lightbulb,
   ListChecks, NotebookPen, Package, Palette, PencilRuler, Ruler, RotateCw, Scale, SlidersHorizontal, Sparkles, Spline, SquarePen, Target, Wrench, Zap, Drill, Network, GraduationCap, Plug } from 'lucide-react';
 
 // The Skills page: the icon on the header of a skill's card, and what the card says while it is short.
 const OF_SKILL = {
   'assembly-checks': ClipboardCheck, 'assembly-drawings': PencilRuler, 'assembly-mating': Blocks, 'assembly-structure': Network, 'build-quality-review': HeartPulse, 'change-and-revision': History,
-  'check-a-view': FileSearch, 'check-against-description': ListChecks, 'check-by-looking': Eye, 'colours-and-materials': Palette, 'configurations-and-variants': SlidersHorizontal,
-  'design-intent': Lightbulb, 'drawing-to-part': Ruler, 'editing-imported-models': FileInput, 'fasteners-and-standard-parts': Bolt, 'machined-part': Drill,
+  'check-a-view': FileSearch, 'check-against-description': ListChecks, 'check-by-looking': Eye, 'choose-a-check': SearchCheck, 'colours-and-materials': Palette, 'curved-product': Waves, 'configurations-and-variants': SlidersHorizontal,
+  'design-architecture': Network, 'design-intent': Lightbulb, 'drawing-to-part': Ruler, 'editing-imported-models': FileInput, 'fasteners-and-standard-parts': Bolt, 'machined-part': Drill,
   'manufacturability-review': Factory, mechanisms: Cog, 'model-editing': SquarePen, 'moulded-part': Package, 'optimise-a-design': Target, 'part-modelling': Box,
   'record-a-source': NotebookPen, 'repair-a-model': Wrench, 'report-a-bug': Bug, 'requirements-from-a-brief': BadgeCheck, 'sheet-metal-part': Layers,
   'sketch-language': FileText, sketching: Spline, 'solid-fillet-edges': Sparkles, 'tolerances-and-fits': Scale, 'turned-part': RotateCw,

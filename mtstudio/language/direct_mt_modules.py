@@ -5,6 +5,7 @@ from pathlib import Path
 
 from mtstudio.language.mt_source_document import sections, mask, closing, read_source
 from mtstudio.tooling.migrate_standard_library import code_replace, format_sections
+from mtstudio.language.path_scope import mt_files
 
 
 def direct_module_source(source):
@@ -39,7 +40,7 @@ def direct_module_source(source):
 
 def migration_sources(root):
     root=Path(root);result={}
-    for path in sorted(root.rglob('*.mt')):
+    for path in sorted(mt_files(root)):
         # Explicitly paused project: do not modify it as a side effect.
         if 'ThreeSectionWingLoft' in path.parts:continue
         source=read_source(path);changed=direct_module_source(source)

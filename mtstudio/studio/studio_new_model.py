@@ -1,25 +1,26 @@
 """Where a new model should go, and what to call it, worked out from what is on disk now (not from a list the page loaded earlier).
 
-A new model goes in the project that was chosen; with none chosen it is a draft (studio_drafts.py): a small project of its own, NewModel, NewModel2, ... A name is free when no
+A new model goes in the project that was chosen; with none chosen it is a draft (studio_drafts.py): Untitled, Untitled2, ... (blank_files.py). A name is free when no
 file or folder of that name is there (Windows ignores case, so neither do we) and no standard-library class has it."""
 from __future__ import annotations
 
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 PINNED = 'NewModel'      # the project every new model went in before drafts: its files keep their names
 STEM = 'NewModel'
 
 
-def _taken_names(root: Path, project: str | None) -> set[str]:
+def _taken_names(root: Path, project: str | None, stem: str = STEM) -> set[str]:
     base = Path(root) / 'User Library'
     if project:
         folder = base / project
-        return {path.stem.lower() for path in folder.rglob('*.mt')} if folder.is_dir() else set()
+        return {path.stem.lower() for path in mt_files(folder)} if folder.is_dir() else set()
     taken = {path.name.lower() for path in base.iterdir()} if base.is_dir() else set()   # a new project is a folder of its own
     if (base / PINNED).is_dir():
-        taken |= {path.stem.lower() for path in (base / PINNED).rglob('*.mt')}
+        taken |= {path.stem.lower() for path in mt_files((base / PINNED))}
     versions = Path(root).resolve().parent / 'output' / 'versions'      # a name used before has its history there: not for a new file
-    return taken | ({path.stem.lower() for path in versions.glob(f'{STEM}*.git')} if versions.is_dir() else set())
+    return taken | ({path.stem.lower() for path in versions.glob(f'{stem}*.git')} if versions.is_dir() else set())
 
 
 def _standard_names(root: Path) -> set[str]:
@@ -29,16 +30,23 @@ def _standard_names(root: Path) -> set[str]:
 
 def suggest_new_model(root: Path, project: str | None = None, new_project: bool = False) -> dict:
     """{'project': existing project to put the file in, or None for a project of its own, 'draft': that one is a draft, 'name': a free class name,
-    'file': name + '.mt'}. With `project` given the file goes there; with `new_project` it gets a project of its own; with neither, it is a draft."""
+    'file': name + '.mt', 'places': the project's folder for each kind of file (project_places.py)}. With `project` given the file goes there; with `new_project` it gets a project of its own; with neither, it is a draft."""
+    from mtstudio.studio.project_places import new_file_places
     root = Path(root)
     if new_project:
         project = None
-    taken = _taken_names(root, project) | _standard_names(root)
+    from mtstudio.studio.blank_files import reserved, target
+    if reserved(project):      # named from a blank draft: the file goes where that draft goes
+        project = target(root, project) or None
+        new_project = not project
+    from mtstudio.studio.blank_files import STEM as UNTITLED
+    stem = STEM if project or new_project else UNTITLED      # a draft's name is one git leaves out
+    taken = _taken_names(root, project, stem) | _standard_names(root)
     number = 1
     while True:
-        name = STEM if number == 1 else f'{STEM}{number}'
+        name = stem if number == 1 else f'{stem}{number}'
         if name.lower() not in taken:
-            return {'project': project, 'draft': not project and not new_project, 'name': name, 'file': f'{name}.mt'}
+            return {'project': project, 'draft': not project and not new_project, 'name': name, 'file': f'{name}.mt', 'places': new_file_places(root, project)}
         number += 1
 
 
@@ -97,7 +105,7 @@ def _tracked_in_git(root: Path, relative: str) -> bool | None:
 def _used_elsewhere(root: Path, name: str, own: Path) -> str | None:
     import re
     pattern = re.compile(r'\b' + re.escape(name) + r'\b')
-    for path in (Path(root) / 'User Library').rglob('*.mt'):
+    for path in mt_files((Path(root) / 'User Library')):
         if path.resolve() == own.resolve():
             continue
         try:
@@ -133,15 +141,19 @@ def _being_built(root: Path, relative: str) -> bool:
 
 
 def discard_untouched(root: Path, relative: str, page: str = '') -> dict:
-    """Delete a new model that was never used: in a User Library project or its library/ folder (where New file puts parts; NewModel or any other), still exactly the
+    """Delete a new model that was never used: in a User Library project or a folder of it (where New file puts parts; NewModel or any other), still exactly the
     starter text for its name, not in git, not used by another model, not open in another Studio page (`page` is the one asking) and not being built by an agent.
     Anything else is kept. Returns {'deleted': bool, 'reason': why it was kept or removed}."""
-    root = Path(root)
+    import time
+    from mtstudio.studio.blank_files import opened_since
+    from mtstudio.studio.project_places import is_part_place
+    from mtstudio.studio.studio_source_editing import SOURCE_LOCK
+    asked, root = time.perf_counter(), Path(root)
     relative = str(relative or '').replace('\\', '/')
     parts = relative.split('/')
-    in_project = len(parts) == 3 or (len(parts) == 4 and parts[2] == 'library')
+    in_project = len(parts) == 3 or len(parts) > 3 and is_part_place(parts[2:-1])
     if not in_project or parts[0] != 'User Library' or parts[1] in ('', '.', '..') or not parts[-1].endswith('.mt'):
-        return {'deleted': False, 'reason': 'not a new model (only files in a User Library project or its library folder are removed)'}
+        return {'deleted': False, 'reason': 'not a new model (only files in a User Library project or its part folders are removed)'}
     path = root / relative
     if not path.is_file():
         return {'deleted': False, 'reason': 'no such file'}
@@ -169,6 +181,9 @@ def discard_untouched(root: Path, relative: str, page: str = '') -> dict:
     project = Path(relative).parts[1]
     if is_draft(root, project) and holds_more(root, project, path.resolve()):
         return {'deleted': False, 'reason': 'it has drawings or builds'}
-    path.unlink()
-    folder = clear_empty(Path(root), Path(relative).parts[1])
+    with SOURCE_LOCK:      # the file and its folder go in one step: New, pressed at that moment, must not find half of it
+        if opened_since(relative, asked) or not path.is_file() or path.read_text(encoding='utf-8') != text:
+            return {'deleted': False, 'reason': 'it was opened or changed again'}
+        path.unlink()
+        folder = clear_empty(Path(root), Path(relative).parts[1])
     return {'deleted': True, 'folder': folder, 'reason': 'it was still the empty starter model'}

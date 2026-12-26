@@ -52,7 +52,7 @@ Moved out of the assembly-mating body (2026-12-09) so the body and its worked ex
     module Geometry.Joints.OriginJoint pinInHole;       // frame onto frame: kind rigid (default), revolute, slider, cylindrical ...
     pinInHole.solid = pin.solid; pinInHole.origin = "seat"; pinInHole.parent = plate.solid; pinInHole.parentOrigin = "hole";
 
-A part brought in from its own file (`module Project.library.Pin pin;`) is a component already. When the parts are drawn in the
+A part brought in from its own file (`module Project.Parts.Made.Pin pin;`) is a component already. When the parts are drawn in the
 assembly's own file (a small example, a quick fixture), name each as a component first (`Geometry.Assembly.Component`, `solids`,
 `name`, `grounded` for the base) and frame and mate its `parts[0]`: otherwise the Browser and `assembly.mates` see features, not parts.
 

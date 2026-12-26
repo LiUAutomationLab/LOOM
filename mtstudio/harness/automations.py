@@ -31,6 +31,15 @@ id and state, and the run's id once it has one, show in the log.
 - `after_save`: after a model is saved, like `save` (kept for files that have it).
 - `after_run`: after a design-agent run on a model of the project finishes (proposed, failed or stopped), once per run.
 
+- `before_tool` / `after_tool` (HB-032): around one tool call of a design agent. `"tool"` names the calls it is for (a pattern such as
+  `draft.boolean*`, `*` for all) and `"args_match"` may narrow it to calls whose arguments match ({"name": "Imported"}, a pattern per
+  argument). Its steps are checks only, measured on the agent's draft. A before_tool hook set to block refuses the call when a check
+  fails, or at once when it has no checks; an after_tool hook tells the agent what its checks found, beside the tool's result.
+
+A step may also **notify** (PG-030): `{"notify": "webhook"}` posts a short JSON (project, automation, model, run and how it ended,
+the checks so far) to the address set for Feedback (Agentic > Feedback), so a night run that ends at 03:00 reaches a Teams or Slack
+channel. An after_run hook may say `"when": "proposed"` or `"failed"` (failed or stopped) to fire only then.
+
 Every hook run is one entry in the log, like any automation.
 
 `<project>/harness/automations.json` holds what a person set:
@@ -65,7 +74,11 @@ KEEP = 40
 KNOWN = {'verify_on_save': False}
 TRIGGERS = {'save': 'When a model of the project is saved', 'manual': 'Only when you press Run now', 'schedule': 'Every so many minutes',
             'before_apply': 'Hook: before a Chat change or a proposal goes in (checks only)', 'after_save': 'Hook: after a model is saved',
-            'after_run': 'Hook: after a design-agent run finishes'}
+            'after_run': 'Hook: after a design-agent run finishes',
+            'before_tool': 'Hook: before a design agent\'s tool call (checks only)', 'after_tool': 'Hook: after a design agent\'s tool call (checks only)'}
+TOOL_TRIGGERS = ('before_tool', 'after_tool')
+RUN_ENDS = {'any': ('proposed', 'failed', 'cancelled', 'answered', 'merged', 'rejected'), 'proposed': ('proposed',), 'failed': ('failed', 'cancelled')}
+TOOL_HOOK_SECONDS = 10.0   # all tool hooks around one call together
 SAVE_TRIGGERS = ('save', 'after_save')
 ON_FAIL = ('warn', 'block')
 HOOK_SECONDS = 20.0   # every before_apply hook of one change together; what is not done by then warns, never blocks
@@ -215,8 +228,13 @@ def catalog() -> dict:
 
 def clean_step(step, *, known: dict | None = None) -> dict:
     """One step, cleaned. With `known` ({'checks': set, 'commands': set}) the check or command must exist now; without it only the shape is checked."""
-    if not isinstance(step, dict) or sum(bool(step.get(kind)) for kind in ('check', 'command', 'mission')) != 1:
-        raise ValueError('A step is either a check ({"check": id}), a command ({"command": id, "params": {...}}) or a mission ({"mission": "tonight", "task": ...}).')
+    if not isinstance(step, dict) or sum(bool(step.get(kind)) for kind in ('check', 'command', 'mission', 'notify')) != 1:
+        raise ValueError('A step is either a check ({"check": id}), a command ({"command": id, "params": {...}}), a mission ({"mission": "tonight", "task": ...}) '
+                         'or a notice ({"notify": "webhook"}).')
+    if step.get('notify'):
+        if step['notify'] != 'webhook':
+            raise ValueError('A notice goes to the Feedback webhook: {"notify": "webhook"}.')
+        return {'notify': 'webhook', 'text': ' '.join(str(step.get('text') or '').split())[:200]}
     if step.get('mission'):
         return clean_mission(step)
     if step.get('check'):
@@ -298,7 +316,9 @@ def clean_workflow(raw, *, known: dict | None = None) -> dict:
         if not model:
             problems.append('A scheduled automation needs the model it works on.')
     steps = raw.get('steps')
-    if not isinstance(steps, list) or not steps:
+    if trigger == 'before_tool' and steps in (None, []):   # no checks: every matching call is refused or warned about (HB-032)
+        steps = []
+    elif not isinstance(steps, list) or not steps:
         problems.append('Add at least one step.')
         steps = []
     if len(steps) > MAX_STEPS:
@@ -310,6 +330,25 @@ def clean_workflow(raw, *, known: dict | None = None) -> dict:
         except ValueError as error:
             problems.append(f'Step {number}: {error}')
     on_fail = raw.get('on_fail') or 'warn'
+    tool_fields = {}
+    if trigger in TOOL_TRIGGERS:
+        pattern = str(raw.get('tool') or '*').strip()
+        if not re.fullmatch(r'[a-z0-9_.*?]{1,80}', pattern):
+            problems.append('The tool is a tool id or a pattern, such as draft.boolean* or * for every tool.')
+        matches = raw.get('args_match') or {}
+        if not isinstance(matches, dict) or len(matches) > 8 or any(not isinstance(value, str) or len(value) > 120 for value in matches.values()):
+            problems.append('args_match maps an argument name to a pattern (at most 8), such as {"name": "Imported*"}.')
+            matches = {}
+        if any(not step.get('check') for step in cleaned):
+            problems.append('A tool hook has checks only.')
+        tool_fields = {'tool': pattern, 'args_match': {str(key)[:40]: value for key, value in matches.items()}}
+        if trigger == 'before_tool':
+            if on_fail not in ON_FAIL:
+                problems.append('A before-tool hook either warns or blocks (on_fail "warn" or "block").')
+            tool_fields['on_fail'] = on_fail
+    when = raw.get('when') or 'any'
+    if trigger == 'after_run' and when not in RUN_ENDS:
+        problems.append('An after-run hook fires when a run ends any way, only when it proposed, or only when it failed (when "any", "proposed" or "failed").')
     if trigger == 'before_apply':
         if any(not step.get('check') for step in cleaned):
             problems.append('A before-apply hook has checks only (a change about to go in is measured, not edited).')
@@ -318,7 +357,8 @@ def clean_workflow(raw, *, known: dict | None = None) -> dict:
     if problems:
         raise ValueError(' '.join(problems))
     return {'id': workflow_id, 'name': name, 'description': ' '.join(str(raw.get('description') or '').split())[:400], 'enabled': bool(raw.get('enabled')),
-            'trigger': trigger, 'model': model, 'every_minutes': minutes, 'steps': cleaned, **({'on_fail': on_fail} if trigger == 'before_apply' else {})}
+            'trigger': trigger, 'model': model, 'every_minutes': minutes, 'steps': cleaned, **({'on_fail': on_fail} if trigger == 'before_apply' else {}), **tool_fields,
+            **({'when': when} if trigger == 'after_run' and when != 'any' else {})}
 
 
 def edits_model(workflow: dict) -> bool:
@@ -356,11 +396,20 @@ def workflows(root, project: str) -> list[dict]:
             rows.append({'id': str((raw or {}).get('id') or '?') if isinstance(raw, dict) else '?', 'name': str((raw or {}).get('name') or 'A damaged automation') if isinstance(raw, dict) else 'A damaged automation',
                          'enabled': False, 'trigger': 'manual', 'model': '', 'every_minutes': 0, 'steps': [], 'description': '', 'problem': str(error), 'key': '', 'source': 'project'})
             continue
-        rows.append({**workflow, 'key': workflow['id'], 'source': 'project', 'edits': edits_model(workflow)})
+        rows.append({**workflow, 'key': workflow['id'], 'source': 'project', 'edits': edits_model(workflow), **_missing_model(root, project, workflow)})
     switched = data.get('plugins') if isinstance(data.get('plugins'), dict) else {}
     for workflow in _plugin_automations(root):
         rows.append({**workflow, 'enabled': bool(switched.get(workflow['key'])), 'source': 'plugin', 'edits': edits_model(workflow)})
     return rows
+
+
+def _missing_model(root, project: str, workflow: dict) -> dict:
+    """{'missing': why} when the workflow names a model the project no longer has (renamed, deleted, mistyped): a schedule would skip it
+    for ever with no word, so the page says so (PG-005)."""
+    model = workflow.get('model')
+    if not model or (Path(root).resolve() / f'User Library/{project}/{model}').is_file():
+        return {}
+    return {'missing': f'The model {model} is not in the project, so this automation does not run. Edit it to choose a model.'}
 
 
 def find(root, project: str, key: str) -> dict:
@@ -381,7 +430,7 @@ def save_workflow(root, project: str, raw) -> dict:
     rows.insert(order.index(workflow['id']) if workflow['id'] in order else len(rows), workflow)
     data['workflows'] = rows
     _save_raw(root, project, data)
-    return workflow
+    return {**workflow, **_missing_model(root, project, workflow)}   # saved, with a word when its model is not in the project (PG-005)
 
 
 def remove_workflow(root, project: str, workflow_id: str) -> None:
@@ -412,7 +461,47 @@ def state(root, project: str) -> dict:
         for step in entry.get('steps') or []:
             if step.get('kind') == 'mission' and isinstance(step.get('queue'), dict):
                 step['queue'] = mission_state(root, project, step['queue'])
-    return {'settings': read(root, project), 'workflows': workflows(root, project), 'log': entries, 'running': running_jobs(project)}
+    return {'settings': read(root, project), 'workflows': workflows(root, project), 'log': entries, 'running': running_jobs(project),
+            'schedules': schedules(root, project, entries)}
+
+
+PAUSED = '_paused'   # in the schedule file: every schedule of the project held (PG-026)
+
+
+def schedules(root, project: str, entries: list | None = None, now: datetime | None = None) -> dict:
+    """For the Automations page (PG-026): whether the project's schedules are paused, and per scheduled workflow when it last ran, how that
+    went, and about when it runs next (None while paused or switched off)."""
+    now = now or datetime.now(timezone.utc)
+    entries = log(root, project) if entries is None else entries
+    paused = bool(_fired(root, project).get(PAUSED))
+    rows = {}
+    try:
+        found = workflows(root, project)
+    except ValueError:
+        found = []
+    for workflow in found:
+        if workflow.get('trigger') != 'schedule':
+            continue
+        last = _last_run(root, project, workflow['key'])
+        entry = next((row for row in entries if row.get('what') == workflow['key'] and row.get('trigger') == 'schedule'), None)
+        on = workflow.get('enabled') and not workflow.get('problem') and not paused
+        upcoming = max(now, last + timedelta(minutes=workflow['every_minutes'])) if last else now
+        rows[workflow['key']] = {'last': last.isoformat(timespec='seconds') if last else None, 'ok': entry.get('ok') if entry else None,
+                                 'overall': (entry or {}).get('overall') or '', 'next': upcoming.isoformat(timespec='seconds') if on else None}
+    return {'paused': paused, 'rows': rows}
+
+
+def pause_schedules(root, project: str, paused: bool) -> dict:
+    """Hold (or free) every schedule of the project at once (PG-026); the switches of each stay as they are."""
+    path = _schedule_path(root, project)
+    with _FileLock(path):
+        data = _fired(root, project)
+        if paused:
+            data[PAUSED] = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        else:
+            data.pop(PAUSED, None)
+        _write_json(path, data)
+    return schedules(root, project)
 
 
 # ----- the log --------------------------------------------------------------------------------------------------------------------
@@ -524,10 +613,21 @@ def _evaluator_step(root, source_path: str, name: str, args: dict, draft, contex
     if statuses == {'not_applicable'}:
         return {'level': 'ok', 'summary': f'Nothing to check: {rows[0].get("note") or "not applicable"}'[:300]}
     text = ', '.join(shown) or 'checked'
+    false = [row for row in rows if row.get('quantity') in MUST_BE_TRUE and row.get('value') is False]   # a yes/no answer of no is a fail, findings or not (HB-002)
+    if false:
+        row = false[0]
+        return {'level': 'fail', 'summary': f'{MUST_BE_TRUE[row["quantity"]]}{(": " + row["note"]) if row.get("note") else ""}'[:300], 'failed': True}
+    unmeasured = [row for row in rows if row.get('quantity') == 'not_measured' and row.get('value')]
     if findings:
         first = findings[0]
         text += f'; {len(findings)} finding(s): {first.get("item", "")} {first.get("detail", "")}'.rstrip()
+    elif unmeasured:   # a watched value that could not be measured is not a pass
+        return {'level': 'warn', 'summary': f'{unmeasured[0]["value"]} value(s) could not be measured: {unmeasured[0].get("note", "")}'[:300], 'failed': True}
     return {'level': 'warn' if findings else 'ok', 'summary': text[:300], 'failed': bool(findings)}
+
+
+MUST_BE_TRUE = {'builds': 'The model does not build', 'stack_ok': 'The worst case of the tolerance stack leaves the limits',
+                'upright': 'The model does not stand upright'}   # yes/no outputs whose no is a failed check
 
 
 def _waiting_proposal(root, project: str, key: str, source_path: str) -> str:
@@ -542,9 +642,11 @@ def _waiting_proposal(root, project: str, key: str, source_path: str) -> str:
     return ''
 
 
-def run_workflow(root, project: str, workflow: dict, source_path: str, *, trigger: str = 'manual', extra: dict | None = None) -> dict:
+def run_workflow(root, project: str, workflow: dict, source_path: str, *, trigger: str = 'manual', extra: dict | None = None, proposal: dict | None = None) -> dict:
     """Run one workflow on one model: checks measure, commands edit a draft, and a changed draft becomes a proposal a person decides.
-    Never writes the model. Returns the log entry (also appended to the log). `extra` goes into the entry (after_run: the run's id)."""
+    Never writes the model. Returns the log entry (also appended to the log). `extra` goes into the entry (after_run: the run's id).
+    `proposal`: a run whose change waits on Proposals; the checks measure that change on the saved model, not the saved model alone, and
+    commands do not run (they act on saved models only) (HB-013)."""
     from mtstudio.language.mt_source_document import read_source
     started = _now()
     key = workflow.get('key') or workflow['id']
@@ -557,11 +659,30 @@ def run_workflow(root, project: str, workflow: dict, source_path: str, *, trigge
         _append(root, project, entry)
         return entry
     draft, contexts, stopped = None, {}, ''
+    subject = None   # what the checks measure when no command has run: the saved model (None) or the run's proposed change
+    entry['on'] = 'saved model'
+    if proposal:
+        from mtstudio.harness import runs
+        from mtstudio.harness.draft import Draft
+        try:
+            subject, lost = runs._result_on(root, proposal, base, Draft)
+        except Exception as error:   # noqa: BLE001  the change cannot be rebuilt: say so, never measure the saved model in its place
+            subject, lost = None, [{'error': str(error)}]
+        if lost or subject is None:
+            entry.update(ok=False, on='proposal', summary=f'The run\'s change could not be rebuilt on the saved model, so nothing was checked: {(lost or [{}])[0].get("error", "")}'[:300])
+            _append(root, project, entry)
+            return entry
+        entry['on'] = 'proposal'
     for number, step in enumerate(workflow.get('steps') or [], 1):
         label = step.get('check') or step.get('command')
+        measured = draft if draft is not None and draft.script else subject
         try:
-            if step.get('mission'):
+            if step.get('command') and subject is not None:
+                row = {'level': 'ok', 'summary': 'Not run: commands act on saved models, and this run\'s change waits on Proposals.'}
+            elif step.get('mission'):
                 row = _mission_step(root, project, key, source_path, step)
+            elif step.get('notify'):
+                row = _notify_step(root, project, workflow, source_path, step, entry)
             elif step.get('command'):
                 if draft is None:
                     from mtstudio.harness.draft import Draft
@@ -569,14 +690,15 @@ def run_workflow(root, project: str, workflow: dict, source_path: str, *, trigge
                 done = draft.apply(step['command'], step.get('params') or {})
                 row = {'level': 'ok', 'summary': f'On a draft: {done.get("summary") or step["command"]}'[:300]}
             elif step['check'] == BRIEF_CHECK:
-                row = _brief_step(root, project, source_path, draft if draft is not None and draft.script else None)
+                row = _brief_step(root, project, source_path, measured)
             else:
-                row = _evaluator_step(root, source_path, step['check'], step.get('args') or {}, draft if draft is not None and draft.script else None, contexts)
+                row = _evaluator_step(root, source_path, step['check'], step.get('args') or {}, measured, contexts)
         except Exception as error:   # noqa: BLE001  (a step that fails stops the workflow and is logged, never raised into a save)
             row = {'level': 'fail', 'summary': str(error)[:300]}
             if step.get('command'):
                 stopped = f'Step {number} ({label}) failed, so the steps after it did not run and nothing was proposed.'
-        entry['steps'].append({'step': number, 'kind': 'mission' if step.get('mission') else 'command' if step.get('command') else 'check', 'id': 'mission tonight' if step.get('mission') else label, **row})
+        kind = 'mission' if step.get('mission') else 'notify' if step.get('notify') else 'command' if step.get('command') else 'check'
+        entry['steps'].append({'step': number, 'kind': kind, 'id': {'mission': 'mission tonight', 'notify': 'notify webhook'}.get(kind, label), **row})
         if stopped:
             break
     levels = [row['level'] for row in entry['steps']]
@@ -585,8 +707,8 @@ def run_workflow(root, project: str, workflow: dict, source_path: str, *, trigge
     entry['ok'] = 'fail' not in levels
     entry['overall'] = 'at_risk' if entry['ok'] and 'warn' in levels else ''
     notes = [stopped] if stopped else []
-    if draft is not None and draft.script and not stopped:
-        if draft.source == base:
+    if draft is not None and not stopped:
+        if not draft.script or draft.source == base:   # a command that changes nothing leaves no step (TL-021)
             notes.append('The commands would not change the model: it already has these changes.')
         else:
             waiting = _waiting_proposal(root, project, key, source_path)
@@ -697,8 +819,9 @@ def _mission_step(root, project: str, key: str, source_path: str, step: dict) ->
     model = step.get('model') or _agent_model(root)
     folder = briefs.project_folder(Path(root), project)
     log_path = folder.joinpath(*MISSION_FOLDER) / f'{datetime.now().strftime("%Y%m%d-%H%M%S")}-{key}.log'
-    line = run_cli.queue_command(root, source_path, step['task'], name=f'mission {project}/{key}'[:80], model=model, steps=step.get('steps') or 12,
-                                 minutes=step.get('minutes') or 10, night=True, owner=f'LOOM automation {key}'[:80])
+    # 0 steps or minutes is no limit, as the form says (HB-017)
+    line = run_cli.queue_command(root, source_path, step['task'], name=f'mission {project}/{key}'[:80], model=model, steps=12 if step.get('steps') is None else step['steps'],
+                                 minutes=10 if step.get('minutes') is None else step['minutes'], night=True, owner=f'LOOM automation {key}'[:80])
     queue_id = _launch(line, log_path)
     queue = {'id': queue_id, 'state': 'waiting', 'model': model, 'log': log_path.relative_to(folder).as_posix(), 'night': True}
     return {'level': 'ok', 'summary': f'Queued for tonight on {model} in the GPU queue{f" ({queue_id})" if queue_id else ""}: the run starts between 23:00 and 07:00 when the GPUs are free and ends as a proposal.'[:300],
@@ -727,6 +850,8 @@ def run_now(root, project: str, key: str, source_path: str = '') -> str:
     from mtstudio.harness import jobs
     if key == 'verify_on_save':
         target = _model_path(project, {}, source_path)
+        if not (Path(root).resolve() / target).is_file():   # the project and the model must exist, as for a workflow (PG-006)
+            raise ValueError(f'There is no model {target}.')
         job = jobs.MANAGER.submit('automation', f'Verify {Path(target).name} against the Brief', lambda job: verify_now(root, project, target), exclusive_key=f'verify-on-save:{target}')
         return job.id
     workflow = find(root, project, key)
@@ -891,6 +1016,90 @@ def before_apply(root, source_path: str, before: str | None, after: str | None, 
     return rows
 
 
+def _notify_step(root, project: str, workflow: dict, source_path: str, step: dict, entry: dict) -> dict:
+    """Post a short notice of this automation's run to the Feedback webhook (PG-030): who, which model, which run and how it ended, the checks so far."""
+    from mtstudio.studio import studio_feedback
+    rows = [row for row in entry['steps'] if row.get('kind') == 'check']
+    notice = {'kind': 'mt-studio-notice', 'project': project, 'automation': workflow.get('name') or workflow.get('id'), 'model': source_path,
+              'trigger': entry.get('trigger'), 'run': entry.get('run') or '', 'run_status': entry.get('run_status') or '', 'at': entry.get('at'),
+              'checks': {'passed': sum(row['level'] == 'ok' for row in rows), 'failed': sum(row['level'] == 'fail' for row in rows)},
+              'text': step.get('text') or (f"Run {entry['run']} {entry.get('run_status') or 'ended'} on {source_path}." if entry.get('run') else f"{workflow.get('name')} ran on {source_path}.")}
+    where = studio_feedback.notify(root, notice)
+    return {'level': 'ok', 'summary': f'Sent a notice to {where}.'[:300]}
+
+
+def _matches(pattern: str, value) -> bool:
+    import fnmatch
+    return fnmatch.fnmatchcase(str(value), pattern)
+
+
+def tool_hooks(root, source_path: str, phase: str, tool_id: str, arguments: dict, draft) -> list[dict]:
+    """The before_tool or after_tool hooks for one agent tool call (HB-032): rows {'level': 'fail'|'warn'|'ok', 'hook', 'message'}. A 'fail'
+    row only from a before_tool hook set to block. Checks measure the agent's draft; all hooks together get TOOL_HOOK_SECONDS. Never raises."""
+    project = project_of(source_path)
+    if not project or phase not in TOOL_TRIGGERS:
+        return []
+    try:
+        hooks = [row for row in _hooks(root, project, phase, source_path) if _matches(row.get('tool') or '*', tool_id)
+                 and all(_matches(pattern, (arguments or {}).get(name, '')) for name, pattern in (row.get('args_match') or {}).items())]
+    except Exception:   # noqa: BLE001  a bad automations file never stops an agent
+        return []
+    rows, deadline, contexts = [], time.monotonic() + TOOL_HOOK_SECONDS, {}
+    for workflow in hooks:
+        key, name = workflow.get('key') or workflow['id'], workflow.get('name') or workflow['id']
+        block = phase == 'before_tool' and workflow.get('on_fail') == 'block'
+        found = []
+        for step in workflow.get('steps') or []:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                found.append({'level': 'warn', 'summary': f'{step["check"]}: not run, the {TOOL_HOOK_SECONDS:g} s for hooks were used up'})
+                continue
+            try:
+                if step['check'] == BRIEF_CHECK:
+                    row = _timed(lambda: _brief_step(root, project, source_path, draft), remaining)
+                else:
+                    row = _timed(lambda step=step: _evaluator_step(root, source_path, step['check'], step.get('args') or {}, draft, contexts), remaining)
+            except Exception as error:   # noqa: BLE001  a check that cannot run only warns
+                row = {'failed': False, 'error': True, 'summary': f'could not run: {error}'}
+            level = 'fail' if row.get('failed') and not row.get('error') else 'warn' if row.get('error') else 'ok'
+            found.append({'level': level, 'summary': f'{step["check"]}: {row.get("summary") or level}'[:200]})
+        failed = [row for row in found if row['level'] == 'fail']
+        if not workflow.get('steps'):   # no checks: the call itself is what the hook is about
+            message = f'The automation "{name}" does not allow {tool_id.replace(".", "_")} with these arguments.' if block else f'The automation "{name}" warns about {tool_id.replace(".", "_")} with these arguments.'
+            rows.append({'level': 'fail' if block else 'warn', 'hook': key, 'message': message})
+        elif failed:
+            rows.append({'level': 'fail' if block else 'warn', 'hook': key, 'message': f'The automation "{name}" {"refused the call" if block else "found"}: {failed[0]["summary"]}'})
+        elif phase == 'after_tool':
+            rows.append({'level': 'ok', 'hook': key, 'message': f'The automation "{name}": ' + '; '.join(row['summary'] for row in found)[:300]})
+        try:
+            _append(root, project, {'at': _now(), 'what': key, 'name': name, 'trigger': phase, 'source_path': source_path, 'tool': tool_id, 'ok': not (block and (failed or not workflow.get('steps'))),
+                                    'overall': '', 'counts': {}, 'failing': [row['summary'] for row in failed][:6], 'steps': [], 'proposal': '',
+                                    'summary': (rows[-1]['message'] if rows and rows[-1]['hook'] == key else f'{len(found)} check(s) passed around {tool_id}.')[:300]})
+        except OSError:
+            pass
+    return rows
+
+
+def call_with_hooks(context, tool_id: str, arguments, *, source_path: str = '') -> dict:
+    """tools.call between the project's before_tool and after_tool hooks (HB-032), for a Studio agent and an outside (MCP) agent alike:
+    a blocking hook refuses the call; the others' findings go into the envelope as 'hooks'. With no draft and no model, the call runs as it is."""
+    from mtstudio.harness import tools
+    draft = context.state.get('draft')
+    path = str(getattr(draft, 'source_path', '') or source_path or '')
+    given = arguments if isinstance(arguments, dict) else {}
+    before = tool_hooks(context.root, path, 'before_tool', tool_id, given, draft) if path else []
+    refused = next((row for row in before if row['level'] == 'fail'), None)
+    if refused:
+        return {'tool': tool_id, 'ok': False, 'data': None, 'sources': [], 'args': given, 'seconds': 0.0, 'suggestions': [], 'error': refused['message'],
+                'hint': 'A person\'s automation stops this call: do it another way, or say in your summary what you could not do.'}
+    envelope = tools.call(tool_id, context, arguments)
+    draft = context.state.get('draft') or draft
+    path = path or str(getattr(draft, 'source_path', '') or '')
+    after = tool_hooks(context.root, path, 'after_tool', tool_id, given, draft) if path and envelope.get('ok') and draft is not None else []
+    notes = [row['message'] for row in [*before, *after]]
+    return {**envelope, 'hooks': notes} if notes else envelope
+
+
 _FIRED: set = set()
 _FIRED_LOCK = threading.Lock()
 FINISHED = {'proposed', 'failed', 'cancelled', 'answered', 'merged', 'rejected'}
@@ -908,15 +1117,20 @@ def after_run(root, run: dict) -> list[str]:
     done_before = {(row.get('what'), row.get('run')) for row in log(root, project) if row.get('trigger') == 'after_run'}
     queued = []
     for workflow in hooks:
+        if run.get('status') not in RUN_ENDS.get(workflow.get('when') or 'any', RUN_ENDS['any']):   # only when it proposed, or only when it failed (PG-030)
+            continue
         mark = (project, run_id, workflow['key'])
         with _FIRED_LOCK:
             if mark in _FIRED or (workflow['key'], run_id) in done_before:
                 continue
+            if len(_FIRED) > 5000:   # a hook that ran is in the log (done_before), so the oldest marks are not needed for ever (HB-020)
+                _FIRED.clear()
             _FIRED.add(mark)
         extra = {'run': run_id, 'run_status': run.get('status') or ''}
+        proposal = run if run.get('status') == 'proposed' and (run.get('script') or run.get('proposed_source')) else None   # measure what it proposed (HB-013)
         try:
             queued.append(jobs.MANAGER.submit('automation', f'{workflow["name"]} after run {run_id}',
-                                              lambda job, workflow=workflow, extra=extra: run_workflow(root, project, workflow, source_path, trigger='after_run', extra=extra),
+                                              lambda job, workflow=workflow, extra=extra, proposal=proposal: run_workflow(root, project, workflow, source_path, trigger='after_run', extra=extra, proposal=proposal),
                                               exclusive_key=f'automation:{workflow["key"]}:run:{run_id}').id)
         except ValueError:
             pass
@@ -974,6 +1188,8 @@ def tick(root, now: datetime | None = None) -> list[str]:
         return queued
     for folder in sorted(path for path in library.iterdir() if path.is_dir() and (path / FILE[0] / FILE[1]).is_file()):
         project = folder.name
+        if _fired(root, project).get(PAUSED):   # a person paused every schedule of this project (PG-026)
+            continue
         try:
             rows = workflows(root, project)
         except ValueError:
@@ -985,7 +1201,14 @@ def tick(root, now: datetime | None = None) -> list[str]:
             if last is not None and now - last < timedelta(minutes=workflow['every_minutes']):
                 continue
             target = f'User Library/{project}/{workflow["model"]}'
-            if not (Path(root).resolve() / target).is_file():
+            if not (Path(root).resolve() / target).is_file():   # one log line a day says why it does not run (PG-005)
+                try:
+                    if _claim(root, project, f'{workflow["key"]}:missing', now, 24 * 60):
+                        _append(root, project, {'at': now.isoformat(timespec='seconds'), 'what': workflow['key'], 'name': workflow.get('name') or workflow['key'], 'trigger': 'schedule',
+                                                'source_path': target, 'ok': False, 'overall': 'skipped', 'steps': [],
+                                                'summary': f'Skipped: the model {workflow["model"]} is not in the project.'})
+                except (OSError, TimeoutError, ValueError):
+                    pass
                 continue
             try:
                 if not _claim(root, project, workflow['key'], now, workflow['every_minutes']):

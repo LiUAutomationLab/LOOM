@@ -5,7 +5,6 @@
 // ui/tools/showcase_code.py, which reads the .mt source. See README.md in this folder.
 (async () => {
   const SHOW = {   // the models whose build is played in the hero: path -> { title, labels (History steps to show, in order) }
-    'User Library/Bicycle/Bicycle.mt': { title: 'Bicycle', labels: ['frame', 'cockpit', 'saddle', 'brakes', 'accessories', 'frontWheel', 'chain'] },
     // film: true bakes the real triangles of every step (showcase/<Model>-film.json) for the 3D film, instead of pictures
     'User Library/Smartphone/Smartphone.mt': { title: 'Smartphone', film: true },
   };
@@ -41,7 +40,7 @@
   };
   const log = window.__bakeLog = [], index = window.__index = [];
   window.__bakeDone = false;
-  const only = window.__bakeOnly;   // optional: re-bake just these paths, e.g. window.__bakeOnly = ['User Library/Bicycle/Bicycle.mt']
+  const only = window.__bakeOnly;   // optional: re-bake just these paths, e.g. window.__bakeOnly = ['User Library/Smartphone/Smartphone.mt']
   for (const [path, { title, labels, film }] of Object.entries(SHOW).filter(([path]) => !only || only.includes(path))) {
     const id = path.split('/').pop().replace(/\.mt$/, '').replace(/[^A-Za-z0-9_-]/g, '');
     try {

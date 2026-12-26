@@ -86,9 +86,23 @@ def stage(label):
         _channel.send(('stage', label))
 
 
-def _serve(channel):
+# The Open CASCADE modules most steps use: a worker started ahead of time (prestart) loads them while it waits, about a second.
+WARM_IMPORTS = ('TopoDS', 'TopExp', 'TopAbs', 'gp', 'Geom', 'BRep', 'BRepBuilderAPI', 'BRepPrimAPI', 'BRepAlgoAPI', 'BRepFilletAPI',
+                'BRepOffsetAPI', 'BRepCheck', 'BRepGProp', 'BRepBndLib', 'BRepMesh', 'BinTools', 'ShapeUpgrade', 'ShapeFix')
+
+
+def _serve(channel, warm=False):
     global _channel, _last_stage
     from mtstudio.kernel import geometry_kernel as kernel, pick_memory
+    if warm:
+        import importlib
+        for name in WARM_IMPORTS:
+            try:
+                importlib.import_module('OCP.' + name)
+            except ImportError:
+                pass
+        from mtstudio.kernel import geometry_mesh      # noqa: F401
+        from mtstudio.language import held_results     # noqa: F401
     _channel = channel
     while True:
         try:
@@ -139,10 +153,10 @@ def close():
         _stop(_workers.pop())
 
 
-def _spawn():
+def _spawn(warm=False):
     ctx = multiprocessing.get_context('spawn')
     parent, child = ctx.Pipe()
-    process = ctx.Process(target=_serve, args=(child,), daemon=True)
+    process = ctx.Process(target=_serve, args=(child, warm), daemon=True)
     try:
         process.start()
     except OSError:
@@ -192,6 +206,30 @@ def _warm():
         pass
     finally:
         _warming = False
+
+
+def prestart():
+    """Start every worker not yet started, each loading Open CASCADE while it waits: the first heavy step of a fresh Studio then finds one
+    ready instead of starting it (speed audit SPD-027). Meant for the server's start, on its own thread:
+        threading.Thread(target=native_workers.prestart, daemon=True, name='native-worker-prestart').start()
+    Does nothing before enable(). Returns how many it started."""
+    started = 0
+    while _enabled:
+        with _slots.mutex:
+            if None not in _slots.queue:
+                break
+            _slots.queue.remove(None)       # the empty slot is ours until a worker fills it
+        worker = None
+        try:
+            worker = _spawn(warm=True)
+            started += 1
+        except Exception:
+            pass
+        finally:
+            _slots.put(worker)
+        if worker is None:
+            break
+    return started
 
 
 _makers_sent = {}      # worker process id -> the face_provenance mark it was last sent

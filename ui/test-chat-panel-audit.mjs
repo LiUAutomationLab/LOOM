@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
 import { MAX_IMAGES, addRows, droppedText } from './src/chat/attachments.js';
 import { pickFromTurn, pickChip } from './src/chat/picks.js';
 import { pushChange } from './src/chat/slashCommands.js';
+import { readSource } from './testSource.mjs';
 
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const panel = read('./src/ChatPanel.jsx');
 
 test('pictures beyond the limit are not added, and the panel says which (CU-011)', () => {
@@ -42,7 +43,7 @@ test('a stored pick reads as a live one, to send again or put back in the box (C
   const live = { kind: 'face', owner: 'p', words: [], point_mm: [0, 0, 0] };
   assert.equal(pickFromTurn(live), live);
   assert.equal(pickFromTurn({ kind: 'nothing' }), null);
-  assert.match(panel, /send\(turn\.question, turn\.action \|\| undefined, true, turnAttachments\(turn\)\)/, 'Ask again sends the pictures and the pick');
+  assert.match(panel, /send\(turn\.question, turn\.action \|\| undefined, true, turnAttachments\(turn\)[,)]/, 'Ask again sends the pictures and the pick');   // (and a one-time model, CH-023)
   assert.match(panel, /onClick=\{\(\) => editTurn\(turn\)\}/, 'Edit your message puts them back as chips');
 });
 

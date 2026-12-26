@@ -1,4 +1,5 @@
 knowledge Geometry.Operations.MeasuredValue {
+  useWhen "Use it to read a distance, length, area, volume, mass or angle from the built model for later steps, kept as a reference dimension.";
   input solid "the body to measure";
   input at "the place clicked on it; a second click measures to another place on the same body";
   input of "what was clicked: the whole body, a face, an edge or a corner";

@@ -1,0 +1,4 @@
+knowledge Documents.Acts.Attestation {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when someone formally states that something is so, for example a certificate of conformity signed by quality.";
+}

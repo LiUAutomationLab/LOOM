@@ -1,0 +1,7 @@
+knowledge Robotics.Interfaces.ControllerInterface {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "what a robot controller gives and takes: joint values and its state";
+  aliases { "controller"; "robot controller"; "joint states"; "RTDE"; "rosbridge"; }
+  works "the contract a twin or a live link reads: joint values with their time, and the controller state (mode, safety, program); MT only reads it and never sends a motion";
+  notFor "the robot itself: use RobotInterface";
+}

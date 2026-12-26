@@ -9,7 +9,8 @@ import { useDisplayUnits } from './documentSettings.js';
 import { spaced } from './ribbonMenu.js';
 import { plainName } from './plainWords.js';
 import { dependentsOf, readsFrom } from './featureLinks.js';
-import { hasPlace, withPlaceRows } from './placeBindings.js';   // a part's place rows (placeDx ... placeAngle), as on its Edit panel (AS-014 follow-up)
+import { hasPlace, withPlaceRows } from './placeBindings.js';
+import { t } from './i18n/index.js';   // a part's place rows (placeDx ... placeAngle), as on its Edit panel (AS-014 follow-up)
 export { readsFrom, dependentsOf };
 
 // A value written in the MT itself (0.19 m, 3, true, "Cola"), as opposed to a reference to a parameter or another feature's output.
@@ -58,19 +59,19 @@ export default function FeatureValues({ module, modules = [], planes = [], path 
     catch (failure) { (onError || (() => {}))(failure.message || String(failure)); }
     finally { setBusy(''); }
   };
-  return <section className="feature-values" aria-label={`${module.name} values`}>
+  return <section className="feature-values" aria-label={t('{name} values', { name: module.name })}>
     <header>
       <div><strong>{module.name}</strong><small>{spaced(shortClass(module.class))}</small></div>
-      {info && valueRows.length > 0 && <InfoTip about="these values">Enter applies a value. Type <code>depth = 20 mm</code> to make it a parameter.</InfoTip>}
-      <button type="button" className="icon-button" title="Edit every input" aria-label={`Edit ${module.name}`} disabled={locked}
+      {info && valueRows.length > 0 && <InfoTip about={t('these values')}>{t('Enter applies a value. Type')} <code>{t('depth = 20 mm')}</code> {t('to make it a parameter.')}</InfoTip>}
+      <button type="button" className="icon-button" title={t('Edit every input')} aria-label={t('Edit {name}', { name: module.name })} disabled={locked}
         onClick={() => window.dispatchEvent(new CustomEvent(module.class === 'Geometry.Sketches.Sketch' ? 'mt-sketch-command' : 'mt-edit-module', { detail: module.class === 'Geometry.Sketches.Sketch' ? { command: 'edit', name: module.name } : { name: module.name } }))}><Pencil size={14} /></button>
-      {onClose && <button type="button" className="icon-button" title="Close" aria-label="Close feature values" onClick={onClose}><X size={14} /></button>}
+      {onClose && <button type="button" className="icon-button" title={t('Close')} aria-label={t('Close feature values')} onClick={onClose}><X size={14} /></button>}
     </header>
-    {!info && <p className="feature-values-note">Loading inputs…</p>}
+    {!info && <p className="feature-values-note">{t('Loading inputs…')}</p>}
     {/* a row's name in words, fromPoint reads From point; the title keeps the MT line (Audit X-004) */}
     {info && valueRows.map(row => {
       const bound = bindings[row.name] !== undefined, shown = drafts[row.name] ?? (bound ? String(bindings[row.name]).trim() : defaultShown(row));
-      return <label className={`feature-value${bound ? '' : ' is-default'}`} key={row.name} title={bound ? `${module.name}.${row.name} = ${bindings[row.name]};` : `Not written in the MT: the class default ${row.default} applies. A change writes it.`}>
+      return <label className={`feature-value${bound ? '' : ' is-default'}`} key={row.name} title={bound ? `${module.name}.${row.name} = ${bindings[row.name]};` : t('Not written in the MT: the class default {default} applies. A change writes it.', { default: row.default })}>
         <span>{plainName(row.name)}<small>{bound ? row.type : 'default'}</small></span>
         <input aria-label={`${module.name} ${row.name}`} value={shown} spellCheck={false} disabled={locked || busy === row.name}
           onChange={event => setDrafts(previous => ({ ...previous, [row.name]: event.target.value }))}
@@ -78,14 +79,14 @@ export default function FeatureValues({ module, modules = [], planes = [], path 
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); const box = event.currentTarget; box.dataset.applied = box.value; commit(row, box.value); box.blur(); } else if (event.key === 'Escape') { setDrafts(previous => { const next = { ...previous }; delete next[row.name]; return next; }); } }} />
       </label>;
     })}
-    {info && drivenRows.map(row => <div className="feature-value is-driven" key={row.name} title={`Driven by a model parameter: change it under Dimensions. In MT: ${module.name}.${row.name} = ${bindings[row.name]};`}>
+    {info && drivenRows.map(row => <div className="feature-value is-driven" key={row.name} title={t('Driven by a model parameter: change it under Dimensions. In MT: {name}.{name2} = {value};', { name: module.name, name2: row.name, value: bindings[row.name] })}>
       <span>{plainName(row.name)}<small>{row.type}</small></span><code>{String(bindings[row.name]).trim()}</code></div>)}
-    {info && !valueRows.length && !drivenRows.length && <p className="feature-values-note">No plain values to edit here{upstream.length ? ': it works on the features below.' : '.'}</p>}
-    {bindings.plane && (label => label.name && <div className="feature-values-from feature-values-plane"><small>Plane</small>
-      <button type="button" className="feature-chip" onClick={() => { if (names.has(label.name)) window.dispatchEvent(new CustomEvent('mt-select-feature', { detail: { name: label.name } })); }} title={names.has(label.name) ? `Select ${label.name}: it lights in 3D` : label.name}>{label.name}</button>
+    {info && !valueRows.length && !drivenRows.length && <p className="feature-values-note">{t('No plain values to edit here')}{upstream.length ? t(': it works on the features below.') : '.'}</p>}
+    {bindings.plane && (label => label.name && <div className="feature-values-from feature-values-plane"><small>{t('Plane')}</small>
+      <button type="button" className="feature-chip" onClick={() => { if (names.has(label.name)) window.dispatchEvent(new CustomEvent('mt-select-feature', { detail: { name: label.name } })); }} title={names.has(label.name) ? t('Select {name}: it lights in 3D', { name: label.name }) : label.name}>{label.name}</button>
       {label.text && <span className="feature-values-plane-text">{label.text}</span>}</div>)(describePlane(bindings.plane, modules, planes))}
-    {upstream.length > 0 && <div className="feature-values-from"><small>Made from</small>{upstream.map(name => <button type="button" key={name} className="feature-chip" onClick={() => onFocusModule?.(name)} title={`Show ${name}'s values`}>{name}</button>)}</div>}
-    {downstream.length > 0 && <div className="feature-values-from"><small>Feeds</small>{downstream.map(name => <button type="button" key={name} className="feature-chip" onClick={() => onFocusModule?.(name)} title={`${name} reads ${module.name}: changing ${module.name} changes it`}>{name}</button>)}</div>}
+    {upstream.length > 0 && <div className="feature-values-from"><small>{t('Made from')}</small>{upstream.map(name => <button type="button" key={name} className="feature-chip" onClick={() => onFocusModule?.(name)} title={t('Show {name}\'s values', { name: name })}>{name}</button>)}</div>}
+    {downstream.length > 0 && <div className="feature-values-from"><small>{t('Feeds')}</small>{downstream.map(name => <button type="button" key={name} className="feature-chip" onClick={() => onFocusModule?.(name)} title={t('{name} reads {name2}: changing {name3} changes it', { name: name, name2: module.name, name3: module.name })}>{name}</button>)}</div>}
     {knowledge && !locked && <KnowledgeList element={module.name} data={knowledge} run={run} onError={onError} onOpenPart={file => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: file } }))} />}
   </section>;
 }

@@ -3,6 +3,7 @@ import SheetSize from './SheetSize.jsx';
 import SheetTools from './SheetTools.jsx';
 import SheetViewer from './SheetViewer.jsx';
 import './drawing.css';
+import { t } from '../i18n/index.js';
 
 /** The drawing's own sheet in place of a written page: the views, sizes and title block the server draws from the model. */
 export default function DrawnSheet({ drawing, chosen, choose }) {
@@ -21,8 +22,8 @@ export default function DrawnSheet({ drawing, chosen, choose }) {
 /** The Drawing tab when the open document is not a drawing: the model's drawings, or the way to make the first one. */
 export function NoDrawing({ rows, subject, open, create }) {
   const mine = rows.filter(row => subject && row.subject_path === subject), name = subject ? subject.split('/').pop().replace(/\.mt$/, '') : '';
-  return <div className="dr-none"><b>{mine.length ? `Drawings of ${name}` : name ? `${name} has no drawing yet` : 'Open a model to draw it'}</b>
+  return <div className="dr-none"><b>{mine.length ? t('Drawings of {name}', { name: name }) : name ? t('{name} has no drawing yet', { name: name }) : t('Open a model to draw it')}</b>
     {mine.map(row => <button type="button" key={row.source_path} className="button" onClick={() => open(row.source_path)}>{row.title || row.name} <small>{row.id}</small></button>)}
-    {name && <button type="button" className="button" onClick={create}>New drawing of {name}</button>}
-    <p className="dc-muted">Or choose a drawing from the list on the left.</p></div>;
+    {name && <button type="button" className="button" onClick={create}>{t('New drawing of {name}', { name: name })}</button>}
+    <p className="dc-muted">{t('Or choose a drawing from the list on the left.')}</p></div>;
 }

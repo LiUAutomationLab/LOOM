@@ -13,4 +13,6 @@ knowledge Geometry.Solids.Sprocket {
   aliases { "sprocket"; "gear"; "chainring"; "cog"; "toothed wheel"; }
   works "in the XZ plane with its axis along Y, extruded in +Y by its thickness";
   input colour "display colour of the sprocket";
+  input onSolid "the body whose face at clicks on";
+  input at "a click on a face of onSolid: the centre goes there and the axis along the face's outward normal; empty keeps cx, cy, cz";
 }

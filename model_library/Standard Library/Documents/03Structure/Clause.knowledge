@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Clause {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a numbered part of a normative document that holds its provisions, such as clause 4.2 of a specification.";
+}

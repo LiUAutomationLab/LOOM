@@ -257,20 +257,8 @@ def model_source(architecture: dict, geometry: dict | None, recipe: dict | None,
                 references.append(geometry_reference(value, instance, endpoint))
             if references:
                 result.append(f"{indent}  {port} = " + (references[0] if len(references) == 1 else "[" + ", ".join(references) + "]") + ";")
-        if method.get('collection'):
-            from mtstudio.language.mt_collection_components import expression_source
-            config = method['collection']
-            result.append(f"{indent}  itemType = {config['item_type']};")
-            if config['method']:
-                result.append(f"{indent}  method = {config['method']};")
-                captured, ordinary = {}, []
-                for line in result:
-                    match = re.match(r'\s*(\w+)\s*=\s*(.*);$', line)
-                    if match and match[1] in config['capture_names']: captured[match[1]] = match[2]
-                    else: ordinary.append(line)
-                fields = {k: expression_source(v) for k, v in config['per_item'].items()}
-                fields.update(captured)
-                result = [*ordinary, f"{indent}  bindings = {{" + ', '.join(k + ': ' + v for k, v in fields.items()) + '};']
+        if method.get('collection'):      # Count: its item type
+            result.append(f"{indent}  itemType = {method['collection']['item_type']};")
         return [*result, f"{indent}}};"]
 
     fact_lines = []

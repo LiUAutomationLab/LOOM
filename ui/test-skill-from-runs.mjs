@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 
 // 2026-12-09: Skills page > "Make a skill from runs". The person picks 2 to 5 applied runs, the server drafts the skill folder (no model),
 // and only Save writes it: the draft is text on the page until then. Its evals run from the skill card's existing Run evals button.
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const page = read('./src/agentic/AgentsPages.jsx'), server = read('../mtstudio/studio/studio_server.py');
 
 test('the Skills page offers Make a skill from runs, with 2 to 5 applied runs', () => {

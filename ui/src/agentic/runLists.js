@@ -10,7 +10,16 @@ export const missionRuns = missions => (missions || []).flatMap(mission => missi
 const says = (row, text) => !text || `${row.task} ${row.source_path || ''} ${row.model || (row.models || []).join(' ')} ${row.agent || ''}`.toLowerCase().includes(text.trim().toLowerCase());
 const stateOf = status => LIVE.has(status) ? 'working' : status;
 // A run of the list, and a mission of the tree: a mission is kept when any of its runs is in the state asked for, so nothing the list shows is missing from the tree.
-export const runMatches = (row, { state = '', text = '' }) => (!state || stateOf(row.status) === state) && says(row, text);
+// model and when (PG-023): one model, or runs of today / the last 7 or 30 days (`now` for tests)
+const DAYS = { today: 0, week: 7, month: 30 };
+export const inWhen = (created, when, now = Date.now()) => {
+  if (!when || !(when in DAYS)) return true;
+  const at = Date.parse(created || ''); if (Number.isNaN(at)) return false;
+  if (when === 'today') return new Date(at).toDateString() === new Date(now).toDateString();
+  return now - at <= DAYS[when] * 86400000;
+};
+export const runMatches = (row, { state = '', text = '', model = '', when = '' }) => (!state || stateOf(row.status) === state) && says(row, text)
+  && (!model || row.model === model) && inWhen(row.created, when);
 export const missionMatches = (mission, { state = '', text = '' }) => (!state || mission.outcome === state || mission.tree.flatMap(walk).some(node => node.kind !== 'helper' && stateOf(node.status) === state)) && says(mission, text);
 
 // The run shown when the page opens with none chosen: the newest that waits for a decision, else the newest.

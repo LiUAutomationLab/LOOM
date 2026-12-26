@@ -1,0 +1,4 @@
+knowledge Production.Processes.Operation {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare one thing done to a part with one resource, such as drill, bend, weld or inspect, with its cycle time.";
+}

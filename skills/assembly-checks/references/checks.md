@@ -48,8 +48,8 @@
    `size or pitch does not match` (the screw and the tapped hole or nut differ: one size for both); warnings for thread held by less
    than one diameter (longer screw, deeper tap) and a tip short of the nut (longer bolt). Put screws in holes with
    `Geometry.Hardware.FastenerInHole` / IsoFastenerSeries so the hole places them.
-7. **Are welds missing?** `weld.coverage` (weldment members: solids with a Stock profile). Passing: `unwelded_joints 0`. A finding
-   names two members that touch with no bead touching both: add a weld (WeldAtContact finds the contact) unless the joint is
+7. **Are welds missing?** `weld.coverage` (frame members with a Stock profile, and any part a bead joins to another; a plate with no bead at all is not seen). Passing: `unwelded_joints 0`. A finding
+   names two members that touch with no bead touching both: add a weld (`weld a to b size 4 mm;` between parts, WeldAtContact inside one part) unless the joint is
    bolted or hinged on purpose. Skill weldment.
 8. **Mass, centre of mass, does it stand?** `geometry.mass` gives mass, volume and size; `parts_without_material` above 0 means the
    mass is short (assign materials: AssignMaterial); `bodies.values` (`by` = mass or material) lists which parts, and where the mass sits. Compare `volume` with your hand estimate. `geometry.stability` (`upright`,

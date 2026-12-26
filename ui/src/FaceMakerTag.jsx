@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { makersOf, makerOfFace, makerText } from './faceMakers.js';
 import './faceMakers.css';
+import { t } from './i18n/index.js';
 
 const REST_MS = 350;
 
@@ -44,17 +45,17 @@ export default function FaceMakerTag() {
 }
 
 export function FeatureLegend() {
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(null), [byPart, setByPart] = useState(false);
   useEffect(() => {
-    const heard = event => setRows(event.detail?.rows?.length ? event.detail.rows : null);
+    const heard = event => { setRows(event.detail?.rows?.length ? event.detail.rows : null); setByPart(event.detail?.by === 'part'); };
     window.addEventListener('mt-feature-legend', heard);
     return () => window.removeEventListener('mt-feature-legend', heard);
   }, []);
   if (!rows) return null;
   const hex = colour => `#${colour.toString(16).padStart(6, '0')}`;
-  return <div className="feature-legend" aria-label="Colour by feature">
-    {rows.map(row => <button type="button" key={row.module} title={`${row.module}: select it in the Browser`}
-      onClick={() => window.dispatchEvent(new CustomEvent('mt-scene-select', { detail: { modules: [row.module] } }))}>
+  return <div className="feature-legend" aria-label={t(byPart ? 'Colour by part' : 'Colour by feature')}>
+    {rows.map(row => <button type="button" key={row.module} title={t('{module}: select it in the Browser', { module: row.module })}
+      onClick={() => window.dispatchEvent(new CustomEvent('mt-scene-select', { detail: { modules: row.modules || [row.module] } }))}>
       <i style={{ background: hex(row.colour) }} />{row.module}</button>)}
   </div>;
 }

@@ -6,6 +6,7 @@ the same short name twice. `name_clashes` audits an existing library; `check_new
 from __future__ import annotations
 
 from pathlib import Path
+from mtstudio.language.path_scope import mt_files
 
 STANDARD = 'Standard Library'
 
@@ -14,7 +15,7 @@ def standard_names(root: Path) -> dict[str, list[str]]:
     """Short class name -> the library-relative paths of the standard-library files that define it."""
     found: dict[str, list[str]] = {}
     base = Path(root) / STANDARD
-    for path in sorted(base.rglob('*.mt')):
+    for path in sorted(mt_files(base)):
         found.setdefault(path.stem, []).append(path.relative_to(root).as_posix())
     return found
 
@@ -50,7 +51,7 @@ def name_clashes(root: Path) -> dict[str, list[str]]:
     """Short names defined more than once, between the standard library and user projects or inside either: name -> files."""
     root = Path(root)
     everything: dict[str, list[str]] = {}
-    for path in sorted(root.rglob('*.mt')):
+    for path in sorted(mt_files(root)):
         relative = path.relative_to(root).as_posix()
         if relative.startswith(('Standard Library/', 'User Library/')):
             everything.setdefault(path.stem, []).append(relative)

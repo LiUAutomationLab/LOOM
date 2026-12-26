@@ -208,6 +208,7 @@ def helical_ridge(r_in, r_out, pitch, length, hand='right', crest=0.125, phase=0
 
 
 PHASES = (0.0, 0.137, 0.31, 0.47)
+SHORTER = (0.0, 0.11, 0.23)     # pitches off the end of the ridge, tried when no phase gives a sound solid
 
 
 def _sound(shape):
@@ -219,12 +220,13 @@ def _sound(shape):
 
 def with_ridge(core, r_in, r_out, pitch, length, hand, mode, flank=30.0):
     """The core joined to (mode 'union') or cut by (mode 'difference') the helical ridge. A turn of the helix that lands exactly on a cut plane can make
-    Open CASCADE's boolean fail, so the helix is started at a slightly different phase until the result is a sound solid."""
+    Open CASCADE's boolean fail, so the helix is started at a slightly different phase, and then ended a little earlier (never later: a rod's ridge would stand out of its end),
+    until the result is a sound solid."""
     from mtstudio.kernel.geometry_kernel import _boolean_shape
     last = None
-    for phase in PHASES:
+    for less, phase in ((less, phase) for less in SHORTER for phase in PHASES):
         try:
-            result = _boolean_shape(mode, core, helical_ridge(r_in, r_out, pitch, length, hand, phase=phase, flank=flank))
+            result = _boolean_shape(mode, core, helical_ridge(r_in, r_out, pitch, length - less * pitch, hand, phase=phase, flank=flank))
         except ValueError as error:
             last = error
             continue

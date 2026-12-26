@@ -1,0 +1,4 @@
+knowledge Documents.Acts.Supersession {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when one document or revision replaces another, for example a new specification superseding an old one.";
+}

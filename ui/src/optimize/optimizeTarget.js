@@ -13,6 +13,23 @@ export function setOptimiseTarget(path) {
 }
 export function subscribeOptimiseTarget(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
+/* A sweep's "To a study" (Review > What if, OPT-045): the sweep's model becomes the study's model, Optimise comes forward, and the study page
+   takes the sweep once it has loaded (it may not be on screen when the event fires). */
+let pendingSweep = null;
+if (typeof window !== 'undefined') window.addEventListener('mt-optimise-from-sweep', event => {
+  if (!event.detail?.path) return;
+  pendingSweep = event.detail;
+  setOptimiseTarget(event.detail.path);
+  window.dispatchEvent(new CustomEvent('mt-workspace-change', { detail: { space: 'optimise' } }));
+  window.dispatchEvent(new CustomEvent('mt-optimise-sweep-ready'));
+});
+export function takePendingSweep(path) {
+  if (!pendingSweep || pendingSweep.path !== path) return null;
+  const sweep = pendingSweep;
+  pendingSweep = null;
+  return sweep;
+}
+
 // Declarations (kind Definition) and Interfaces say what a thing is and are never built, so a study cannot run on one.
 const NOT_BUILT = new Set(['Definition', 'Interface']);
 

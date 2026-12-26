@@ -14,6 +14,7 @@ from mtstudio.language.kg2_methods import compile_catalog
 from mtstudio.language.mt_descriptor import parse_descriptor, qualified_name
 from mtstudio.language.mt_source_document import read_source, sections
 from mtstudio.language.mt_types import split_type
+from mtstudio.language.path_scope import mt_files
 
 
 def walk(value):
@@ -57,7 +58,7 @@ def _kind(node):
 def inventory(root):
     root=Path(root).resolve();catalog=compile_catalog(root)
     records={row['source_path']:row for row in catalog['templates']}
-    paths=sorted(root.rglob('*.mt'))
+    paths=sorted(mt_files(root))
     classes={qualified_name(root,path):path.relative_to(root).as_posix() for path in paths}
     rows=[]
     for path in paths:
@@ -126,7 +127,7 @@ def inventory(root):
         if operations and set(operations)<=scalar_intrinsics:
             target='algorithm (verify scalar semantics)'
             issues.append('scalar intrinsic can be reviewed for MT expression implementation')
-        if any(op in {'collectionMap','collectionCount'} for op in operations):
+        if any(op == 'collectionCount' for op in operations):
             target='compatibility adapter review; do not bulk-convert'
         rows.append({'path':relative,'class':qualified_name(root,path),'source_hash':hashlib.sha256(source.encode()).hexdigest(),
             'library':'standard' if relative.startswith('Standard Library/') else 'user',

@@ -4,7 +4,7 @@
 
 It reads everything from the model itself, so the film can never say something the model does not:
   * the compartments are the model's own `// ---- name: caption` comments;
-  * a tool is a `module <Project>.library.<Class> name;` line; its comment is the `//` line above it, and its parts are the outputs whose
+  * a tool is a `module <Project>.Parts.<Folder>.<Class> name;` line; its comment is the `//` line above it, and its parts are the outputs whose
     placement module takes `name.<part>` (hammerHead.solid = hammer.head), so code, caption, library file and triangles always match;
   * the opening is real: the model is built again at several values of `openFraction` and `lidAngle`, and each part's move between them
     is stored as one rigid transform (found from its own vertices), so the film plays the true motion without repeating the triangles.
@@ -78,7 +78,7 @@ def read_tools(source: str, outputs: dict) -> tuple[list, list, dict]:
             section = {'name': heading.group(1).strip(), 'caption': heading.group(2).strip()}
             sections.append(section)
             continue
-        module = re.match(r'\s*module\s+([\w.]+)\.library\.(\w+)\s+(\w+)\s*;', line)
+        module = re.match(r'\s*module\s+(\w+)\.(?:library|Parts|Assemblies)\.(?:\w+\.)?(\w+)\s+(\w+)\s*;', line)
         if not module:
             continue
         project, cls, name = module.groups()

@@ -25,6 +25,21 @@ def reuse_calls(enabled=True):
     finally:_enabled.reset(token)
 
 
+# A model opened from its held results answers with one call, the whole model (make_output), and none of the calls inside it come into
+# this process's reuse: the first edit then ran every one of them (Table 50 of 50, a bicycle about 30 s; speed audit SPD-001). The warm-up
+# after an open (studio/call_warmup) builds the model again inside inner_calls_only(): the root call is not answered from what is kept
+# (nor kept again: it is there already), so the calls inside it run and are kept, each answered from the held results where it can be.
+_inner_only=ContextVar('mt_call_inner_only',default=False)
+ROOT_PATH='make_output'
+
+
+@contextmanager
+def inner_calls_only():
+    token=_inner_only.set(True)
+    try:yield
+    finally:_inner_only.reset(token)
+
+
 # Graphics-only (lightweight) components (audit AS-030, 2026-12-08). A component the file marks `lightweight` is not built again while
 # something else is edited or driven: its top-level call (`make_output.<name>`) answers with the results it gave the last time it was
 # built, without hashing its inputs or running it, even when its inputs changed (it is then out of date, as a SolidWorks lightweight
@@ -332,6 +347,7 @@ class CallReuse:
         # (held_results) is filed under a key without the library's absolute path, so a project copied to another machine finds it.
         key=CallKey(hashlib.sha256(str(self.catalog['source_root']).encode()+b'|'+body).digest())
         key.held=hashlib.sha256(b'held|'+body).digest()
+        key.root=path==ROOT_PATH
         return key
 
     def get(self,key):
@@ -341,6 +357,7 @@ class CallReuse:
         A bicycle edit replays 9,300 of its 9,900 trace rows; unpickling them and the results again on every edit was most of get, and
         rows that stay the same objects let the reply's light copies be kept per row (point_line_evaluator._light_rows)."""
         if key is None:return None
+        if getattr(key,'root',False) and _inner_only.get():return None      # the warm-up: run what is inside the model (inner_calls_only)
         with _lock:
             data=_store.get(key)
             if data is not None:
@@ -373,6 +390,7 @@ class CallReuse:
         every RETRY_TOO_BIG-th call there is tried again, in case it got smaller. What is kept never changes what a call gives."""
         global _bytes
         if key is None:return
+        if getattr(key,'root',False) and _inner_only.get():return       # kept already: the warm-up only fills the calls inside it
         if site is not None:
             with _lock:
                 skipped=_too_big.get(site)

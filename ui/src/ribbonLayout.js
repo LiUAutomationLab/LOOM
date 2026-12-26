@@ -4,18 +4,18 @@
 // button each, from the last one on, so nothing is cut off at the edge. Pure functions, tested without a browser.
 
 // The names a group can have, in the order they stand on a tab (a tab's main group may stand first: Bring in on Insert). A tab uses the ones it needs; a new group takes a name from here.
-export const GROUP_ORDER = ['Start', 'Ports', 'Draw', 'Views', 'Measure', 'Parameters', 'Make', 'Features', 'Fasteners', 'Fittings', 'Welds', 'Branch', 'Curves', 'Profiles', 'Fit', 'Sheet', 'Frame', 'Parts',
-  'Relations', 'Change', 'Strength', 'Arrange', 'Flat', 'Mould', 'Bring in', 'Materials', 'Tolerances', 'Reference', 'Check', 'Check and output', 'Surface', 'Sign off', 'Style', 'Display', 'Navigate', 'Select', 'Output', 'Rules', 'Links', 'Design', 'History', 'Set up', 'Finish'];
+export const GROUP_ORDER = ['Start', 'Ports', 'Draw', 'Views', 'Measure', 'Heat', 'Parameters', 'Make', 'Features', 'Fasteners', 'Fittings', 'Welds', 'Branch', 'Curves', 'Profiles', 'Fit', 'Sheet', 'Frame', 'Parts', 'Manufacture',
+  'Relations', 'Change', 'Strength', 'Move', 'Plan', 'Program', 'Floor', 'Sensors', 'Camera', 'Twin', 'Train', 'Arrange', 'Flat', 'Mould', 'Bring in', 'Materials', 'Tolerances', 'Shape', 'Reflection', 'Curvature', 'Structure', 'Reference', 'Check', 'Check and output', 'Surface', 'Sign off', 'Style', 'Display', 'Light', 'Navigate', 'Select', 'Output', 'Rules', 'Links', 'Design', 'History', 'Set up', 'Finish'];
 // The workspaces laid out this way; the others keep what they have until they are filled.
-export const TIDY_WORKSPACES = ['design', 'review'];
+export const TIDY_WORKSPACES = ['design', 'analysis', 'review', 'robotics'];
 export const MAIN_ICONS = 6, GROUP_ICONS = 4, FEW_ICONS = 3;
 
 // The icon of a folded group (a name in Ribbon.jsx ICONS); a group not listed shows its first command's icon.
-export const FOLD_ICONS = { Change: 'Settings2', Arrange: 'Move', Reference: 'Layers2', Check: 'ClipboardCheck', 'Check and output': 'ClipboardCheck', Strength: 'ShieldCheck', Output: 'Download', 'Set up': 'SlidersHorizontal', Parameters: 'SlidersHorizontal', Relations: 'Ruler' };
+export const FOLD_ICONS = { Change: 'Settings2', Arrange: 'Move', Reference: 'Layers2', Check: 'ClipboardCheck', 'Check and output': 'ClipboardCheck', Strength: 'ShieldCheck', Output: 'Download', 'Set up': 'SlidersHorizontal', Parameters: 'SlidersHorizontal', Relations: 'Ruler', Light: 'Lightbulb' };
 
 // The name on a button whose arrow holds kinds of one thing: the thing, not the kind used last ("Plane", not "Offset plane"; its title says which).
-export const GROUP_CAPTIONS = { Plane: 'Plane', Axis: 'Axis', 'Construct point': 'Point', 'Construct curve': 'Curve', Pattern: 'Pattern', Section: 'Section', Coupling: 'Coupling', Corner: 'Corner', Import: 'Import',
-  Relation: 'Relation', Automatic: 'Automatic', 'Project geometry': 'Project', 'Sketch pattern': 'Pattern', 'Construction lines': 'Construction', 'Special curves': 'Special', Links: 'Links' };
+export const GROUP_CAPTIONS = { 'Monitor arm': 'Arm', Plane: 'Plane', Axis: 'Axis', 'Construct point': 'Point', 'Construct curve': 'Curve', Pattern: 'Pattern', Section: 'Section', Coupling: 'Coupling', Corner: 'Corner', Import: 'Import',
+  'Prepare for export': 'Prepare', Relation: 'Relation', Automatic: 'Automatic', 'Project geometry': 'Project', 'Sketch pattern': 'Pattern', 'Construction lines': 'Construction', 'Special curves': 'Special', Links: 'Links' };
 
 // What a tab shows before a sketch is open (no drawing tools, which would only be grey) and while drawing (no command that starts something
 // else; audit SK-033). `starts` is a drawing command that can also begin a sketch: insert a DXF, an SVG or a picture.

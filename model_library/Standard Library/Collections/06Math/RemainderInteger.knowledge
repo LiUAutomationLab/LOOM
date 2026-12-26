@@ -1,5 +1,6 @@
 knowledge Collections.Math.RemainderInteger {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to get the nonnegative remainder of an integer divided by a positive divisor, for example to pick every third item.";
   input value "the integer being divided";
   input divisor "the integer divided by; must be strictly positive";
   aliases { "remainder"; "modulo"; "mod"; }

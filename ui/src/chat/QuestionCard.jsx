@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Circle, Crosshair, MapPin, X } from 'lucide-react';
+import { t } from '../i18n/index.js';
 
 /* Questions for the person (ask_person, mtstudio/studio/chat/questions.py): one card, one question open at a time.
    - Answered questions fold to a line above the open one (click a line to change it); questions not reached yet wait below, faded.
@@ -119,19 +120,19 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
   };
 
   const folded = (row, clickable) => <button key={row.id} type="button" className="mtc-qline done" disabled={!clickable}
-    onClick={() => { setOpen(row.id); setPointing(''); setTyped(''); }} title={clickable ? 'Change this answer' : undefined}>
+    onClick={() => { setOpen(row.id); setPointing(''); setTyped(''); }} title={clickable ? t('Change this answer') : undefined}>
     <Check size={13} aria-hidden="true" /><span className="mtc-qline-text">{row.text}</span>
     <span className="mtc-qline-answer">{shortAnswer(row)}</span>{answers[row.id]?.sug && <small className="mtc-rec">suggested</small>}</button>;
 
-  if (sent && !sentHere) return <div className="chat-methods mtc-questions sent" role="group" aria-label="Questions answered">   {/* not guessed answers (CU-017) */}
+  if (sent && !sentHere) return <div className="chat-methods mtc-questions sent" role="group" aria-label={t('Questions answered')}>   {/* not guessed answers (CU-017) */}
     {questions.map(row => <p key={row.id} className="mtc-qline done"><Check size={13} aria-hidden="true" /><span className="mtc-qline-text">{row.text}</span></p>)}
-    <p className="mtc-dim mtc-small">Answered in the next message.</p></div>;
-  if (sent) return <div className="chat-methods mtc-questions sent" role="group" aria-label="Your answers">
+    <p className="mtc-dim mtc-small">{t('Answered in the next message.')}</p></div>;
+  if (sent) return <div className="chat-methods mtc-questions sent" role="group" aria-label={t('Your answers')}>
     {questions.map(row => folded(row, false))}</div>;
 
   const openRow = questions.find(row => row.id === open);
   const keyHint = openRow ? `Keys 1–${openRow.options.length + (openRow.point ? 1 : 0)} pick · Enter takes the suggested one` : undefined;
-  return <div className="chat-methods mtc-questions" role="group" aria-label="Questions for you" tabIndex={-1} ref={card} onKeyDown={keys} title={keyHint}>
+  return <div className="chat-methods mtc-questions" role="group" aria-label={t('Questions for you')} tabIndex={-1} ref={card} onKeyDown={keys} title={keyHint}>
     {questions.map((row, at) => {
       if (row.id !== open) return answerOf(row) ? folded(row, true)
         : <button key={row.id} type="button" className="mtc-qline later" onClick={() => setOpen(row.id)}><Circle size={11} aria-hidden="true" /><span className="mtc-qline-text">{row.text}</span></button>;
@@ -149,13 +150,13 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
           {row.point && <button type="button" className={`mtc-qrow point${pointing === row.id ? ' armed' : ''}${got?.pins ? ' on' : ''}`} disabled={!resolvePick}
             aria-pressed={pointing === row.id} title={row.point.label} onClick={() => { setPointing(current => current === row.id ? '' : row.id); setProblem(''); }}>
             <kbd>{row.options.length + 1}</kbd><Crosshair size={13} aria-hidden="true" />
-            <span>{pointing === row.id ? (row.point.many ? 'Click each place, then Done' : 'Click in 3D') : 'Pick in 3D'}</span></button>}
+            <span>{pointing === row.id ? (row.point.many ? t('Click each place, then Done') : t('Click in 3D')) : t('Pick in 3D')}</span></button>}
         </div>
         {pinned.length > 0 && <div className="mtc-pins">{pinned.map((pick, i) => <span key={i} className="mtc-pin" title={pick.selector || ''}>
           <MapPin size={12} aria-hidden="true" />{pointText(pick, i)}
           <button type="button" aria-label={`Remove point ${i + 1}`} onClick={() => setPicks(current => ({ ...current, [row.id]: current[row.id].filter((_, j) => j !== i) }))}><X size={11} /></button></span>)}
-          {row.point?.many && !got?.pins && <button type="button" className="button" onClick={() => answer(row, { pins: true })}>Done</button>}</div>}
-        <input className="mtc-qother" value={typed} placeholder="Or type an answer" aria-label={`Your own answer to: ${row.text}`}
+          {row.point?.many && !got?.pins && <button type="button" className="button" onClick={() => answer(row, { pins: true })}>{t('Done')}</button>}</div>}
+        <input className="mtc-qother" value={typed} placeholder={t('Or type an answer')} aria-label={t('Your own answer to: {text}', { text: row.text })}
           onChange={event => { setTyped(event.target.value); setProblem(''); }}
           onKeyDown={event => { if (event.key === 'Enter' && typed.trim()) { event.preventDefault(); answer(row, { typed: typed.trim() }); } }} />
       </section>;
@@ -163,9 +164,9 @@ export default function QuestionCard({ result, canSend, onAsk, resolvePick, answ
     {problem && <p className="chat-error" role="alert">{problem}</p>}
     <div className="mtc-proposal-actions">
       {waiting.length && fillable.length
-        ? <button type="button" className="mtc-link" onClick={useSuggested}>Use suggested</button>
-        : waiting.length ? <span className="mtc-dim">{waiting.some(row => row.point) ? 'Pick in 3D or type an answer' : 'Pick or type an answer'}</span> : <span />}
-      {!waiting.length && <button type="button" className="button primary" disabled={!canSend} onClick={send}>Go on</button>}
+        ? <button type="button" className="mtc-link" onClick={useSuggested}>{t('Use suggested')}</button>
+        : waiting.length ? <span className="mtc-dim">{waiting.some(row => row.point) ? t('Pick in 3D or type an answer') : t('Pick or type an answer')}</span> : <span />}
+      {!waiting.length && <button type="button" className="button primary" disabled={!canSend} onClick={send}>{t('Go on')}</button>}
     </div>
   </div>;
 }

@@ -6,17 +6,18 @@ import { Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow,
 
 // Wires are smooth horizontal S-curves, as in other node editors; they fan out of a socket instead of running together.
 const EDGE_DEFAULTS = { type: 'default', pathOptions: { curvature: 0.5 } };
-import { ChevronDown, ChevronRight, CircleDot, ClipboardPaste, Copy, Plus, RefreshCw, SlidersHorizontal, Trash2, Wrench, PackagePlus, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleDot, ClipboardPaste, Copy, Plus, RefreshCw, SlidersHorizontal, Trash2, Wrench } from 'lucide-react';
 import InfoTip from './InfoTip.jsx';
 import { api, slug } from './model.js';
 import { MT_METHOD_DRAG } from './LibraryPanel.jsx';
 import { DockTabs, StructureList } from './WorkspaceDock.jsx';
-import { extractedClassPosition, nodeBounds } from './extractedClassLayout.js';
+import { nodeBounds } from './extractedClassLayout.js';
 import MTBodyGraph from './MTBodyGraph.jsx';
 import TypedConfiguration from './TypedConfiguration.jsx';
 import CollectionCallEditor from './CollectionCallEditor.jsx';
 import { geometryInputAccepts, geometryInputObjectType, portRules, valueTypesMatch } from './portRules.js';
 import { instanceOutputPorts, evaluatedOutputPorts, inputPortOptions, projectedEdgeKey, projectedOutputPort, recordPortConnection, withInputIds, valuePortOptions, bindValuePort, disconnectValuePort, remapValuePorts, withoutValueSources, computeCallsForInstance } from './componentPorts.js';
+import { t } from './i18n/index.js';
 // Type rules are the server's (portRules.js, served with each workspace as port_rules).
 const SEMANTIC_ROLE_OPTIONS = ['StartSection', 'EndSection', 'LowerSection', 'UpperSection', 'RootSection', 'TipSection', 'ForwardSection', 'AftSection', 'BoundaryGuideA', 'BoundaryGuideB', 'LeadingGuide', 'TrailingGuide', 'PortBoundary', 'StarboardBoundary', 'AnchoredStartPoint', 'DrivenEndPoint'];
 function refreshParameterStatuses(recipe) {
@@ -46,7 +47,7 @@ function RecipeNode({
       <div className="recipe-node-body">
       {data.hidePrimaryOutput && <div className="node-meta">{data.label}</div>}
       {data.runtimeStatus && <div className="node-runtime-status">{data.runtimeStatus}</div>}
-      {data.onToggleExpand && <button className="component-expand nodrag" title={data.expanded ? 'Collapse ' + data.label : 'Expand ' + data.label} aria-pressed={data.expanded} onClick={event => { event.stopPropagation(); data.onToggleExpand(); }}>{data.expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}Internals</button>}
+      {data.onToggleExpand && <button className="component-expand nodrag" title={data.expanded ? 'Collapse ' + data.label : 'Expand ' + data.label} aria-pressed={data.expanded} onClick={event => { event.stopPropagation(); data.onToggleExpand(); }}>{data.expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}{t('Internals')}</button>}
       {(!constructed || method || data.meta && data.meta !== data.methodName) && <div className="node-meta">{data.meta}</div>}
       {constructed && data.slots.map(slot => <div className="node-port-row" key={slot.name}>
           <Handle id={'input:' + slot.name} type="target" position={Position.Left} className="typed-handle input-handle" />
@@ -59,7 +60,7 @@ function RecipeNode({
           <small>{slot.type}{slot.bound ? ' · bound' : ''}</small>
         </div>)}
       {(data.perItemPorts || []).map(port => <div className="node-port-row" key={'item-' + port.name}>
-        <span>{port.name}</span><small>{port.type} · per item</small>
+        <span>{port.name}</span><small>{t('{type} · per item', { type: port.type })}</small>
       </div>)}
       {constructed && !method && !data.hidePrimaryOutput && <div className="node-port-row output-port-row main-output-row">
         <span>{data.primaryOutput?.name || data.label}</span><small>{data.primaryOutput?.type || data.type}</small>
@@ -568,9 +569,7 @@ function NodeModeller({
   reviewSelectedObjectIds = [],
   modelEpoch = 0,
   editingLocked = false,
-  extractionBlocked = false,
   workingSource = '',
-  onExtractionSaved,
   onSourceEdit,
   bodyEditingLocked = false,
   onOpenMTDefinition,
@@ -615,15 +614,11 @@ function NodeModeller({
     nodeIds: [],
     edgeIds: []
   });
-  const [contextMenu, setContextMenu] = useState(null),
-    [extractOpen, setExtractOpen] = useState(false),
-    [className, setClassName] = useState('');
+
   const skipLocalSelection = useRef(null);
   useEffect(() => {
     const escape = event => {
       if (event.key === 'Escape') {
-        setContextMenu(null);
-        setExtractOpen(false);
       }
     };
     window.addEventListener('keydown', escape);
@@ -1434,7 +1429,6 @@ function NodeModeller({
   }, [setEdges, setNodes]);
   const handleNodeClick = useCallback((event, node) => {
     activeEdgeRef.current = null;
-    setContextMenu(null);
     if (['object', 'parameter'].includes(node.data.kind)) {
       const id = node.id;
       skipLocalSelection.current = id;
@@ -1446,75 +1440,8 @@ function NodeModeller({
     activeEdgeRef.current = null;
     setSelectedId(null);
     onObjectSelect?.(null);
-    setContextMenu(null);
   }, [onObjectSelect]);
-  const openContextMenu = event => {
-    event.preventDefault();
-    if (selectionRef.current.nodeIds.length && recipe && !editingLocked && !extractionBlocked && !definitionOnly) {
-      setContextMenu({
-        x: Math.max(8, Math.min(event.clientX, window.innerWidth - 220)),
-        y: Math.max(8, Math.min(event.clientY, window.innerHeight - 70))
-      });
-    }
-  };
-  const createClass = async event => {
-    event.preventDefault();
-    if (extractionBlocked || editingLocked || !workingSource) return;
-    setBusy(true);
-    setProblems([]);
-    try {
-      const selectedIds = [...selectionRef.current.nodeIds];
-      const visibleNodes = displayNodes.filter(row => !row.hidden);
-      const result = await api('/api/library/classes/extract', {
-        method: 'POST',
-        body: JSON.stringify({
-          class_name: className,
-          source: workingSource,
-          content_hash: workspacePreview.content_hash,
-          geometry,
-          recipe,
-          node_ids: selectedIds,
-          node_positions: Object.fromEntries(visibleNodes.map(row => [row.id, row.position])),
-          ...{
-            source_path: workspacePreview.entry.source_path
-          }
-        })
-      });
-      const portCount = result.input_ports.length + result.output_ports.length + Object.keys(result.workspace.recipe.methods.find(row => row.output_object_id === result.root_object_id)?.values || {}).length;
-      const position = extractedClassPosition(visibleNodes, selectedIds, portCount);
-      const collapsedId = id => '@view/' + encodeURIComponent(JSON.stringify(['', false, id]));
-      const preserved = !focusId && !showInternals ? Object.fromEntries(visibleNodes.filter(row => !selectedIds.includes(row.id)).map(row => [collapsedId(row.id), row.position])) : {};
-      const layout = {
-        ...preserved,
-        [result.root_object_id]: position,
-        [collapsedId(result.root_object_id)]: position
-      };
-      pendingPositionsRef.current[result.root_object_id] = position;
-      pendingSelectionRef.current = new Set([result.root_object_id]);
-      onPreviewLayoutChange?.(layout, false);
-      rememberViewPositions(layout);
-      onExtractionSaved?.(result.workspace);
-      setCatalog(result.workspace.catalog);
-      setRecipe(result.workspace.recipe);
-      setSelectedId(result.root_object_id);
-      skipLocalSelection.current = result.root_object_id;
-      onObjectSelect?.(result.root_object_id);
-      setFocusId('');
-      setShowInternals(false);
-      setExtractOpen(false);
-      setClassName('');
-      window.dispatchEvent(new CustomEvent('mt-library-changed', {
-        detail: {
-          created_source_path: result.source_path
-        }
-      }));
-      setNotice('Created ' + result.source_path + ' and saved the caller.');
-    } catch (error) {
-      setProblems(error.problems || [error.message]);
-    } finally {
-      setBusy(false);
-    }
-  };
+
   const deleteSelection = useCallback(() => {
     if (!recipe) return;
     const selectedEdgeIds = new Set(activeEdgeRef.current ? [activeEdgeRef.current] : selectionRef.current.edgeIds);
@@ -1748,53 +1675,53 @@ function NodeModeller({
   return <main className="recipe-workspace">
       <div className="recipe-toolbar">
         {<strong className="toolbar-label">{workspacePreview.entry.name}</strong>}
-        {onSourceEdit && <button className="icon-button" title="Add legacy collection Map" disabled={editingLocked || definitionOnly || Boolean(workspacePreview.body_graph)} onClick={() => setCollectionEditor({ component: 'LegacyMap' })}><Plus size={15} /></button>}
-        <button className="icon-button" title="Copy selected nodes (Ctrl+C)" onClick={copySelection} disabled={definitionOnly || !selection.nodeIds.length}>
+        {onSourceEdit && <button className="icon-button" title={t('Add collection Map')} disabled={editingLocked || definitionOnly} onClick={() => setCollectionEditor({ component: 'Map' })}><Plus size={15} /></button>}
+        <button className="icon-button" title={t('Copy selected nodes (Ctrl+C)')} onClick={copySelection} disabled={definitionOnly || !selection.nodeIds.length}>
           <Copy size={15} />
         </button>
-        <button className="icon-button" title="Paste copied nodes (Ctrl+V)" onClick={pasteSelection} disabled={definitionOnly || editingLocked || !clipboardRef.current}>
+        <button className="icon-button" title={t('Paste copied nodes (Ctrl+V)')} onClick={pasteSelection} disabled={definitionOnly || editingLocked || !clipboardRef.current}>
           <ClipboardPaste size={15} />
         </button>
-        <button className="icon-button danger" title="Delete selected nodes or connectors" onClick={deleteSelection} disabled={definitionOnly || editingLocked || !selection.nodeIds.length && !selection.edgeIds.length}>
+        <button className="icon-button danger" title={t('Delete selected nodes or connectors')} onClick={deleteSelection} disabled={definitionOnly || editingLocked || !selection.nodeIds.length && !selection.edgeIds.length}>
           <Trash2 size={15} />
         </button>
-        <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe || Boolean(workspacePreview.body_graph)} title="Arrange geometry and parameter nodes">
+        <button className="icon-button" onClick={autoLayout} disabled={busy || !recipe || Boolean(workspacePreview.body_graph)} title={t('Arrange geometry and parameter nodes')}>
           <SlidersHorizontal size={15} />
         </button>
-        <button className="icon-button" title="Toggle graph overview" aria-pressed={overviewOpen} onClick={() => setOverviewOpen(value => !value)}><CircleDot size={15} /></button>
+        <button className="icon-button" title={t('Toggle graph overview')} aria-pressed={overviewOpen} onClick={() => setOverviewOpen(value => !value)}><CircleDot size={15} /></button>
         {false}
         <div className="recipe-status">
-          {workspacePreview.body_graph ? 'MT definition graph' : definitionOnly ? 'MT definition' : 'Source model'}
+          {workspacePreview.body_graph ? t('MT definition graph') : definitionOnly ? t('MT definition') : t('Source model')}
         </div>
         {false}
       </div>
       <div className={'recipe-layout'+(workspacePreview.body_graph && view==='nodes' && rightPanel==='inspector' && !dockTarget ? ' mt-body-wide':'')}>
         <section className="modeller-center">
-          <div className="model-view-tabs" role="tablist" aria-label="Modeller views">{[['nodes', 'Node'], ['configure', 'Configure'], ['source', 'Source']].map(([id, label]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>{label}</button>)}</div>
+          <div className="model-view-tabs" role="tablist" aria-label={t('Modeller views')}>{[['nodes', 'Node'], ['configure', 'Configure'], ['source', 'Source']].map(([id, label]) => <button key={id} role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>{label}</button>)}</div>
         {view === 'source' ? sourcePanel : view === 'configure' ? <div className="model-configuration">
-          <div className="configuration-heading"><h2>Parameters</h2>{false}</div>
+          <div className="configuration-heading"><h2>{t('Parameters')}</h2>{false}</div>
           {geometryParameters.filter(item=>!(workspacePreview.configuration_parameters || []).some(p=>p.name===item.source_symbol || p.name===item.label)).map(item => <label className="configuration-parameter" key={item.id}><span>{item.label}</span><input type={typeof item.default_value === 'number' ? 'number' : 'text'} step="any" aria-label={item.label} value={item.default_value ?? ''} disabled={item.editable === false || (workspacePreview.body_graph ? bodyEditingLocked : editingLocked)} onChange={event => onParameterChange(item.id, event.target.value === '' ? '' : Number(event.target.value))} /><small>{item.unit}</small></label>)}
           {!!workspacePreview.configuration_parameters?.length && <TypedConfiguration parameters={workspacePreview.configuration_parameters} onEdit={onParameterEdit} locked={bodyEditingLocked} />}
-          {!workspacePreview.body_graph && <><h2>Method inputs</h2><table className="method-configuration"><thead><tr><th>Method</th><th>Input</th><th>Value / object</th></tr></thead><tbody>
+          {!workspacePreview.body_graph && <><h2>{t('Method inputs')}</h2><table className="method-configuration"><thead><tr><th>{t('Method')}</th><th>{t('Input')}</th><th>{t('Value / object')}</th></tr></thead><tbody>
             {(recipe?.methods || []).flatMap(instance => [...Object.entries(instance.values || {}).map(([port, expression]) => {
                 const method = catalog?.methods.find(item => item.id === instance.method_id);
                 const slot = methodSignature(method)?.value_inputs.find(item => item.name === port);
                 return <tr key={`${instance.id}.${port}`}><td>{recipe.objects.find(item => item.id === instance.output_object_id)?.label || instance.id}</td><td>{port}{method?.composite && slot?.type === 'Length' ? ' (mm)' : ''}</td><td>{slot?.type === 'PlaneSelection' ? <select aria-label={`${instance.id}.${port}`} value={expression} onChange={event => updatePlane(instance.id, event.target.value)}>{['XY', 'XZ', 'YZ'].map(plane => <option key={plane}>{plane}</option>)}</select> : <input aria-label={`${instance.id}.${port}`} value={inputDisplay(method, slot, expression)} onChange={event => updateValue(instance.id, port, inputValue(method, slot, event.target.value))} />}</td></tr>;
               }), ...Object.entries(instance.inputs || {}).map(([port, ids]) => <tr key={`${instance.id}.${port}`}><td>{instance.id}</td><td>{port}</td><td>{ids.join(', ')}</td></tr>)])}
           </tbody></table></>}
-        </div> : <section className="recipe-canvas" onContextMenuCapture={openContextMenu} onDragOver={event => {
+        </div> : <section className="recipe-canvas" onDragOver={event => {
           if (event.dataTransfer.types.includes(MT_METHOD_DRAG)) {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
           }
         }} onDrop={workspacePreview.body_graph ? undefined : dropMethod}>
-          {!workspacePreview.body_graph && !!classOutputs.length && <div className="class-public-ports" title="Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.">Class outputs: {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
-          {!workspacePreview.body_graph && <div className="graph-focus"><select aria-label="Graph focus" value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">All geometry</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? 'Collapse composite internals' : 'Expand composite internals'} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>}
+          {!workspacePreview.body_graph && !!classOutputs.length && <div className="class-public-ports" title={t('Only these explicitly declared ports are exported by this MT class. Child instance outputs remain internal.')}>{t('Class outputs:')} {classOutputs.map(port => `${port.name}: ${port.type}`).join(' · ')}</div>}
+          {!workspacePreview.body_graph && <div className="graph-focus"><select aria-label={t('Graph focus')} value={focusId} onChange={event => setFocusId(event.target.value)}><option value="">{t('All geometry')}</option>{(recipe?.objects || []).filter(item => item.producer_method_instance_id).map(item => <option value={item.id} key={item.id}>{item.label}</option>)}</select>{!!recipe?.composites?.length && <button className="icon-button" title={showInternals ? t('Collapse composite internals') : t('Expand composite internals')} aria-pressed={showInternals} disabled={!showInternals && !focusId} onClick={() => showInternals ? setExpandedGroups(new Set()) : toggleGroup(focusId)}>{showInternals ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button>}</div>}
           {workspacePreview.body_graph ? <MTBodyGraph selectedGeometry={['points','edges','curves','meshes'].flatMap(kind=>geometry?.wireframe?.[kind] || []).find(row=>row.id===selectedObjectId)} onParameterEdit={onParameterEdit} graph={workspacePreview.body_graph} source={workingSource} sourcePath={workspacePreview.entry.source_path} onSourceEdit={onSourceEdit} onDefinition={onOpenMTDefinition} signature={workspacePreview.entry.method_signature} parameters={geometryParameters} onParameterChange={onParameterChange} layoutPositions={initialPreviewLayout} onLayoutChange={onPreviewLayoutChange} locked={bodyEditingLocked} onSource={id => { onObjectSelect?.(id); setView('source'); }}
               catalog={workspacePreview.catalog} evaluation={workspacePreview} onHoverNode={onHoverNode} beside3d={beside3d} /> : busy && !recipe ? <div className="recipe-empty">
-              <RefreshCw className="spin" size={22} />Loading node modeller...
+              <RefreshCw className="spin" size={22} />{t('Loading node modeller...')}
             </div> : !recipe ? <div className="recipe-empty">
-              <CircleDot size={24} />No geometry in this component.
+              <CircleDot size={24} />{t('No geometry in this component.')}
             </div> : <ReactFlowProvider>
               <ReactFlow defaultEdgeOptions={EDGE_DEFAULTS} key={layoutKey} nodes={displayNodes} onInit={instance => {
               flowRef.current = instance;
@@ -1839,7 +1766,7 @@ function NodeModeller({
           onRightPanelChange('inspector');
         }} /> : <fieldset className="model-edit-controls" disabled={editingLocked}>
           <div className="inspector-heading">
-            <Wrench size={17} /><span>Method selection</span>
+            <Wrench size={17} /><span>{t('Method selection')}</span>
           </div>
           {selectedParameter ? <>
               <div className="recipe-object-heading parameter-heading">
@@ -1849,87 +1776,87 @@ function NodeModeller({
               </div>
               <div className="parameter-inspector">
                 <div>
-                  <span>Status</span>
+                  <span>{t('Status')}</span>
                   <strong className={'binding-status ' + selectedParameter.status.toLowerCase()}>
                     {selectedParameter.status}
                   </strong>
                 </div>
                 <div>
-                  <span>Default</span>
+                  <span>{t('Default')}</span>
                   <strong>
                     {String(selectedParameter.default_value)}
                     {selectedParameter.unit ? ' ' + selectedParameter.unit : ''}
                   </strong>
                 </div>
                 <div>
-                  <span>Measurement</span>
+                  <span>{t('Measurement')}</span>
                   <strong>{selectedParameter.measurement_kind}</strong>
                 </div>
               </div>
-              <h3>Value bindings</h3>
+              <h3>{t('Value bindings')}</h3>
               {(recipe.value_bindings || []).filter(item => (item.parameter_ids || [item.parameter_id]).includes(selectedParameter.id)).map(item => <div className="binding-summary" key={item.id}>
                     <strong>{item.method_instance_id}.{item.value_port}</strong>
                     <span>{item.expression}</span>
                     <small>{item.source}</small>
                   </div>)}
               {!(recipe.value_bindings || []).some(item => (item.parameter_ids || [item.parameter_id]).includes(selectedParameter.id)) && <p className="muted-copy">
-                  Floating parameter. Auto-bind it or connect it to a compatible value port.
+                  {t('Floating parameter. Auto-bind it or connect it to a compatible value port.')}
                 </p>}
             </> : !selectedObject ? <div className="empty-inspector">
-              <p>Select a geometry object or design parameter.</p>
+              <p>{t('Select a geometry object or design parameter.')}</p>
             </div> : <>
               <div className="recipe-object-heading">
-                <span>{selectedMultiOutput ? 'MT component · named outputs' : selectedObject.type}</span>
+                <span>{selectedMultiOutput ? t('MT component · named outputs') : selectedObject.type}</span>
                 <strong>{selectedObject.label}</strong>
                 <small>{selectedObject.id}</small>
               </div>
-              {selectedMethod && <><h3>Declared output ports</h3>
+              {selectedMethod && <><h3>{t('Declared output ports')}</h3>
                 <div className="component-output-list">{evaluatedOutputPorts(recipe, catalog, selectedInstance,geometry?.wireframe?.port_results).map(port => <button type="button" key={port.name} disabled={!port.evaluated && !port.objectId && !port.typed} onClick={() => { setInspectedOutput({ instanceId: selectedInstance.id, port: port.name }); if (port.objectId) setSelectedId(port.objectId); if (port.runtimeObjectId || port.objectId) onObjectSelect?.(port.runtimeObjectId || port.objectId); }}><strong>{port.name}</strong><small>{port.type} · {port.evaluated ? 'valid' : port.objectId || port.typed ? 'bound' : 'unresolved'}</small></button>)}</div></>}
               {selectedMethod?.collection && (() => {
                 const symbol = geometry?.geometry_objects?.find(o => o.id === selectedObject.id)?.definition?.mt_symbol;
                 const call = workspacePreview.collection_calls?.find(c => c.symbol === symbol);
-                return <section><h3>Collection application</h3><p>{selectedMethod.collection.item_type} items · ordered · strict matching</p>
-                  {call && onSourceEdit && <button type="button" className="button" onClick={() => setCollectionEditor({ existing: call })}>Edit collection bindings</button>}
-                  {!call && <small>Edit this call in its defining MT class.</small>}
+                return <section><h3>{t('Collection application')}</h3><p>{t('{item_type} items · ordered · strict matching', { item_type: selectedMethod.collection.item_type })}</p>
+                  {call && onSourceEdit && <button type="button" className="button" onClick={() => setCollectionEditor({ existing: call })}>{t('Edit collection bindings')}</button>}
+                  {!call && <small>{t('Edit this call in its defining MT class.')}</small>}
                 </section>;
               })()}
               {inspectedOutput?.instanceId === selectedInstance?.id && inspectedOutput && (() => {
                 const value = geometry?.wireframe?.port_results?.[inspectedOutput.instanceId]?.[inspectedOutput.port];
-                return <div className="typed-output-inspector"><h3>{inspectedOutput.port} · strict matching</h3>{value === undefined ? <small>Result not evaluated</small> : Array.isArray(value) ? <><small>{value.length} ordered items</small><ol>{value.map((item, index) => <li key={item.id || item.index || index}><button disabled={!item.id} onClick={() => onObjectSelect?.(item.id)}>{index}: {item.id || (typeof item === 'object' ? `station ${item.index} · x ${item.position} · r ${item.radius}` : String(item))}</button></li>)}</ol></> : <pre>{JSON.stringify(value, null, 2)}</pre>}</div>;
+                return <div className="typed-output-inspector"><h3>{t('{port} · strict matching', { port: inspectedOutput.port })}</h3>{value === undefined ? <small>{t('Result not evaluated')}</small> : Array.isArray(value) ? <><small>{t('{length} ordered items', { length: value.length })}</small><ol>{value.map((item, index) => <li key={item.id || item.index || index}><button disabled={!item.id} onClick={() => onObjectSelect?.(item.id)}>{index}: {item.id || (typeof item === 'object' ? t('station {index} · x {position} · r {radius}', { index: item.index, position: item.position, radius: item.radius }) : String(item))}</button></li>)}</ol></> : <pre>{JSON.stringify(value, null, 2)}</pre>}</div>;
               })()}
               {selectedInstance && (() => {
                 const calls = computeCallsForInstance(recipe, geometry?.wireframe?.program_trace, selectedInstance.id);
-                return calls.length ? <details className="mt-compute-trace"><summary>MT evaluation · {calls.length} calls</summary>
-                  <p>From MT: edit in MT Source. <InfoTip about="these calls">The calls come from the MT code. To change an expression or a mapped construction, edit its definition in MT Source.</InfoTip></p>
+                return calls.length ? <details className="mt-compute-trace"><summary>{t('MT evaluation · {length} calls', { length: calls.length })}</summary>
+                  <p>{t('From MT: edit in MT Source.')} <InfoTip about={t('these calls')}>{t('The calls come from the MT code. To change an expression or a mapped construction, edit its definition in MT Source.')}</InfoTip></p>
                   <ol>{calls.map(row => <li key={row.instance_path}><strong>{row.class}</strong><code>{row.instance_path}</code><small>{row.source_path}</small>
-                    {row.declared_at && <small>Called at {row.declared_at.source_path}:{row.declared_at.line}</small>}
-                    <details><summary>Resolved inputs</summary><pre>{JSON.stringify(row.inputs, null, 2)}</pre></details></li>)}</ol>
+                    {row.declared_at && <small>{t('Called at {source_path}:{line}', { source_path: row.declared_at.source_path, line: row.declared_at.line })}</small>}
+                    <details><summary>{t('Resolved inputs')}</summary><pre>{JSON.stringify(row.inputs, null, 2)}</pre></details></li>)}</ol>
                 </details> : null;
               })()}
-              <h3>Semantic roles</h3>
+              <h3>{t('Semantic roles')}</h3>
               <div className="semantic-role-list">
                 {selectedRoles.map(item => <div key={item.role}>
                     <span>{item.role}</span>
                     <small>{item.source}</small>
-                    <button className="icon-button danger" title="Remove semantic role" onClick={() => removeSemanticRole(item.role)}>
+                    <button className="icon-button danger" title={t('Remove semantic role')} onClick={() => removeSemanticRole(item.role)}>
                       <Trash2 size={13} />
                     </button>
                   </div>)}
                 <select value="" onChange={event => addSemanticRole(event.target.value)}>
-                  <option value="">Add role...</option>
+                  <option value="">{t('Add role...')}</option>
                   {SEMANTIC_ROLE_OPTIONS.filter(role => !selectedRoles.some(item => item.role === role)).map(role => <option key={role}>{role}</option>)}
                 </select>
               </div>
-              <h3>Chosen method</h3>
+              <h3>{t('Chosen method')}</h3>
               {selectedMethod ? <div className="chosen-method">
                   <strong>{selectedMethod.mt_name}</strong>
                   <span>{selectedMethod.summary}</span>
                   {selectedMethod.runtime_support && <small>{selectedMethod.runtime_support.status.replaceAll('_', ' ')} · {selectedMethod.runtime_support.detail}</small>}
-                  <button className="icon-button danger" title="Remove method and its generated inputs" onClick={() => setRecipe(removeMethodTree(recipe, selectedInstance.id))}>
+                  <button className="icon-button danger" title={t('Remove method and its generated inputs')} onClick={() => setRecipe(removeMethodTree(recipe, selectedInstance.id))}>
                     <Trash2 size={15} />
                   </button>
-                </div> : <p className="muted-copy">No method chosen. Select one below.</p>}
-              <h3>Compatible MT methods</h3>
+                </div> : <p className="muted-copy">{t('No method chosen. Select one below.')}</p>}
+              <h3>{t('Compatible MT methods')}</h3>
               <div className="method-choice-list">
                 {compatibleMethods.map(method => <button className={selectedMethod?.id === method.id ? 'selected' : ''} key={method.id} onClick={() => chooseMethod(method)}>
                     <strong>{method.mt_name}</strong>
@@ -1937,25 +1864,25 @@ function NodeModeller({
                     <small>{method.source_path}</small>
                   </button>)}
                 {!compatibleMethods.length && <p className="muted-copy">
-                    No typed MT method can produce {selectedObject.type}.
+                    {t('No typed MT method can produce {type}.', { type: selectedObject.type })}
                   </p>}
               </div>
               {selectedMethod && <>
-                  {!!methodSignature(selectedMethod).value_inputs.length && <h3>Method values</h3>}
+                  {!!methodSignature(selectedMethod).value_inputs.length && <h3>{t('Method values')}</h3>}
                   {methodSignature(selectedMethod).value_inputs.map(slot => <label className="coordinate-value" key={slot.name}>
                       <span>{slot.name.toUpperCase()}{selectedMethod.composite && slot.type === 'Length' ? ' (mm)' : ''}</span>
-                      <select aria-label={`${selectedObject.label} ${slot.name} value source`} value={selectedInstance.value_port_bindings?.[slot.name] ? `port:${selectedInstance.value_port_bindings[slot.name].instance_id}:${selectedInstance.value_port_bindings[slot.name].port_id}` : ''} onChange={event => {
+                      <select aria-label={t('{label} {name} value source', { label: selectedObject.label, name: slot.name })} value={selectedInstance.value_port_bindings?.[slot.name] ? `port:${selectedInstance.value_port_bindings[slot.name].instance_id}:${selectedInstance.value_port_bindings[slot.name].port_id}` : ''} onChange={event => {
                         if (!event.target.value) { setRecipe(current => ({ ...current, methods: current.methods.map(row => row.id === selectedInstance.id ? disconnectValuePort(row, slot.name) : row) })); return; }
                         const option = valuePortOptions(recipe, catalog, slot.type, selectedInstance.id).find(row => row.value === event.target.value);
                         const result = bindValuePort(recipe, catalog, selectedInstance.id, slot.name, option.endpoint);
                         if (result.problem) setProblems([result.problem]); else setRecipe(refreshParameterStatuses(result.recipe));
-                      }}><option value="">Literal / expression</option>{valuePortOptions(recipe, catalog, slot.type, selectedInstance.id).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+                      }}><option value="">{t('Literal / expression')}</option>{valuePortOptions(recipe, catalog, slot.type, selectedInstance.id).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                       {slot.type === 'PlaneSelection' ? <select aria-label={selectedObject.label + ' ' + slot.name} value={selectedInstance.values?.[slot.name]} onChange={event => updatePlane(selectedInstance.id, event.target.value)}>{['XY', 'XZ', 'YZ'].map(plane => <option key={plane}>{plane}</option>)}</select> : <input aria-label={selectedObject.label + ' ' + slot.name} value={inputDisplay(selectedMethod, slot, selectedInstance.values?.[slot.name])} onChange={event => {
                   const expression = inputValue(selectedMethod, slot, event.target.value);
                   updateValue(selectedInstance.id, slot.name, expression);
                 }} />}
                     </label>)}
-                  <h3>Required inputs</h3>
+                  <h3>{t('Required inputs')}</h3>
                   {methodSignature(selectedMethod).geometry_inputs.map(slot => {
                 const bound = selectedInstance.inputs[slot.name] || [];
                 const canAdd = slot.maximum === null || bound.length < slot.maximum;
@@ -1974,27 +1901,27 @@ function NodeModeller({
                     const endpoint = selectedInstance.input_port_bindings?.[slot.name]?.[index];
                     const address = endpoint ? `port:${endpoint.instance_id}:${endpoint.port_id}` : '';
                     return <div className="input-binding" key={slot.name + '-' + objectId}>
-                              <select aria-label={`${selectedObject.label} ${slot.name} source`} value={portOptions.some(row => row.value === address) ? address : objectId} onChange={event => bindInput(slot.name, index, event.target.value)}>
-                                <optgroup label="Component output ports">{portOptions.filter(row => row.objectId === objectId || !bound.includes(row.objectId)).map(row => <option key={row.value} value={row.value}>{row.label}</option>)}</optgroup>
-                                <optgroup label="Geometry objects">
+                              <select aria-label={t('{label} {name} source', { label: selectedObject.label, name: slot.name })} value={portOptions.some(row => row.value === address) ? address : objectId} onChange={event => bindInput(slot.name, index, event.target.value)}>
+                                <optgroup label={t('Component output ports')}>{portOptions.filter(row => row.objectId === objectId || !bound.includes(row.objectId)).map(row => <option key={row.value} value={row.value}>{row.label}</option>)}</optgroup>
+                                <optgroup label={t('Geometry objects')}>
                                 {available.map(item => <option key={item.id} value={item.id}>
                                     {item.label} · {item.type}
                                   </option>)}
                                 </optgroup>
                               </select>
-                              <button className="icon-button danger" title="Remove connector" onClick={() => removeInput(slot.name, objectId)}>
+                              <button className="icon-button danger" title={t('Remove connector')} onClick={() => removeInput(slot.name, objectId)}>
                                 <Trash2 size={14} />
                               </button>
                             </div>;
                   })}
-                        {!bound.length && <small className="missing-input">No object connected.</small>}
+                        {!bound.length && <small className="missing-input">{t('No object connected.')}</small>}
                       </div>;
               })}
                 </>}
             </>}
           {recipe?.coordinate_frame && !(workspacePreview.body_graph?.sections?.length === 1 && workspacePreview.body_graph.sections[0] === 'collections') && <section className="frame-editor">
               <div className="frame-heading">
-                <strong>Coordinate frame</strong> <InfoTip about="the coordinate frame">Deterministic binding interprets dimensions in this local frame. The start section and its first point remain anchored by default.</InfoTip>
+                <strong>{t('Coordinate frame')}</strong> <InfoTip about={t('the coordinate frame')}>{t('Deterministic binding interprets dimensions in this local frame. The start section and its first point remain anchored by default.')}</InfoTip>
                 <span>{recipe.coordinate_frame.handedness}</span>
               </div>
               <small>
@@ -2008,7 +1935,7 @@ function NodeModeller({
             </section>}
           <button className="drawer-toggle" onClick={() => setCatalogOpen(value => !value)}>
             {catalogOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            MT method catalog
+            {t('MT method catalog')}
           </button>
           {catalogOpen && <div className="catalog-drawer">
               {false}
@@ -2019,36 +1946,13 @@ function NodeModeller({
             </div>}
           <button className="drawer-toggle" onClick={() => setSourceOpen(value => !value)}>
             {sourceOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            Node model source
+            {t('Node model source')}
           </button>
           {sourceOpen && <pre className="recipe-source">{JSON.stringify(recipe, null, 2)}</pre>}
           </fieldset>}
         </aside>)}
       </div>
-      {contextMenu && <><div className="scene-context-shield" onPointerDown={() => setContextMenu(null)} onContextMenu={event => {
-        event.preventDefault();
-        setContextMenu(null);
-      }} />
-        <div className="scene-context-menu" role="menu" style={{
-        left: contextMenu.x,
-        top: contextMenu.y
-      }}>
-          <button autoFocus role="menuitem" onClick={() => {
-          setContextMenu(null);
-          setExtractOpen(true);
-        }}><PackagePlus size={16} />Create MT class</button>
-        </div></>}
       {collectionEditor && <CollectionCallEditor catalog={catalog} source={workingSource} sourcePath={workspacePreview.entry.source_path} {...collectionEditor} onClose={() => setCollectionEditor(null)} onSource={onSourceEdit} />}
-      {extractOpen && <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal mt-import-modal" role="dialog" aria-modal="true" aria-labelledby="create-class-title" onSubmit={createClass}>
-        <div className="modal-heading"><h2 id="create-class-title">Create MT class</h2><button type="button" className="icon-button" title="Close class creation" disabled={busy} onClick={() => setExtractOpen(false)}><X size={16} /></button></div>
-        <div className="modal-body"><label className="field"><span>Class name</span><input autoFocus aria-label="MT class name" value={className} required maxLength={80} pattern="[A-Za-z_][A-Za-z0-9_]*" disabled={busy} onChange={event => setClassName(event.target.value)} /></label>
-          <div className="library-path" aria-label="New MT class file">{workspacePreview?.entry.source_path?.startsWith('User Library/')
-            ? `${workspacePreview.entry.source_path.split('/').slice(0, 2).join('/')}/library/`
-            : workspacePreview?.entry.source_path?.replace(/[^/]+$/, '')}{className || 'NewClass'}.mt</div>
-          <ul aria-label="Selected class nodes">{displayNodes.filter(row => !row.hidden && selection.nodeIds.includes(row.id)).map(row => <li key={row.id}>{row.data.label}</li>)}</ul>
-        </div>
-        <div className="modal-actions"><button type="button" className="button" disabled={busy} onClick={() => setExtractOpen(false)}>Cancel</button><button className="button primary" disabled={busy || extractionBlocked || editingLocked} type="submit"><PackagePlus size={16} />Create class</button></div>
-      </form></div>}
     </main>;
 }
 export default NodeModeller;

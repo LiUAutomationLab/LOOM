@@ -79,14 +79,14 @@ test('a second Insert puts the open part in first instead of taking it back', ()
 
 // Hands-on HA-06 (2026-12-08)
 test('the Browser shows a part just inserted under Components before the server has read the new text', () => {
-  const before = [], after = [{ name: 'storage_box_1', class: 'Table.library.StorageBox', part: true, bindings: {} }];
+  const before = [], after = [{ name: 'storage_box_1', class: 'Table.Parts.Made.StorageBox', part: true, bindings: {} }];
   const oldRecord = { components: [], mates: [], parts_list: [], forSource: 'old text' };
   const tree = currentAssembly(oldRecord, after, 'new text');
   assert.deepEqual(tree.components.map(row => row.module.name), ['storage_box_1']);
   assert.ok(tree.shown.has('storage_box_1'));                         // so it is not listed again under Features
   assert.equal(currentAssembly(oldRecord, before, 'old text').components.length, 0);
   // the server's reading of this very text is shown as it is (it knows parts in context and fasteners the Browser's own reading does not)
-  const record = { components: [{ name: 'storage_box_1', class: 'Table.library.StorageBox', state: 'fixed', count: 1 }], mates: [], forSource: 'new text' };
+  const record = { components: [{ name: 'storage_box_1', class: 'Table.Parts.Made.StorageBox', state: 'fixed', count: 1 }], mates: [], forSource: 'new text' };
   assert.equal(currentAssembly(record, after, 'new text').components[0].state, 'fixed');
   assert.match(read('BrowserTree.jsx'), /const record = found \? \{ \.\.\.found, forSource: source \} : null;[^\n]*if \(live\) setAssemblyRecord\(record\)/);
 });

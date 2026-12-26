@@ -24,7 +24,9 @@ MEASURE_EVALUATORS = (
     'assembly.mates', 'assembly.holes', 'cost.material', 'fabrication.cost', 'sketch.validity', 'model.tree_style', 'model.lint', 'model.quality', 'model.feature_volume',
     'model.parameter', 'faces.coplanar', 'sheet.bends', 'sheet.manufacturability', 'nesting.yield', 'fasteners.fit', 'routing.connections',
     'weld.coverage', 'strength.hand_checks', 'structure.frame', 'flight.glide', 'motion.tip_margin', 'motion.stands', 'motion.joint_reach', 'motion.sweep_clear',
-    'motion.joint_load', 'geometry.gap', 'geometry.wall', 'bodies.values', 'section.properties', 'shape.symmetry', 'print.check', 'tolerance.stack', 'watch.values',
+    'motion.joint_load', 'robot.reach', 'robot.program', 'robot.holding', 'geometry.gap', 'geometry.wall', 'bodies.values', 'section.properties', 'shape.symmetry', 'print.check', 'tolerance.stack', 'watch.values', 'model.fitting_checks',
+    'tolerance.status', 'model.repair', 'model.compare_version', 'lca.material', 'structure.solid', 'thermal.steady', 'accessibility.reach',
+    'surface.joints', 'surface.radius', 'surface.draft', 'surface.distance', 'surface.comb', 'plastic.mould', 'surface.faults',
 )
 
 SCOPE_KEYS = {'project', 'project_id', 'source_path', 'path', 'file', 'folder', 'root', 'library', 'library_root', 'scope'}
@@ -133,13 +135,21 @@ SKILLS = {
                     'required': ['parameter'], 'additionalProperties': False}},
                 'objectives': {'type': 'array', 'description': 'What to optimise', 'items': {
                     'type': 'object',
-                    'properties': {'response': {'type': 'string', 'description': 'volume_m3, mass_kg, size_x_m, size_y_m, size_z_m, part_count, com_x_m, com_y_m, com_z_m, or a derived name'},
-                                   'goal': {'type': 'string', 'enum': ['min', 'max']}},
+                    'properties': {'response': {'type': 'string', 'description': 'volume_m3, mass_kg, size_x_m, size_y_m, size_z_m, part_count, com_x_m, com_y_m, com_z_m, '
+                                                                                  'a derived name, out_<port> (a number the model outputs), or a check such as chk_flight_glide__distance'},
+                                   'goal': {'type': 'string', 'enum': ['min', 'max', 'target']},
+                                   'value': {'type': 'number', 'description': 'For goal target: the value to come as close as possible to'},
+                                   'unit': {'type': 'string', 'description': 'The unit of value, such as mm or g'}},
                     'required': ['response', 'goal'], 'additionalProperties': False}},
                 'constraints': {'type': 'array', 'description': 'Limits a design must respect', 'items': {
                     'type': 'object',
-                    'properties': {'response': {'type': 'string'}, 'op': {'type': 'string', 'enum': ['<=', '>=']}, 'value': {'type': 'number'}},
+                    'properties': {'response': {'type': 'string'}, 'op': {'type': 'string', 'enum': ['<=', '>=', '=']}, 'value': {'type': 'number'},
+                                   'unit': {'type': 'string', 'description': 'The unit the person said, such as mm, g, cm3 (65 mm, not 0.065)'},
+                                   'tolerance': {'type': 'number', 'description': 'For =: how far off is still fine, in the same unit'}},
                     'required': ['response', 'op', 'value'], 'additionalProperties': False}},
+                'method': {'type': 'string', 'enum': ['auto', 'doe', 'nsga2', 'simplex', 'cmaes', 'gradient', 'surface'],
+                           'description': 'How to search: auto (default) picks for you; doe samples only (to see the space first); nsga2 for several goals; '
+                                          'simplex, cmaes or gradient for one goal; surface when each design is slow'},
                 'derived': {'type': 'array', 'description': 'Calculated responses, e.g. mass_kg / volume_m3', 'items': {
                     'type': 'object', 'properties': {'name': {'type': 'string'}, 'expression': {'type': 'string'}},
                     'required': ['name', 'expression'], 'additionalProperties': False}},
@@ -163,13 +173,14 @@ SKILLS = {
         'requires': [],
         'produces': ['Measurements'],
         'description': ('Build the open model (the draft as it is now) and measure one thing with a Studio evaluator: values with units; a failed '
-                        'measurement gives no number. Choose by the question: faces, edges, vertices, holes, flat or cylindrical faces, circle edges -> '
+                        'measurement gives no number. Asked to check or analyse it without saying what for -> model.fitting_checks, then the ones it names. Choose by the question: faces, edges, vertices, holes, flat or cylindrical faces, circle edges -> '
                         'part.topology; separate bodies and bounding-box sides -> part.shape; mass, volume, size -> geometry.mass; does it build, '
                         'warnings -> model.builds; parts that overlap -> geometry.interference; is the assembly connected -> assembly.connected; '
                         'mates -> assembly.mates; holes of two parts in line -> assembly.holes; shortest distance between two named parts -> geometry.gap; '
-                        'thinnest wall -> geometry.wall; heaviest parts, parts without a material -> bodies.values; beam section, second moment, '
+                        'thinnest wall -> geometry.wall; is the form smooth, do faces meet without a crease, G1, G2 -> surface.joints; tightest curve, smallest radius -> surface.radius; '
+                        'draft, undercut, does it leave the mould -> surface.draft; how far two shapes differ -> surface.distance; is a curve or section fair, curvature comb -> surface.comb; wall band, sink, ribs, side actions of a moulded part -> plastic.mould; open skin, faces that cross, strips -> surface.faults; heaviest parts, parts without a material -> bodies.values; beam section, second moment, '
                         'section modulus -> section.properties; left and right the same -> shape.symmetry; 3D printing, overhangs, support -> print.check; '
-                        'tolerances adding up to a gap or fit -> tolerance.stack; the values the user watches -> watch.values; would it tip over -> geometry.stability; material cost -> cost.material; sketches not fully '
+                        'tolerances adding up to a gap or fit -> tolerance.stack; the values the user watches -> watch.values; would it tip over -> geometry.stability; what it costs to make, a quote, the price of a part or a batch -> fabrication.cost (by process, with the shop profile); raw material cost only -> cost.material; sketches not fully '
                         'defined -> sketch.validity; how the feature tree is written -> model.tree_style; is it well built, easy to change, what breaks when a size changes (slow on a large model) -> model.quality; sheet metal -> sheet.bends, '
                         'sheet.manufacturability; fasteners -> fasteners.fit; welds -> weld.coverage; strength of joints, ladders and stairs -> strength.hand_checks; frame strength (slow) -> structure.frame; '
                         'motion (slow simulations) -> motion.tip_margin, motion.stands, motion.joint_reach, motion.sweep_clear, motion.joint_load.'),
@@ -212,6 +223,16 @@ SKILLS = {
                                                         'values': {'type': 'array', 'items': {'type': 'string'},
                                                                    'description': 'Values to try instead of 10 % either way (optional)'}},
                        'required': ['name'], 'additionalProperties': False},
+    },
+    'calculate': {
+        'label': 'Calculate',
+        'requires': [],
+        'produces': ['Calculation'],
+        'description': ('A calculator with units: use it for every sum instead of working it out yourself. Named steps in order, "name = sum" or '
+                        '"name = sum -> unit", such as ["area = pi * (50 mm / 2)^2", "mass = area * 8 mm * 7850 kg/m3 -> g"]. The parameters of the '
+                        'open model can be used by name; a step that uses one also gives the formula to write into the model instead of the number.'),
+        'parameters': {'type': 'object', 'properties': {'steps': {'type': 'array', 'items': {'type': 'string'}, 'description': 'The steps, in order'}},
+                       'required': ['steps'], 'additionalProperties': False},
     },
     'ask_helper': {
         'label': 'Ask a helper',
@@ -376,6 +397,8 @@ class StudioSkills:
             result = self.read_skill(arguments.get('name', ''))
         elif name == 'flex_check':
             result = self.flex_check(arguments.get('name', ''), arguments.get('values') or [], observations)
+        elif name == 'calculate':
+            result = self.calculate(arguments.get('steps') or [])
         elif name.startswith('view_'):
             from mtstudio.studio.chat import sight as studio_chat_sight
             self.eyes = self.eyes or studio_chat_sight.Eyes(self.root, self.context)
@@ -413,6 +436,24 @@ class StudioSkills:
             raise ValueError(f'There is no skill {name!r}. The skills: ' + ', '.join(sorted(found)[:30]))
         asked = (self.context or {}).get('request') or (self.context or {}).get('_question') or ''
         return {'name': skill.name, 'notes': studio_chat_sight.notes(skill, asked).strip()}
+
+    def calculate(self, steps) -> dict:
+        """The agents' calculator (harness/calc_tools.py) with the parameters of the open model as names."""
+        from mtstudio.harness import calc_tools, draft, tools as harness_tools  # noqa: F401  (importing registers the calculator)
+        context = harness_tools.ToolContext(self.root)
+        try:
+            context.state['draft'] = draft.Draft(self.root, self.context['source_path'], self.context.get('source') or None)
+        except (ValueError, OSError, KeyError):
+            pass      # no model to take sizes from: the sums still work
+        envelope = harness_tools.call('calc.evaluate', context, {'steps': steps})
+        if not envelope['ok']:
+            raise ValueError(envelope['error'] + (f' {envelope["hint"]}' if envelope.get('hint') else ''))
+        found = envelope['data']
+        for row in found['results']:
+            row.pop('write_it', None)      # a command of the agents; the Chat writes the formula in its edit
+        if any('formula' in row for row in found['results']):
+            found['note'] = 'A value with a formula follows a parameter: write the formula into the model, not the number, so it keeps following.'
+        return found
 
     def flex_check(self, name: str, values: list, observations: list) -> dict:
         """The flex check (harness/flex.py) on the change this turn last checked (propose_edit's proposed source), else on the open draft."""

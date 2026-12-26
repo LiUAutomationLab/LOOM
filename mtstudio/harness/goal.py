@@ -52,6 +52,8 @@ BEFORE = (
     (r'more\s+than|greater\s+than|higher\s+than|larger\s+than|bigger\s+than|heavier\s+than|thicker\s+than|longer\s+than|wider\s+than|taller\s+than|over|above|exceeds?|>', '>'),
     (r'exactly|equal\s+to|equals?|=|is|be|of', '=='),
 )
+NEGATION = r"(?:\bnot|\bno|\bnever|n't|\bcannot)\s+(?:(?:to|be|get|go|ever)\s+)*$"   # a negation right before the comparison word
+FLIP = {'>': '<=', '<': '>=', '>=': '<', '<=': '>'}
 AFTER = (
     (r'or\s+less|or\s+lower|or\s+under|or\s+below|or\s+fewer|max(?:imum)?|at\s+most|tops', '<='),
     (r'or\s+more|or\s+higher|or\s+above|or\s+over|or\s+greater|min(?:imum)?|at\s+least', '>='),
@@ -107,10 +109,14 @@ def _operator(text: str, number: dict) -> str | None:
     for words, op in AFTER:
         if re.match(rf'\s*(?:{words})(?![A-Za-z])', after, re.I):
             return op
-    hits = [(hit.start(), len(hit[0]), op) for words, op in BEFORE for hit in re.finditer(rf'(?:(?<![A-Za-z])|(?=[<>=≤≥]))(?:{words})(?![A-Za-z])', before, re.I)]
+    hits = [(hit.end(), -hit.start(), op) for words, op in BEFORE for hit in re.finditer(rf'(?:(?<![A-Za-z])|(?=[<>=≤≥]))(?:{words})(?![A-Za-z])', before, re.I)]
     if not hits:
         return None
-    op = max(hits)[2]
+    end, start, op = max(hits)   # the comparison nearest the number; of those ending there the longest ("no more than", not "more than": HB-004)
+    if re.search(NEGATION, before[:-start], re.I):   # "no wider than", "must not be heavier than", "never under": the limit is the other side
+        if op not in FLIP:
+            raise NotUnderstood('A "not" before "equal" is not a limit a check can hold: write the limit itself, such as /goal width at most 40 mm.')
+        op = FLIP[op]
     if op == '==' and re.search(r'\b(?:lighter|heavier|thinner|thicker|shorter|longer|narrower|wider|cheaper|taller)\b', before, re.I):
         return None   # "lighter" with no "than": a direction, not a limit
     return op

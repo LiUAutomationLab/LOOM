@@ -300,11 +300,14 @@ def parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dic
 def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> dict[str, Any]:
     from mtstudio.language.mt_source_document import read_source
     if source is None:
-        raw_source = read_source(path)   # already upgraded
+        raw_source = read_source(path)
     else:
-        from mtstudio.language.mt_descriptor import upgraded
-        try: raw_source = upgraded(source)   # the forms MT no longer reads, rewritten (mt_upgrade): the regex readers below see one form
-        except ValueError: raw_source = source
+        raw_source = source
+    from mtstudio.language.mt_descriptor import DescriptorError, refuse_file_geometry
+    try:
+        refuse_file_geometry(raw_source)      # the object form is the compiler's own now, never a file's (2026-12-22)
+    except DescriptorError as exc:
+        raise MTParseError(str(exc)) from exc
     source = _without_comments(raw_source, preserve_width=True)
     declaration = re.search(r"\bMT\s+([A-Za-z_]\w*)(?:\s*<([^>]+)>)?(?:\s+extends\s+[A-Za-z_][\w.]*)?\s*\{", source)
     if not declaration:
@@ -574,14 +577,14 @@ def _parse_mt(path: Path, source_root: Path, *, source: str | None = None) -> di
                     method['component_body']=implementation['body']
                 if authored_composition:
                     method['mt_body'] = implementation['body']
-    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'mtCompute', 'spotWelds', 'scaleLength', 'collectionMap', 'collectionCount', 'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine', 'scaleSolids', 'mateSolids', 'intermittentWeldAtFaces', 'patternAtPoints', 'fillPattern', 'tabAndSlot', 'componentPattern', 'componentMirror', 'keyJoint', 'beltDrive', 'steppedShaft', 'splineJoint', 'discSpring', 'ringGroove', 'oringGroove', 'gearPair', 'bevelGears', 'wormGear', 'gearRatio', 'compressionSpring', 'extensionSpring', 'torsionSpring', 'snapPocket', 'rivets', 'ladder', 'handrail', 'stairFlight', 'fastenersInHoles', 'holeThroughParts', 'assemblyCut', 'drivenSize', 'harnessBundles', 'bossPair', 'lipGroovePair', 'cableTray', 'plasticVent', 'livingHinge', 'shutOffHoles', 'sideCore', 'anglePin', 'mouldLifter', 'plyStack', 'pipeFittings', 'pipeLengths', 'flangeJoint', 'pipeValve', 'pipeInline', 'pipeSupports', 'hoseAssembly', 'partLink', 'mateInside', 'weldStrength', 'boltStrength', 'rivetStrength', 'bondStrength', 'pointStrength'}:
+    elif method_signature and method_signature['output'].get('internal') and not set(operations) <= {'mtCompute', 'spotWelds', 'scaleLength', 'collectionCount', 'addReal', 'multiplyReal', 'subtractInteger', 'divideInteger', 'scaleAngle', 'sine', 'scaleSolids', 'mateSolids', 'intermittentWeldAtFaces', 'patternAtPoints', 'fillPattern', 'tabAndSlot', 'componentPattern', 'componentMirror', 'keyJoint', 'beltDrive', 'steppedShaft', 'splineJoint', 'discSpring', 'ringGroove', 'oringGroove', 'gearPair', 'bevelGears', 'wormGear', 'gearRatio', 'compressionSpring', 'extensionSpring', 'torsionSpring', 'snapPocket', 'rivets', 'ladder', 'handrail', 'stairFlight', 'fastenersInHoles', 'holeThroughParts', 'assemblyCut', 'drivenSize', 'harnessBundles', 'bossPair', 'lipGroovePair', 'cableTray', 'plasticVent', 'livingHinge', 'shutOffHoles', 'sideCore', 'anglePin', 'mouldLifter', 'plyStack', 'pipeFittings', 'pipeLengths', 'flangeJoint', 'pipeValve', 'pipeInline', 'pipeSupports', 'hoseAssembly', 'partLink', 'mateInside', 'weldJoint', 'weldStrength', 'boltStrength', 'rivetStrength', 'bondStrength', 'pointStrength', 'annularSector'}:
         raise MTParseError('Typed/multiple outputs require an authored composite or a supported typed runtime operation')
     if method_signature and method_signature['output'].get('internal'):
         for method in record['methods']:
             method['kg1_types'] = ['GeometricAssembly']
             method['outputs'] = [{**port, 'kg1_types': OUTPUT_TYPE_COMPATIBILITY.get(port['type'], [])} for port in method_signature['outputs']]
             method['runtime_output'] = {**method_signature['output'], 'kg1_types': ['GeometricAssembly']}
-    if set(operations) & {'collectionMap', 'collectionCount'}:
+    if 'collectionCount' in operations:
         for method in record['methods']:
             method['generic'] = True
     return record

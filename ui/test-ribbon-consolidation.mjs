@@ -29,15 +29,15 @@ test('X-003: the core Design tabs hold each command once (the Sketch tab keeps o
   assert.deepEqual(twice, []);
 });
 
-test('X-003: in Review, Inspect, Make and Manage do not repeat each other', () => {
+test('X-003: in Analysis and Review the tabs do not repeat each other', () => {
   const allowed = new Set(['view:iso']);   // View > Home is the isometric view as well
-  const review = WORKSPACES.find(item => item.id === 'review').tabs.filter(id => tab(id));
+  const review = ['analysis', 'review'].flatMap(id => WORKSPACES.find(item => item.id === id).tabs).filter(id => tab(id));
   const twice = [...placesOf(review)].filter(([key, where]) => where.length > 1 && !allowed.has(key) && panelsOf(where).size > 1);
   assert.deepEqual(twice.map(([key, where]) => `${key}: ${where.join(', ')}`), []);
 });
 
 test('X-003: two buttons for one command in a panel are one split button', () => {
-  const modelling = new Set(['design', 'review'].flatMap(id => WORKSPACES.find(item => item.id === id).tabs));   // the model's tools (the Optimise and Simulation tabs open pages, not commands)
+  const modelling = new Set(['design', 'analysis', 'review'].flatMap(id => WORKSPACES.find(item => item.id === id).tabs));   // the model's tools (the Optimise and Simulation tabs open pages, not commands)
   for (const item of COMMAND_TABS.filter(entry => modelling.has(entry.id))) for (const box of item.panels) {
     const byKey = new Map();
     for (const command of box.commands) if (command.class || command.action) byKey.set(keyOf(command), [...(byKey.get(keyOf(command)) || []), command]);
@@ -57,8 +57,8 @@ test('X-003: one top-level button per job where there were several', () => {
   const topLevel = (id, label, match) => groupCommands(panel(id, label).commands).filter(item => item.members.some(match)).length;
   assert.equal(topLevel('sheetmetal', 'Output', command => /^(export:dxf|sheet:flat-export)/.test(command.action || '')), 1, 'Sheet > Flat: one Export DXF');   // audit SM-014: the dialog is the one entry
   assert.equal(topLevel('insert', 'Bring in', command => /Import\.Import|ImportSurfaceFile|InsertMesh|InsertPointCloud|app:import/.test(command.class || command.action || '')), 1, 'Insert > Files: one Import');
-  assert.equal(groupCommands(panel('insert', 'Bring in').commands)[0].main.action, 'app:import-file', 'the Import button opens the any-file import first');
-  assert.equal(topLevel('insert', 'Output', command => /^(app:export|export:st)/.test(command.action || '')), 1, 'Insert > Exchange: one Export');
+  assert.equal(groupCommands(panel('insert', 'Bring in').commands)[0].main.action, 'app:import', 'the Import button opens the any-file import first (File > Import, STEP too)');
+  assert.equal(topLevel('insert', 'Output', command => /^(app:export|export:st)/.test(command.action || '')), 1, 'Insert > Output: one Export');
   assert.equal(topLevel('make', 'Output', command => /^(app:export|export:(step|stl|3mf))$/.test(command.action || '')), 1, 'Make > Files: one Export');
   assert.equal(topLevel('inspect', 'Measure', command => /section:(x|y|z)$|inspect:section/.test(command.action || '')), 1, 'Inspect > Section: one Section');
   assert.equal(topLevel('model', 'Make', command => /Revolve(Profile)?$/.test(command.class || '') && !/Cut/.test(command.class || '')), 1, 'Solid > Create: Revolve and Feature revolve are one Revolve');
@@ -77,4 +77,11 @@ test('X-003: every class and action that left a tab is still on the ribbon', () 
     'Geometry.Solids.HollowTube', 'Geometry.Assembly.SolidSpaceFrame', 'Geometry.Assembly.DiagridOnSurface', 'sketch:edit-canvas', 'sketch:insert-dxf', 'sketch:insert-svg',
     'sketch:insert-aerofoil', 'parameters:drive', 'Geometry.Joints.ContactSet', 'inspect:bom', 'export:pdf', 'inspect:properties', 'Geometry.SheetMetal.ConvertToSheet'];
   assert.deepEqual(moved.filter(key => !everywhere.has(key)), []);
+});
+
+test('Analysis works out one state of the model, strength and heat too; Simulation holds what moves (2026-12-24)', () => {
+  const actions = space => new Set(WORKSPACES.find(item => item.id === space).tabs.flatMap(id => tab(id).panels.flatMap(box => box.commands.map(command => command.action))));
+  const analysis = actions('analysis'), simulation = actions('simulation');
+  for (const action of ['inspect:stability', 'inspect:interference', 'inspect:thickness', 'inspect:zebra', 'solid:check', 'frame:check', 'thermal:check', 'fatigue:check']) { assert.ok(analysis.has(action), action); assert.ok(!simulation.has(action), action); }
+  for (const action of ['motion:clashes', 'motion:drop', 'motion:sweep', 'motion:try:explode']) { assert.ok(simulation.has(action), action); assert.ok(!analysis.has(action), action); }
 });

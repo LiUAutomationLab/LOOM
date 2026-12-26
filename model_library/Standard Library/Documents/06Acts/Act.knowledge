@@ -1,0 +1,4 @@
+knowledge Documents.Acts.Act {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record a general act of authority with who decided and its dates; prefer a specific act such as Approval or Release.";
+}

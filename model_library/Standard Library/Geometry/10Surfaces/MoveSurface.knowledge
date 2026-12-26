@@ -1,0 +1,14 @@
+knowledge Geometry.Surfaces.MoveSurface {
+  input surface "the surface to move";
+  input dx "how far along X";
+  input dy "how far along Y";
+  input dz "how far along Z";
+  input axis "the line it turns about; needed with an angle";
+  input angle "how far it turns about the axis";
+  input scale "how many times larger; 1 keeps its size";
+  input about "the point that stays put when it is scaled; the origin without one";
+  aliases { "move surface"; "copy surface"; "rotate surface"; "scale surface"; }
+  works "a moved copy of a surface, exact; the original stays";
+  notFor "a solid: use MoveCopy";
+  returns "new";
+}

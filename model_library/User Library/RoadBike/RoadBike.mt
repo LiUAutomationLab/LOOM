@@ -1,9 +1,9 @@
 MT RoadBike {
   // What this file is: an assembly others can use with their own sizes.
-  descriptor { role Assembly; version "0.2"; usage Template; }
+  descriptor { role Assembly; version "0.5"; usage Template; }
 
   // What the assembly is and what it is for, as the library shows it.
-  about { summary "A disc-brake road bike as a manufacturable assembly of its real parts, each its own file in library/ drawn at its own origin: a TIG-welded aluminium frame (coped tubes, welds, bosses, dropouts), a carbon fork in an integrated headset, a stem with its faceplate and screws, a drop bar with bar tape, two wheels with their tyres and thru-axles, a bottom bracket, a compact crankset with pedals, a chain of individual links round the ring, the cog and the rear derailleur, a front derailleur, a seatpost with its clamp and saddle, two brake calipers, a bottle cage with its bottle on the down tube, a mini U-lock in its bracket on the seat-tube bosses, and two mudguards. Bolted joints carry their screws in real holes; the brake hoses and gear cables run from the hoods' ports to the calipers' and derailleurs' ports. The wheels, steering, cranks and pedals turn on revolute joints and the seatpost slides, so Simulation > Motion can drive them. Metres; x rear to front, y to the drive side, z up, the ground at z = 0."; }
+  about { summary "A disc-brake road bike as a manufacturable assembly of its real parts, each its own file in Parts/Made/ drawn at its own origin: a TIG-welded aluminium frame (coped tubes, welds, bosses, dropouts), a carbon fork in an integrated headset, a stem with its faceplate and screws, a drop bar with brake-shift levers and bar tape, two spoked wheels (hooked rim, hub, 24 J-bend spokes and nipples, six-bolt rotor, valve, and the 11-28 cassette at the rear) with their tyres and thru-axles, a bottom bracket, a compact 50/34 crankset (arms, spider, two rings and their bolts) with clipless pedals, a chain of individual links round the ring, the cog and the rear derailleur, a front derailleur, a seatpost with a two-bolt head, its clamp and a saddle on two rails, two brake calipers with their pads and pad pins, a bottle cage with its bottle on the down tube, a mini U-lock in its bracket on the seat-tube bosses, two mudguards, a front light and a bell on the handlebar, and a rear light on the seatpost. Bolted joints carry their screws in real holes; the brake hoses and gear cables run from the hoods' ports to the calipers' and derailleurs' ports. The wheels, steering, cranks and pedals turn on revolute joints and the seatpost slides, so Simulation > Motion can drive them. Metres; x rear to front, y to the drive side, z up, the ground at z = 0."; }
 
   // What comes out: each part, as the joints placed it.
   outputs {
@@ -11,32 +11,35 @@ MT RoadBike {
     output List<Solid> headset source steps.headsetInHead.solids;
     output Solid fork source steps.forkInHead.solid;
     output List<Solid> stem source steps.stemOnSteerer.solids;
-    output Solid handlebar source steps.barSteered.solid;
+    output List<Solid> handlebar source steps.barSteered.solids;
     output List<Solid> barTape source steps.tapeSteered.solids;
-    output Solid rearWheel source steps.rearWheelOnAxle.solid;
+    output List<Solid> rearWheel source steps.rearWheelOnAxle.solids;
     output Solid rearTyre source steps.rearTyreOnRim.solid;
     output Solid rearAxle source steps.rearAxleInDropouts.solid;
-    output Solid frontWheel source steps.frontWheelSteered.solid;
+    output List<Solid> frontWheel source steps.frontWheelSteered.solids;
     output Solid frontTyre source steps.frontTyreSteered.solid;
     output Solid frontAxle source steps.frontAxleSteered.solid;
     output Solid bottomBracket source steps.bracketInShell.solid;
-    output Solid cranks source steps.cranksOnBracket.solid;
-    output Solid rightPedal source steps.rightPedalOnCrank.solid;
-    output Solid leftPedal source steps.leftPedalOnCrank.solid;
+    output List<Solid> cranks source steps.cranksOnBracket.solids;
+    output List<Solid> rightPedal source steps.rightPedalOnCrank.solids;
+    output List<Solid> leftPedal source steps.leftPedalOnCrank.solids;
     output List<Solid> chain source steps.chainOnSprockets.solids;
     output Solid hanger source steps.hangerOnDropout.solid;
     output List<Solid> rearDerailleur source steps.rearDerailleurOnHanger.solids;
     output List<Solid> frontDerailleur source steps.frontDerailleurOnSeatTube.solids;
-    output Solid seatpost source steps.postInSeatTube.solid;
+    output List<Solid> seatpost source steps.postInSeatTube.solids;
     output List<Solid> seatClamp source steps.clampOnSeatTube.solids;
-    output Solid saddle source steps.saddleOnPost.solid;
-    output Solid rearCaliper source steps.rearCaliperOnStay.solid;
-    output Solid frontCaliper source steps.frontCaliperSteered.solid;
+    output List<Solid> saddle source steps.saddleOnPost.solids;
+    output List<Solid> rearCaliper source steps.rearCaliperOnStay.solids;
+    output List<Solid> frontCaliper source steps.frontCaliperSteered.solids;
     output Solid downTubeCage source steps.downCageOnBosses.solid;
     output List<Solid> downTubeBottle source steps.downBottleInCage.solids;
     output List<Solid> lock source steps.lockOnBosses.solids;
     output List<Solid> rearMudguard source steps.rearGuardOnEyelets.solids;
     output List<Solid> frontMudguard source steps.frontGuardSteered.solids;
+    output List<Solid> frontLight source steps.frontLightSteered.solids;
+    output List<Solid> bell source steps.bellSteered.solids;
+    output List<Solid> rearLight source steps.rearLightOnPost.solids;
     output List<Solid> fasteners source steps.fasteners;
     output List<Solid> hosesAndCables source steps.lines;
   }
@@ -122,64 +125,71 @@ MT RoadBike {
     let Length crownHoleZ = -0.032 m;
     let Angle crownLine = atan2(crownHoleZ + inputs.axleToCrown, crownHoleX - inputs.rake);
 
-    // ---- parts, each from its own file in library/
-    module RoadBike.library.Frame framePart;
+    // ---- parts, each from its own file in Parts/Made/
+    module RoadBike.Parts.Made.Frame framePart;
     framePart.chainstay = inputs.chainstay; framePart.bbDrop = inputs.bbDrop;
     framePart.seatLen = inputs.seatLen; framePart.seatAngle = inputs.seatAngle;
     framePart.headTopX = inputs.headTopX; framePart.headTopZ = inputs.headTopZ;
     framePart.headAngle = inputs.headAngle; framePart.headLen = inputs.headLen;
-    module RoadBike.library.Headset headsetPart;
+    module RoadBike.Parts.Made.Headset headsetPart;
     headsetPart.headLen = inputs.headLen; headsetPart.spacers = inputs.spacers;
-    module RoadBike.library.Fork forkPart;
+    module RoadBike.Parts.Made.Fork forkPart;
     forkPart.axleToCrown = inputs.axleToCrown; forkPart.rake = inputs.rake;
     forkPart.steererLength = inputs.headLen + stemRise + inputs.spacers + 0.038 m;
-    module RoadBike.library.Stem stemPart;
+    module RoadBike.Parts.Made.Stem stemPart;
     stemPart.reach = inputs.stemReach; stemPart.spacers = inputs.spacers;
-    module RoadBike.library.Handlebar barPart;
-    module RoadBike.library.BarTape tapePart;
-    module RoadBike.library.Wheel rearWheelPart;
+    module RoadBike.Parts.Made.Handlebar barPart;
+    module RoadBike.Parts.Made.BarTape tapePart;
+    module RoadBike.Parts.Made.Wheel rearWheelPart;
     rearWheelPart.radius = inputs.wheelRadius;
     rearWheelPart.hubWidth = 0.142 m; rearWheelPart.flangeLeft = -0.035 m; rearWheelPart.flangeRight = 0.022 m;
     rearWheelPart.rotorInset = 0.015 m; rearWheelPart.cogs = 10;
-    module RoadBike.library.Wheel frontWheelPart;
-    // the front hub's left flange 27 mm out (not 30): its spokes then pass 3 mm inside the caliper's inner half as the wheel turns
-    frontWheelPart.radius = inputs.wheelRadius; frontWheelPart.rotorInset = 0.0149 m; frontWheelPart.flangeLeft = -0.027 m;
-    module RoadBike.library.Tyre tyrePart;
+    module RoadBike.Parts.Made.Wheel frontWheelPart;
+    // the front hub's left flange 22.5 mm out: its spokes (their J-bends reach 4.5 mm past the flange) then pass inside the caliper's
+    // inner half as the wheel turns
+    frontWheelPart.radius = inputs.wheelRadius; frontWheelPart.rotorInset = 0.0149 m; frontWheelPart.flangeLeft = -0.0225 m;
+    module RoadBike.Parts.Made.Tyre tyrePart;
     tyrePart.radius = inputs.wheelRadius;
-    module RoadBike.library.ThruAxle rearAxlePart;
+    module RoadBike.Parts.Made.ThruAxle rearAxlePart;
     rearAxlePart.length = 0.165 m;
-    module RoadBike.library.ThruAxle frontAxlePart;
+    module RoadBike.Parts.Made.ThruAxle frontAxlePart;
     frontAxlePart.length = 0.123 m;
-    module RoadBike.library.BottomBracket bracketPart;
-    module RoadBike.library.Cranks cranksPart;
+    module RoadBike.Parts.Made.BottomBracket bracketPart;
+    module RoadBike.Parts.Made.Cranks cranksPart;
     cranksPart.crankLength = inputs.crankLength; cranksPart.bigRing = inputs.bigRing;
-    module RoadBike.library.Pedal pedalPart;
-    module RoadBike.library.Pedal leftPedalPart;
+    module RoadBike.Parts.Made.Pedal pedalPart;
+    module RoadBike.Parts.Made.Pedal leftPedalPart;
     leftPedalPart.hand = "left";
     // the chain round the big ring and the 19 tooth cog (the cassette's fourth, ChainLinks' default), sized from the frame
-    module RoadBike.library.ChainLinks chainPart;
+    module RoadBike.Parts.Made.ChainLinks chainPart;
     chainPart.chainstay = inputs.chainstay; chainPart.bbDrop = inputs.bbDrop; chainPart.ring = inputs.bigRing;
-    module RoadBike.library.DerailleurHanger hangerPart;
-    module RoadBike.library.RearDerailleur rearDerailleurPart;
-    module RoadBike.library.FrontDerailleur frontDerailleurPart;
+    module RoadBike.Parts.Made.DerailleurHanger hangerPart;
+    module RoadBike.Parts.Made.RearDerailleur rearDerailleurPart;
+    module RoadBike.Parts.Made.FrontDerailleur frontDerailleurPart;
     frontDerailleurPart.seatAngle = inputs.seatAngle; frontDerailleurPart.bigRing = inputs.bigRing;
-    module RoadBike.library.Seatpost postPart;
-    postPart.exposed = inputs.postExposed;
-    module RoadBike.library.SeatClamp clampPart;
-    module RoadBike.library.Saddle saddlePart;
-    module RoadBike.library.BrakeCaliper rearCaliperPart;
+    module RoadBike.Parts.Made.Seatpost postPart;
+    postPart.exposed = inputs.postExposed; postPart.seatAngle = inputs.seatAngle;
+    module RoadBike.Parts.Made.SeatClamp clampPart;
+    module RoadBike.Parts.Made.Saddle saddlePart;
+    module RoadBike.Parts.Made.BrakeCaliper rearCaliperPart;
     rearCaliperPart.footReach = 0 m;
-    module RoadBike.library.BrakeCaliper frontCaliperPart;
+    module RoadBike.Parts.Made.BrakeCaliper frontCaliperPart;
     frontCaliperPart.footReach = 0 m;
-    module RoadBike.library.BottleCage cagePart;
-    module RoadBike.library.Bottle bottlePart;
-    module RoadBike.library.ULock lockPart;
-    module RoadBike.library.MudguardRear rearGuardPart;
+    module RoadBike.Parts.Made.BottleCage cagePart;
+    module RoadBike.Parts.Made.Bottle bottlePart;
+    module RoadBike.Parts.Made.ULock lockPart;
+    module RoadBike.Parts.Made.MudguardRear rearGuardPart;
     rearGuardPart.tyreRadius = inputs.wheelRadius; rearGuardPart.mountPhi = bridgePhi; rearGuardPart.mountHeight = guardBossHeight;
     rearGuardPart.eyeletX = 0.052 m; rearGuardPart.eyeletZ = 0.058 m; rearGuardPart.eyeletY = 0.077 m;
-    module RoadBike.library.MudguardFront frontGuardPart;
+    module RoadBike.Parts.Made.MudguardFront frontGuardPart;
     frontGuardPart.tyreRadius = inputs.wheelRadius; frontGuardPart.eyeletY = 0.056 m; frontGuardPart.mountHeight = 0.011 m;
     frontGuardPart.mountPhi = crownLine + 90 deg - inputs.headAngle;   // the crown line, turned from fork into bike coordinates
+
+    module RoadBike.Parts.Made.FrontLight frontLightPart;
+    frontLightPart.headAngle = inputs.headAngle;
+    module RoadBike.Parts.Made.Bell bellPart;
+    module RoadBike.Parts.Made.RearLight rearLightPart;
+    rearLightPart.seatAngle = inputs.seatAngle;
 
     // ---- frames on the parts: every part is drawn on its own origin
     module Geometry.Points.PointXYZ partOrigin;
@@ -198,8 +208,17 @@ MT RoadBike {
     stemBase.x = htx + stemRise * steerX; stemBase.y = 0 m; stemBase.z = htz + stemRise * steerZ;
     module Geometry.Points.PointXYZ barClamp;
     barClamp.x = barx; barClamp.y = 0 m; barClamp.z = barz;
+    // the light and the bell on the bar's 31.8 mm section, between the stem (20 mm out) and the bar tape (55 mm out): light right, bell left
+    module Geometry.Points.PointXYZ lightOnBarAt;
+    lightOnBarAt.x = barx; lightOnBarAt.y = 0.036 m; lightOnBarAt.z = barz;
+    module Geometry.Points.PointXYZ bellOnBarAt;
+    bellOnBarAt.x = barx; bellOnBarAt.y = -0.036 m; bellOnBarAt.z = barz;
     module Geometry.Points.PointXYZ seatTop;
     seatTop.x = stx; seatTop.y = 0 m; seatTop.z = stz;
+    // the rear light just under the seatpost's head, so it clears the seat clamp with the post pushed down
+    let Length lightRise = inputs.postExposed - 0.012 m + inputs.seatpostHeight;
+    module Geometry.Points.PointXYZ rearLightAt;
+    rearLightAt.x = stx + lightRise * seatX; rearLightAt.y = 0 m; rearLightAt.z = stz + lightRise * seatZ;
     module Geometry.Points.PointXYZ clampCentre;
     clampCentre.x = stx - 0.006 m * seatX; clampCentre.y = 0 m; clampCentre.z = stz - 0.006 m * seatZ;
     module Geometry.Points.PointXYZ railClamp;
@@ -252,7 +271,7 @@ MT RoadBike {
     rearWheelOnAxleSeat.solid = rearAxleInDropouts.solid; rearWheelOnAxleSeat.at = rearAxle.point; rearWheelOnAxleSeat.name = "rearAxle";
     rearWheelOnAxleSeat.nx = 0; rearWheelOnAxleSeat.ny = 1; rearWheelOnAxleSeat.nz = 0;
     module Geometry.Joints.RevoluteJoint rearWheelOnAxle;
-    rearWheelOnAxle.solid = rearWheelPart.solid; rearWheelOnAxle.parent = rearWheelOnAxleSeat.solid;
+    rearWheelOnAxle.solids = rearWheelPart.solids; rearWheelOnAxle.parent = rearWheelOnAxleSeat.solid;
     rearWheelOnAxle.fromPoint = partOrigin.point; rearWheelOnAxle.fromNx = 0; rearWheelOnAxle.fromNy = 1; rearWheelOnAxle.fromNz = 0;
     rearWheelOnAxle.toPoint = rearWheelOnAxleSeat.point; rearWheelOnAxle.toNx = 0; rearWheelOnAxle.toNy = 1; rearWheelOnAxle.toNz = 0;
     rearWheelOnAxle.angle = inputs.rearWheelSpin;
@@ -336,14 +355,14 @@ MT RoadBike {
     barInStemSeat.solid = stemOnSteerer.solid; barInStemSeat.at = barClamp.point; barInStemSeat.name = "barClamp";
     barInStemSeat.nx = steerX; barInStemSeat.ny = 0; barInStemSeat.nz = steerZ;
     module Geometry.Joints.RigidJoint barInStem;
-    barInStem.solid = barPart.solid; barInStem.parent = barInStemSeat.solid;
+    barInStem.solids = barPart.solids; barInStem.parent = barInStemSeat.solid;
     barInStem.fromPoint = partOrigin.point; barInStem.fromNx = 0; barInStem.fromNy = 0; barInStem.fromNz = 1;
     barInStem.toPoint = barInStemSeat.point; barInStem.toNx = steerX; barInStem.toNy = 0; barInStem.toNz = steerZ;
     module Geometry.Joints.JointOrigin barSteeredSeat;   // the frame stemOnSteerer.solid gives this mate (moves with it)
     barSteeredSeat.solid = stemOnSteerer.solid; barSteeredSeat.at = headBottom.point; barSteeredSeat.name = "headBottom";
     barSteeredSeat.nx = steerX; barSteeredSeat.ny = 0; barSteeredSeat.nz = steerZ;
     module Geometry.Joints.RevoluteJoint barSteered;
-    barSteered.solid = barInStem.solid; barSteered.parent = barSteeredSeat.solid;
+    barSteered.solids = barInStem.solids; barSteered.parent = barSteeredSeat.solid;
     barSteered.fromPoint = headBottom.point; barSteered.fromNx = steerX; barSteered.fromNy = 0; barSteered.fromNz = steerZ;
     barSteered.toPoint = barSteeredSeat.point; barSteered.toNx = steerX; barSteered.toNy = 0; barSteered.toNz = steerZ;
     barSteered.angle = inputs.steerAngle;
@@ -362,6 +381,37 @@ MT RoadBike {
     tapeSteered.fromPoint = headBottom.point; tapeSteered.fromNx = steerX; tapeSteered.fromNy = 0; tapeSteered.fromNz = steerZ;
     tapeSteered.toPoint = tapeSteeredSeat.point; tapeSteered.toNx = steerX; tapeSteered.toNy = 0; tapeSteered.toNz = steerZ;
     tapeSteered.angle = inputs.steerAngle;
+    // the front light and the bell on the bar, turned with it like the tape
+    module Geometry.Joints.JointOrigin frontLightOnBarSeat;   // the frame barInStem.solid gives this mate (moves with it)
+    frontLightOnBarSeat.solid = barInStem.solid; frontLightOnBarSeat.at = lightOnBarAt.point; frontLightOnBarSeat.name = "lightOnBarAt";
+    frontLightOnBarSeat.nx = steerX; frontLightOnBarSeat.ny = 0; frontLightOnBarSeat.nz = steerZ;
+    module Geometry.Joints.RigidJoint frontLightOnBar;
+    frontLightOnBar.solids = frontLightPart.solids; frontLightOnBar.parent = frontLightOnBarSeat.solid;
+    frontLightOnBar.fromPoint = partOrigin.point; frontLightOnBar.fromNx = 0; frontLightOnBar.fromNy = 0; frontLightOnBar.fromNz = 1;
+    frontLightOnBar.toPoint = frontLightOnBarSeat.point; frontLightOnBar.toNx = steerX; frontLightOnBar.toNy = 0; frontLightOnBar.toNz = steerZ;
+    module Geometry.Joints.JointOrigin frontLightSteeredSeat;   // the frame barSteered.solid gives this mate (moves with it)
+    frontLightSteeredSeat.solid = barSteered.solid; frontLightSteeredSeat.at = headBottom.point; frontLightSteeredSeat.name = "headBottom";
+    frontLightSteeredSeat.nx = steerX; frontLightSteeredSeat.ny = 0; frontLightSteeredSeat.nz = steerZ;
+    module Geometry.Joints.RevoluteJoint frontLightSteered;
+    frontLightSteered.solids = frontLightOnBar.solids; frontLightSteered.parent = frontLightSteeredSeat.solid;
+    frontLightSteered.fromPoint = headBottom.point; frontLightSteered.fromNx = steerX; frontLightSteered.fromNy = 0; frontLightSteered.fromNz = steerZ;
+    frontLightSteered.toPoint = frontLightSteeredSeat.point; frontLightSteered.toNx = steerX; frontLightSteered.toNy = 0; frontLightSteered.toNz = steerZ;
+    frontLightSteered.angle = inputs.steerAngle;
+    module Geometry.Joints.JointOrigin bellOnBarSeat;   // the frame barInStem.solid gives this mate (moves with it)
+    bellOnBarSeat.solid = barInStem.solid; bellOnBarSeat.at = bellOnBarAt.point; bellOnBarSeat.name = "bellOnBarAt";
+    bellOnBarSeat.nx = steerX; bellOnBarSeat.ny = 0; bellOnBarSeat.nz = steerZ;
+    module Geometry.Joints.RigidJoint bellOnBar;
+    bellOnBar.solids = bellPart.solids; bellOnBar.parent = bellOnBarSeat.solid;
+    bellOnBar.fromPoint = partOrigin.point; bellOnBar.fromNx = 0; bellOnBar.fromNy = 0; bellOnBar.fromNz = 1;
+    bellOnBar.toPoint = bellOnBarSeat.point; bellOnBar.toNx = steerX; bellOnBar.toNy = 0; bellOnBar.toNz = steerZ;
+    module Geometry.Joints.JointOrigin bellSteeredSeat;   // the frame barSteered.solid gives this mate (moves with it)
+    bellSteeredSeat.solid = barSteered.solid; bellSteeredSeat.at = headBottom.point; bellSteeredSeat.name = "headBottom";
+    bellSteeredSeat.nx = steerX; bellSteeredSeat.ny = 0; bellSteeredSeat.nz = steerZ;
+    module Geometry.Joints.RevoluteJoint bellSteered;
+    bellSteered.solids = bellOnBar.solids; bellSteered.parent = bellSteeredSeat.solid;
+    bellSteered.fromPoint = headBottom.point; bellSteered.fromNx = steerX; bellSteered.fromNy = 0; bellSteered.fromNz = steerZ;
+    bellSteered.toPoint = bellSteeredSeat.point; bellSteered.toNx = steerX; bellSteered.toNy = 0; bellSteered.toNz = steerZ;
+    bellSteered.angle = inputs.steerAngle;
 
     module Geometry.Joints.JointOrigin frontAxleInForkSeat;   // the frame forkInHead.solid gives this mate (moves with it)
     frontAxleInForkSeat.solid = forkInHead.solid; frontAxleInForkSeat.at = frontAxle.point; frontAxleInForkSeat.name = "frontAxle";
@@ -382,7 +432,7 @@ MT RoadBike {
     frontWheelOnAxleSeat.solid = frontAxleInFork.solid; frontWheelOnAxleSeat.at = frontAxle.point; frontWheelOnAxleSeat.name = "frontAxle";
     frontWheelOnAxleSeat.nx = 0; frontWheelOnAxleSeat.ny = 1; frontWheelOnAxleSeat.nz = 0;
     module Geometry.Joints.RevoluteJoint frontWheelOnAxle;
-    frontWheelOnAxle.solid = frontWheelPart.solid; frontWheelOnAxle.parent = frontWheelOnAxleSeat.solid;
+    frontWheelOnAxle.solids = frontWheelPart.solids; frontWheelOnAxle.parent = frontWheelOnAxleSeat.solid;
     frontWheelOnAxle.fromPoint = partOrigin.point; frontWheelOnAxle.fromNx = 0; frontWheelOnAxle.fromNy = 1; frontWheelOnAxle.fromNz = 0;
     frontWheelOnAxle.toPoint = frontWheelOnAxleSeat.point; frontWheelOnAxle.toNx = 0; frontWheelOnAxle.toNy = 1; frontWheelOnAxle.toNz = 0;
     frontWheelOnAxle.angle = inputs.frontWheelSpin;
@@ -390,7 +440,7 @@ MT RoadBike {
     frontWheelSteeredSeat.solid = forkInHead.solid; frontWheelSteeredSeat.at = headBottom.point; frontWheelSteeredSeat.name = "headBottom";
     frontWheelSteeredSeat.nx = steerX; frontWheelSteeredSeat.ny = 0; frontWheelSteeredSeat.nz = steerZ;
     module Geometry.Joints.RevoluteJoint frontWheelSteered;
-    frontWheelSteered.solid = frontWheelOnAxle.solid; frontWheelSteered.parent = frontWheelSteeredSeat.solid;
+    frontWheelSteered.solids = frontWheelOnAxle.solids; frontWheelSteered.parent = frontWheelSteeredSeat.solid;
     frontWheelSteered.fromPoint = headBottom.point; frontWheelSteered.fromNx = steerX; frontWheelSteered.fromNy = 0; frontWheelSteered.fromNz = steerZ;
     frontWheelSteered.toPoint = frontWheelSteeredSeat.point; frontWheelSteered.toNx = steerX; frontWheelSteered.toNy = 0; frontWheelSteered.toNz = steerZ;
     frontWheelSteered.angle = inputs.steerAngle;
@@ -415,7 +465,7 @@ MT RoadBike {
     frontCaliperOnForkSeat.solid = forkInHead.solid; frontCaliperOnForkSeat.at = frontPads.point; frontCaliperOnForkSeat.name = "frontPads";
     frontCaliperOnForkSeat.nx = cos(144 deg); frontCaliperOnForkSeat.ny = 0; frontCaliperOnForkSeat.nz = sin(144 deg);
     module Geometry.Joints.RigidJoint frontCaliperOnFork;
-    frontCaliperOnFork.solid = frontCaliperPart.solid; frontCaliperOnFork.parent = frontCaliperOnForkSeat.solid;
+    frontCaliperOnFork.solids = frontCaliperPart.solids; frontCaliperOnFork.parent = frontCaliperOnForkSeat.solid;
     frontCaliperOnFork.fromPoint = partOrigin.point; frontCaliperOnFork.fromNx = 0; frontCaliperOnFork.fromNy = 0; frontCaliperOnFork.fromNz = 1;
     frontCaliperOnFork.toPoint = frontCaliperOnForkSeat.point;
     frontCaliperOnFork.toNx = cos(144 deg); frontCaliperOnFork.toNy = 0; frontCaliperOnFork.toNz = sin(144 deg);
@@ -423,7 +473,7 @@ MT RoadBike {
     frontCaliperSteeredSeat.solid = forkInHead.solid; frontCaliperSteeredSeat.at = headBottom.point; frontCaliperSteeredSeat.name = "headBottom";
     frontCaliperSteeredSeat.nx = steerX; frontCaliperSteeredSeat.ny = 0; frontCaliperSteeredSeat.nz = steerZ;
     module Geometry.Joints.RevoluteJoint frontCaliperSteered;
-    frontCaliperSteered.solid = frontCaliperOnFork.solid; frontCaliperSteered.parent = frontCaliperSteeredSeat.solid;
+    frontCaliperSteered.solids = frontCaliperOnFork.solids; frontCaliperSteered.parent = frontCaliperSteeredSeat.solid;
     frontCaliperSteered.fromPoint = headBottom.point; frontCaliperSteered.fromNx = steerX; frontCaliperSteered.fromNy = 0; frontCaliperSteered.fromNz = steerZ;
     frontCaliperSteered.toPoint = frontCaliperSteeredSeat.point; frontCaliperSteered.toNx = steerX; frontCaliperSteered.toNy = 0; frontCaliperSteered.toNz = steerZ;
     frontCaliperSteered.angle = inputs.steerAngle;
@@ -456,7 +506,7 @@ MT RoadBike {
     cranksOnBracketSeat.solid = bracketInShell.solid; cranksOnBracketSeat.at = bottomBracket.point; cranksOnBracketSeat.name = "bottomBracket";
     cranksOnBracketSeat.nx = 0; cranksOnBracketSeat.ny = 1; cranksOnBracketSeat.nz = 0;
     module Geometry.Joints.RevoluteJoint cranksOnBracket;
-    cranksOnBracket.solid = cranksPart.solid; cranksOnBracket.parent = cranksOnBracketSeat.solid;
+    cranksOnBracket.solids = cranksPart.solids; cranksOnBracket.parent = cranksOnBracketSeat.solid;
     cranksOnBracket.fromPoint = partOrigin.point; cranksOnBracket.fromNx = 0; cranksOnBracket.fromNy = 1; cranksOnBracket.fromNz = 0;
     cranksOnBracket.toPoint = cranksOnBracketSeat.point; cranksOnBracket.toNx = 0; cranksOnBracket.toNy = 1; cranksOnBracket.toNz = 0;
     cranksOnBracket.angle = inputs.crankAngle;
@@ -465,17 +515,17 @@ MT RoadBike {
     rightPedalOnCrankSeat.solid = cranksOnBracket.solid; rightPedalOnCrankSeat.at = rightPedalEye.point; rightPedalOnCrankSeat.name = "rightPedalEye";
     rightPedalOnCrankSeat.nx = 0; rightPedalOnCrankSeat.ny = 1; rightPedalOnCrankSeat.nz = 0;
     module Geometry.Joints.RevoluteJoint rightPedalOnCrank;
-    rightPedalOnCrank.solid = pedalPart.solid; rightPedalOnCrank.parent = rightPedalOnCrankSeat.solid;
+    rightPedalOnCrank.solids = pedalPart.solids; rightPedalOnCrank.parent = rightPedalOnCrankSeat.solid;
     rightPedalOnCrank.fromPoint = partOrigin.point; rightPedalOnCrank.fromNx = 0; rightPedalOnCrank.fromNy = 1; rightPedalOnCrank.fromNz = 0;
     rightPedalOnCrank.toPoint = rightPedalOnCrankSeat.point; rightPedalOnCrank.toNx = 0; rightPedalOnCrank.toNy = 1; rightPedalOnCrank.toNz = 0;
     rightPedalOnCrank.angle = 0 deg;
     module Geometry.Joints.JointOrigin leftPedalOnCrankSeat;   // the frame cranksOnBracket.solid gives this mate (moves with it)
     leftPedalOnCrankSeat.solid = cranksOnBracket.solid; leftPedalOnCrankSeat.at = leftPedalEye.point; leftPedalOnCrankSeat.name = "leftPedalEye";
-    leftPedalOnCrankSeat.nx = 0; leftPedalOnCrankSeat.ny = -1; leftPedalOnCrankSeat.nz = 0;
+    leftPedalOnCrankSeat.nx = 0; leftPedalOnCrankSeat.ny = 1; leftPedalOnCrankSeat.nz = 0;
     module Geometry.Joints.RevoluteJoint leftPedalOnCrank;
-    leftPedalOnCrank.solid = leftPedalPart.solid; leftPedalOnCrank.parent = leftPedalOnCrankSeat.solid;
+    leftPedalOnCrank.solids = leftPedalPart.solids; leftPedalOnCrank.parent = leftPedalOnCrankSeat.solid;
     leftPedalOnCrank.fromPoint = partOrigin.point; leftPedalOnCrank.fromNx = 0; leftPedalOnCrank.fromNy = 1; leftPedalOnCrank.fromNz = 0;
-    leftPedalOnCrank.toPoint = leftPedalOnCrankSeat.point; leftPedalOnCrank.toNx = 0; leftPedalOnCrank.toNy = -1; leftPedalOnCrank.toNz = 0;
+    leftPedalOnCrank.toPoint = leftPedalOnCrankSeat.point; leftPedalOnCrank.toNx = 0; leftPedalOnCrank.toNy = 1; leftPedalOnCrank.toNz = 0;
     leftPedalOnCrank.angle = 0 deg;
     module Geometry.Joints.JointOrigin hangerOnDropoutSeat;   // the frame rightDropout gives this mate (moves with it)
     hangerOnDropoutSeat.solid = rightDropout; hangerOnDropoutSeat.at = rearAxle.point; hangerOnDropoutSeat.name = "rearAxle";
@@ -511,7 +561,7 @@ MT RoadBike {
     postInSeatTubeSeat.solid = seatTube; postInSeatTubeSeat.at = seatTop.point; postInSeatTubeSeat.name = "seatTop";
     postInSeatTubeSeat.nx = seatX; postInSeatTubeSeat.ny = 0; postInSeatTubeSeat.nz = seatZ;
     module Geometry.Joints.SliderJoint postInSeatTube;
-    postInSeatTube.solid = postPart.solid; postInSeatTube.parent = postInSeatTubeSeat.solid;
+    postInSeatTube.solids = postPart.solids; postInSeatTube.parent = postInSeatTubeSeat.solid;
     postInSeatTube.fromPoint = partOrigin.point; postInSeatTube.fromNx = 0; postInSeatTube.fromNy = 0; postInSeatTube.fromNz = 1;
     postInSeatTube.toPoint = postInSeatTubeSeat.point; postInSeatTube.toNx = seatX; postInSeatTube.toNy = 0; postInSeatTube.toNz = seatZ;
     postInSeatTube.offset = inputs.seatpostHeight;
@@ -526,16 +576,25 @@ MT RoadBike {
     saddleOnPostSeat.solid = postInSeatTube.solid; saddleOnPostSeat.at = railClamp.point; saddleOnPostSeat.name = "railClamp";
     saddleOnPostSeat.nx = 0; saddleOnPostSeat.ny = 0; saddleOnPostSeat.nz = 1;
     module Geometry.Joints.RigidJoint saddleOnPost;
-    saddleOnPost.solid = saddlePart.solid; saddleOnPost.parent = saddleOnPostSeat.solid;
+    saddleOnPost.solids = saddlePart.solids; saddleOnPost.parent = saddleOnPostSeat.solid;
     saddleOnPost.fromPoint = partOrigin.point; saddleOnPost.fromNx = 0; saddleOnPost.fromNy = 0; saddleOnPost.fromNz = 1;
     saddleOnPost.toPoint = saddleOnPostSeat.point; saddleOnPost.toNx = 0; saddleOnPost.toNy = 0; saddleOnPost.toNz = 1;
+
+    // the rear light on the post: it slides with it
+    module Geometry.Joints.JointOrigin rearLightOnPostSeat;   // the frame postInSeatTube.solid gives this mate (moves with it)
+    rearLightOnPostSeat.solid = postInSeatTube.solid; rearLightOnPostSeat.at = rearLightAt.point; rearLightOnPostSeat.name = "rearLightAt";
+    rearLightOnPostSeat.nx = seatX; rearLightOnPostSeat.ny = 0; rearLightOnPostSeat.nz = seatZ;
+    module Geometry.Joints.RigidJoint rearLightOnPost;
+    rearLightOnPost.solids = rearLightPart.solids; rearLightOnPost.parent = rearLightOnPostSeat.solid;
+    rearLightOnPost.fromPoint = partOrigin.point; rearLightOnPost.fromNx = 0; rearLightOnPost.fromNy = 0; rearLightOnPost.fromNz = 1;
+    rearLightOnPost.toPoint = rearLightOnPostSeat.point; rearLightOnPost.toNx = seatX; rearLightOnPost.toNy = 0; rearLightOnPost.toNz = seatZ;
 
     // ---- rear brake: a post-mount caliper over the rear rotor, 20 deg up, its outboard face on the left dropout plate's inner face
     module Geometry.Joints.JointOrigin rearCaliperOnStaySeat;   // the frame leftDropout gives this mate (moves with it)
     rearCaliperOnStaySeat.solid = leftDropout; rearCaliperOnStaySeat.at = rearPads.point; rearCaliperOnStaySeat.name = "rearPads";
     rearCaliperOnStaySeat.nx = cos(20 deg); rearCaliperOnStaySeat.ny = 0; rearCaliperOnStaySeat.nz = sin(20 deg);
     module Geometry.Joints.RigidJoint rearCaliperOnStay;
-    rearCaliperOnStay.solid = rearCaliperPart.solid; rearCaliperOnStay.parent = rearCaliperOnStaySeat.solid;
+    rearCaliperOnStay.solids = rearCaliperPart.solids; rearCaliperOnStay.parent = rearCaliperOnStaySeat.solid;
     rearCaliperOnStay.fromPoint = partOrigin.point; rearCaliperOnStay.fromNx = 0; rearCaliperOnStay.fromNy = 0; rearCaliperOnStay.fromNz = 1;
     rearCaliperOnStay.toPoint = rearCaliperOnStaySeat.point;
     rearCaliperOnStay.toNx = cos(20 deg); rearCaliperOnStay.toNy = 0; rearCaliperOnStay.toNz = sin(20 deg);

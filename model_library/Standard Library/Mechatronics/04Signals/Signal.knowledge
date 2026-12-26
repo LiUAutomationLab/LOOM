@@ -1,0 +1,4 @@
+knowledge Mechatronics.Signals.Signal {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare a named analog, digital or bus signal with its unit, separate from the sensor or controller that makes it.";
+}

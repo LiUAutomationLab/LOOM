@@ -1,5 +1,6 @@
 knowledge Geometry.SheetMetal.Lance {
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
+  useWhen "Use it to slit a sheet-metal tab on three sides and raise its free end, sized freely, unlike FormingDie's fixed-size lance.";
   input sheet "the sheet-metal part the feature is added to";
   input at "the point on the base flange the lance is placed at";
   input length "the length of the tab";

@@ -1,6 +1,6 @@
 ---
 name: configurations-and-variants
-description: Decide how to make more than one version of a design - a configuration (rows of one file that share its features, set by parameters, suppression and material), a variant (alternatives explored side by side to choose one, /variant and Explore > Gallery), a library part (a reusable class others place with their own inputs) or a new file (designs that will diverge) - then drive the versions from named parameters, work the dependent sizes from them, flex them across the rows, and keep parameter and feature names stable so every row and comparison still applies. Use when a part is needed in several sizes, lengths, materials or options, as a family or design table, or when two or three alternatives are to be compared. Not for a single change to one model (model-editing) or placing parts in an assembly (assembly-structure).
+description: Decide how to make more than one version of a design - a configuration (rows of one file that share its features, set by parameters, suppression and material), a variant (alternatives explored side by side to choose one, /variant and Review > What if > Gallery), a library part (a reusable class others place with their own inputs) or a new file (designs that will diverge) - then drive the versions from named parameters, work the dependent sizes from them, flex them across the rows, and keep parameter and feature names stable so every row and comparison still applies. Use when a part is needed in several sizes, lengths, materials or options, as a family or design table, or when two or three alternatives are to be compared. Not for a single change to one model (model-editing) or placing parts in an assembly (assembly-structure).
 when: [configuration, configurations, configure, design table, variant, variants, family of parts, part family, product family, several sizes, several lengths, three lengths, two lengths, different lengths, different sizes, range of sizes, size range, left-hand, right-hand, left and right versions, alternatives, compare versions, save as configuration, two versions, three versions, several versions, small medium large]
 says: [three widths, two widths, in two sizes, three sizes, two sizes, side by side]
 unless: [holes of different sizes]
@@ -18,7 +18,7 @@ either a fix must be made in five files, or one file carries rows that are reall
 - **Configuration**: the versions are one design: the same features, sizes and options differ (lengths, a hole count, a material, a
   feature on or off), they are kept and released together, and a fix to one should reach all. Rows of the file's configuration table.
 - **Variant**: two or three ways to meet the same need, compared to pick one (lighter, cheaper, another layout). Temporary: run them
-  with `/variant <n> <task>` as proposals side by side (Agents > Proposals); versions that differ only in values compare in Explore >
+  with `/variant <n> <task>` as proposals side by side (Agents > Proposals); versions that differ only in values compare in Review > What if >
   Gallery (pictures, volume, mass, the exact material added and removed). Keep the winner, drop the rest: it becomes the design.
   A request for alternatives is complete as asked: do not ask for a target, the current mass or what must stay. Measure the
   open model as the baseline, keep its interfaces (holes, mounting faces, material) unless told otherwise, say so in one line,
@@ -40,9 +40,10 @@ If the person's words do not say which, assume by the rules above, say which and
 3. **Range**: each parameter's domain covers every row; a configuration rule (`length >= 4 * holeInset`) states what must hold, so a
    row that breaks it is refused.
 4. **Flex before you save**: `draft_flex` (a run) or `flex_check` (the Chat) on each driver, and build the extreme rows; a person runs
-   Explore > Sweep over the range. A row that does not build is not a configuration.
+   What if > Sweep over the range (or `studio_variants`). A row that does not build is not a
+   configuration.
 5. **Save the table**: in a run, `draft_apply` with `parameters.save` and rows such as `{name: "L80", values: {length: "80 mm"}}`;
-   a person uses Manage > Configure or Explore > Configurations, and Apply makes a row current in one undoable step.
+   a person uses What if > Configure; Apply makes a row current in one undoable step.
 6. **Name rows by what differs** (`L80`, `Steel 3 mm`), and give each stocked version a part number: a String
    parameter per row, fed to the part's property. Numbers not given are placeholders to fill, not a question.
 

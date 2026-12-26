@@ -12,4 +12,5 @@ knowledge Geometry.Sketches.ReferenceSketch {
   input marks "points the spot statement reads, numbered 0, 1 ";
   aliases { "reference sketch"; "project geometry"; "sketch with references"; "silhouette sketch"; }
   works "a constrained sketch that brings in edges of solids (project, silhouette, intersect, face) and updates when they change";
+  input counts "whole numbers the statements refer to as %0, %1 ... (a pattern's count); they can follow model parameters";
 }

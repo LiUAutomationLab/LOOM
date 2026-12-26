@@ -1,5 +1,5 @@
 knowledge Geometry.Joints.PathMate {
-  source "written with the class, audit AS-009 round 3, 2026-12-09";
+  source "written with the class, audit AS-009 round 3, 2026-12-09; input meanings for the axis, pick and relation inputs drafted by Claude 2026-12-21, not reviewed by a person";
   input solid "the part that runs along the path";
   input fromPoint "the point of the part that stays on the path";
   input path "the curves the point runs along, joined end to end";
@@ -14,4 +14,7 @@ knowledge Geometry.Joints.PathMate {
   leaves "a slide along the path (position, 0 to 1), turned along it when aligned";
   frames "fromPoint on the part onto a point of path, a chain of curves";
   returns "new";
+  input fromNx "x of the part frame's axis direction, in the part's own coordinates; with align it is turned along the path";
+  input fromNy "y of the part frame's axis direction, in the part's own coordinates; with align it is turned along the path";
+  input fromNz "z of the part frame's axis direction, in the part's own coordinates; with align it is turned along the path";
 }

@@ -199,6 +199,9 @@ def sweep_tangency_wrap(impl):
         points = [list(_point(p, 'path')) for p in raw['path'].get('points') or []]
         if len(points) < 2:
             return impl(raw)
+        from mtstudio.kernel.geometry_kernel import _only_ends
+        if _only_ends(raw['path']):
+            raise ValueError('endTangency path tangent is made for a path given by its points. This path is a curve of another kind: set endTangency to none')
         end, before = points[-1], points[-2]
         along = _unit3([end[i] - before[i] for i in range(3)])
         reach = 2 * _profile_size(raw['profile']) + 1e-4      # carried on far enough for the slant: twice as far as the profile is wide

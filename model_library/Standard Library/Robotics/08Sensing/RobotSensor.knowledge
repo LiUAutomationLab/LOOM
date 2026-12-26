@@ -1,0 +1,7 @@
+knowledge Robotics.Sensing.RobotSensor {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "a simulated laser scan, depth picture or inertial reading made from the model";
+  aliases { "sensor"; "lidar"; "laser scanner"; "depth camera"; "IMU"; "inertial unit"; }
+  works "Sensing > Sensors keeps them in the station; Laser scan and Depth picture cast rays at the model and its scene; Inertial unit reads gravity plus the tool acceleration along a program; no noise unless asked";
+  notFor "a sensor as a bought part with power and signal: use Mechatronics Sensor";
+}

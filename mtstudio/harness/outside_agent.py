@@ -75,9 +75,20 @@ def read_settings(root) -> dict:
     return values
 
 
+def _stored_access(root) -> str:
+    """The level the person chose, as the file holds it, without the start's override; off when there is none or it cannot be read."""
+    try:
+        raw = json.loads(settings_path(root).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return DEFAULT['access'] if not settings_path(root).is_file() else 'off'
+    return raw['access'] if isinstance(raw, dict) and raw.get('access') in LEVELS else 'off'
+
+
 def save_settings(root, values: dict) -> dict:
     """Written by a person in Studio (the API refuses a request from another web page)."""
     access, project = values.get('access'), str(values.get('project') or '').strip()
+    if forced() or access is None:   # a level forced by --mcp or MT_MCP_ACCESS is not the person's choice: keep the stored one (PG-004)
+        access = _stored_access(root)
     if access not in LEVELS:
         raise ValueError(f'Access is one of {", ".join(LEVELS)}.')
     if project:
@@ -92,19 +103,38 @@ def save_settings(root, values: dict) -> dict:
 def project_of(source_path: str) -> str:
     """`User Library/<Project>/...` -> Project; '' for anything else."""
     parts = Path(str(source_path or '').replace('\\', '/')).parts
+    if any(part in ('..', '.') for part in parts):   # 'User Library/A/../B/x.mt' is a file of B: no project rather than the wrong one (TL-002)
+        return ''
     return parts[1] if len(parts) >= 3 and parts[0] == 'User Library' else ''
+
+
+def imported(context: tools.ToolContext) -> set:
+    """The projects this session made with file_import_step: an agent pinned to one project may read the STEP file it was given (import_tools)."""
+    return set(context.state.get('imported_projects') or ())
 
 
 def in_scope(context: tools.ToolContext, source_path: str) -> None:
     """Refuse a path in a User Library project other than the pinned one."""
     pinned = context.state.get('pinned_project') or ''
+    if any(part in ('..', '.') for part in Path(str(source_path or '').replace('\\', '/')).parts):
+        raise tools.ToolError('A path with .. in it is not opened.', hint='Use the path from the library root, such as User Library/Project/Model.mt.')
     project = project_of(source_path)
-    if pinned and project and project != pinned:
+    if pinned and project and project != pinned and project not in imported(context):
+        asked = Path(source_path).stem
+        if 'product_shown' in context.state or context.state.get('ask_person'):   # a build in the Chat (the user, 2026-12-17: "why do i get this sometimes on chat")
+            raise tools.ToolError(f'This build stays in {pinned}, so {asked} of {project} was not opened.', hint=f'Work with what is in User Library/{pinned}/ and the Standard Library.')
         raise tools.ToolError(f'This Studio lets outside agents work on {pinned} only.', hint=f'Open a model in User Library/{pinned}/ (studio_projects lists them).')
 
 
 def policy(context: tools.ToolContext, draft) -> None:
     """The in-app agents' rules, put on a draft an outside agent just opened: the commands it may use, the project's protected values and allowances."""
+    rules(context, draft)
+    context.state['seen'], context.state['trace'] = [], []
+
+
+def rules(context: tools.ToolContext, draft) -> None:
+    """The rules of the draft's project on the context: commands, protected values, allowances. Called whenever an outside agent's
+    current draft changes (draft_open, file_new, file_switch, save as ...), so a file opened another way keeps the same guards (TL-001)."""
     from mtstudio.harness import allowances, protected
     from mtstudio.harness.design_agent import AGENT_COMMANDS
     from mtstudio.harness.drawing_draft import COMMANDS as DRAWING_COMMANDS
@@ -112,10 +142,23 @@ def policy(context: tools.ToolContext, draft) -> None:
     context.state['allowed_commands'] = set(DRAWING_COMMANDS) if getattr(draft, 'kind', 'model') == 'drawing' else set(AGENT_COMMANDS)
     context.state['protected'] = protected.read(context.root, project) if project else []
     context.state['allowances'] = allowances.read(context.root, project) if project else []
-    context.state['project'] = project
-    context.state['seen'], context.state['trace'] = [], []
+    context.state['project'] = context.state['rules_project'] = project
     if project and not context.state.get('pinned_project'):
         context.project = project      # the doc tools read this project's documents now
+
+
+def rules_for(context: tools.ToolContext, draft) -> tuple[list, list]:
+    """(protected values, allowances) that hold for this draft: its own project's, when it is not the project whose rules the
+    context holds (a run of project A that opened a file of project B must keep B's rules, HB-005)."""
+    held = context.state.get('protected'), context.state.get('allowances')
+    project = project_of(getattr(draft, 'source_path', ''))
+    if 'rules_project' not in context.state or not project or project == context.state.get('rules_project'):
+        return held
+    from mtstudio.harness import allowances, protected
+    cache = context.state.setdefault('rules_by_project', {})
+    if project not in cache:
+        cache[project] = (protected.read(context.root, project), allowances.read(context.root, project))
+    return cache[project]
 
 
 def note_call(context: tools.ToolContext, envelope: dict) -> None:
@@ -137,7 +180,7 @@ def submit(context: tools.ToolContext, task: str, summary: str, client: str = ''
     """File the open draft as an agent run for a person to review. Returns the run (status proposed, or failed with the guard that stopped it).
     With `parent` (a Studio agent run that also changed this file, file tools), the run is that run's sibling: labelled as it is, via 'studio'."""
     from mtstudio.harness import runs, verification
-    from mtstudio.harness.design_agent import DesignAgent, _table
+    from mtstudio.harness.design_agent import DesignAgent, _empty, _table
     from mtstudio.harness.draft import Draft, fingerprint
     draft = context.state.get('draft')
     if draft is None:
@@ -163,6 +206,7 @@ def submit(context: tools.ToolContext, task: str, summary: str, client: str = ''
     save = lambda message, progress: (run.update(message=message, progress=progress), runs.save(context.root, run))
     runs.move(run, 'start')
     base = Draft(context.root, draft.source_path, draft.base) if getattr(draft, 'kind', 'model') == 'model' else None
+    agent.from_nothing = base is not None and _empty(base)      # a part from nothing must end with a solid, whoever builds it
     agent.quality_told = (context.state.get('quality_told') or {}).pop(draft.source_path, None)      # what studio_submit sent back once
     agent.brief = briefs.read(context.root, project)['brief']
     from mtstudio.harness import file_tools
@@ -183,4 +227,22 @@ def submit(context: tools.ToolContext, task: str, summary: str, client: str = ''
     run = runs.save(context.root, run)
     if run['status'] == 'proposed':
         context.state.pop('draft', None)     # handed in: the next change starts from the file as it is
+        handed = context.state.setdefault('handed_in', [])   # these files are the proposal's now: a rejection takes them back, not the session's end
+        handed.extend(path for path in made if path not in handed)
     return run
+
+
+def drop_unclaimed(root, state: dict) -> list[str]:
+    """An outside session ended (closed, expired or pushed out) without handing in some files it made: each is removed if it is still
+    exactly as made and nothing else uses it, the rule a rejected proposal follows (runs.drop_created). Returns the paths removed (TL-003)."""
+    from mtstudio.harness import runs
+    handed, removed = set(state.get('handed_in') or []), []
+    for path, text in list((state.get('created') or {}).items()):
+        project = project_of(path)
+        if path in handed or not project:
+            continue
+        try:
+            removed += runs.drop_created(root, {'project': project, 'made_files': [{'path': path, 'text': text}]}, record=False)
+        except (OSError, ValueError):
+            continue
+    return removed

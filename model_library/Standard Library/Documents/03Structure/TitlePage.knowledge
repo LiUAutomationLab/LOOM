@@ -1,0 +1,4 @@
+knowledge Documents.Structure.TitlePage {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to open a controlled document with a cover page showing title, id, revision, status, date and owner.";
+}

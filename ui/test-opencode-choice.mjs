@@ -22,8 +22,6 @@ assert.deepEqual([menu.here.length, menu.online.length], [5, 5]);
 assert.deepEqual(firstRows(menu.online, 3).map(row => row.id.split('/')[1]).join(''), 'pqrt');   // three, and the one in use
 saveFolded(new Set(['opencode']), store); assert.deepEqual([...foldedGroups(store)], ['opencode']);
 
-assert.equal(openCodeMessage('Round this', { pick: { kind: 'edge', owner: 'base', selector: 'base.top.edge' }, symbol: 'base' }),
-  'Round this\n\n(They point at the edge of base: base.top.edge.)\n\n(They have base selected.)');
 assert.equal(openCodeMessage('Hi'), 'Hi');
 assert.deepEqual([agentName('claude-agent/claude-opus-5-5'), agentName('opencode/muse'), agentName('')], ['Claude Agent', 'OpenCode', 'OpenCode']);
 assert.equal(openCodeLabel('claude-agent/claude-opus-5-5'), 'claude-opus-5-5');

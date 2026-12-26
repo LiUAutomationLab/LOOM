@@ -27,6 +27,34 @@
         "tree_issues": 0
       },
       "why": "48000 minus the chamfer: triangle 2*2/2 = 2 mm2 swept round the top along its centroid line (2 mm/3 in from each edge, mitred corners) 2*(60-4/3) + 2*(40-4/3) = 194.67 mm -> 389.3 mm3; 47610.7 mm3 (ChamferEdges selector \"top\" distance 2 mm, built and measured 2026-12-09)"
+    },
+    {
+      "id": "oval-pad-soft-rim",
+      "prompt": "A soft oval pad 120 mm long, 60 mm wide and 20 mm thick, its outline one smooth curve (an ellipse) with no flat facets, and the edge round its top face rounded to 5 mm.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          111575.6,
+          0.2
+        ],
+        "tree_issues": 0
+      },
+      "why": "pi*60*30*20 - (1 - pi/4)*25 * 290.65 (the rim) + 2*pi*125*(5/6 - pi/4) = 111575.6 mm3; a polygon of 48 sides is 0.29 % short, so the limit of 0.2 % asks for a true curve"
+    },
+    {
+      "id": "four-arc-pad-soft-rim",
+      "prompt": "A soft pad 120 mm long and 20 mm thick, its outline four arcs that run smoothly into each other: R20 at both ends and R105 along both sides, so I can change either radius later. The edge round its top face is rounded to 5 mm.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [
+          111834.3,
+          0.1
+        ],
+        "tree_issues": 0
+      },
+      "why": "area 2*105^2*a + 2*20^2*(pi/2 - a) - 4*(40*75/2) with a = atan(40/75) = 5668.23 mm2, times 20 mm, less the rim (1 - pi/4)*25 * 292.249 - 2*pi*125*(5/6 - pi/4) = 111834.3 mm3 (examples/curved_pad.mt of sketch-language builds the same)"
     }
   ]
 }

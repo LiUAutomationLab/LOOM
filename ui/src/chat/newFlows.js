@@ -1,6 +1,6 @@
 // /part, /assembly and /document (request item 29): the Chat opens the app's own flows for something new, with the words filled in.
 // Nothing is made here: /part and /assembly open File > New MT file on its Part or Assembly tile (App.jsx listens for mt-new-file),
-// /document opens the Documents workspace's New specification form (DocumentsWorkspace.jsx Library). The person confirms there.
+// /document opens the Documents workspace's New document window (DocumentsWorkspace.jsx Library), where any type is chosen. The person confirms there.
 // Pure apart from the events it fires, so it is tested without a browser (ui/test-chat-new-commands.mjs).
 
 const STOP = new Set(['a', 'an', 'the']);
@@ -46,7 +46,7 @@ export function takeNewDocument(now = Date.now()) {
   return pending && now - pending.at < 60000 ? pending : null;
 }
 
-// /document: the Documents workspace's New specification form for the open model's project, its name made from the words.
+// /document: the Documents workspace's New document window for the open model's project, its name made from the words.
 export function openNewDocument(description = '', { sourcePath = '', project = '' } = {}, fire = fireEvent) {
   if (!sourcePath) return { command: 'document', ok: false, title: 'Open a model first: a new document belongs to the open model\'s project.', lines: ['Open a model, then type /document and what the document is about.'] };
   if (!project) return { command: 'document', ok: false, title: 'Only a model in a User Library project has documents.', lines: ['Open a model of a project, then type /document again.'] };
@@ -55,7 +55,7 @@ export function openNewDocument(description = '', { sourcePath = '', project = '
   try { window.localStorage.setItem('mt-docs.page', 'library'); } catch { /* the event below still shows it */ }
   fire('mt-workspace-change', { space: 'documents' });
   fire('mt-docs', { page: 'library', command: 'new', at: Date.now() });
-  return { command: 'document', ok: true, title: 'New specification is open in Documents', open: { label: 'Open Documents', action: 'docs:library' },
-    lines: [words ? `Its name is ${name || 'yours to choose'}, for “${words}”. Change it, then Create.` : 'Type its name, then Create.',
+  return { command: 'document', ok: true, title: 'New document is open in Documents', open: { label: 'Open Documents', action: 'docs:library' },
+    lines: [words ? `Its name is ${name || 'yours to choose'}, for “${words}”. Change it, choose the type, then Create.` : 'Type its name, choose the type, then Create.',
       `It goes in User Library/${project}/Documents. Nothing is written until you press Create.`] };
 }

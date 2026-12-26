@@ -22,30 +22,38 @@ import math
 import re
 import secrets
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from mtstudio.harness import gpu_gate, part_spec
 from mtstudio.harness import brief as briefs
 from mtstudio.harness import fact_proposals, run_activity
-from mtstudio.harness import allowances, assembly_tools, builtin, doc_tools, draft_tools, evaluators, file_tools, lessons, mt_tools, objective as objectives, part_tools, protected, quotes, reference_tools, runs, skills, tools, units, verification, view_tools, select_tools, web_tools  # noqa: F401  (importing registers the tools)
+from mtstudio.harness import tool_kits  # noqa: E402
+from mtstudio.harness import allowances, assembly_tools, builtin, calc_tools, change_only, doc_tools, draft_tools, evaluators, file_tools, lessons, mt_tools, objective as objectives, part_tools, protected, quotes, reference_tools, runs, skills, tools, units, verification, view_tools, select_tools, web_tools  # noqa: F401  (importing registers the tools)
 from mtstudio.harness.draft import Draft, fingerprint
 from mtstudio.harness.guards import rule_guards
 from mtstudio.harness.drawing_draft import COMMANDS as DRAWING_COMMANDS, open_draft
 from mtstudio.harness.model_answerer import _trim
-from mtstudio.harness import file_kind, loop_aids
+from mtstudio.harness import file_kind, loop_aids, outside_agent, product_tools, short_tools, size_check
 from mtstudio.harness import spec_loop  # noqa: F401  (registers view.drawing and spec.reread)
 
 TOOLS = ['draft.try_input', 'draft.try_parameter', 'draft.set_input', 'draft.set_parameter', 'draft.insert', 'draft.apply', 'draft.undo', 'draft.state', 'draft.read', 'draft.verify', 'draft.measure', 'draft.flex', 'eval.list', 'mt.describe_class', 'mt.find_class', 'mt.find_usage', 'mt.grammar', 'doc.find', 'doc.lookup', 'doc.cite', 'doc.bind', 'project.rules', 'table.read', 'plane.side', 'drawing.features', 'sketch.solve', 'skill.list', 'skill.read', 'spec.read',
-         'view.look', 'view.move', 'view.pick', 'mt.reference', 'part.sources',
+         'view.look', 'view.move', 'view.pick', 'mt.reference', 'part.sources', *calc_tools.TOOLS, 'studio.variants', 'file.export',
          'file.new', 'file.save_as', 'file.switch', 'file.list', 'file.extract_part', 'file.reads', 'file.used_in', 'file.copy_design',
          'part.component', 'part.mate', *assembly_tools.ASSEMBLY_TOOLS]   # file tools (2026-12-10): another file when the work needs one; look at the draft (skill check-by-looking): the facts as the result, the picture as an image
 AGENT_COMMANDS = {'module.insert', 'module.mate', 'module.edit', 'module.rename', 'module.delete', 'module.suppress', 'module.unsuppress', 'parameter.add', 'parameter.edit', 'parameter.set', 'parameter.delete', 'parameter.rename', 'parameter.note', 'parameter.tolerance', 'sketch.commit', 'output.remove', *assembly_tools.COMMANDS}
+POINTED_CHARS = 2400        # what the person pointed at with the message, as code wrote it (chat/view_note.py text)
 CONVERSATION_CHARS = 4000   # the Chat's last turns a live build is given with its task
 SIGHT_RULE = ("\n\nYou can see and point as a person does: view_look and view_move to look at the part from any side, view_pick for what a pixel shows, view_select to select faces, edges, points, bodies, planes or profiles (each with the Pick(...) or name the tools take, show=true marks them), and view_person_selection for what the person picked. Look after a feature that changes the shape, and select a face or edge instead of guessing its coordinates.")
-SIGHT_TOOLS = ['view.look', 'view.move', 'view.pick', 'view.select', 'view.from_window', 'view.person_selection']   # look, navigate and select, as a person does: every route but the closed safe list
+SIGHT_TOOLS = ['view.look', 'view.move', 'view.pick', 'view.light', 'view.select', 'view.from_window', 'view.person_selection', 'view.compare_outline']   # look, navigate and select, as a person does: every route but the closed safe list
 LIVE_DROPPED = ('file.new', 'file.save_as', 'file.switch', 'file.extract_part', 'file.copy_design')   # a live build stays in the open file
-EDITS = {'file.kind', 'agent.keep_piece', 'draft.set_input', 'draft.set_parameter', 'draft.insert', 'draft.apply', 'part.sketch', 'part.extrude', 'part.cut', 'part.join', 'part.pattern', 'part.mirror', 'part.offset_plane', 'part.component', 'part.mate', *assembly_tools.EDITS}   # the one-step part tools change the draft too: they count toward the budget, reset the idle count and trigger the brief check
+TOOLS += ['file.close', 'draft.revert', 'project.search', 'project.files']   # close a file or throw a draft's changes away (TL-012); search a project, list its pictures (TL-013, TL-025)
+from mtstudio.harness import project_search_tools  # noqa: E402,F401  (registers project.search and project.files)
+LIVE_DROPPED += ('file.close',)
+from mtstudio.harness import import_tools  # noqa: E402,F401  (registers file.import_step and file.import_status)
+TOOLS += ['file.import_step', 'file.import_status']   # a STEP file on this computer into a new project of exact parts (feedback 20261221-632f0817)
+# kept in a live build (and so in the Chat's OpenCode runs): the import is a reference to rebuild from, the build itself stays in the open file
+EDITS = {'file.kind', 'agent.keep_piece', 'draft.set_input', 'draft.set_parameter', 'draft.insert', 'draft.apply', 'part.sketch', 'part.extrude', 'part.loft', 'part.from_form', 'part.cut', 'part.join', 'part.pattern', 'part.mirror', 'part.offset_plane', 'part.component', 'part.mate', *assembly_tools.EDITS, *product_tools.EDITS}   # the one-step part tools change the draft too: they count toward the budget, reset the idle count and trigger the brief check
 VALIDATE_TOOL = 'draft.validate'   # offered only when a spec or a drawing is attached to the run (the part has dimensions to be checked against)
 SOURCES_RULE = ('\n\nBefore the first feature, say where every size comes from with part_sources: "name = value | source: why", the source being '
                 'dimension (written on the drawing), view (what a view shows: two edges tangent, aligned, the same size), note (the words on the sheet) or '
@@ -91,23 +99,45 @@ You have a short list of moves, and they are enough:
 4. Stop as soon as every must requirement passes. If no move helps, say so and stop; do not force it.
 5. When finished, reply in a few sentences: what you changed and why."""
 
-CREATE_TOOLS = ['part.sketch', 'part.extrude', 'part.cut', 'part.join', 'part.pattern', 'part.mirror', 'part.offset_plane', 'part.component', 'part.mate', 'part.probe', 'draft.insert', 'draft.set_input', 'draft.apply', 'draft.undo', 'draft.state', 'draft.verify', 'draft.measure', 'draft.flex', 'mt.find_usage',
-                'sketch.solve', 'mt.describe_class', 'mt.find_class', 'mt.grammar', 'mt.reference', 'part.sources', 'skill.list', 'skill.read', 'spec.read']   # a part from nothing: the one-step part tools first, fewer choices (the create benchmark)
-TOOLS += [name for name in SIGHT_TOOLS if name not in TOOLS]          # every route looks, navigates and selects (user 2026-12-11)
+CREATE_TOOLS = ['part.sketch', 'part.extrude', 'part.loft', 'part.from_form', 'part.cut', 'part.join', 'part.pattern', 'part.mirror', 'part.offset_plane', 'part.component', 'part.mate', 'part.probe', 'draft.insert', 'draft.set_input', 'draft.apply', 'draft.undo', 'draft.state', 'draft.verify', 'draft.measure', 'draft.flex', 'mt.find_usage',
+                'sketch.solve', 'mt.describe_class', 'mt.find_class', 'mt.grammar', 'mt.reference', 'part.sources', *calc_tools.TOOLS, 'skill.list', 'skill.read', 'spec.read']   # a part from nothing: the one-step part tools first, fewer choices (the create benchmark)
+TOOLS += [name for name in SIGHT_TOOLS if name not in TOOLS]
+from mtstudio.harness import optimise_tools  # noqa: E402  (a design agent can run a study and read its best designs, OPT-027)
+TOOLS += [name for name in optimise_tools.TOOLS if name not in TOOLS]          # every route looks, navigates and selects (user 2026-12-11)
+# A change starts without the kits it opens when it needs them (tool_kits.py, 2026-12-22): a study, other files, putting parts together. An
+# assembly opens its kit by itself. TOOLS stays the whole list an agent file may name.
+KIT_LATER = {*optimise_tools.TOOLS, *assembly_tools.ASSEMBLY_TOOLS, 'part.component', 'part.mate', 'file.export', 'file.new', 'file.save_as', 'file.switch',
+             'file.extract_part', 'file.used_in', 'file.copy_design', 'file.close', 'file.import_step', 'file.import_status', 'project.search', 'project.files'} - {'part.material'}
+EDIT_TOOLS = [name for name in TOOLS if name not in KIT_LATER]
 CREATE_TOOLS += [name for name in SIGHT_TOOLS if name not in CREATE_TOOLS]
+# A change that adds a feature to a part (a hole, a slot, a boss ...) gets the one-step part tools beside the edit commands (TL-015)
+FEATURE_TOOLS = ['part.sketch', 'part.extrude', 'part.cut', 'part.pattern', 'part.mirror', 'part.offset_plane', 'part.probe']
+NEW_FEATURE = re.compile(r'\b(add|cut|drill|make|put|bore|punch|emboss|engrave)\b.{0,40}\b(hole|holes|slot|slots|pocket|boss|rib|ribs|groove|notch|cutout|window|tab|flange|chamfer|counterbore|recess|step)\b', re.I)
 CREATE_SYSTEM = """You are a design agent in LOOM. You build a part from nothing in a draft that is never saved, to meet the project's requirements. A person reviews what you did before anything reaches the real model.
 
-Build it in this order, one call each:
-1. part_sketch: a sketch on a plane (XY, XZ or YZ, or one you made with part_offset_plane), with its statements, for example ["point c 0 0", "rectangle r centre c 100mm 60mm", "circle hole c 10mm"]. Write sizes with units. The answer says whether the outline closes.
-2. part_extrude: the sketch into a body (way normal, reverse or both). part_cut: a sketch cut out of a body (through, or to a depth).
-3. part_join: bodies that touch or overlap into one, the main body first. Repeats (TYP, nX, a bolt circle) and mirrored halves: make ONE feature, then part_pattern (circular or linear) or part_mirror it; never draw each copy. Pieces that stay apart on purpose (bricks, boards, a fit gap): part_component groups them as one part with one colour and material, and part_mate holds a part on another.
-4. draft_measure with geometry.mass, or draft_verify, to check the size and volume against the requirements. Fix a wrong size with draft_set_input on the sketch or the extrude.
-5. The requirements check only the overall size, the hole count and one body: a solid block or a hole drilled the wrong way passes them. So check the part against the task itself with part_probe: for each feature the task states, a point that must be solid and one that must be empty, and each hole's axis and place. Fix what does not hold.
+Build it the way the real part is made, one call each:
+1. First decide how it is made and which feature makes each shape, as a CAD designer would. A plate, bar or bracket from stock: an outline extruded, then cut. A round part (a shaft, a knob, a bottle): its half section revolved (Geometry.Solids.RevolveProfile). A hollow moulded case: the outer shape, drafted, shelled to one wall (Geometry.Operations.ShellSolid), with bosses and ribs. Bent sheet: Geometry.SheetMetal.BaseFlange, then EdgeFlange. A frame of tubes: Geometry.Weldments.StructuralMember. A shape that changes along its length: part_loft between sketches, or a sweep. Rounded and chamfered edges are fillet and chamfer features. Find a class with mt_find_class, read its inputs once with mt_describe_class, insert it with draft_insert. Never build a round, hollow, bent or curved part as a stack of extrudes and cuts.
+2. part_sketch: a sketch on a plane (XY, XZ or YZ, or one you made with part_offset_plane), with its statements, for example ["point c 0 0", "rectangle r centre c 100mm 60mm", "circle hole c 10mm"]. Write sizes with units. The answer says whether the outline closes. Every feature takes its profile from a sketch.
+3. The feature from step 1. part_extrude only for an outline that is straight through its thickness (way normal, reverse or both); part_cut for a straight cut out of a body (through, or to a depth). Otherwise the class you chose, with draft_insert and the sketch as its profile.
+4. part_join: bodies that touch or overlap into one, the main body first. Repeats (TYP, nX, a bolt circle) and mirrored halves: make ONE feature, then part_pattern (circular or linear) or part_mirror it; never draw each copy. Pieces that stay apart on purpose (bricks, boards, a fit gap): part_component groups them as one part with one colour and material, and part_mate holds a part on another.
+5. draft_measure with geometry.mass, or draft_verify, to check the size and volume against the requirements. Fix a wrong size with draft_set_input on the sketch or the extrude.
+6. The requirements check only the overall size, the hole count and one body: a solid block or a hole drilled the wrong way passes them. So check the part against the task itself with part_probe: for each feature the task states, a point that must be solid and one that must be empty, and each hole's axis and place. Fix what does not hold.
 
-Rules: use only these tools; if a call is refused, its hint gives a correct example: copy it. Read the skill in this message for the sketch statements (rectangle, circle, line, arc, tangent, fillet, slot). Stop when every must requirement passes and the part_probe check holds, and reply in a few sentences with what you built and what you checked; if you cannot, say what blocks you."""
+Rules: use only these tools; if a call is refused, its hint gives a correct example: copy it. Read the skill in this message for the sketch statements (rectangle, circle, line, arc, tangent, fillet, slot). Work out every sum with calc_evaluate, never in your head; a size that follows another is written into the model as its formula, not as a number. Stop when every must requirement passes and the part_probe check holds, and reply in a few sentences with what you built and what you checked; if you cannot, say what blocks you."""
+PRODUCT_SYSTEM = """You are a design agent in LOOM. The task is a whole product, so you plan its parts, then build each part in a file of its own, and LOOM puts them together in the open assembly. Nothing is saved over the person's work, and they review what you did.
+
+Work in this order:
+1. Read the design-architecture skill (it is in the task message, or skill_read gives it). Think of the real thing: which parts it has, what shape each one really is, and what sits inside what.
+2. product_plan: the parts, the sizes they share, where each stands, what joins what, and how each part is made (made: sheet, weldment, moulded, cast, printed, machined, turned or bought), as a workshop would make the real one. It is checked and shown to the person.
+3. For each part, in the order the plan gives: product_part(name), read the skill it names for its process, draw it with the part tools (and the process classes it names: a sheet part from a base flange, a turned part from a revolved half section), look at it with view_look, product_finish(). Give it everything the plan lists for it. A part is one solid; the product is as many solids as it has parts.
+4. When every part is in: draft_measure with geometry.interference (no part inside another: cut the pocket, slot or bore it sits in) and look at the whole from two sides. Measure its overall size against the task.
+
+Drawing a part: part_sketch on a plane (statements such as ["point c 0 0", "rectangle r centre c 100mm 60mm", "circle hole c dia 10mm"]; sizes with units, or parameters.name), part_extrude, part_cut, part_join, part_pattern, part_mirror. Other features (a loft, a revolve, a sweep, a fillet, a chamfer) with draft_insert, after mt_describe_class has shown their inputs. A real product is seldom boxes: round what a hand touches, curve what is curved, hollow what is a shell.
+
+Rules: use only these tools; if a call is refused, its hint gives a correct example: copy it. Work out every sum with calc_evaluate, never in your head. Do not stop with parts of the plan left. Reply in a few sentences with what you built, what you checked and what is missing or wrong."""
 CREATE_SKILL_RULE = """
 
-A skill for this kind of part is in the task message, and it decides how the part is built: follow its method, its feature order and its worked example. The order above is only for the parts it fits (an outline extruded, cut and joined). Where the skill names a class the part tools do not make (RevolveProfile for a turned part, Sweep or LoftSketches, IsoHoleSeries and HoleWizard for holes, BaseFlange and EdgeFlange for sheet metal, StructuralMember for a frame, Component for an assembly), insert it with draft_insert (a mate is one line: draft_apply(command="module.mate", params={"line": "fix lid.bottom on box.top;"})): read its inputs once with mt_describe_class (or a real use with mt_find_usage), then insert it, copying the worked example's lines. Sketches can still be made with part_sketch. Do not read more than the classes you need: make the first feature within your first few calls, then check it."""
+A skill for this kind of part is in the task message, and it decides how the part is built: follow its method, its feature order and its worked example. Its method comes before the order above. Where the skill names a class the part tools do not make (RevolveProfile for a turned part, Sweep or LoftSketches, IsoHoleSeries and HoleWizard for holes, BaseFlange and EdgeFlange for sheet metal, StructuralMember for a frame, Component for an assembly), insert it with draft_insert (a mate is one line: draft_apply(command="module.mate", params={"line": "fix lid.bottom on box.top;"})): read its inputs once with mt_describe_class (or a real use with mt_find_usage), then insert it, copying the worked example's lines. Sketches can still be made with part_sketch. Do not read more than the classes you need: make the first feature within your first few calls, then check it."""
 VALIDATE = ('The draft now meets the brief, but the brief checks only the overall size, the number of holes and one body. Before you stop, check the part against the task, '
             'feature by feature (the check-against-description skill):\n'
             '1. List every feature the task states, with where it is: each block, wall, step, slot, gusset and hole.\n'
@@ -148,6 +178,10 @@ def live_label(tool: str, arguments: dict) -> str:
     """A live build's step in a few words, for its card: 'edit base: sizeZ 60 mm', 'extrude Boss', 'set width 80 mm'."""
     arguments = arguments if isinstance(arguments, dict) else {}
     params = arguments.get('params') if isinstance(arguments.get('params'), dict) else {}
+    if tool == 'product.plan':
+        return 'the plan: its shared sizes and places'
+    if tool in ('product.finish', 'product.build'):
+        return f'part {arguments.get("name") or ""} is in'
     if tool == 'file.kind':
         return f'this file is now {"an assembly" if arguments.get("kind") == "assembly" else "a part"}'
     steps = [step for step in arguments.get('steps') or [] if isinstance(step, dict)] if isinstance(arguments.get('steps'), list) else []
@@ -314,7 +348,7 @@ def briefs_text(item: dict) -> str:
 
 
 # live builds ask the person on a card (the Chat's question card, shown on the live build card) instead of writing doubts as prose
-ASK_MAX, ASK_WAIT, ASK_POLL = 3, 900.0, 1.0
+ASK_MAX, ASK_WAIT, ASK_POLL = 3, 300.0, 1.0      # five minutes: at fifteen, a third of a 46-minute build was waiting for an answer nobody saw was asked for (2026-12-17)
 ASK_NAMES = {'ask_person', 'agent.ask_person', 'agent_ask_person'}
 ASK_PERSON = {'type': 'function', 'function': {'name': 'ask_person', 'description': (
     'Ask the person watching this build when a size, place or count is not given and changes the part (a size the drawing does not show, '
@@ -325,6 +359,33 @@ ASK_PERSON = {'type': 'function', 'function': {'name': 'ask_person', 'descriptio
         'options': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Answers to choose from, your best first'}},
         'required': ['text']}}}, 'required': ['questions']}}}
 
+
+KEEP_EVERY = 3   # edits between two copies of the run's steps in its record
+
+
+
+def told_too(summary: str, script: list, guards: list, trace: list = ()) -> str:
+    """The answer, with what the harness knows and the agent's words left out: a feature it made and took out again (run 1 of the tic-tac-toe test
+    promised "shallow piece pockets", cut one, then deleted it, and the answer did not say), and sketches left loose (26 free degrees, said only in a
+    card that read "1 small thing"). Each only when the answer does not say it already."""
+    text, more = str(summary or ''), []
+    for row in trace or []:      # a part file made an assembly in the middle of a run (the pieces of a board), said nowhere (#10, 2026-12-22)
+        found = re.match(r'\{"kind": "(\w+)", "was": "(\w*)", "changed": true', str(row.get('result') or '')) if row.get('tool') == 'file.kind' and row.get('ok') else None
+        if found and not re.search(rf'\b{found[1]}\b', text, re.I):      # the trace keeps 300 characters of a result: read its start
+            kind, was = found[1], found[2].lower()
+            more.append(f'The file is now {"an" if kind[:1] in "aeiou" else "a"} {kind}' + (f' (it was {"an" if was[:1] in "aeiou" else "a"} {was}).' if was else '.'))
+    made = [step['params'].get('name') for step in script if step.get('command') == 'module.insert' and isinstance(step.get('params'), dict)
+            and not re.search(r'\.(Joints|Assembly)\.', str(step['params'].get('class') or ''))]      # shapes: a mate taken out again means nothing to a person
+    gone = {step['params'].get('name') for step in script if step.get('command') == 'module.delete' and isinstance(step.get('params'), dict)}
+    dropped = [name for name in made if name and name in gone and not name.endswith('_sketch') and name not in text]
+    if dropped:
+        more.append(f'Made and taken out again: {", ".join(dropped[:6])}.')
+    loose = next((row for row in guards if row.get('code') == 'sketch-under-defined'), None)
+    if loose and not re.search(r'free (degrees?|to move)|under.?defined|not fully defined|fully defined', text, re.I):
+        many = re.search(r'\((\d+) free degrees?\)', str(loose.get('message') or ''))
+        more.append(f'Some sketches are not fully defined{f" ({many[1]} free degrees)" if many else ""}: a point that nothing holds can move when a size is changed.')
+    more += [str(row['message']) for row in guards if row.get('code') in ('other-parts-changed', 'other-parts-unchecked')]   # "change only this": what moved all the same
+    return text.rstrip() + ('\n\n' + ' '.join(more) if more else '')
 
 class DesignAgent:
     reads_first = True   # a live build's drawing is read into a spec before it builds (read_drawing_first)
@@ -338,8 +399,10 @@ class DesignAgent:
         self.skill_choice = skill_choice
         self.skill_reads = 0
         self.skill_led = False   # a matched skill went into the opening (a create run then follows it, CREATE_SKILL_RULE)
-        self.tools = TOOLS   # narrowed to the drawing tools when the run turns out to be on a drawing
-        self.schemas = tools.schemas(TOOLS, access=('read', 'propose')) + [DELEGATE]   # the default route may ask a helper; safe, create and drawing runs keep their closed lists
+        self.tools = EDIT_TOOLS   # narrowed to the drawing tools when the run turns out to be on a drawing
+        self.schemas = tools.schemas(EDIT_TOOLS, access=('read', 'propose')) + [DELEGATE]
+        self.aside: dict | None = None     # a live build that started with a short tool list: the schemas set aside, by tool (short_tools.py)
+        self.kits_on, self.closed = False, set()   # tools_open (tool_kits.py), and the tools this run may not open (another file in a live build)   # the default route may ask a helper; safe, create and drawing runs keep their closed lists
         self.delegations = 0
         self.run: dict | None = None
         self.trace: list[dict] = []
@@ -400,7 +463,13 @@ class DesignAgent:
             self.run['bug_report'] = self.context.state['bug_report']
         if self.context.state.get('maker_draft') and getattr(self, 'run', None) is not None:   # a skill or plugin it drafted (harness/maker.py): its card opens the draft
             self.run['maker_draft'] = self.context.state['maker_draft']
-        recorder.finish(index, ok, run_activity.short_result(ok, said.get('error') or '', said.get('data')), time.monotonic() - clock)
+        recorder.finish(index, ok, run_activity.short_result(ok, said.get('error') or '', said.get('data')), time.monotonic() - clock, steered=bool(said.get('steer')))
+
+    def _hooked_call(self, resolved: str, arguments: dict, draft) -> dict:
+        """tools.call between a person's before_tool and after_tool hooks (automations.py, HB-032): a blocking hook refuses the call, the
+        others' findings go to the agent beside the result."""
+        from mtstudio.harness import automations
+        return automations.call_with_hooks(self.context, resolved, arguments, source_path=str((getattr(self, 'run', None) or {}).get('source_path') or ''))
 
     def _run_call(self, call: dict, started: float, messages: list, usage: dict) -> None:
         function = call.get('function', {})
@@ -411,6 +480,8 @@ class DesignAgent:
             except ValueError:
                 arguments = {}
         resolved = tools.resolve_name(name)
+        if self.aside is not None:   # called by its name, not offered yet: its schema comes back, and the call runs
+            self._bring_back([key for key in {resolved, short_tools.id_of(name)} if key in self.aside or key not in self.tools and tool_kits.kit_of(key)])
         if resolved in EDITS and usage['edit_steps'] >= self.edit_limit:   # the budget is checked between model turns, so one turn of many calls could pass it: refuse the rest
             envelope = {'tool': resolved, 'ok': False, 'data': None, 'sources': [], 'error': 'The edit step budget is used up.', 'hint': 'Reply now with your summary.', 'suggestions': [], 'args': arguments}
             messages.append({'role': 'tool', 'tool_name': name, 'content': json.dumps({'ok': False, 'error': envelope['error'], 'hint': envelope['hint']})})
@@ -446,10 +517,16 @@ class DesignAgent:
             envelope = self._keep_piece(arguments)
         elif self.context.state.get('start_new') and resolved != 'file.start_new':
             envelope = {'tool': resolved, 'ok': False, 'data': None, 'sources': [], 'error': 'The build goes on in the new file.', 'hint': 'Make no more calls: reply now in one sentence.', 'suggestions': [], 'args': arguments}
+        elif name == tool_kits.OPEN and self.kits_on:
+            envelope = self._open_kit_call(arguments)
+        elif resolved not in self.tools and self.kits_on and resolved not in self.closed and tool_kits.kit_of(resolved):   # named, not opened yet: its kit opens
+            self._open_kit(tool_kits.kit_of(resolved))
+            envelope = self._hooked_call(resolved, arguments, draft) if resolved in self.tools else {
+                'tool': resolved, 'ok': False, 'data': None, 'sources': [], 'error': f'{name} is not one of your tools.', 'hint': '', 'suggestions': [], 'args': arguments}
         elif resolved not in self.tools:   # a model can name any registered tool; it may only use the ones it was offered
             envelope = {'tool': resolved, 'ok': False, 'data': None, 'sources': [], 'error': f'{name} is not one of your tools.', 'hint': 'Your tools: ' + ', '.join(t.replace('.', '_') for t in self.tools) + '.', 'suggestions': [], 'args': arguments, 'seconds': 0.0}
         else:
-            envelope = tools.call(resolved, self.context, arguments)
+            envelope = self._hooked_call(resolved, arguments, draft)
         usage['tool_calls'] += 1
         if not envelope['ok']:
             failed.setdefault(key, []).append(envelope.get('error') or 'refused')
@@ -463,11 +540,17 @@ class DesignAgent:
                 plans.append({key: data.get(key) for key in ('receipt', 'element', 'value', 'unit', 'drift', 'suggested_edit', 'created')})
         if envelope['ok'] and envelope['tool'] in ('part.sketch', 'spec.reread'):
             envelope = self._spec_loop_after(envelope, arguments)
-        unchanged = envelope['tool'] == 'file.kind' and not (envelope['data'] or {}).get('changed')   # it was that kind already
+        said = envelope['data'] or {}
+        unchanged = envelope['tool'] == 'file.kind' and not said.get('changed') or envelope['tool'] == 'product.plan' and not said.get('agreed')   # it was that kind already; a plan the person has not agreed to
+        if envelope['tool'] == 'product.finish' and envelope['ok']:
+            arguments = {**arguments, 'name': str(said.get('saved') or '').rpartition('/')[2].removesuffix('.mt')}
         if envelope['tool'] in EDITS and envelope['ok'] and not unchanged:
             usage['edit_steps'] += 1
             self.good_try = None
             self._live_step(envelope['tool'], arguments)
+            if usage['edit_steps'] % KEEP_EVERY == 0 and getattr(self, 'run', None) is not None and getattr(self, 'main', None) is not None:
+                self.run['kept_script'] = self._kept(self.main)['script']   # a restart now loses at most a few steps: recover() makes them the script Continue starts from (HB-012)
+                runs.save(self.context.root, self.run)
         data = envelope['data'] if isinstance(envelope.get('data'), dict) else {}
         if envelope['tool'] in {'draft.try_input', 'draft.try_parameter'} and envelope['ok'] and data.get('improves') and not data.get('breaks'):
             self.good_try = (envelope['tool'], dict(arguments))
@@ -476,8 +559,10 @@ class DesignAgent:
             data = dict(envelope['data'])   # the picture goes to the model as an image, not as base64 text in the result
             picture = data.pop('image')
             envelope = {**envelope, 'data': data}
-        summary = {key: envelope[key] for key in ('ok', 'error', 'hint', 'suggestions') if envelope.get(key)}
+        summary = {key: envelope[key] for key in ('ok', 'error', 'hint', 'suggestions', 'note', 'steer') if envelope.get(key)}   # note: a stray quote taken off (tools._unquoted); steer: sent another way, not failed
         summary['data'] = self._shown(envelope['data'])
+        if envelope.get('hooks'):   # what a person's tool hooks found (HB-032)
+            summary['hooks'] = envelope['hooks']
         messages.append({'role': 'tool', 'tool_name': name, 'content': json.dumps(summary)})
         if picture and picture.get('base64'):
             for row in messages:   # only the newest picture stays: each one is a large part of a small model's context
@@ -553,12 +638,14 @@ class DesignAgent:
         started, usage = time.monotonic(), run['usage']
         self.activity = run_activity.for_run(root, run)   # what it does, live on its card
         save = lambda message, progress: (run.update(message=message, progress=progress), runs.save(root, run))
+        if job is not None and job.cancelled:   # cancelled while it waited for the GPU queue: end now, before any model is unloaded or loaded (HB-001)
+            return _cancelled_before_start(root, run)
         runs.move(run, 'start')
         save('Opening a draft', 0.02)
         draft = None
         try:
             if gpu_gate.enabled() and gpu_gate.on_this_pc(self.client):   # its model on the GPUs before the first call, or a clear error now (2026-12-11)
-                gpu_gate.make_room(self.client, lambda text: save(text, 0.02))
+                gpu_gate.make_room(self.client, lambda text: save(text, 0.02), stop=self.context.stop)
             live = getattr(self, 'live_source', None)   # a live build (/live in the Chat): the open file's unsaved draft as the browser holds it
             draft = open_draft(root, run['source_path'], live if live is not None else None)
             self.context.state['draft'] = draft
@@ -573,11 +660,15 @@ class DesignAgent:
             self.create = create
             self.validate = create   # a part from nothing: when the brief first passes, it is checked against the task before the agent is told to stop
             self.context.state['validated'] = False
+            self._hold_to(root, run, draft)
             if safe:
                 self.tools, self.schemas = SAFE_TOOLS, tools.schemas(SAFE_TOOLS, access=('read', 'propose'))
             elif create:
                 wanted = CREATE_TOOLS + [name for name in TOOLS if name not in CREATE_TOOLS] if self.tool_set == 'all' else CREATE_TOOLS + (assembly_tools.ASSEMBLY_TOOLS if file_kind.kind_of(draft) == 'assembly' else [])
                 self.tools, self.schemas = wanted, tools.schemas(wanted, access=('read', 'propose'))
+            elif draft.kind != 'drawing' and NEW_FEATURE.search(str(run.get('task') or '')):   # a change that adds a feature: the one-step part tools too (TL-015)
+                wanted = [*self.tools, *[name for name in FEATURE_TOOLS if name not in self.tools]]
+                self.tools, self.schemas = wanted, tools.schemas(wanted, access=('read', 'propose')) + [DELEGATE]
             if (run.get('spec') or run.get('attachments')) and not safe and draft.kind != 'drawing':   # a part from a drawing: check it dimension by dimension
                 self.tools = [*self.tools, VALIDATE_TOOL]
                 self._spec_loop(root, run)   # and go back to the drawing while building: look again, read again (spec_loop.py)
@@ -585,6 +676,7 @@ class DesignAgent:
             self.context.state['allowed_commands'] = SAFE_COMMANDS if safe else set(DRAWING_COMMANDS) if draft.kind == 'drawing' else AGENT_COMMANDS   # no unit changes, authorship edits or class extraction from an agent; a drawing only its sheet and views
             self.context.state['protected'] = rules = protected.read(root, run['project'])   # a person's rules: values the agent may read and not change
             self.context.state['allowances'] = pairs = allowances.read(root, run['project'])
+            self.context.state['rules_project'] = run['project']   # a file of another project opened later keeps that project's rules (HB-005)
             run['base_revision'], run['base_hash'] = fingerprint(draft.base), self._hash(draft.base)
             run['base_source'] = draft.base if len(draft.base) <= 400_000 else None   # what the steps were made on: a copy to compare is made from it even after another proposal is applied
             state = briefs.read(root, run['project'])
@@ -614,12 +706,18 @@ class DesignAgent:
                 self.schemas = self.schemas + tools.schemas(more, access=('read', 'propose')) + tools.schemas(list(web_tools.IDS), access=('reach',))
             if run.get('agent'):   # an agent file's `tools:` narrows the route's tools, never widens them (harness/agents.py)
                 self._narrow(root, run)
+            if not safe and draft.kind != 'drawing' and not getattr(self, 'narrowed', False):   # more tools when the job needs them (tool_kits.py)
+                for kit in tool_kits.for_file(draft):      # an assembly its assembly kit, a document its documents
+                    self._open_kit(kit)
+                self.kits_on = True
+                self.schemas = self.schemas + [tool_kits.schema(self.CALL_THROUGH)]
             if live is not None:   # a live build works in the open file: no new file, save-as or switch (2026-12-11: file_new made a
                 # second NewModel3.mt and the plate went there, so the card showed 0 steps and sketch_solve read the open file)
                 self._drop(LIVE_DROPPED)
                 if not safe and not getattr(self, 'narrowed', False):   # part, assembly or document: the agent decides (file_kind.py)
                     self.tools = [*self.tools, *file_kind.grant(self.context)]
                     self.schemas = self.schemas + tools.schemas(list(file_kind.IDS), access=('screen',))
+                    self._offer_product(root, run)
             if getattr(self, 'report', None) is not None and not safe and not getattr(self, 'narrowed', False):   # a person looks at this run's card: it may draft a bug report there
                 from mtstudio.harness import feedback_tools
                 feedback_tools.grant(self.context, self.report)
@@ -630,9 +728,11 @@ class DesignAgent:
                 self.schemas = self.schemas + [ASK_PERSON]
             if not safe and draft.kind != 'drawing' and not self.context.state.get('piece'):   # a helper that builds a piece on a copy (one level deep)
                 self.schemas = self.schemas + [loop_aids.BUILD_PIECE, loop_aids.KEEP_PIECE]
+            if live is not None and self.short_list and not self.CALL_THROUGH and not safe and draft.kind != 'drawing' and not getattr(self, 'narrowed', False):
+                self._shorten(root, run, draft)      # the tools this task most likely needs; the rest one call away (short_tools.py)
             self.job = job
             opening = self._opening(run, draft, briefs.for_agent(brief), before)   # an answer key (hidden requirement) is measured, never shown   # before the system message: it says whether a skill leads a create run
-            system = DRAWING_SYSTEM if draft.kind == 'drawing' else SAFE_SYSTEM if safe else (CREATE_SYSTEM + (CREATE_SKILL_RULE if self.skill_led else '')) if create else SYSTEM
+            system = DRAWING_SYSTEM if draft.kind == 'drawing' else SAFE_SYSTEM if safe else PRODUCT_SYSTEM if create and self._is_product(run) else (CREATE_SYSTEM + (CREATE_SKILL_RULE if self.skill_led else '')) if create else SYSTEM
             if 'view.select' in self.tools:   # look, navigate and select as a person does (user 2026-12-11)
                 system += SIGHT_RULE
                 if 'feedback.draft' in self.tools:
@@ -640,6 +740,8 @@ class DesignAgent:
                     system += feedback_tools.WHILE_WORKING
             if 'file.kind' in self.tools:
                 system += file_kind.RULE
+            if 'product.plan' in self.tools:
+                system += product_tools.RULE
             system += __import__('mtstudio.harness.project_file', fromlist=['prompt']).prompt(root, run['project'])   # the person's PROJECT.md, read fresh each run
             if getattr(self, 'narrowed', False):   # an agent file's tools: list; the rules above may name a tool this run does not have
                 system += ('\n\nThis run has only these tools: ' + ', '.join(row['function']['name'] for row in self.schemas)
@@ -658,6 +760,8 @@ class DesignAgent:
                 messages[1]['content'] += (' A size the picture does not give is a question for the person, or a value from a standard you name; '
                                            'never choose sizes so that a volume or mass on the sheet comes out right: that only checks the finished part.')
             messages[1]['content'] += self._spec(root, run)
+            if 'product.plan' in self.tools:   # parts of an agreed plan still to build
+                messages[1]['content'] += product_tools.opening_line(root, draft)
             if images or run.get('spec'):   # a part from a drawing: the clarification step first (reference_tools.part.sources)
                 messages[1]['content'] += SOURCES_RULE
             if re.search(r'https?://', str(run.get('task') or '')) and 'web.open' in self.tools:   # a product page (2026-12-11: built from memory)
@@ -677,6 +781,7 @@ class DesignAgent:
                 if plan.get('approved'):
                     messages[1]['content'] += PLAN_GUIDE.format(edited=' (they edited it)' if plan.get('edited') else '') + '\n'.join(f'{index}. {step}' for index, step in enumerate(plan.get('steps') or [], 1))
                 summary = self._loop(root, run, messages, started, usage, job, save)
+                product_tools.close(self.context)
                 draft = self._own_file(root, run, draft)
                 if run.get('live') and 'file.kind' in self.tools and file_kind.settle(draft):   # parts were connected in a file marked Part
                     self._live_step('file.kind', {'kind': 'assembly'})
@@ -689,15 +794,23 @@ class DesignAgent:
             run.update(trace=self.trace, message=str(failed)[:300])
             runs.save(root, run)
         except _Stopped as stopped:
+            product_tools.close(self.context)   # the part it was on is kept with the plan
             runs.move(run, 'cancel' if stopped.kind == 'cancel' else 'budget')
+            run.pop('kept_script', None)
             run.update(trace=self.trace, summary='Stopped: ' + stopped.reason, **self._kept(draft))   # what it got to is kept, so it can be continued
             save('Stopped: ' + stopped.reason, run['progress'])
         except Exception as error:   # a model that is unreachable or a crash must leave a failed run, not a stuck one
-            if run['status'] in {'running', 'checking'}:
+            stopped = type(error).__name__ == 'BuildCancelled' and run['status'] in {'running', 'checking'}   # Stop pressed while it built or checked (HB-016)
+            if stopped:
+                runs.move(run, 'cancel')
+            elif run['status'] in {'running', 'checking'}:
                 runs.move(run, 'error' if run['status'] == 'running' else 'give_up')
-            run.update(trace=self.trace, message=f'{type(error).__name__}: {error}'[:300], **self._kept(draft))
+            run.pop('kept_script', None)
+            run.update(trace=self.trace, message='Stopped while it built or checked its result.' if stopped else f'{type(error).__name__}: {error}'[:300], **self._kept(draft))
             runs.save(root, run)
         usage['seconds'] = runs.stamp(started)
+        if hasattr(self, 'logged'):   # the last calls too
+            self._count_calls(usage)
         self.activity.close()
         saved = runs.save(root, run)
         try:   # the project's after_run hooks, once per finished run (harness/automations.py); they only check and propose
@@ -710,11 +823,117 @@ class DesignAgent:
         """A tool's result as the model gets it: cut to fit a small model's context."""
         return _trim(data)
 
+    def _offer_product(self, root, run: dict) -> None:
+        """The tools for a product of many parts (product_tools.py): the plan is shown on the live card, and the person agrees to it there."""
+        def ask(rows: list) -> str | None:
+            got = self._ask_person(root, {'questions': rows})
+            return got['data']['answers'] if got['ok'] else None
+
+        def show(plan: dict) -> None:
+            run['product'] = plan
+            runs.save(root, run)
+        self.context.state.update(ask_person=ask, product_shown=show, product_wanted=product_tools.wants_product(run.get('task'), self.context.state.get('draft')))
+        self.tools = [*self.tools, *product_tools.grant(self.context)]
+        self.schemas = self.schemas + tools.schemas(list(product_tools.IDS), access=('screen',))
+
+    def _product_round(self) -> str:
+        """It says it is done: the parts of the agreed plan it has not built, or ''. Told again only while it gets on with them."""
+        if not self.context.state.get('product_used'):   # a question about the model is not the moment to build the rest
+            return ''
+        text = product_tools.round_text(self.context)
+        if text and text == getattr(self, 'product_round_told', None):
+            text = ''
+        self.product_round_told = text or getattr(self, 'product_round_told', None)
+        if not text:
+            product_tools.close(self.context)
+        return text
+
     def _drop(self, names) -> None:
         """Take tools off this run's list (offered schemas and the tool names alike)."""
         gone = {name.replace('.', '_', 1) for name in names}
         self.schemas = [row for row in self.schemas if row['function']['name'] not in gone]
         self.tools = [name for name in self.tools if name not in names]
+        self.closed = set(getattr(self, 'closed', set())) | set(names)      # a kit does not bring them back
+
+    short_list = True   # a live build starts with the tools its task needs (short_tools.py); False: every tool in every request, to compare the two
+    CALL_THROUGH = ''   # how an opened kit's tools are called: as tools of their own ('') or through tool_use (OpenCode reads its list once)
+
+    def _shorten(self, root, run: dict, draft) -> None:
+        """Start a live build with a short tool list (short_tools.py). self.tools keeps every tool the run may use: one that is called by its name,
+        or opened as part of a group, gets its schema back."""
+        budget = short_tools.budget(loop_aids.context_of(self.client))
+        if budget is None:
+            return   # a large context has room for every tool
+        task = str(run.get('task') or '')
+        product = bool(self.context.state.get('product_wanted')) or bool(product_tools.opening_line(root, draft))
+        order, must = short_tools.wanted(task, kind=file_kind.kind_of(draft), create=bool(getattr(self, 'create', False)), feature=bool(NEW_FEATURE.search(task)), product=product,
+                                         drawing=bool(run.get('spec') or run.get('attachments')), web=bool(re.search(r'https?://', task)) or bool(web_tools.real_thing(task)))
+        rows = [row for row in self.schemas if row['function']['name'] != tool_kits.OPEN]
+        room = budget - short_tools.size([short_tools.open_schema(short_tools.groups({short_tools.tool_of(row): row for row in rows}, self.tools, self.closed))])
+        kept, self.aside = short_tools.choose(rows, order, must, room)
+        self.schemas = kept + [short_tools.open_schema(short_tools.groups(self.aside, self.tools, self.closed))]
+
+    def _bring_back(self, names) -> list[str]:
+        """Give the run the schemas of tools it did not start with: set aside by _shorten, or in a kit it never had. The ones added."""
+        offered = {short_tools.tool_of(row) for row in self.schemas}
+        added = []
+        for name in names:
+            if name in offered or name in self.closed:
+                continue
+            row = self.aside.pop(name, None) or next(iter(tools.schemas([name], access=('read', 'propose'))), None)
+            if row is not None:
+                self.schemas = self.schemas + [row]
+                self.tools = self.tools if name in self.tools or name not in tools.REGISTRY else [*self.tools, name]
+                added.append(name)
+        return added
+
+    def _open_group(self, kit: str) -> dict:
+        """tools_open in a run that started short: the group's tools, up to short_tools.OPEN_CHARS; the names of the rest, which come when called."""
+        envelope = {'tool': 'tools.open', 'ok': False, 'data': None, 'sources': [], 'error': '', 'hint': '', 'suggestions': [], 'args': {'kit': kit}, 'seconds': 0.0}
+        every = short_tools.groups(self.aside, self.tools, self.closed)
+        if kit == 'commands':   # the whole of draft_apply, in place of its short form
+            return {**envelope, 'ok': True, 'data': {'kit': kit, 'call': 'draft_apply(command, params); ? marks an optional one', **short_tools.more_commands()}}
+        if kit not in every:
+            known = tool_kits.kits().get(kit)
+            if known:
+                return {**envelope, 'ok': True, 'data': {'kit': kit, 'tools': [name.replace('.', '_', 1) for name in known if name in self.tools], 'new': 0}}
+            return {**envelope, 'error': f'There is no kit {kit!r}.', 'hint': 'The kits: ' + ', '.join(every) + '.'}
+        used, now, later = 0, [], []
+        for name in every[kit]:
+            row = self.aside.get(name) or next(iter(tools.schemas([name], access=('read', 'propose'))), None)
+            if row is None:
+                continue
+            used += short_tools.size([row])
+            (now if used <= short_tools.OPEN_CHARS or not now else later).append(name)
+        added = self._bring_back(now)
+        shown = lambda names: [short_tools.called(name) for name in names]   # noqa: E731
+        return {**envelope, 'ok': True, 'data': {'kit': kit, 'tools': shown(now), 'new': len(added), **({'call_by_name': shown(later)} if later else {})}}
+
+    def _open_kit(self, kit: str) -> list[str]:
+        """Add a kit's tools to this run's own (tool_kits.py); the ones added."""
+        added = [name for name in tool_kits.kits().get(kit, []) if name not in self.tools and name not in getattr(self, 'closed', set())]
+        if added:
+            self.tools = [*self.tools, *added]
+            self.schemas = self.schemas + tools.schemas(added, access=('read', 'propose'))
+        return added
+
+    def _open_kit_call(self, arguments: dict) -> dict:
+        """tools_open(kit): the kit's tools are this run's now; a model that reads its list once is given their descriptions and how to call them."""
+        kit = str((arguments or {}).get('kit') or '').strip().lower()
+        envelope = {'tool': 'tools.open', 'ok': False, 'data': None, 'sources': [], 'error': '', 'hint': '', 'suggestions': [], 'args': arguments, 'seconds': 0.0}
+        if self.aside is not None:
+            return self._open_group(kit)
+        every = tool_kits.kits()
+        if kit not in every:
+            return {**envelope, 'error': f'There is no kit {kit!r}.', 'hint': 'The kits: ' + ', '.join(every) + '.'}
+        added = self._open_kit(kit)
+        names = [name for name in every[kit] if name in self.tools]
+        data = {'kit': kit, 'tools': [name.replace('.', '_', 1) for name in names], 'new': len(added)}
+        if self.CALL_THROUGH:
+            data['tools'] = [{'name': row['function']['name'], 'description': row['function']['description'], 'parameters': row['function']['parameters']}
+                             for row in tools.schemas(names, access=('read', 'propose'))]
+            data['how'] = f'Call them with {self.CALL_THROUGH}(name, arguments).'
+        return {**envelope, 'ok': True, 'data': data}
 
     def _read_told(self, root, run: dict, messages: list) -> None:
         """What a person told this run while it works (the live build card): their words and their picks, as Pick(...) MT takes."""
@@ -784,7 +1003,7 @@ class DesignAgent:
     def _squeeze(self, messages: list, usage: dict) -> None:
         """Before a model turn: past loop_aids.SQUEEZE_AT of the model's context, squeeze the conversation (recorded on the run)."""
         draft = self.context.state.get('draft')
-        done = loop_aids.squeeze(messages, loop_aids.context_of(self.client), todos=self.todos, outline=loop_aids.outline(getattr(draft, 'source', '')))
+        done = loop_aids.squeeze(messages, loop_aids.context_of(self.client), beside=short_tools.tokens(self.schemas) if self.short_list else 0, todos=self.todos, outline=loop_aids.outline(getattr(draft, 'source', '')))
         if not done:
             return
         done['at_call'] = usage.get('tool_calls', 0)
@@ -816,10 +1035,14 @@ class DesignAgent:
         helper = DesignAgent(context, self.client, skill_choice=self.skill_choice)
         helper.tools = [name for name in self.tools if name not in file_kind.IDS]   # the kind of the file is the run's own decision
         helper.schemas = tools.schemas([name for name in self.tools if name in tools.REGISTRY and name not in web_tools.IDS], access=('read', 'propose')) + [loop_aids.TODO]
+        if self.aside is not None:   # the piece's builder starts as short as this run did
+            room = short_tools.budget(loop_aids.context_of(self.client)) or short_tools.size(helper.schemas)
+            kept, helper.aside = short_tools.choose(helper.schemas, *short_tools.wanted(task, create=True), room)
+            helper.schemas, helper.kits_on, helper.closed = kept + [short_tools.open_schema(short_tools.groups(helper.aside, helper.tools, self.closed))], True, set(self.closed)
         helper.run = {'id': f'{run.get("id", "run")}-piece', 'project': run.get('project'), 'source_path': draft.source_path, 'budget': {'steps': 0, 'seconds': 0}}
         messages = [{'role': 'system', 'content': loop_aids.PIECE_SYSTEM},
                     {'role': 'user', 'content': f'The piece to build: {task}\n\nThe model {draft.source_path} now has these modules:\n{loop_aids.outline(draft.source)}'}]
-        usage = {'edit_steps': 0, 'tool_calls': 0, 'seconds': 0.0}
+        usage = helper.run['usage'] = {'edit_steps': 0, 'tool_calls': 0, 'seconds': 0.0}   # the loop reads it from the run too: without it every piece ended in a KeyError
         parent_job, record, root = getattr(self, 'job', None), None, self.context.root
         if run.get('project') and run.get('id'):   # its own run, open while it works: Missions and the live card show it, with a Stop of its own
             try:
@@ -872,7 +1095,7 @@ class DesignAgent:
         draft = self.context.state.get('draft')
         if piece is None or draft is None:
             return {**envelope, 'error': 'No such piece.', 'hint': 'Use the id agent_build_piece returned: ' + ', '.join(self.pieces) if self.pieces else 'Build one with agent_build_piece first.'}
-        allowed, rules = self.context.state.get('allowed_commands'), self.context.state.get('protected')
+        allowed, rules = self.context.state.get('allowed_commands'), outside_agent.rules_for(self.context, draft)[0]
         kept, failed = [], []
         for step in piece['steps']:
             label = step['summary'] or step['command']
@@ -900,7 +1123,12 @@ class DesignAgent:
         part updates as the agent works. Only the run's own file: a file the agent opened or made with the file tools is not the open one."""
         on_step = getattr(self, 'on_step', None)
         draft = self.context.state.get('draft')
-        if on_step is None or draft is None or draft.source_path != (self.run or {}).get('source_path'):
+        if on_step is None or draft is None:
+            return
+        if draft.source_path != (self.run or {}).get('source_path'):
+            part = product_tools.open_part(self.context)
+            if part:      # a part of the plan, in a file of its own: shown while it is drawn, beside the steps of the open file
+                on_step({'part': {'name': part, 'path': draft.source_path, 'source': draft.source, 'label': live_label(tool, arguments)}})
             return
         try:
             on_step({'tool': tool.replace('.', '_'), 'label': live_label(tool, arguments), 'source': draft.source})
@@ -999,6 +1227,10 @@ class DesignAgent:
             run['documents'] = [{'path': path, 'title': title} for path, title in self.context.state['documents'].items()]
         if self.context.state.get('start_new'):
             run['start_new'] = self.context.state['start_new']
+        if self.context.state.get('filed'):      # a blank draft was told what it is: its window files it (studio/blank_files.py)
+            run['filed'] = self.context.state['filed']
+        if self.context.state.get('part_files'):
+            run['part_files'] = [{'path': path, 'name': name} for path, name in self.context.state['part_files'].items()]
 
     def _answer(self, root, run: dict, summary: str, save) -> None:
         """The run ends as an answer: nothing in the draft was changed, so there is nothing to check."""
@@ -1007,21 +1239,45 @@ class DesignAgent:
         runs.move(run, 'report')
         save('Answered', 1.0)
 
+    def _hold_to(self, root, run: dict, draft) -> None:
+        """"Change only this": the job is held to the parts the person marked (change_only.py); a run that goes on from another keeps its limit."""
+        if not run.get('only') and run.get('parent'):
+            try:
+                run['only'] = runs.read(root, run['project'], run['parent']).get('only') or []
+            except ValueError:
+                pass
+        if run.get('only') and draft.kind == 'model':
+            self.context.state['only'] = {'source_path': draft.source_path, 'parts': run['only']}
+            change_only.hold(self.context, draft)
+
+    def _others_changed(self, root, run: dict) -> list[dict]:
+        """With "change only this": what happened to every other body, before and after, for the person."""
+        draft = getattr(self, 'main', None)
+        if not run.get('only') or draft is None or draft.kind != 'model' or draft.source == draft.base:
+            return []
+        try:
+            lines = change_only.others_changed(root, draft.source_path, draft.base, draft.source, run['only'])
+        except Exception as error:   # noqa: BLE001  (said, not passed over: the person asked for nothing else to move)
+            return [{'level': 'warn', 'code': 'other-parts-unchecked', 'message': f'The other parts could not be compared: {str(error)[:200]}'}]
+        return [change_only.guard(lines, run['only'])] if lines else []
+
     def check_and_propose(self, root, run: dict, draft, summary: str, save) -> None:
         """The harness's own checks on what an agent did, then the run moves to proposed (a person reviews it) or failed (it says why).
         Used for Studio's own agents and for outside agents over MCP alike (outside_agent.submit), so both meet the same guards.
         Expects run in `running`, and on self: brief, before, goal, was, seen, trace, and the context's protected and allowances rules."""
         self._keep_made(run)
+        run.pop('kept_script', None)   # the run ends here: its script is written below
         if not draft.script and (run.get('start_new') or run.get('documents')):   # a live build that wrote a document, or goes on in a new file: the open model is as it was
             return self._answer(root, run, summary, save)
         brief, before, goal, was = self.brief, self.before, self.goal, self.was
-        rules, pairs = self.context.state.get('protected'), self.context.state.get('allowances')
+        rules, pairs = outside_agent.rules_for(self.context, draft)   # the rules of the file's own project: a sibling file of another project keeps its own (HB-005)
         runs.move(run, 'propose')
         save('Checking the result', 0.9)
         after = verification.verify_brief(brief, draft.context()) if brief['requirements'] and draft.script else before
         sheet = self._sheet(draft) if draft.kind == 'drawing' and draft.script else None   # what a person needs beside Apply: does the redraw test pass, and how crowded is it
         guards = self._guards(draft, before, after)
         guards.extend(self._traced(summary, draft, brief, before, after, self.seen, reference_tools.declared_numbers(self.context.state)))   # every number the agent wrote is one the harness can vouch for (or declared from the drawing)
+        guards.extend(self._others_changed(root, run))
         drawn = bool(run.get('attachments') or run.get('spec') or self.context.state.get('drawing_task'))
         if draft.script:
             guards.extend(reference_tools.source_guards(self.context.state, drawn))   # the clarification step: what a person must confirm
@@ -1031,8 +1287,18 @@ class DesignAgent:
             guards.append({'level': 'warn', 'code': 'web-sizes-undeclared', 'message': 'The agent read web pages but did not list which sizes came from them. '
                            'Check the sizes that matter against the pages.'})
         built = any(step['command'] != 'document.properties.set' for step in draft.script)   # only told what the file is: nothing was meant to be built yet
-        if run.get('live') and (getattr(self, 'create', False) or drawn) and (built or not draft.script):
-            guards.extend(nothing_built(draft))
+        started_empty = getattr(self, 'create', False) or getattr(self, 'from_nothing', False) or drawn
+        if draft.kind == 'model' and (built or not draft.script):
+            guards.extend(no_solid(run, draft, started_empty=bool(started_empty)))   # every run, not only a live one: six refused sketches ended as "Ready for a person to review" (2026-12-23)
+        size = None
+        if started_empty and not drawn and self._whole_part(run) and not any(row['level'] == 'fail' for row in guards):      # a part from a drawing is held against the drawing
+            size = size_check.of_draft(run, draft)
+            if size and size['ok'] is False:      # a pad of 90 mm was "Ready for a person to review" for a request of 120 (2026-12-23)
+                guards.append({'level': 'fail', 'code': 'size-differs', 'message': size_check.fault(size)})
+        run['size_check'] = size
+        waiting = product_tools.left(root, draft) if self.context.state.get('product_used') else []
+        if waiting:
+            guards.append({'level': 'warn', 'code': 'plan-parts-left', 'message': f'{len(waiting)} part{"" if len(waiting) == 1 else "s"} of the plan not built yet: {", ".join(waiting[:12])}. Write "go on" to build the rest.'})
         if run.get('live') and run.get('spec'):   # a part read from a drawing is measured against it, whether or not the agent checked
             guards.extend(drawing_mismatches(root, run, draft))
         if goal and draft.script:
@@ -1047,16 +1313,23 @@ class DesignAgent:
             run.setdefault('evidence', {})['after'] = self._record(root, run, after)
         bindings = list(self.context.state.get('bindings', []))
         guards.extend(self._binding_guards(bindings, draft))
+        summary = told_too(summary, draft.script, guards, self.trace)
+        if size and size['ok'] is not False:
+            summary = (summary.rstrip() + '\n\n' + size_check.told(size)).strip()
         run.update(sheet=sheet, bindings=bindings, script=[{k: step[k] for k in ('command', 'params', 'summary')} for step in draft.script], diff=draft.diff() if draft.script else None,
                    after={'summary': after['summary'], 'verdicts': _table(after)} if after else None, guards=guards, summary=summary, trace=self.trace)
         self._keep_quality(run, draft)
+        loose = next((row for row in ((run.get('quality') or {}).get('faults') or []) if row.get('kind') == 'mates' and not row.get('old')), None)
+        if loose and not re.search(r'\b(not held|held by nothing|not fixed|not mated|unheld)\b', run.get('summary') or '', re.I):      # parts the build left loose: the card said so, the answer did not (rerun, 2026-12-22)
+            run['summary'] = (run.get('summary') or '').rstrip() + f'\n\nNot held yet: {", ".join(loose.get("where") or []) or "some parts"} stay where they are drawn but follow nothing, so they stay behind when the part they sit on moves.'
         run['graded_by'] = graded_by(brief, goal, guards, self.trace, validated=bool(self.context.state.get('validated')))   # the audit trail (AW-034)
         failures = [row for row in guards if row['level'] == 'fail']
         run['ok'] = not failures
         if run['ok']:
             runs.move(run, 'pass')
             run['facts_proposed'] = len(fact_proposals.propose_from_run(root, run))   # up to 3 facts for a person to accept on Project memory
-            save('Ready for a person to review', 1.0)
+            bare = next((row['message'] for row in guards if row['code'] == 'no-solid'), '')
+            save('Ready for a person to review' + (f'. {bare}' if bare else ''), 1.0)
         else:
             runs.move(run, 'give_up', note=failures[0]['message'])
             save(f'Not proposed: {failures[0]["message"]}', 1.0)
@@ -1099,7 +1372,7 @@ class DesignAgent:
         seed = run.get('seed') or []
         if not seed:
             return ''
-        allowed, rules = self.context.state.get('allowed_commands'), self.context.state.get('protected')
+        allowed, rules = self.context.state.get('allowed_commands'), outside_agent.rules_for(self.context, draft)[0]
         done, failed = [], []
         for step in seed:
             label = step['summary'] or step['command']
@@ -1145,6 +1418,8 @@ class DesignAgent:
         goal += '\n\nThe task points at a document or standard: start with doc_find and doc_lookup, take the number from there, and plan its citation with doc_bind.' if document else ''
         goal += f'\n\nThis is one of several variants of the same task, each tried from a different angle. Your angle: {run["angle"]}.' if run.get('angle') else ''
         goal += f'\n\nGoal: make requirement {run["goal"]} pass without breaking any that passes now. The harness measures it after each edit and tells you when to stop; requirements that already pass are no reason to stop before this one does.' if run.get('goal') else ''
+        if run.get('pointed'):   # the Chat's pick, selection and @ mentions: "this face" in the task is one of these
+            goal = f'\n\nWhat the person pointed at:\n{run["pointed"]}{goal}'
         return (f'Task: {run["task"]}{goal}\n\nModel: {run["source_path"]}\n\nParameters:\n{parameters}\n\nModules:\n{modules}\n\nRequirements and where the model stands now:\n'
                 f'{_brief_text(brief, _table(before))}{_protected_text(self.context.state.get("protected"))}{self._skills(run, draft)}{self._kind_line(run, draft)}\n\nYou have {run["budget"]["steps"]} edit steps. Start by reading what you need, then change the draft.')
 
@@ -1203,8 +1478,11 @@ class DesignAgent:
         steps_cap = budget.get('steps') or math.inf   # 0: no limit (runs.DEFAULT_BUDGET)
         max_calls = steps_cap * 4 + 8
         limit = min(budget.get('seconds') or math.inf, self.seconds or math.inf)
-        repeats: dict = {}   # the stuck detector: the same call with the same arguments on the same draft
-        closing, visited, strikes, idle, warned, nudged = False, {}, 0, 0, False, False
+        token_cap = budget.get('tokens') or math.inf   # model tokens in and out (HB-029); 0: no limit
+        base = dict(getattr(self.client, 'usage', None) or {})   # a client may have answered before this run
+        self.logged = len(getattr(self.client, 'log', None) or [])
+        watch = self._watch()
+        strikes = 0
         while True:
             if job is not None and job.cancelled:
                 raise _Stopped('cancel', 'a person cancelled it')
@@ -1214,6 +1492,15 @@ class DesignAgent:
                 return self._closing_turn(messages, final, 'The time budget is almost used up.') or 'The time budget was used up.'
             if usage['edit_steps'] >= steps_cap or usage['tool_calls'] >= max_calls:
                 return self._closing_turn(messages, final, 'The step budget is used up.') or 'The step budget was used up.'
+            spent = getattr(self.client, 'usage', None) or {}
+            for key in ('tokens_in', 'tokens_out', 'model_seconds'):   # what the model was asked and wrote, and its time on the GPU (HB-029, CH-026)
+                if key in spent:
+                    usage[key] = round(spent[key] - base.get(key, 0), 2) if key == 'model_seconds' else int(spent[key] - base.get(key, 0))
+            self._count_calls(usage)
+            if getattr(self.client, 'dropped_calls', 0):   # dropped calls the client tried again (HB-028)
+                usage['retries'] = self.client.dropped_calls
+            if usage.get('tokens_in', 0) + usage.get('tokens_out', 0) >= token_cap:
+                return self._closing_turn(messages, final, 'The token budget is used up.') or 'The token budget was used up.'
             self._read_told(root, run, messages)
             self._squeeze(messages, usage)
             message = self._ask(messages, job)
@@ -1223,34 +1510,27 @@ class DesignAgent:
             calls = message.get('tool_calls') or []
             final = (message.get('content') or '').strip() or final
             if not calls:
-                if usage['edit_steps'] and not closing and getattr(self, 'look_check', False) and self._show_part(messages):
+                if usage['edit_steps'] and not watch['closing'] and getattr(self, 'look_check', False) and self._show_part(messages):
                     continue
-                told = self._quality_round(run, draft=self.context.state['draft'], usage=usage, job=job, save=save) if not closing or getattr(self, 'met', False) else ''
+                more = self._product_round() if not watch['closing'] else ''
+                if more:
+                    messages.append({'role': 'user', 'content': more})
+                    continue
+                told = self._size_round(run, self.context.state['draft'], usage) if not watch['closing'] else ''
                 if told:
-                    closing, strikes = False, 0      # it was told to stop because the brief is met: the mends are still open
                     messages.append({'role': 'user', 'content': told})
                     continue
-                left = loop_aids.open_items(self.todos)
-                if left and not closing and not getattr(self, 'todo_nudged', False):   # it says it is done with its own list still open: once
-                    self.todo_nudged = True
-                    messages.append({'role': 'user', 'content': 'Your to-do list still has open items: ' + '; '.join(item['text'] for item in left[:8])
-                                                                + '. Do them now, or mark them done or dropped (with why) with todo_write, then reply.'})
+                told = self._quality_round(run, draft=self.context.state['draft'], usage=usage, job=job, save=save) if not watch['closing'] or getattr(self, 'met', False) else ''
+                if told:
+                    watch['closing'], strikes = False, 0      # it was told to stop because the brief is met: the mends are still open
+                    messages.append({'role': 'user', 'content': told})
                     continue
-                rows = prose_questions(final) if getattr(self, 'live_source', None) is not None and not closing and not getattr(self, 'prose_asked', False) else []
-                if rows:   # it ends with its questions written as prose (Problem 1.7, 2026-12-11): the harness puts them on the card and waits
-                    self.prose_asked = True
-                    got = self._ask_person(root, {'questions': rows})
-                    if got['ok']:
-                        messages.append({'role': 'user', 'content': f"The person answered your question: {got['data']['answers']}. "
-                                                                    'Build the part now with that answer; do not stop until it is built and checked.'})
-                        continue
-                    return final
-                if usage['edit_steps'] == 0 and not nudged and not closing and not self.context.state.get('documents'):   # it says it is done and the draft is as it was (a small model reads "this would pass" as "I did it")
-                    nudged = True
-                    messages.append({'role': 'user', 'content': self._unkept()})
+                told = self._said_done(root, final, usage, watch)
+                if told:
+                    messages.append({'role': 'user', 'content': told})
                     continue
                 return final
-            if closing:   # told to stop and asked for another tool anyway: nothing more is run; it is asked once more for its summary, then its last words stand
+            if watch['closing']:   # told to stop and asked for another tool anyway: nothing more is run; it is asked once more for its summary, then its last words stand
                 strikes += 1
                 if strikes > 1:
                     return final
@@ -1262,27 +1542,65 @@ class DesignAgent:
             if self.context.state.get('start_new'):   # the build goes on in a new file, which the window opens once this run ends
                 made = self.context.state['start_new']
                 return f'I build {made["name"]} in a new file, so this one stays as it is.'
-            looping = self._same_call(calls, repeats)
-            if looping and not closing:   # with no fixed cap, this (with the idle count below and the circles check) is what ends a stuck run
-                messages.append({'role': 'user', 'content': f'You have made the same call ({looping}) {SAME_CALL_LIMIT} times on the same draft and '
-                                                            'it changes nothing. Stop now and reply with what blocks you.'})
-                closing = True
-                continue
-            idle = 0 if usage['edit_steps'] > before_edits else idle + len(calls)   # calls since the last edit: reading and measuring without ever changing anything
-            if usage['edit_steps'] > before_edits:
-                undid = all(str(call.get('function', {}).get('name', '')).replace('.', '_') == 'draft_undo' for call in calls)
-                closing = self._should_stop(run, messages, visited, undid=undid)
-            elif idle >= 30:
-                messages.append({'role': 'user', 'content': 'You have looked things up many times and changed nothing. Stop now and reply with what blocks you.'})
-                closing = True
-            elif idle >= 14 and not warned:
-                warned = True
-                messages.append({'role': 'user', 'content': f'You have made {idle} calls without editing the draft. You have what you need: make an edit now, or say plainly that it cannot be done.'})
+            told = self._after_calls(run, calls, before_edits, watch, messages)
+            if told:
+                messages.append({'role': 'user', 'content': told})
             usage['seconds'] = runs.stamp(started)
             fraction = max(usage['edit_steps'] / steps_cap if steps_cap < math.inf else usage['edit_steps'] / (usage['edit_steps'] + 12),
                            usage['seconds'] / limit if limit < math.inf else 0)   # no limit: progress creeps up as edits are made
             last = self.trace[-1]['tool'].replace('.', '_') if self.trace else ''
             save(f'Working: {usage["edit_steps"]} edit(s), {usage["tool_calls"]} tool call(s)' + (f'; last {last}' if last else ''), min(0.85, 0.1 + 0.75 * fraction))
+
+    ANSWERS = False   # a run that changes nothing may be an answer to a question (OpenCode in the Chat): it is not told that it changed nothing
+
+    # What keeps a run on track, shared by Studio's own loop and an outside agent's (OpenCode's loop is its own: opencode_agent.py puts these in the
+    # answers of its tool calls and in the turn after it says it is done). The user, 2026-12-22: "why isnt the studio assistant and opencode models
+    # acting the same way"; OpenCode had none of them.
+    @staticmethod
+    def _watch() -> dict:
+        """The state of the watch: repeated calls, drafts seen, calls since the last edit, and whether the run is told to stop."""
+        return {'repeats': {}, 'visited': {}, 'idle': 0, 'warned': False, 'nudged': False, 'closing': False}
+
+    def _after_calls(self, run: dict, calls: list, before_edits: int, watch: dict, messages: list) -> str:
+        """After the model's calls: what it is told ('' for nothing). The stuck detector, the calls without an edit, and after an edit whether the
+        guards pass or it is going round in circles (that one is told through `messages`). Sets watch['closing'] when it should stop."""
+        usage = run['usage']
+        looping = self._same_call(calls, watch['repeats'])
+        if looping and not watch['closing']:   # with no fixed cap, this (with the idle count below and the circles check) is what ends a stuck run
+            watch['closing'] = True
+            return f'You have made the same call ({looping}) {SAME_CALL_LIMIT} times on the same draft and it changes nothing. Stop now and reply with what blocks you.'
+        watch['idle'] = 0 if usage['edit_steps'] > before_edits else watch['idle'] + len(calls)   # reading and measuring without ever changing anything
+        if usage['edit_steps'] > before_edits:
+            undid = all(str(call.get('function', {}).get('name', '')).replace('.', '_') == 'draft_undo' for call in calls)
+            watch['closing'] = self._should_stop(run, messages, watch['visited'], undid=undid)
+        elif watch['idle'] >= 30:
+            watch['closing'] = True
+            return 'You have looked things up many times and changed nothing. Stop now and reply with what blocks you.'
+        elif watch['idle'] >= 14 and not watch['warned']:
+            watch['warned'] = True
+            return f'You have made {watch["idle"]} calls without editing the draft. You have what you need: make an edit now, or say plainly that it cannot be done.'
+        return ''
+
+    def _said_done(self, root, final: str, usage: dict, watch: dict) -> str:
+        """It says it is done (after the product and quality rounds): what it is told to do still, '' to end. Its own to-do list still open, its
+        questions written as prose (asked on the card), or nothing changed at all. Each once."""
+        if watch['closing']:
+            return ''
+        left = loop_aids.open_items(self.todos)
+        if left and not getattr(self, 'todo_nudged', False):
+            self.todo_nudged = True
+            return ('Your to-do list still has open items: ' + '; '.join(item['text'] for item in left[:8])
+                    + '. Do them now, or mark them done or dropped (with why) with todo_write, then reply.')
+        rows = prose_questions(final) if getattr(self, 'live_source', None) is not None and not getattr(self, 'prose_asked', False) else []
+        if rows:   # it ends with its questions written as prose (Problem 1.7, 2026-12-11): the harness puts them on the card and waits
+            self.prose_asked = True
+            got = self._ask_person(root, {'questions': rows})
+            return (f"The person answered your question: {got['data']['answers']}. Build the part now with that answer; do not stop until it is built and checked."
+                    if got['ok'] else '')
+        if usage['edit_steps'] == 0 and not watch['nudged'] and not self.context.state.get('documents') and not self.ANSWERS:   # "this would pass" read as "I did it"
+            watch['nudged'] = True
+            return self._unkept()
+        return ''
 
     def _same_call(self, calls: list, repeats: dict) -> str:
         """The stuck detector (plan phase 4): count each call by its name, its arguments and the draft it was made on; the name of one made
@@ -1297,12 +1615,32 @@ class DesignAgent:
                 return key[0]
         return ''
 
+    def _whole_part(self, run: dict) -> bool:
+        """This run's file is the part its task describes: not a piece, a part of a planned product, or a second file handed in beside the run's own."""
+        state = self.context.state
+        return not (run.get('parent') or state.get('piece') or state.get('product_used') or run.get('moved_from'))
+
+    def _size_round(self, run: dict, draft, usage: dict) -> str:
+        """Once, when it says its part is done: an overall size the request states that the part does not have ('' when it has them, or none is clear)."""
+        if getattr(self, 'size_told', False) or not usage['edit_steps'] or not getattr(self, 'create', False) or run.get('spec') or run.get('attachments') or not self._whole_part(run):
+            return ''
+        row = size_check.of_draft(run, draft)
+        if not row or row['ok'] is not False:
+            return ''
+        self.size_told = True
+        if getattr(self, 'activity', None) is not None:
+            self.activity.note('LOOM measured the part: ' + size_check.fault(row))
+        return (size_check.fault(row) + ' These are the overall sizes of the finished part, from end to end. Find the size in the model that is wrong (a distance between centres is not the '
+                'whole length: the ends stand outside it), change it, measure the part again and then reply. If the request means something else, say so.')
+
     def _quality_round(self, run: dict, *, draft, usage: dict, job, save) -> str:
         """Once, when an agent says its build is done: how it is built (harness/build_quality.py), as what to mend, or '' when there is
         nothing worth a round. Only faults this build made; what the model had before is not its business."""
         from mtstudio.harness import build_quality
-        if getattr(self, 'quality_told', None) is not None or not usage['edit_steps'] or draft is None or run.get('mode') == 'safe' or self.context.state.get('piece'):
+        if not usage['edit_steps'] or draft is None or run.get('mode') == 'safe' or self.context.state.get('piece'):
             return ''
+        if getattr(self, 'quality_told', None) is not None:
+            return self._quality_again(draft, job)
         self.quality_told = []
         save('Looking at how it is built', 0.87)
         card = build_quality.of_draft(draft, edits=usage['edit_steps'], created=getattr(self, 'create', False), stop=lambda: bool(job is not None and job.cancelled))
@@ -1314,6 +1652,28 @@ class DesignAgent:
                 count = len(build_quality.new_faults(card, ('high', 'medium')))
                 self.activity.note(f'LOOM looked at how it is built: {count} thing{"s" if count != 1 else ""} to mend. ' + ' '.join(f'{row["title"]}.' for row in build_quality.new_faults(card, ('high', 'medium'))[:4]))
         return text
+
+    def _quality_again(self, draft, job) -> str:
+        """Once more, after the round, only when the draft changed since and the change made a serious fault the first look did not see: the
+        agent deleted the mates that held its pieces while it tidied the outputs, and the build ended with parts held by nothing (rerun of the
+        tic-tac-toe test, 2026-12-22). What it was told already is not said again."""
+        from mtstudio.harness import build_quality
+        seen, first = getattr(self, 'quality_card', None) or ('', None)
+        if getattr(self, 'quality_again', False) or first is None or seen == draft.source:
+            return ''
+        self.quality_again = True
+        card = build_quality.of_draft(draft, edits=len(draft.script), created=getattr(self, 'create', False), stop=lambda: bool(job is not None and job.cancelled))
+        if not card:
+            return ''
+        known = {build_quality.key_of(row) for row in [*(first.get('faults') or []), *(self.quality_told or [])]}
+        fresh = [row for row in build_quality.new_faults(card, ('high', 'medium')) if build_quality.key_of(row) not in known and row['kind'] not in {r['kind'] for r in first.get('faults') or []}]
+        self.quality_card = (draft.source, card)
+        if not fresh:
+            return ''
+        self.quality_told = [*(self.quality_told or []), *fresh]
+        if getattr(self, 'activity', None) is not None:
+            self.activity.note('LOOM looked again: the last changes made ' + ' '.join(f'{row["title"].lower()}.' for row in fresh[:3]))
+        return ('Your last changes made something new to mend: ' + ' '.join(build_quality.line(row) for row in fresh[:4]) + ' ' + build_quality.SAY_AGAIN)
 
     def _keep_quality(self, run: dict, draft) -> None:
         """The finished build's card with the run: shown on its card, and read across runs by quality_report.py."""
@@ -1346,6 +1706,12 @@ class DesignAgent:
                                     '(the outline, every hole, boss, slot and pattern, how many and where, the proportions). If anything differs, fix it '
                                     'now; if it matches, reply with your summary again.'})
         return True
+
+    def _count_calls(self, usage: dict) -> None:
+        """The run's model calls one by one (model_answerer.call_row), and the largest prompt of them: how close the run came to the context."""
+        rows = (getattr(self.client, 'log', None) or [])[getattr(self, 'logged', 0):]
+        if rows:
+            usage['calls'], usage['largest_prompt'] = rows[-60:], max(row['in'] for row in rows)
 
     def _ask(self, messages: list, job) -> dict:
         """One model turn. With a job and a client that can cut its request, the turn runs in a worker thread and a Cancel ends it at once:
@@ -1435,7 +1801,7 @@ class DesignAgent:
                 satisfied = ok and (bool(musts) or bool(self.goal))
             except Exception:   # a measurement that cannot be made is not a reason to stop
                 satisfied = False
-        if satisfied and getattr(self, 'validate', False) and not self.context.state.get('validated'):
+        if satisfied and getattr(self, 'validate', False) and not self.context.state.get('validated') and not self.context.state.get('product_used'):
             # the brief of a part from nothing holds only the box, the hole count and one body (create bench 2026-12-07: a solid block passed for an
             # L-bracket and a hole drilled top to bottom for one that runs front to back, and the agent was told to stop). Once, it checks the part
             # against the task; then a passing brief stops it as before.
@@ -1449,9 +1815,19 @@ class DesignAgent:
         if satisfied:
             reached = f'requirement {run["goal"]}, the goal of this run, now passes' if run.get('goal') else 'it meets the brief and the objective'
             messages.append({'role': 'user', 'content': f'The harness measured your draft: {reached}, and nothing that passed before is broken. Stop editing. Reply with a short summary of what you changed and why.'})
+        elif circling and getattr(self, 'create', False) and not getattr(self, 'circled', False):      # once it is told, not stopped: a part one step from done was handed in half built (four-arc pad, 2026-12-23)
+            self.circled = True
+            messages.append({'role': 'user', 'content': 'You are back at a state this file had before: your last steps undid each other. Do not repeat them. Read draft_state, compare it with the task, and make the next '
+                             'step that is still missing. If nothing is missing, measure the part and reply with a short summary.'})
+            return False
         elif circling:
             messages.append({'role': 'user', 'content': 'You are back at a state you already tried. Stop editing now. Reply with what you changed, and what blocks you if the requirements are not met.'})
         return satisfied or circling
+
+    def _is_product(self, run: dict) -> bool:
+        """A request for a whole product, with the tools to plan one: told how a product is built, not how one part is (a model built six plates for a mouse and
+        thought the checks wanted one body, 2026-12-17)."""
+        return 'product.plan' in self.tools and product_tools.wants_product(run.get('task'), getattr(getattr(self, 'context', None), 'state', {}).get('draft'))
 
     # -- the checks the harness enforces ----------------------------------------------------------------------------------------
     @staticmethod
@@ -1605,8 +1981,35 @@ def skill_choice_for(model: str) -> str:
 ASKING = re.compile(r"\b(clarify|confirm|whether|which (one|of)|need to know|blocks? me|cannot build|can't build|unclear|ambiguous)\b", re.I)
 
 
-def nothing_built(draft) -> list[dict]:
-    """A live build of a part that ends with no solid in the draft: its card said "Built in this file" with a tick after the agent made
+FLAT = re.compile(r'\b(?:draw|make|create|add|build|start|set up)\s+(?:me\s+)?(?:(?!(?:with|from|of|on|in|and|for|to|by|the|solid|part)\b)[\w-]+\s+){0,3}'
+                  r'(?:sketch(?:es)?|surfaces?|skeleton|layout|curves?|splines?|wireframe|datums?|planes?|axis|axes|parameters?)\b(?!\s+(?:plate|finish|mount|table|block|part))'
+                  r'|^\W*sketch\b|\b(?:sketch|outline|surface) only\b|\b(?:only|just) (?:a|the) (?:sketch|outline|surface)\b|\bno solid\b', re.I)
+
+
+SOLID_WORDS = re.compile(r'\b(?:extrud\w*|revolv\w*|thick\w*|solid)\b', re.I)      # "make a sketch and extrude it" does ask for one
+CLEARED = re.compile(r'\b(?:delete|remove|clear|empty|take out)\b[^.]*\b(?:all|every|everything|each|whole|solids?|bod(?:y|ies))\b', re.I)      # an empty file was the task
+
+
+def no_solid(run: dict, draft, started_empty: bool) -> list[dict]:
+    """What to say of a run that ends with no solid. A part that was to be built, or one that had a solid before, fails. A file that had none
+    (parameters only) and a task that asks for something without one (a sketch, a surface, a skeleton) are told as they are, with a warning."""
+    found = nothing_built(draft, live=bool(run.get('live')))
+    if not found or not started_empty and not draft.script:
+        return []
+    task = str(run.get('task') or '')
+    made = any(row.get('class') and not str(row['class']).endswith(('.PointXYZ', '.StandardPlane')) for row in getattr(draft, 'modules', []))
+    flat = FLAT.search(task) and (not SOLID_WORDS.search(task) or re.search(r'\bno solid\b', task, re.I))
+    if flat and made or CLEARED.search(task) and not started_empty:
+        return [{'level': 'warn', 'code': 'no-solid', 'message': 'The file has no solid: this task did not ask for one.'}]
+    if started_empty:
+        return found
+    if nothing_built(Draft(draft.root, draft.source_path, draft.base)):
+        return [{'level': 'warn', 'code': 'no-solid', 'message': 'The file still has no solid.'}]
+    return [{'level': 'fail', 'code': 'solid-lost', 'message': 'The part had a solid before these changes and has none now.'}]
+
+
+def nothing_built(draft, live: bool = True) -> list[dict]:
+    """A build of a part that ends with no solid in the draft: its card said "Built in this file" with a tick after the agent made
     a plate, deleted it and stopped (Problem 1.7, 2026-12-11). A draft that cannot be measured is left to the other checks."""
     from mtstudio.harness import builtin, evaluators   # noqa: F401  (builtin registers the evaluators)
     try:
@@ -1615,7 +2018,7 @@ def nothing_built(draft) -> list[dict]:
         return []
     if values.get('solids'):
         return []
-    return [{'level': 'fail', 'code': 'nothing-built', 'message': 'Nothing was built: the draft has no solid. The steps it made are in the draft; Undo takes them out.'}]
+    return [{'level': 'fail', 'code': 'nothing-built', 'message': 'Nothing was built: the draft has no solid.' + (' The steps it made are in the draft; Undo takes them out.' if live else '')}]
 
 
 def measured(root, draft) -> dict | None:
@@ -1731,10 +2134,23 @@ def prose_questions(text: str) -> list[dict]:
     return [{'text': question} for question in asked if len(question) > 8][:ASK_MAX]
 
 
+def _cancelled_before_start(root, run: dict) -> dict:
+    """A run whose Cancel came while it waited for its turn: recorded as cancelled, never moved to running first (HB-001)."""
+    if run['status'] in runs.WORKING:
+        try:
+            runs.move(run, 'cancel')
+        except ValueError:
+            run['status'] = 'cancelled'
+    run['message'] = 'Cancelled before it started'
+    runs.save(root, run)
+    return run
+
+
 def wait_for_person(root, run: dict, asking: dict, job=None) -> str | None:
     """Put questions ({'questions': [{text, options}], 'picture': data URL or nothing}) on the run's live card and wait for the answer, which
     comes back through the tell box. None when no answer came in ASK_WAIT, or the run was stopped."""
-    run['asking'] = {**asking, 'at': runs.now()}
+    until = datetime.now(timezone.utc) + timedelta(seconds=ASK_WAIT)
+    run['asking'] = {**asking, 'at': runs.now(), 'until': until.isoformat(timespec='seconds')}
     runs.save(root, run)
     asked_at = time.monotonic()
     try:
@@ -1862,7 +2278,7 @@ def _spec_ready(run: dict, stored: dict, say) -> bool:
 
 
 def start(root, project: str, *, source_path: str, task: str, client, model: str, budget: dict | None = None, objective: dict | None = None, parent: str = '', seed: list | None = None, ladder: list | None = None, mode: str = '', manager=None, attachments: list | None = None, spec: bool = False, agent: str = '', plan_first: bool = False,
-          goal: str = '', show_thinking: bool = False, live_source: str | None = None, on_step=None, conversation: str = '', reader=None, make=None, report: dict | None = None) -> dict:
+          goal: str = '', show_thinking: bool = False, live_source: str | None = None, on_step=None, conversation: str = '', pointed: str = '', only: list | None = None, reader=None, make=None, report: dict | None = None) -> dict:
     """Create a run and work on it in the background. Returns the queued run; poll `runs.read` for its progress.
 
     With a `ladder` of further (client, model) pairs, a run that ends without a proposal for a reason a bigger model could fix (see should_escalate) is continued on the next
@@ -1876,6 +2292,10 @@ def start(root, project: str, *, source_path: str, task: str, client, model: str
     agent.report = report if make is None else None   # what the window says of the last minutes ({} when nothing): the run may then draft a bug report
     if live_source is not None:   # a live build: on the browser's draft, each edit sent back as it is made (harness/live_build.py)
         run['live'] = True
+        if str(pointed or '').strip():
+            run['pointed'] = str(pointed).strip()[:POINTED_CHARS]
+        if only:
+            run['only'] = change_only.named(only)
         runs.save(root, run)
         agent.live_source, agent.on_step = live_source, on_step
         agent.tool_set = 'all'   # a part made from nothing in the Chat also gets every edit, read and view tool
@@ -1892,7 +2312,7 @@ def start(root, project: str, *, source_path: str, task: str, client, model: str
         try:
             local = reader if reader is not None and gpu_gate.on_this_pc(reader) else client   # a reader on this PC takes its turn too
             with gpu_gate.turn(root, run, view, local):   # waits while the GPU queue runs a job, then holds it (audit AW-022)
-                if agent.reads_first and run.get('live') and run.get('attachments') and not run.get('spec'):
+                if agent.reads_first and run.get('live') and run.get('attachments') and not run.get('spec') and not view.cancelled:
                     read_drawing_first(root, run, reader or client, view, ask=True)
                 done = agent.work(root, run, view)
         finally:

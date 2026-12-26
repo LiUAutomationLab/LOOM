@@ -1,0 +1,4 @@
+knowledge Documents.Structure.PageBreak {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when the printed document must start what follows on a new page, for example before an appendix.";
+}

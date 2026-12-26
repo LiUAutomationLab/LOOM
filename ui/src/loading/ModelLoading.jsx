@@ -4,6 +4,7 @@ import BuildProgress from '../BuildProgress.jsx';
 import { readThumbnail } from '../workspaceMemory.js';
 import { thumbName } from '../StartScreen.jsx';
 import './modelLoading.css';
+import { t } from '../i18n/index.js';
 
 // An isometric box that draws its own edges: shown when there is no picture of the model yet. A faint copy sits underneath,
 // so the box is still there when the browser is too busy (parsing a large model) to advance the stroke animation.
@@ -31,7 +32,7 @@ export default function ModelLoading({ path = '', progress, error = '', leaving 
       {name && <strong className="ml-name">{name}</strong>}
       {error ? <p className="ml-error">{error}</p> : <>
         {!leaving && path && <BuildProgress path={path} />}
-        <div className={`ml-bar${view.fraction === null ? ' sweeping' : ''}`} role="progressbar" aria-label="Loading progress"
+        <div className={`ml-bar${view.fraction === null ? ' sweeping' : ''}`} role="progressbar" aria-label={t('Loading progress')}
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.fraction === null ? undefined : Math.round(view.fraction * 100)}>
           <i style={view.fraction === null ? undefined : { transform: `scaleX(${view.fraction})` }} />
         </div>

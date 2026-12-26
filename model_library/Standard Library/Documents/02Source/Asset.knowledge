@@ -1,0 +1,4 @@
+knowledge Documents.Source.Asset {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to record the file a document snapshot is made of, such as a received PDF, a spreadsheet or a mail.";
+}

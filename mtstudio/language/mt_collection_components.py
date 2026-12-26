@@ -1,16 +1,16 @@
 """Close generic collection-library contracts at each ordinary MT module call.
 
 Specializations are compiler products, never saved MT classes or canvas state.
-Map's selected method, item type and per-item bindings remain in the caller MT.
+Count is the one generic left (LegacyMap was retired 2026-12-21; a map is the typed Collections.Maps.Map<T, R>).
 """
 import copy
 import hashlib
 import json
 
 from mtstudio.language.mt_descriptor import DescriptorError, reference
-from mtstudio.language.mt_port_types import port_type, compatible, dimension
+from mtstudio.language.mt_port_types import port_type
 
-GENERIC_OPERATIONS = {'collectionMap', 'collectionCount'}
+GENERIC_OPERATIONS = {'collectionCount'}      # Map is the typed Collections.Maps.Map<T, R> (LegacyMap retired 2026-12-21)
 
 def body_statements(rows):
     for row in rows:
@@ -47,100 +47,23 @@ def expression_source(node):
     raise DescriptorError('Unsupported collection binding expression ' + kind)
 
 
-def has_item(node):
-    if isinstance(node, list): return any(has_item(v) for v in node)
-    if not isinstance(node, dict): return False
-    return node.get('kind') == 'ref' and node['path'][0] == 'item' or any(has_item(v) for v in node.values())
-
-
-def item_expression_type(node, item_type):
-    """Type-check the bounded per-item expression subset, without executing a model."""
-    from mtstudio.language.mt_compute import SCHEMAS
-    kind = node['kind']
-    if kind == 'ref':
-        path = node['path']
-        if path[0] != 'item': raise DescriptorError('Per-item bindings may reference only item; use a separate shared input binding')
-        result = item_type
-        for field in path[1:]:
-            if field not in SCHEMAS.get(result, {}): raise DescriptorError(f'{result} has no field {field}')
-            result = SCHEMAS[result][field]
-        return result
-    if kind == 'number': return 'Angle' if node.get('unit') in {'deg', 'rad'} else 'Length' if node.get('unit') else 'Integer' if node['value'].is_integer() else 'Real'
-    if kind == 'index':
-        source = item_expression_type(node['object'], item_type)
-        if not source.startswith('List<') or item_expression_type(node['index'], item_type) != 'Integer':
-            raise DescriptorError('Per-item indexing requires an ordered list and Integer index')
-        return source[5:-1]
-    if kind == 'unary': return item_expression_type(node['operand'], item_type)
-    if kind == 'binary':
-        left, right = (item_expression_type(node[k], item_type) for k in ('left', 'right'))
-        dl, dr = dimension(left), dimension(right)
-        if not dl or not dr: raise DescriptorError('Per-item arithmetic requires numeric operands')
-        op = node['operator']
-        if op in {'+', '-'} and dl == dr: return left if dl != 'scalar' or left == right == 'Integer' else 'Real'
-        if op == '*' and 'scalar' in {dl, dr}: return right if dl == 'scalar' else left
-        if op == '/' and dr == 'scalar': return left if dl != 'scalar' else 'Real'
-        if op == '/' and dl == dr: return 'Real'
-        raise DescriptorError('Incompatible units in per-item binding')
-    if kind == 'list':
-        types = [item_expression_type(v, item_type) for v in node['items']]
-        if not types or len(set(dimension(t) or t for t in types)) != 1: raise DescriptorError('Per-item lists need a single element type')
-        return 'List<' + ('Real' if all(dimension(t) == 'scalar' for t in types) else types[0]) + '>'
-    raise DescriptorError('Per-item binding supports item fields, indexing and numeric expressions; use MT method calls for other calculations')
-
-
 def specialize(base, bindings, catalog):
     from mtstudio.language.mt_composites import method_class
     operation = base['operation']
-    metadata = {'itemType'} | ({'method', 'bindings'} if operation == 'collectionMap' else set())
+    metadata = {'itemType'}      # Count; a Map is the typed Collections.Maps.Map<T, R> (LegacyMap retired 2026-12-21)
     if set(bindings) != metadata | {'items'}:
         raise DescriptorError(base['mt_name'] + ': expected ' + ', '.join(sorted(metadata | {'items'})))
     item_type = reference(bindings['itemType'])
     from mtstudio.language.mt_port_types import ELEMENTS
     if item_type not in ELEMENTS - {'Item', 'Result'}: raise DescriptorError('Unsupported collection item type ' + item_type)
-    captures, per_item, target = {}, {}, None
-    if operation == 'collectionMap':
-        target = method_class(catalog, reference(bindings['method']))
-        if target.get('generic') or not collection_callable(target, catalog):
-            raise DescriptorError('Selected method is unsupported by collection invocation: ' + target['mt_name'])
-        contract = target['method_signature']
-        specs = {p['name']: p for p in [*contract['value_inputs'], *contract['geometry_inputs']]}
-        if 'items' in specs: raise DescriptorError('Mapped method input name items is reserved')
-        if bindings['bindings']['kind'] != 'record' or set(bindings['bindings']['fields']) != set(specs):
-            raise DescriptorError('Map bindings must match every selected method input: ' + ', '.join(specs))
-        for name, expression in bindings['bindings']['fields'].items():
-            if has_item(expression):
-                actual = item_expression_type(expression, item_type)
-                expected = specs[name]['type']
-                if not compatible(actual, expected) and not (expected != 'Integer' and dimension(actual) and dimension(actual) == dimension(expected)):
-                    raise DescriptorError(f'Map {name}: {actual} cannot bind to {expected}')
-                per_item[name] = copy.deepcopy(expression)
-            else:
-                if name in {p['name'] for p in contract['geometry_inputs']}:
-                    raise DescriptorError('Shared geometry inputs in Map are not supported yet; map geometry items explicitly')
-                captures[name] = copy.deepcopy(expression)
-        outputs = []
-        from mtstudio.language.mt_method_ports import public_outputs
-        for port in public_outputs(contract):
-            if port['type'].startswith('List<'): raise DescriptorError('Mapping list outputs requires nested collection types, currently unsupported')
-            kind = 'List<' + port['type'] + '>'
-            outputs.append({'name': port['name'], 'type': kind, **port_type(kind)})
-    else:
-        outputs = [{'name': 'count', 'type': 'Integer', **port_type('Integer')}]
-    key = json.dumps([base['id'], item_type, target['id'] if target else None, per_item, sorted(captures)], sort_keys=True)
-    digest = hashlib.sha256(key.encode()).hexdigest()[:20]
+    outputs = [{'name': 'count', 'type': 'Integer', **port_type('Integer')}]
+    digest = hashlib.sha256(json.dumps([base['id'], item_type]).encode()).hexdigest()[:20]
     result = copy.deepcopy(base)
     result.update(id=base['id'] + '_' + digest, generic=False, compiler_generated=True,
                   specialized_class='__collections.C' + digest,
                   authoring_class=base.get('qualified_class', 'Collections.' + base['mt_name']),
-                  mt_name=base['mt_name'] + (' · ' + target['mt_name'] if target else ''),
-                  collection={'item_type': item_type, 'method': reference(bindings['method']) if target else None,
-                              'target_id': target['id'] if target else None, 'per_item': per_item,
-                              'capture_names': sorted(captures),
-                              'input_specs': [*target['method_signature']['value_inputs'], *target['method_signature']['geometry_inputs']] if target else []})
+                  collection={'item_type': item_type})
     values = [{'name': 'items', 'type': 'List<' + item_type + '>', **port_type('List<' + item_type + '>')}]
-    if target:
-        values += [copy.deepcopy(p) for p in target['method_signature']['value_inputs'] if p['name'] in captures]
     carrier = {'type': 'GeometryCollection', 'name': 'mtOutputs', 'internal': True}
     result['method_signature'] = {'geometry_inputs': [], 'value_inputs': values, 'outputs': outputs, 'output': carrier}
     result['outputs'] = outputs
@@ -149,7 +72,7 @@ def specialize(base, bindings, catalog):
     result.pop('arguments', None)
     existing = next((m for m in catalog['methods'] if m['id'] == result['id']), None)
     if existing is None: catalog['methods'].append(result)
-    return existing or result, {'items': bindings['items'], **captures}
+    return existing or result, {'items': bindings['items']}
 
 
 def specialize_calls(descriptor, catalog):
@@ -182,7 +105,7 @@ def _executable_operations():
     if not _EXECUTABLE:
         _EXECUTABLE.append(frozenset({'pointXYZ', 'pointOffset', 'planeThroughPointNormal', 'circleProfile','lineBetweenPoints',
                                       'closedPolygonProfile','extrudeClosedProfile','polyline','sphere','cylinder',
-                                      'collectionMap', 'collectionCount', 'loftSurface', 'planarSurface','bilinearSurface',
+                                      'collectionCount', 'loftSurface', 'planarSurface','bilinearSurface',
                                       'surfacePointNormal','interpolatedCurve', *SCALAR_OPERATIONS, *__import__('mtstudio.kernel.geometry_kernel', fromlist=['_']).OPERATION_NAMES}))
     return _EXECUTABLE[0]
 

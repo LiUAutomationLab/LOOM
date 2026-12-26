@@ -14,6 +14,8 @@ from pathlib import Path
 
 from mtstudio.language.mt_written import check_folder
 from mtstudio.studio import step_import as si
+from mtstudio.language.path_scope import mt_files
+from mtstudio.studio.project_places import folder_for
 
 DESCRIPTOR = re.compile(r'(?m)^\s*(?:about|naturalLanguage|descriptor)\s*\{.*\}\s*$')
 
@@ -43,7 +45,7 @@ def _written(folder, project, index, name, fasteners):
         at = Path(at)
         (at / 'stepparts').mkdir()
         si.write_model(at, project, index, name, fasteners)
-        return {path.relative_to(at).as_posix(): path.read_text(encoding='utf-8') for path in at.rglob('*.mt')}
+        return {path.relative_to(at).as_posix(): path.read_text(encoding='utf-8') for path in mt_files(at)}
 
 
 def _data(path):
@@ -146,7 +148,8 @@ def update_project(job, library, stp, original_name, project, keep_joints=True):
             notes.append(f'New in the file: {_named(added)}.' + (' Add it from stepparts where you want it.' if kept and len(added) == 1 else ' Add them from stepparts where you want them.' if kept else ''))
         if removed:
             notes.append(f'No longer in the file: {_named(removed)}. {"Its file is" if len(removed) == 1 else "Their files are"} still in the project.')
-        rebuilt = [slug for slug in changed if (folder / 'library' / f'{slug}.mt').is_file()]
+        converted = folder_for(folder.parents[1], folder.name)
+        rebuilt = [slug for slug in changed if (folder / converted / f'{slug}.mt').is_file()]
         if rebuilt:
             notes.append(f'{_named(rebuilt)} {"was" if len(rebuilt) == 1 else "were"} converted to editable MT from the old file. The editable version is not changed.')
         if fasteners or new.get('skipped_non_solid_instances'):

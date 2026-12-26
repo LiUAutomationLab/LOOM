@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readSource } from './testSource.mjs';
 
 // 2026-12-09: plugins bring agents, Chat commands, agent notes and suggested MCP servers; agents may narrow their tools; Agentic > MCP lists a
 // project's MCP servers, changed only by a person, with plugins' suggestions shown beside an Add button (never added on their own).
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const workspace = read('./src/agentic/AgenticWorkspace.jsx'), card = read('./src/agentic/McpServersCard.jsx'), plugins = read('./src/PluginsSettings.jsx'), agents = read('./src/agentic/AgentsPages.jsx');
 
 test('the MCP page shows the servers card for the chosen project', () => {
   assert.match(workspace, /import McpServersCard from '\.\/McpServersCard\.jsx';/);
-  assert.match(workspace, /<OutsideAgentsSettings onError=\{reportError\} \/><McpServersCard \{\.\.\.shared\} Picker=\{ProjectPicker\}/);
+  assert.match(workspace, /tab === 'tools' \? <McpServersCard \{\.\.\.shared\} Picker=\{Picker\}/);
 });
 
 test('servers are changed through the one person-only route, and a suggestion is only added on a click', () => {

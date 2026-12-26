@@ -448,12 +448,27 @@ def propose(root: Path, context: dict, answer: str, progress=None) -> dict | Non
     guarded = rule_guards.check_source(root, source_path, before, after)
     if rule_guards.failures(guarded):
         return {**result, 'problems': rule_guards.failures(guarded), 'stage': 'guard', 'proposed_source': after, 'guards': guarded}
+    from mtstudio.harness import change_only
+    from mtstudio.studio.chat import view_note
+    only = view_note.allowed(context.get('marks'))   # "change only this": the same lock a build is held to
+    if only:
+        try:
+            refused = change_only.Lock(root, source_path, before, only).refuse(after)
+        except ValueError as error:
+            refused = str(error)
+        if refused:
+            return {**result, 'problems': [f'{refused} {change_only.HINT}'], 'stage': 'guard', 'proposed_source': after}
     result['guards'] = guarded   # warnings only (rejected before): they travel with the proposal to the card
     say('Building and measuring the part')
     measured = measure(root, source_path, after)
     if not measured.get('builds'):
         return {**result, 'problems': ['It does not build: ' + quote_build_error(str(measured.get('error', ''))[:500], after)], 'stage': 'build',
                 'proposed_source': after}
+    if only:   # and every other body, before and after: what moved all the same is on the card
+        say('Comparing the other parts')
+        others = change_only.others_changed(root, source_path, before, after, only)
+        if others:
+            result['guards'] = [*guarded, change_only.guard(others, only)]
     say('Measuring the file as it was, and listing the steps')
     base = _measure_cached(root, source_path, before)
     commands = to_commands(root, source_path, before, after)
@@ -581,6 +596,7 @@ def read_source(source: str, module: str = '', lines: str = '', limit: int = 120
       inputs_of: what a module or value uses (its own statements and the declaration of every name they reference);
       component: read another file instead, read-only: a component of this assembly (its module name, its class, or a library path).
         With nothing else asked, a component gives its declarations (an index of the file) or, when short, its whole text.
+      nothing: the open source from its first line, as far as the limit.
     """
     from mtstudio.language import mt_reference_index
     shown_path = ''
@@ -629,8 +645,10 @@ def read_source(source: str, module: str = '', lines: str = '', limit: int = 120
         else:   # an index of the part: its header, sections, parameters, outputs and module declarations, numbered
             wanted = [i for i, row in enumerate(rows) if LOCATE_LINE.match(row)]
             extra = {'index': True, 'note_index': 'Only the declarations are shown: read the lines you need with lines, module, users_of or inputs_of and the same component.'}
-    else:
-        raise ValueError('Give a module name, lines as "start-end" (1-based), users_of or inputs_of a name, or a component to read.')
+    else:   # nothing named: the file from its first line (it used to be refused, and the next call always asked for exactly this)
+        wanted = list(range(len(rows)))
+        if len(rows) > limit:
+            extra = {'note_index': f'The first {limit} lines of {len(rows)}: read on with lines "{limit + 1}-{min(len(rows), 2 * limit)}", or name a module.'}
     shown, previous = [], None
     for i in wanted[:limit]:
         if previous is not None and i != previous + 1:
@@ -641,15 +659,18 @@ def read_source(source: str, module: str = '', lines: str = '', limit: int = 120
     if component:
         note = (f'{shown_path} is a component file, read-only here: a change to it is made in that file, not in the open one. '
                 + extra.pop('note_index', ''))
+    elif extra.get('note_index'):
+        note = f"{note} {extra.pop('note_index')}"
     return {'lines': '\n'.join(shown), 'total_lines': len(rows), 'cut': len(wanted) > limit, 'note': note.strip(),
             **({'file': shown_path} if shown_path else {}), **extra}
 
 
 def component_source(root, source: str, source_path: str, component: str) -> tuple[str, str]:
     """(library-relative path, text) of a component file an assembly uses, read-only. The component is named by its module (instance) name in
-    the open source, its class (RoadBike.library.Frame, or Frame when the open file's project has one), or its path in the library. Only a
+    the open source, its class (RoadBike.Parts.Made.Frame, or Frame when the open file's project has one), or its path in the library. Only a
     .mt file inside the library is read: an absolute path, `..` or a link that leaves it is refused."""
     from mtstudio.language.mt_source_document import read_source as read_file
+    from mtstudio.studio.project_places import part_file
     if root is None:
         raise ValueError('Reading a component needs the library; it is not available here.')
     library_root = Path(root).resolve()
@@ -667,7 +688,7 @@ def component_source(root, source: str, source_path: str, component: str) -> tup
         here = Path(source_path or '').parent
         candidates = ['User Library/' + '/'.join(parts) + '.mt']
         if source_path:
-            candidates += [(here / 'library' / (parts[-1] + '.mt')).as_posix(), (here / (parts[-1] + '.mt')).as_posix()] if len(parts) == 1 else []
+            candidates += [*([part_file(library_root, Path(source_path).parts[1], parts[-1])] if source_path.startswith('User Library/') and len(Path(source_path).parts) > 2 else []), (here / (parts[-1] + '.mt')).as_posix()] if len(parts) == 1 else []
         candidates.append(class_name)   # the library's own resolver: Standard Library order prefixes, short names
     for candidate in candidates:
         relative = candidate

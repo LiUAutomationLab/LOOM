@@ -1,9 +1,9 @@
 MT AnnularSectorProfile {
-  descriptor { version "0.1"; usage Template; }
-  about { summary "Closed planar polygon of a ring sector in the plane x = centerX: the outer arc from startAngle to endAngle, then the inner arc back. Angles are measured from +y towards +z. The sweep must be below 360 degrees so the polygon stays simple."; useWhen "Use it to create a closed planar polygon for a ring sector with specific inner and outer radii."; }
+  descriptor { version "0.1"; usage Template; implementation Primitive; }
+  about { summary "A ring sector in the plane x = centerX: two true arcs about the centre, at outerRadius and innerRadius from startAngle to endAngle, closed by two straight ends. Angles are measured from +y towards +z. The sweep must be below 360 degrees. points are places along the two arcs (segments + 1 on each, outer arc first); the profile itself does not depend on segments."; useWhen "Use it to create a closed profile for a ring sector with specific inner and outer radii."; }
   outputs {
-    output List<Point> points source steps.points;
-    output ClosedProfile profile source steps.outline.profile;
+    output List<Point> points;
+    output ClosedProfile profile;
   }
   parameters {
     parameter Length centerX default 0 m;
@@ -16,33 +16,6 @@ MT AnnularSectorProfile {
     parameter Integer segments domain [1,63] default 16;
   }
   steps {
-    check inputs.innerRadius < inputs.outerRadius;
-    check inputs.endAngle > inputs.startAngle;
-    check inputs.endAngle - inputs.startAngle < 360 deg;
-    module Geometry.Profiles.ClosedPolygonProfile outline;
-    let List<Point> points = [];
-    let List<Point> innerPoints = [];
-    let Angle step = (inputs.endAngle - inputs.startAngle) / inputs.segments;
-    // Outer arc, start to end. The inner point at the same angle is kept for later.
-    for each k in range(inputs.segments + 1) {
-      let Angle a = inputs.startAngle + k * step;
-      let Real c = cos(a);
-      let Real sn = sin(a);
-      module Geometry.Points.PointXYZ outer;
-      module Geometry.Points.PointXYZ inner;
-      outer.x = inputs.centerX;
-      outer.y = inputs.centerY + inputs.outerRadius * c;
-      outer.z = inputs.centerZ + inputs.outerRadius * sn;
-      inner.x = inputs.centerX;
-      inner.y = inputs.centerY + inputs.innerRadius * c;
-      inner.z = inputs.centerZ + inputs.innerRadius * sn;
-      append outer.point to points;
-      append inner.point to innerPoints;
-    }
-    // Inner arc, end back to start.
-    for each k in range(inputs.segments, -1, -1) {
-      append innerPoints[k] to points;
-    }
-    outline.points = points;
+    operation annularSector;
   }
 }

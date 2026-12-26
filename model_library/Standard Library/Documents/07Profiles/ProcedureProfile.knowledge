@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.ProcedureProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a document of steps in order, such as a work instruction or a test procedure.";
+}

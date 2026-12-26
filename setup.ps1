@@ -196,28 +196,28 @@ function Install-OptionalPackage([string]$package) {
     return $ok
 }
 
-# App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, the helper's Kokoro voice. Kokoro also needs its two voice files.
+# App features (`# optional:` lines): Motion, the mesh tools, PDF drawings, the helper's Phonon voice. Phonon also needs its model.
 function Install-OptionalFeatures {
     $packages = @(Get-OptionalLines 'optional')
     if ($SkipModels -or -not $packages) { return }
     Write-Host 'Optional app features (see the end of requirements.txt):'
-    $kokoro = $false
+    $phonon = $false
     foreach ($package in $packages) {
         $ok = Install-OptionalPackage $package
-        if ($ok -and $package -like 'kokoro-onnx*') { $kokoro = $true }
+        if ($ok -and $package -like 'ptts*') { $phonon = $true }
     }
-    if (-not ($packages | Where-Object { $_ -like 'kokoro-onnx*' })) { return }
-    Write-Host "The helper's Kokoro voice files (about 120 MB, once)..."
+    if (-not ($packages | Where-Object { $_ -like 'ptts*' })) { return }
+    Write-Host "The helper's Phonon voice model (about 200 MB, once)..."
     $failed = $true
-    if ($kokoro) {
+    if ($phonon) {
         $ErrorActionPreference = 'Continue'
-        & $venvPython -m mtstudio.studio.studio_voice --install-kokoro 2>&1 | ForEach-Object { Write-Host "  $_" }
+        & $venvPython -m mtstudio.studio.studio_voice --install 2>&1 | ForEach-Object { Write-Host "  $_" }
         $failed = $LASTEXITCODE -ne 0
         $global:LASTEXITCODE = 0
         $ErrorActionPreference = 'Stop'
     }
-    if ($failed) { Write-Host '  Could not set up Kokoro. This is optional; Oscar uses this computer''s voice instead. Try later: python -m mtstudio.studio.studio_voice --install-kokoro' }
-    else { Write-Host '  Kokoro is ready: Oscar picks it automatically (Settings, Assistant, Oscar speaks).' }
+    if ($failed) { Write-Host '  Could not set up Phonon. This is optional; the helper uses this computer''s voice instead. Try later: python -m mtstudio.studio.studio_voice --install' }
+    else { Write-Host '  Phonon is ready: the helper speaks with it (Settings, Assistant, voice).' }
 }
 try { Install-OptionalFeatures } catch { Write-Host "Optional app features skipped: $($_.Exception.Message)" }
 
@@ -235,14 +235,14 @@ function Install-Extras {
 try { Install-Extras } catch { Write-Host "Opt-in extras skipped: $($_.Exception.Message)" }
 
 # --- Optional Ollama models (`# ollama:` lines of requirements.txt) ---
-# The helper's voice (phonon) is optional: it needs Ollama 0.40.9 or later and, for now, Apple Silicon. Setup tries to pull each listed
-# model, says plainly if it cannot, and carries on. Modelling never depends on it; Oscar then uses this computer's own voice.
+# None are listed now (the helper's Phonon voice runs through ptts, an `# optional:` line). Setup tries to pull each listed model, says
+# plainly if it cannot, and carries on.
 function Install-OptionalModels {
     $models = @(Get-OptionalLines 'ollama')
     if ($SkipModels -or -not $models) { return }
     $ollama = Get-Command ollama -ErrorAction SilentlyContinue
     if (-not $ollama) {
-        Write-Host 'Optional: install Ollama (https://ollama.com) if you want Oscar to speak with the phonon voice. Until then he uses this computer''s voice.'
+        Write-Host 'Optional: install Ollama (https://ollama.com) for the models listed in requirements.txt.'
         return
     }
     foreach ($model in $models) {
@@ -254,9 +254,9 @@ function Install-OptionalModels {
         $ErrorActionPreference = 'Stop'
         if ($failed) {
             $reason = ($output -split "`n" | Where-Object { $_ -match 'Error' } | Select-Object -Last 1)
-            Write-Host "  Could not pull ${model}: $("$reason".Trim()). This is optional; Oscar uses this computer's voice instead."
+            Write-Host "  Could not pull ${model}: $("$reason".Trim()). This is optional."
         } else {
-            Write-Host "  $model is ready. Choose it in Settings, Assistant, Oscar speaks."
+            Write-Host "  $model is ready."
         }
     }
 }

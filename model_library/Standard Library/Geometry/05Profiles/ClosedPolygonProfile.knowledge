@@ -4,5 +4,7 @@ knowledge Geometry.Profiles.ClosedPolygonProfile {
   notFor "the first point listed again at the end: list each corner once; the profile closes itself";
   source "input meanings drafted by Claude from each class's own summary, 2026-11-29; not reviewed by a person";
   input points "the polygon corners in order, each vertex given once";
+  input cornerRadius "rounds every corner with a true arc of this radius; 0 leaves the corners sharp";
+  input cornerSegments "how many straight pieces stand for each corner arc where a tool needs straight sides (a lofted bend); the profile keeps true arcs";
   aliases { "closed polygon"; "polygon profile"; "polyline outline"; }
 }

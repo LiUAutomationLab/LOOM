@@ -48,7 +48,7 @@ export function configurationChanges(configuration, parameters = []) {
 
 // One line per sweep row for the table: value, status, volume and overall size (in display units when given).
 export function sweepRowText(row, format = null) {
-  if (!row.ok) return { status: 'fails', detail: row.error || 'The model did not build' };
+  if (!row.ok) return row.refused ? { status: 'refused', detail: row.error || 'Not a value this parameter takes' } : { status: 'fails', detail: row.error || 'The model did not build' };
   if (format) return { status: 'ok', detail: `${formatVolume(row.volume, format.units, format.decimals)}${row.size ? ' · ' + formatSize(row.size, format.units, format.decimals) : ''}` };
   const size = row.size ? row.size.map(v => Number(v.toPrecision(3))).join(' × ') + ' m' : '';
   return { status: 'ok', detail: `${Number(row.volume.toPrecision(4))} m³${size ? ' · ' + size : ''}` };

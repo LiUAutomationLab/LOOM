@@ -20,9 +20,11 @@ import os
 import re
 from types import SimpleNamespace
 
-VIEW_TOOLS = {'view_look': 'view.look', 'view_move': 'view.move', 'view_pick': 'view.pick', 'view_from_window': 'view.from_window'}
+VIEW_TOOLS = {'view_look': 'view.look', 'view_move': 'view.move', 'view_pick': 'view.pick', 'view_from_window': 'view.from_window', 'view_compare_outline': 'view.compare_outline',
+              'view_select': 'view.select', 'view_person_selection': 'view.person_selection'}   # select faces and read the person's selection, as design agents do (TL-014)
 LABELS = {'view_look': 'Looking at the model', 'view_move': 'Moving the view', 'view_pick': 'Picking in the view',
-          'view_from_window': 'Looking at your view'}
+          'view_from_window': 'Looking at your view', 'view_compare_outline': 'Comparing with the picture',
+          'view_select': 'Selecting in the view', 'view_person_selection': 'Reading your selection'}
 LEFT_OUT = {'source_path', 'width', 'height', 'paths', 'section_flip'}   # the Chat looks at the open model only, at one picture size
 LOOK_WORDS = re.compile(r'\b(look|looks|looking|picture|visib\w+|view|cut ?away|section view|cross[- ]section|inside|which side|which way|'
                         r'wrong side|do you see|can you see|what you see|i am looking|i\'m looking|this face|this edge|this side|show me the|'
@@ -86,7 +88,7 @@ def discover(root, project):
 
 
 def contracts() -> dict:
-    from mtstudio.harness import tools, view_tools   # noqa: F401  (importing view_tools registers them)
+    from mtstudio.harness import select_tools, tools, view_tools   # noqa: F401  (importing registers them; select_tools: view.select, view.person_selection)
     rows = {}
     for row in tools.schemas(ids=list(VIEW_TOOLS.values())):
         spec = row['function']
@@ -115,7 +117,7 @@ class Eyes:
 
     def run(self, name: str, arguments: dict) -> dict:
         """The tool's facts. The picture, if the tool drew one, is kept in `self.picture` (a data URL) and not in the result."""
-        from mtstudio.harness import tools, view_tools   # noqa: F401
+        from mtstudio.harness import select_tools, tools, view_tools   # noqa: F401
         try:
             data = dict(tools.call(VIEW_TOOLS[name], self._context(), arguments)['data'])
         except tools.ToolError as error:

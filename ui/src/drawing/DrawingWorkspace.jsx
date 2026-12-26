@@ -8,6 +8,7 @@ import { changedPaths } from '../documents/documentDraft.js';
 import { LayoutPanel } from './DrawingPanels.jsx';
 import SheetViewer from './SheetViewer.jsx';
 import './drawing.css';
+import { t } from '../i18n/index.js';
 
 const SELECTED_KEY = 'mt-drawing.selected';   // the open drawing, shared by Documents > Drawing and Review > Drawing check
 const remember = path => { try { if (path) localStorage.setItem(SELECTED_KEY, path); } catch { /* not remembered */ } };
@@ -178,13 +179,13 @@ export default function DrawingWorkspace({ sourcePath, setNotice, setProblems })
   const highlight = pickedRoles.map(role => `.drawing-paper [data-role="${role.replace(/"/g, '')}"]`).join(', ');
   const highlightCss = highlight ? `${highlight} { stroke: #e5484d !important; fill: #e5484d; }` : '';
   return <div className="drawing-workspace checking">
-    <nav className="drawing-list" aria-label="Drawings">
+    <nav className="drawing-list" aria-label={t('Drawings')}>
       {groups.map(group => <section key={group.title}><h3>{group.title}</h3>
-        {group.rows.length === 0 && <p className="drawing-hint">{subject && group.title.startsWith('Drawings of') ? 'None yet. Make one in Documents > Drawing.' : 'None.'}</p>}
+        {group.rows.length === 0 && <p className="drawing-hint">{subject && group.title.startsWith('Drawings of') ? 'None yet. Make one in Documents > Drawing.' : t('None.')}</p>}
         {group.rows.map(row => <button type="button" key={row.source_path} className={row.source_path === selected ? 'active' : ''} title={row.source_path}
           onClick={() => setSelected(row.source_path)}>
-          <FileText size={14} /><span><strong>{row.id || row.name}</strong><small>{row.title || row.name} · rev {row.revision || '-'} · {row.status || 'draft'}</small></span>
-          {row.out_of_date && <em className="drawing-stale" title={`Saved after this drawing: ${(row.changed_parts || []).join(', ') || 'the model'}. Draw it again and check it.`}>Out of date</em>}</button>)}
+          <FileText size={14} /><span><strong>{row.id || row.name}</strong><small>{row.title || row.name} {t('· rev')} {row.revision || '-'} · {row.status || 'draft'}</small></span>
+          {row.out_of_date && <em className="drawing-stale" title={`Saved after this drawing: ${(row.changed_parts || []).join(', ') || 'the model'}. Draw it again and check it.`}>{t('Out of date')}</em>}</button>)}
       </section>)}
     </nav>
     <main className="drawing-centre">
@@ -192,31 +193,31 @@ export default function DrawingWorkspace({ sourcePath, setNotice, setProblems })
       <SheetViewer svg={result?.svg} sheet={result?.sheet} busy={busy} />
       <LayoutPanel layout={result?.layout} critique={critique} asking={asking} onAsk={askModel} picked={picked} canApply={false}
         onPick={roles => setPicked(current => JSON.stringify(current) === JSON.stringify(roles) ? null : roles)} />
-      {(problems.length > 0 || warnings.length > 0) && <ul className="drawing-messages" aria-label="Drawing problems">
+      {(problems.length > 0 || warnings.length > 0) && <ul className="drawing-messages" aria-label={t('Drawing problems')}>
         {problems.map(text => <li key={`p${text}`} className="problem">{text}</li>)}
         {warnings.map(text => <li key={`w${text}`} className="warning">{text}</li>)}
       </ul>}
     </main>
-    <aside className="drawing-source drawing-check" aria-label="Drawing check">
-      <header><strong>{selected ? selected.split('/').pop() : 'No drawing open'}</strong>
+    <aside className="drawing-source drawing-check" aria-label={t('Drawing check')}>
+      <header><strong>{selected ? selected.split('/').pop() : t('No drawing open')}</strong>
         <span className="drawing-actions">
-          <button type="button" title="Check again" disabled={!selected || busy} onClick={() => render(selected, text)}><RefreshCw size={14} /></button>
+          <button type="button" title={t('Check again')} disabled={!selected || busy} onClick={() => render(selected, text)}><RefreshCw size={14} /></button>
           <button type="button" title="Open in Documents > Drawing to change it" disabled={!selected} onClick={() => window.dispatchEvent(new CustomEvent('mt-action', { detail: { action: 'drawing:edit' } }))}><PencilLine size={14} /></button>
         </span></header>
       {selected ? <div className="drawing-check-body">
         <section className="signoff">
-          <div><small>Status</small><strong>{result?.descriptor?.status || 'draft'}</strong></div>
-          <div><small>Revision</small><strong>{result?.descriptor?.revision || '-'}</strong></div>
-          <div><small>Drawn by</small><strong>{result?.descriptor?.drawnBy || '-'}</strong></div>
-          <div><small>Checked by</small><strong>{result?.descriptor?.checkedBy || '-'}</strong></div>
-          <div><small>Approved by</small><strong>{result?.descriptor?.approvedBy || '-'}</strong></div>
+          <div><small>{t('Status')}</small><strong>{result?.descriptor?.status || 'draft'}</strong></div>
+          <div><small>{t('Revision')}</small><strong>{result?.descriptor?.revision || '-'}</strong></div>
+          <div><small>{t('Drawn by')}</small><strong>{result?.descriptor?.drawnBy || '-'}</strong></div>
+          <div><small>{t('Checked by')}</small><strong>{result?.descriptor?.checkedBy || '-'}</strong></div>
+          <div><small>{t('Approved by')}</small><strong>{result?.descriptor?.approvedBy || '-'}</strong></div>
           <span className="signoff-actions">
-            <button type="button" className="button" onClick={() => signOff('checked')}><Check size={14} />Mark checked</button>
-            <button type="button" className="button" disabled={!redraw?.passed} title={redraw?.passed ? 'Release this revision' : 'The redraw test must pass first'} onClick={() => signOff('release')}><Stamp size={14} />Release</button>
+            <button type="button" className="button" onClick={() => signOff('checked')}><Check size={14} />{t('Mark checked')}</button>
+            <button type="button" className="button" disabled={!redraw?.passed} title={redraw?.passed ? t('Release this revision') : t('The redraw test must pass first')} onClick={() => signOff('release')}><Stamp size={14} />{t('Release')}</button>
           </span>
         </section>
         <RedrawReport redraw={redraw} picked={picked} onPick={role => setPicked(current => current === role ? null : role)} />
-      </div> : <p className="drawing-hint">Pick a drawing on the left. <InfoTip about="Review">Review only checks and signs off. You change a drawing in Documents &gt; Drawing.</InfoTip></p>}
+      </div> : <p className="drawing-hint">{t('Pick a drawing on the left.')} <InfoTip about={t('Review')}>Review only checks and signs off. You change a drawing in Documents &gt; Drawing.</InfoTip></p>}
     </aside>
   </div>;
 }

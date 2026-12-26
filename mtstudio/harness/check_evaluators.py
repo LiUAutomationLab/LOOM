@@ -1,6 +1,6 @@
 """Evaluators over the Review checks of 2026-12-13: section properties, tolerance stacks, 3D printing, symmetry, gaps and walls, watched values.
 
-Review > Inspect shows the same analyses to a person (mtstudio/studio/studio_checks.py); both call the same kernel code.
+The Analysis workspace shows the same analyses to a person (mtstudio/studio/studio_checks.py); both call the same kernel code.
 """
 from __future__ import annotations
 
@@ -20,7 +20,8 @@ def _parts(context, body=''):
             raise NotApplicable(f'The model has no body {body}. It has: {", ".join(name for name, _, _ in rows[:20])}.')
         rows = named
     if not rows:
-        raise NotApplicable('The model produced no solids to measure.')
+        said = context.built()[1]
+        raise NotApplicable('The model produced nothing to measure.' + (f' The build says: {str(said[0])[:200]}' if said else ''))
     return rows
 
 
@@ -95,7 +96,7 @@ def _print(context, up, overhang, wall, body):
 def _symmetry(context, tolerance, body):
     from mtstudio.kernel.geometry_symmetry import symmetry
     planes = symmetry([(name, shape) for name, shape, _ in _parts(context, body)], max(float(tolerance), 1e-7))['planes']
-    exact, nearly = [row for row in planes if row['symmetric']], [row for row in planes if not row['symmetric']]
+    exact, nearly = [row for row in planes if row['symmetric']], [row for row in planes if row.get('level') == 'nearly']   # REV-003: a plane tried and not symmetric is not 'nearly'
     say = lambda row: f'normal {tuple(round(c, 4) for c in row["normal"])} through {_mm(row["point_m"])}'
     return [measurement('symmetry_planes', len(exact), 'count', note='; '.join(say(row) for row in exact[:6])),
             measurement('nearly_symmetric_planes', len(nearly), 'count', findings=[
@@ -172,6 +173,67 @@ def _watched(context):
 BODY = {'type': 'text', 'default': '', 'description': 'One body by its name (or a wildcard such as bracket*); empty is every body'}
 
 
+# ---- audit REV-027 (2026-12-19): the Review checks agents could not call. Each runs the same analysis the Inspect panel shows.
+def _panel(context, kind, options):
+    from mtstudio.studio.studio_analysis import run_analysis
+    return run_analysis(str(context.root), context.source_path, kind, options, context.source)
+
+
+def _value(result, label, default=None):
+    return next((row[1] for row in result.get('summary') or [] if row and row[0] == label), default)
+
+
+DIRECTION = {'+X': (1, 0, 0), '-X': (-1, 0, 0), '+Y': (0, 1, 0), '-Y': (0, -1, 0), '+Z': (0, 0, 1), '-Z': (0, 0, -1)}
+
+
+def _reach(context, directions):
+    names = [word.strip().upper() for word in str(directions or '+Z').replace(';', ',').split(',') if word.strip()]
+    wrong = [name for name in names if name not in DIRECTION]
+    if wrong or not names:
+        raise NotApplicable(f'Directions must be among +X, -X, +Y, -Y, +Z, -Z (got {", ".join(wrong) or "none"}).')
+    result = _panel(context, 'accessibility', {'directions': [DIRECTION[name] for name in names]})
+    reached, blocked = _value(result, 'Area reached', 0.0) or 0.0, _value(result, 'Area blocked', 0.0) or 0.0
+    worst = sorted(result.get('rows') or [], key=lambda row: -(row.get('blocked_m2') or 0))[:4]
+    return [measurement('reached_area', reached, 'm2', note=f'From {", ".join(names)}.'),
+            measurement('blocked_area', blocked, 'm2', findings=[finding(row['body'], f'{row["blocked_m2"] * 1e6:.4g} mm2 faces the tool but something is in the way') for row in worst if row.get('blocked_m2')])]
+
+
+def _tolerance_status(context):
+    result = _panel(context, 'tolerance-status', {})
+    rows = result.get('rows') or []
+    count = lambda state: sum(1 for row in rows if row.get('state') == state)
+    return [measurement('faces_toleranced', count('Fully toleranced'), 'count', note=f'{len(rows)} faces in all.'),
+            measurement('faces_partly_toleranced', count('Partly toleranced'), 'count'),
+            measurement('faces_general_only', count('General tolerance only'), 'count')]
+
+
+def _compare_version(context, revision):
+    try:
+        result = _panel(context, 'compare', {'against': 'version', 'revision': str(revision or 'HEAD')})
+    except ValueError as error:      # no versions (outside a project, or a new file): not a failure of the model
+        raise NotApplicable(str(error)) from error
+    added, removed = (_value(result, label, 0.0) or 0.0 for label in ('Added', 'Removed'))
+    return [measurement('added_volume', added, 'm3', note=f'Against version {str(revision or "HEAD")[:10]}.'), measurement('removed_volume', removed, 'm3'),
+            measurement('same_shape', 1 if _value(result, 'Same shape') == 'yes' else 0, 'count', note='1 when nothing was added or removed.')]
+
+
+def _repair(context):
+    result = _panel(context, 'repair', {})
+    rows = result.get('rows') or []
+    return [measurement('invalid_bodies', _value(result, 'Invalid', 0) or 0, 'count', findings=[finding(row['body'], row['advice']) for row in rows if row.get('advice') != 'nothing to repair'][:8]),
+            measurement('bodies_with_small_solids', _value(result, 'With small solids', 0) or 0, 'count')]
+
+
+def _fitting(context):
+    from mtstudio.studio import fitting_checks
+    meshes, _ = context.built()
+    fit = fitting_checks.for_agent(fitting_checks.look_closer(fitting_checks.fitting(meshes, fitting_checks.source_of(context)), meshes))
+    if not fit['fits']:
+        raise NotApplicable(fit['why'])
+    left = '; '.join(f'{name}: {why}' for name, why in (fit.get('does_not_fit') or {}).items())
+    return [measurement('fitting_checks', len(fit['fits']), 'count', note=f'Open: {fit["open"]}. Fits: ' + '; '.join(f'{row["evaluator"]} ({row["why"]})' for row in fit['fits']) + (f'. Does not fit: {left}' if left else ''))]
+
+
 def register_checks():
     solids = {'requires': ('model', 'solids'), 'fidelity': 0}
     register(Evaluator('section.properties', 'Section properties', 'What a cross-section resists: area, second moments of area (mm4) and section modulus where a plane cuts the model.',
@@ -185,7 +247,7 @@ def register_checks():
                         Output('stack_likely_min', 'm', 'number', 'Low end of the likely range (three sigma)'), Output('stack_likely_max', 'm', 'number', 'High end of the likely range (three sigma)'),
                         Output('stack_ok', '', 'bool', 'The worst case stays inside the limits'), Output('stack_yield', '%', 'number', 'Share of assemblies inside the limits')),
                        _stack, requires=('model',), fidelity=2, cost={'seconds': 0.2, 'money': 0.0},
-                       args={'name': {'type': 'text', 'default': '', 'description': 'A stack saved with the project (Review > Tolerance stack-up)'},
+                       args={'name': {'type': 'text', 'default': '', 'description': 'A stack saved with the project (Analysis > Check > Tolerance stack-up)'},
                              'rows': {'type': 'text', 'default': '', 'description': 'Or the rows, in mm: "+40 +/-0.1 box depth; -38 +0.2/-0.1 board; -1.6 iso m washer"'},
                              'low_mm': {'type': 'number', 'default': None, 'description': 'Smallest result allowed, mm (with rows)'}, 'high_mm': {'type': 'number', 'default': None, 'description': 'Largest result allowed, mm (with rows)'}}))
     register(Evaluator('print.check', '3D print check', 'Whether parts print as they stand: overhanging area, support needed, contact with the bed, thin walls, and a better way up.',
@@ -208,6 +270,22 @@ def register_checks():
     register(Evaluator('watch.values', 'Watched values', 'The values a person watches on this model, what they are now and which have left their range.',
                        (Output('watched_values', 'count', 'number', 'Values watched'), Output('out_of_range', 'count', 'number', 'Values outside their range'), Output('not_measured', 'count', 'number', 'Values that could not be measured')),
                        _watched, cost={'seconds': 10.0, 'money': 0.0}, **solids))
+
+    register(Evaluator('accessibility.reach', 'Tool reach', 'How much of the surface a tool, or a moulding pull, reaches from the given directions, and how much faces it but is blocked.',
+                       (Output('reached_area', 'm2', 'number', 'Area reached'), Output('blocked_area', 'm2', 'number', 'Area facing the tool but blocked')), _reach,
+                       cost={'seconds': 6.0, 'money': 0.0}, args={'directions': {'type': 'text', 'default': '+Z', 'description': 'Directions, comma separated: +X, -X, +Y, -Y, +Z, -Z'}}, **solids))
+    register(Evaluator('tolerance.status', 'Tolerance status', 'How many faces carry their own tolerance (size, form, finish), how many only partly, and how many only the general tolerance.',
+                       (Output('faces_toleranced', 'count', 'number', 'Faces fully toleranced'), Output('faces_partly_toleranced', 'count', 'number', 'Faces partly toleranced'),
+                        Output('faces_general_only', 'count', 'number', 'Faces with the general tolerance only')), _tolerance_status, cost={'seconds': 3.0, 'money': 0.0}, **solids))
+    register(Evaluator('model.compare_version', 'Compare with a version', 'The volume added and removed since a saved version of the model (HEAD: the last commit).',
+                       (Output('added_volume', 'm3', 'number', 'Volume added'), Output('removed_volume', 'm3', 'number', 'Volume removed'), Output('same_shape', 'count', 'number', '1 when the shape is the same')),
+                       _compare_version, cost={'seconds': 8.0, 'money': 0.0}, args={'revision': {'type': 'text', 'default': 'HEAD', 'description': 'The version: HEAD or a commit'}}, **solids))
+    register(Evaluator('model.repair', 'Repair report', 'Bodies that are not valid or carry small solids, and whether RepairSolid would mend them.',
+                       (Output('invalid_bodies', 'count', 'number', 'Bodies that are not valid'), Output('bodies_with_small_solids', 'count', 'number', 'Bodies with small solids')),
+                       _repair, cost={'seconds': 3.0, 'money': 0.0}, **solids))
+
+    register(Evaluator('model.fitting_checks', 'Checks that fit', 'Which checks fit the open model (one part, a bent plate, sheet metal, an assembly), and which cannot run and why. Ask this first when asked to check or analyse a model without saying what for.',
+                       (Output('fitting_checks', 'count', 'number', 'Checks that fit, listed in the note'),), _fitting, requires=('model',), fidelity=0, cost={'seconds': 3.0, 'money': 0.0}))
 
 
 register_checks()

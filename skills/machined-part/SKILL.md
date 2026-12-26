@@ -41,9 +41,9 @@ centres on the top face. Eight parameters, six feature steps, volume 44069.7 mm3
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun any with `/check <id>`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun any with `/check <id>`.
 
 - `model.builds`: it builds, no warnings, one body.
-- `geometry.mass`: the volume is your hand estimate (the profile's area x its length, minus pockets, minus each hole as pi r^2 x depth).
+- `geometry.mass` after each feature: a pocket or hole takes off about the material it removes, never more than the stock it cuts.
 - `part.shape`: `holes` is the number of holes the task asks for, and the box sides are the stock sizes.
 - `model.tree_style`: 0 issues (no primitives cut away, no copied holes); `sketch.validity`: every sketch closes.

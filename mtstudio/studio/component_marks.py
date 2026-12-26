@@ -18,6 +18,11 @@ NAME = re.compile(r'"([A-Za-z_]\w*)"')
 _files: dict[str, tuple] = {}      # path: (time and size of the file, its marks)
 
 
+def _of_file(source: str) -> dict:
+    from mtstudio.studio.assembly_mates import welded_together
+    return {**marks_of(source), 'welded': welded_together(source)}
+
+
 def marks_of(source: str) -> dict[str, list[str]]:
     """{mark: [component names]} of an assembly's text."""
     if not any(mark in source for mark in MARKS):
@@ -30,17 +35,17 @@ def marks_of(source: str) -> dict[str, list[str]]:
     return {mark: list(dict.fromkeys(NAME.findall(descriptor.get(mark) or ''))) for mark in MARKS}
 
 
-def _marks_in(root: Path, relative: str) -> dict[str, list[str]]:
+def _marks_in(root: Path, relative: str) -> dict:
     path = root / relative
     try:
         stat = path.stat()
         stamp = (stat.st_mtime_ns, stat.st_size)
         held = _files.get(str(path))
         if held is None or held[0] != stamp:
-            held = _files[str(path)] = (stamp, marks_of(path.read_text(encoding='utf-8')))
+            held = _files[str(path)] = (stamp, _of_file(path.read_text(encoding='utf-8')))
         return held[1]
     except (OSError, ValueError):
-        return {mark: [] for mark in MARKS}
+        return {**{mark: [] for mark in MARKS}, 'welded': False}
 
 
 def mark(wireframe, root, source: str) -> None:
@@ -61,6 +66,8 @@ def mark(wireframe, root, source: str) -> None:
             marks = own if parent == main else _marks_in(root, files[parent]) if files.get(parent, 'Standard Library/').startswith('User Library/') else None
             if marks:
                 found.update({kind: marked(link, chain) if kind == ONE_LINE else True for kind in MARKS if last_name(path) in marks[kind]})      # the outermost one that is one line wins
+            if files[path].startswith('User Library/') and _marks_in(root, files[path])['welded']:      # its parts are all welded together: one item here
+                found[ONE_LINE] = {**marked(link, chain), 'welded': True}
         if found or any(kind in mesh for kind in MARKS):
             mesh = {**{key: value for key, value in mesh.items() if key not in MARKS}, **{kind: found[kind] for kind in MARKS if kind in found}}
         out.append(mesh)

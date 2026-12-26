@@ -548,6 +548,20 @@ def piping_drawing_source(subject_path, line, name, today=None, projection=None,
     return re.sub(r'  notes \{.*?\}\n', '', source, flags=re.S)
 
 
+def fabrication_drawing_source(subject_path, name=None, today=None, assembly=False, general=None, projection=None, standard=None):
+    """The source of a fabrication drawing of `subject_path`: a landscape sheet (as large as its tables need) with the standard views and the overall sizes, the
+    bill of materials with its balloons, the welds, the frame cut list and a flat pattern with its bend table for each sheet part. It is the
+    Fabrication sheet as a drawing (Production audit PRD-042): one that can be edited, revised and released like any other."""
+    stem = Path(subject_path).stem
+    source = new_drawing_source(subject_path, name=name or f'{stem}Fabrication', today=today, assembly=assembly, general=general,
+                                projection=projection, standard=standard)
+    source = source.replace(' approvedBy "";', ' approvedBy ""; documentType "Fabrication drawing";', 1).replace(' documentType "Assembly drawing"; documentType', ' documentType', 1)
+    source = re.sub(r'summary "[^"]*";', lambda _: f'summary {json.dumps(f"Fabrication drawing of {stem}: views, parts list, welds, cut list and flat patterns.")};', source, count=1)
+    source = source.replace('sheet { size auto;', 'sheet { size auto; orientation landscape;', 1)      # A3 or larger: the cut list and bend tables fit
+    views = '  views { view V1 front; view V2 top; view V3 left; view V4 iso; flat auto; }\n  annotations { dimensions overall; bom parts; welds on; }\n'
+    return re.sub(r'  views \{.*?\}\n(  annotations \{.*?\}\n)?', lambda _: views, source, count=1, flags=re.S)
+
+
 def new_drawing_source(subject_path, name=None, today=None, assembly=False, general=None, projection=None, standard=None):
     """The source of a new drawing of `subject_path` (a library-relative path), with the standard views. An assembly gets a general
     assembly drawing instead: its document type says so, the views are the side elevation and an isometric without hidden lines, and

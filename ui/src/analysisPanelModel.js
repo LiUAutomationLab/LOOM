@@ -5,12 +5,13 @@ import { formatArea, formatLength, formatVolume } from './format.js';
 export const ACTION_KINDS = {
   'inspect:measure': 'measure', 'inspect:section': 'section', 'inspect:mass': 'mass', 'inspect:centre-of-mass': 'mass', 'inspect:draft': 'draft',
   'inspect:thickness': 'thickness', 'inspect:accessibility': 'accessibility', 'inspect:components': 'components', 'inspect:curvature': 'curvature',
-  'inspect:comb': 'comb', 'inspect:isocurves': 'isocurves', 'inspect:min-radius': 'min-radius', 'inspect:zebra': 'zebra', 'inspect:environment': 'environment',
+  'inspect:comb': 'comb', 'inspect:control-points': 'control-points', 'inspect:isocurves': 'isocurves', 'inspect:min-radius': 'min-radius', 'inspect:zebra': 'zebra', 'inspect:environment': 'environment',
   'inspect:continuity': 'continuity', 'inspect:contact': 'contact', 'inspect:compare': 'compare', 'inspect:self-intersection': 'self-intersection',
-  'inspect:proximity': 'proximity', 'inspect:geometry': 'geometry', 'inspect:repair': 'repair', 'inspect:dependents': 'dependents', 'inspect:design': 'design',
+  'inspect:proximity': 'interference',   /* audit REV-006: Proximity is Interference with "closer than" */ 'inspect:geometry': 'geometry', 'inspect:repair': 'repair', 'inspect:dependents': 'dependents', 'inspect:design': 'design',
   'inspect:interference': 'interference', 'inspect:hole-alignment': 'hole-alignment',
   'inspect:by-value': 'by-value', 'inspect:print-check': 'print-check', 'inspect:symmetry': 'symmetry', 'inspect:stack': 'stack', 'inspect:watched': 'watched', 'inspect:quality': 'quality', 'inspect:tolerance-status': 'tolerance-status',
   'inspect:sheet-check': 'sheet-check',   // audit SM-015: the sheet rules drawn on the part
+  'inspect:checklist': 'checklist',   // audit REV-020: the checks that apply, in one go, against the project's profile
 };
 
 /** The analysis a ribbon (or right-click menu) action opens, or null when the action is not one of the panel's. */
@@ -18,10 +19,10 @@ export const analysisKindOf = action => ACTION_KINDS[String(action || '')] || nu
 
 export const KIND_GROUPS = [
   ['Measure', [['measure', 'Measure'], ['section', 'Section on plane'], ['mass', 'Mass properties']]],
-  ['Check', [['quality', 'Build quality'], ['interference', 'Interference'], ['hole-alignment', 'Hole alignment'], ['stack', 'Tolerance stack-up'], ['tolerance-status', 'Tolerance status'], ['watched', 'Watched values'], ['print-check', '3D print check'], ['symmetry', 'Symmetry'], ['by-value', 'Colour by value'], ['contact', 'Check contact'], ['proximity', 'Proximity'], ['compare', 'Compare bodies'], ['draft', 'Draft analysis'], ['thickness', 'Thickness'],
+  ['Check', [['checklist', 'Review checklist'], ['quality', 'Build quality'], ['interference', 'Clearance and contact'], ['hole-alignment', 'Hole alignment'], ['stack', 'Tolerance stack-up'], ['tolerance-status', 'Tolerance status'], ['watched', 'Watched values'], ['print-check', '3D print check'], ['symmetry', 'Symmetry'], ['by-value', 'Colour by value'], ['contact', 'Contact area'], ['compare', 'Compare bodies'], ['draft', 'Draft analysis'], ['thickness', 'Thickness'],
     ['accessibility', 'Accessibility'], ['components', 'Component colours'], ['geometry', 'Geometry check'], ['self-intersection', 'Self-intersection'], ['repair', 'Repair report'],
     ['sheet-check', 'Sheet check']]],
-  ['Surface quality', [['zebra', 'Zebra'], ['curvature', 'Curvature map'], ['comb', 'Curvature comb'], ['isocurves', 'Isocurves'], ['min-radius', 'Minimum radius'],
+  ['Surface quality', [['zebra', 'Zebra'], ['curvature', 'Curvature map'], ['comb', 'Curvature comb'], ['control-points', 'Control points'], ['isocurves', 'Isocurves'], ['min-radius', 'Minimum radius'],
     ['environment', 'Environment map'], ['continuity', 'Continuity']]],
   ['History', [['dependents', 'Feature dependents'], ['design', 'Inspect design']]],
 ];
@@ -39,18 +40,20 @@ export const DEFAULT_OPTIONS = {
   'min-radius': { limit_mm: 0 },
   zebra: { stripes: 12, direction: [0, 0, 1] },
   isocurves: { count: 6 },
-  comb: { samples: 40, scale: 0 },
+  'control-points': {},
+  comb: { samples: 40, scale: 0, section: '', offset_mm: 0 },
   continuity: { angle_tolerance_deg: 0.1, samples: 12 },
   contact: { tolerance_mm: 0.001, sets: false, setA: [], setB: [], exclude: [] },
   proximity: { distance_mm: 1 },
-  interference: { clearance_mm: 0, touching: false, same_group: false, budget_seconds: 30, exclude: [] },
+  interference: { clearance_mm: 0, touching: false, same_group: false, budget_seconds: 30, exclude: [], sets: false, setA: [], setB: [] },   // sets: audit REV-022
   'hole-alignment': { tolerance_mm: 0.01, reach_mm: 0, gap_mm: 5 },   // reach 0: automatic, the middle of one hole inside the other
   'by-value': { by: 'mass' },
   'print-check': { up: [0, 0, 1], limit_deg: 45, minimum_mm: 0.8, bed_mm: [0, 0, 0] },   // bed 0, 0, 0: the size of the printer is not checked
   symmetry: { tolerance_mm: 0.01 },
-  stack: {}, watched: {}, 'tolerance-status': {}, quality: { resize: true, seconds: 60 },
+  checklist: {}, stack: {}, watched: {}, 'tolerance-status': {}, quality: { resize: true, seconds: 60 },
   compare: { against: 'bodies', a: '', b: '', revision: '', other: '', show: 'both', tolerance_mm3: 0, deviation: false, spacing_mm: 0, addedColor: '#3aa05a', removedColor: '#d9453b' },
   repair: { minimum_size_mm: 0 },
+  'sheet-check': { asSheet: [] },
   dependents: { feature: '' },
 };
 
@@ -61,14 +64,18 @@ const vector = value => (Array.isArray(value) ? value : [0, 0, 1]).map(Number);
 
 // The analyses that can run on some of the bodies only (the form's `bodies`: ids; empty is every body).
 export const BODY_SUBSET_KINDS = ['section', 'mass', 'draft', 'thickness', 'accessibility', 'components', 'curvature', 'min-radius', 'zebra', 'environment',
-  'isocurves', 'comb', 'continuity', 'contact', 'self-intersection', 'proximity', 'geometry', 'repair', 'interference', 'hole-alignment', 'by-value', 'print-check', 'symmetry', 'tolerance-status'];
+  'isocurves', 'comb', 'control-points', 'continuity', 'contact', 'self-intersection', 'proximity', 'geometry', 'repair', 'interference', 'hole-alignment', 'by-value', 'print-check', 'symmetry', 'tolerance-status'];
+
+// The checks a shaping loop looks at after every move (surfacing audit gap 15): run again by themselves when the model changes, while Follow edits is on.
+export const FOLLOW_KINDS = ['zebra', 'curvature', 'comb', 'isocurves', 'min-radius', 'continuity', 'environment', 'draft', 'thickness', 'section', 'control-points'];
+export const FOLLOW_WAIT_MS = 700;   // after the last change: a run of typing makes one analysis, not one per key
 
 // Panels that ask the server themselves (MoreChecks.jsx): no options form, no Run
 export const OWN_KINDS = ['stack', 'watched'];
 
 // The analyses that can run on picked faces or edges only (P15): clicks in the 3D view while the analysis is open; none picked is every body.
 // What a click picks: the face (isocurves, minimum radius), the edge (continuity), the edge or the face's edges (comb), the plane of a face (section).
-export const PICK_KINDS = { comb: 'edge', isocurves: 'face', 'min-radius': 'face', continuity: 'edge', section: 'face' };
+export const PICK_KINDS = { comb: 'edge', isocurves: 'face', 'control-points': 'face', 'min-radius': 'face', continuity: 'edge', section: 'face' };
 
 /** The analyses whose numbers can be read in a coordinate system of the model (Coordinate system feature; audit PF-038). */
 export const FRAME_KINDS = ['measure', 'mass'];
@@ -119,7 +126,7 @@ function kindOptions(kind, form, picks) {
     case 'min-radius': return form.limit_mm ? { limit: mm(form.limit_mm) } : {};
     case 'zebra': return { stripes: Number(form.stripes) || 12, direction: vector(form.direction) };
     case 'isocurves': return { count: Number(form.count) || 6 };
-    case 'comb': return { samples: Number(form.samples) || 40, ...(Number(form.scale) ? { scale: Number(form.scale) } : {}) };
+    case 'comb': return { samples: Number(form.samples) || 40, ...(Number(form.scale) ? { scale: Number(form.scale) } : {}), ...(form.section ? { section: form.section, offset: mm(form.offset_mm) } : {}) };
     case 'continuity': return { angle_tolerance_deg: Number(form.angle_tolerance_deg) || 0.1, ...(Number(form.samples) && Number(form.samples) !== 12 ? { samples: Number(form.samples) } : {}) };
     case 'contact': return { tolerance: mm(form.tolerance_mm),
       ...(Number(form.budget_seconds) > 0 ? { budget_seconds: Number(form.budget_seconds) } : {}),
@@ -127,7 +134,8 @@ function kindOptions(kind, form, picks) {
       ...((form.exclude || []).length ? { exclude: form.exclude.map(pair => [...pair]) } : {}) };
     case 'design': return Object.fromEntries(['measures', 'sketchCounts', 'timeline', 'bodyList'].filter(key => form[key]).map(key => [key, true]));
     case 'interference': return { clearance: Math.max(0, mm(form.clearance_mm)), budget_seconds: Number(form.budget_seconds) > 0 ? Number(form.budget_seconds) : 30,
-      ...(form.touching ? { touching: true } : {}), ...(form.same_group ? { same_group: true } : {}), ...((form.exclude || []).length ? { exclude: form.exclude.map(pair => [...pair]) } : {}) };
+      ...(form.touching ? { touching: true } : {}), ...(form.same_group ? { same_group: true } : {}), ...((form.exclude || []).length ? { exclude: form.exclude.map(pair => [...pair]) } : {}),
+      ...(form.sets && (form.setA || []).length ? { sets: true, setA: [...form.setA], setB: [...(form.setB || [])] } : {}) };
     case 'hole-alignment': return { tolerance: mm(form.tolerance_mm) || 1e-5, gap: Math.max(0, mm(form.gap_mm)), ...(Number(form.reach_mm) > 0 ? { reach: mm(form.reach_mm) } : {}) };
     case 'by-value': return { by: form.by || 'mass' };
     case 'print-check': { const bed = vector(form.bed_mm || [0, 0, 0]); return { up: vector(form.up), limit_deg: Number(form.limit_deg) || 45, ...(Number(form.minimum_mm) > 0 ? { minimum: mm(form.minimum_mm) } : {}), ...(bed.every(side => side > 0) ? { bed: bed.map(mm) } : {}) }; }
@@ -144,6 +152,7 @@ function kindOptions(kind, form, picks) {
       if (form.removedColor && form.removedColor !== '#d9453b') base.removedColor = form.removedColor;
       return base;
     }
+    case 'sheet-check': return (form.asSheet || []).length ? { as_sheet: [...form.asSheet] } : {};      // bent plates the person said to check as sheet metal
     case 'repair': return form.minimum_size_mm ? { minimum_size: mm(form.minimum_size_mm) } : {};
     case 'dependents': return form.feature ? { feature: form.feature } : {};
     default: return {};
@@ -153,7 +162,8 @@ function kindOptions(kind, form, picks) {
 /** True when the analysis has what it needs to run (a pick to measure, two bodies to compare). */
 export function readyToRun(kind, form = {}, picks = []) {
   if (kind === 'measure') return picks.length > 0;
-  if (kind === 'compare') return form.against === 'version' ? Boolean(form.revision) : form.against === 'file' ? Boolean(form.other) : Boolean(form.a && form.b && form.a !== form.b);
+  // compare: nothing chosen runs on the first two bodies (audit REV-013); one chosen waits for the other
+  if (kind === 'compare') return form.against === 'version' ? Boolean(form.revision) : form.against === 'file' ? Boolean(form.other) : (!form.a && !form.b) || Boolean(form.a && form.b && form.a !== form.b);
   return true;
 }
 
@@ -205,3 +215,21 @@ export function columnUnit(column) {
 }
 
 export const columnLabel = column => column.replace(/_(m|m2|m3|deg|kg)$/, '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+
+/** Audit REV-024: a result as CSV text (the summary, then the rows), numbers in SI as the server sent them, with the unit in the header. */
+export function resultCsv(result) {
+  const cell = value => { const text = value == null ? '' : Array.isArray(value) ? value.join(' ') : typeof value === 'object' ? JSON.stringify(value) : String(value);
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
+  const lines = [`${cell(result?.title || 'Result')}`];
+  for (const [label, value, unit] of result?.summary || []) lines.push([cell(label), cell(value), cell(unit)].join(','));
+  const rows = result?.rows || result?.checks || [];
+  if (rows.length) {
+    const columns = [...new Set(rows.flatMap(row => Object.keys(row)))].filter(column => !['points_m', 'lines_m', 'reach_m'].includes(column));
+    lines.push('', columns.map(cell).join(','));
+    for (const row of rows) lines.push(columns.map(column => cell(row[column])).join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+
+/** Audit REV-024: the same as a tab-separated table, for pasting into a spreadsheet or a document. */
+export const resultTsv = result => resultCsv(result).split('\n').map(line => line.replace(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/g, '\t').replace(/"/g, '')).join('\n');

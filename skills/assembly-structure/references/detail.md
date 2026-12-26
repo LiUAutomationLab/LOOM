@@ -7,12 +7,12 @@ Moved out of the assembly-structure body (2026-12-09) so the body and its worked
 1. **Choose the base part**: the one the product is built on (a frame, a board, a housing, a bottle). It is drawn where it stays and is
    grounded (`Geometry.Assembly.Component` with `grounded = true`, or `Geometry.Joints.Ground`). Every other part is mated onto it or
    onto a part mated onto it.
-2. **One file per part, in the project's `library/` folder** (New file > Part, or skill part-modelling), drawn at its **own origin**:
+2. **One file per part, in the project's `Parts/Made` folder** (`library/` in a project that has one; New file > Part, or skill part-modelling), drawn at its **own origin**:
    the place it mates by at the origin (a pin's head underside, a piece's foot, a liner's lower face), its axis along Z. Never draw a
    part where it will sit in the assembly: a bottle's crown was once drawn 187.7 mm up in its own file, so its joint had nothing to do.
 3. **Parts give frames**: a part that others sit on gives the frames they mate to, as outputs of its file (`output Point lip ...`) or as
    named frames (`Geometry.Joints.JointOrigin`). The frames come from the same parameters as the feature, so they follow it.
-4. **Bring the parts in** (`module Project.library.Part name;`), and group what belongs together as a named component
+4. **Bring the parts in** (`module Project.Parts.Made.Part name;`), and group what belongs together as a named component
    (`Geometry.Assembly.Component`, `solids`, `name`): a chess piece and its felt pad, a wheel and its tyre. The name is what the parts
    list and the drawing's balloons show. A sub-assembly is a component whose `parent` names the component it sits in.
    Read one part of an inserted assembly **by its output name** (`rail.solid = cart.frame;`), never by its number (`cart.parts[2]`): the

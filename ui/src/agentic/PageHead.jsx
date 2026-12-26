@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import InfoTip from '../InfoTip.jsx';
 
 // The one header of every Agentic page: icon and title, one short line, and the page's own actions at the right. A page puts its project picker
-// and buttons there with <PageActions>; used outside this workspace (Feedback opens from Learn), they stay where they are written.
+// and buttons there with <PageActions>; used outside this workspace, they stay where they are written.
 const Slot = createContext(undefined);
 
 export default function PageHead({ icon: Icon, title, text, info, badge, children }) {

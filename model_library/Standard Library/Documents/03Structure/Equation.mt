@@ -1,5 +1,5 @@
 MT Equation {
-  descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; }
+  descriptor { role Declaration; spsMapping "placeholder"; layer "L1"; keyword "equation"; }
   about {
     summary "A formula with its symbols and their units.";
     concepts {

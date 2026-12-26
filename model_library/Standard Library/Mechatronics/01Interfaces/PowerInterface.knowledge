@@ -1,0 +1,4 @@
+knowledge Mechatronics.Interfaces.PowerInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to connect the power one element supplies to another (voltage, current, kind); Drive exposes it and Motor or Sensor require it.";
+}

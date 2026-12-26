@@ -27,6 +27,7 @@ from pathlib import Path
 from mtstudio.disk_cache import just_saved, unchanged
 from mtstudio.documents import cell_links, library
 from mtstudio.documents.parser import DocumentError
+from mtstudio.language.path_scope import mt_files
 
 LINK_KINDS = {
     'ABOUT': 'a document is about a model, or a statement is about a part, a document or a model',
@@ -149,7 +150,7 @@ class Index:
         for folder in folders:
             if folder.name == 'old' or not folder.is_dir():
                 continue
-            for path in sorted(folder.rglob('*.mt')):
+            for path in sorted(mt_files(folder)):
                 if not path.is_symlink() and not is_document_file(path):
                     found.append(path.relative_to(self.root).as_posix())
         return found
@@ -550,7 +551,7 @@ class Index:
     def _review_issues(self, doc) -> list[dict]:
         """A unit marked reviewed whose content changed after the ledger recorded the review."""
         from mtstudio.documents import evidence
-        return evidence.changed_since_review(self.root, self.project, doc) if self.project else []
+        return evidence.changed_since_review(self.root, self.project, doc)   # with no project, the shared ledger: a standard read on its own still says it changed (R2-P08)
 
     def _duplicate_issues(self, doc) -> list[dict]:
         """Two documents with the same id and revision: a reference to either one would be a guess."""

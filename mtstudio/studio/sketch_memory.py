@@ -64,7 +64,7 @@ def _statements(inputs: dict, most: int | None) -> dict[str, str]:
         if not any(word.startswith(words[1] + '.') for word in names):
             continue
         links: list[str] = []
-        reference_statements([text], list(inputs.get('references') or []), framed(inputs['plane'], inputs.get('origin'), inputs.get('horizontal')), links=links, names=names, sketch=entities, sizes=sizes,
+        reference_statements([text], list(inputs.get('references') or []), framed(inputs['plane'], inputs.get('origin'), inputs.get('horizontal'), inputs.get('offset')), links=links, names=names, sketch=entities, sizes=sizes,
                              others={key: inputs.get(key) for key in LISTED})
         if len(links) == 1 and (most is None or sum(1 for word in links[0].split() if word[:1] == 'e' and ':' in word) <= most):
             out[text] = links[0]

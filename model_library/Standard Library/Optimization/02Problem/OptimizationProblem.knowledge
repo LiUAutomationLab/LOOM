@@ -1,0 +1,4 @@
+knowledge Optimization.Problem.OptimizationProblem {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to set up a whole optimisation: variables, objectives, constraints, sampling and optimizer over one evaluator, unlike ParameterSweep which only steps through ranges.";
+}

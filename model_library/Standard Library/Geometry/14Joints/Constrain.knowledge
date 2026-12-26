@@ -28,4 +28,8 @@ knowledge Geometry.Joints.Constrain {
   frames "picks: a point on a face or edge of the part and of the parent, as the solids are drawn now";
   notFor "picking a round hole or shaft at the seam line every cylinder has (angle 0): a straight edge is snapped, not the circle; pick the rim a quarter turn away, or use a named frame (JointOrigin)";
   notFor "several mates on one part that must all hold together: use MateSet";
+  input start "12 numbers, a 3 x 4 move the solve starts from instead of where the part is drawn (the 3D drag writes it)";
+  input more "extra picks for the advanced kinds: the mirror plane for symmetric, the second faces for width";
+  input maxDistance "limitDistance: the largest gap kept; the gap stays between distance and this";
+  input maxAngle "limitAngle: the largest angle kept; the angle stays between angle and this";
 }

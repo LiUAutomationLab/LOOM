@@ -666,6 +666,8 @@ def attach(frame: beam.Frame, assembly: 'Assembly', case: dict) -> None:
             if best is None or distance < best:
                 best, where = distance, number
         if best is not None and best <= tolerance:
+            if best > 1e-3:   # say so: the moment arm changes (audit SIM-009)
+                assembly.notes.append(f'{what} at ({point[0]:g}, {point[1]:g}, {point[2]:g}) was moved {best * 1000:.0f} mm to the nearest joint.')
             return where
         raise ValueError(f'{what} at ({point[0]:g}, {point[1]:g}, {point[2]:g}) is {best * 1000:.0f} mm from the nearest joint and not on a member (tolerance {tolerance * 1000:g} mm). '
                          'Move the point onto the structure, or raise the tolerance.')
@@ -673,6 +675,16 @@ def attach(frame: beam.Frame, assembly: 'Assembly', case: dict) -> None:
         frame.support(locate(row['at'], 'The support'), tuple(bool(item) for item in row['dofs']))
     for row in case['loads']:
         frame.load(locate(row['at'], 'The load'), tuple(row['force']), tuple(row['moment']))
+    for row in case.get('line_loads') or []:   # every member lying on the segment gets the load (audit SIM-010)
+        start, end = (np.asarray(p, dtype=float) for p in row['along'])
+        hit = 0
+        for number, member in enumerate(frame.members):
+            ends = [_closest(frame.nodes[n], start, end) for n in (member.a, member.b)]
+            if all(distance <= tolerance for distance, _t, _p in ends):
+                frame.line_load(number, row['per_metre'])
+                hit += 1
+        if not hit:
+            raise ValueError(f'The line load from {tuple(round(v, 3) for v in start)} to {tuple(round(v, 3) for v in end)} lies on no member (tolerance {tolerance * 1000:g} mm).')
     frame.gravity = case['gravity']
 
 
@@ -708,8 +720,9 @@ def _keep_loaded_pieces(frame: beam.Frame) -> tuple[beam.Frame, int]:
 def split_for_points(assembly: 'Assembly', case: dict) -> None:
     """Insert a joint where a support or load falls along a member, so it can be placed there."""
     tolerance = case['tolerance']
-    for row in [*case['supports'], *case['loads']]:
-        point = np.asarray(row['at'], dtype=float)
+    points = [row['at'] for row in [*case['supports'], *case['loads']]] + [end for row in case.get('line_loads') or [] for end in row['along']]
+    for at in points:
+        point = np.asarray(at, dtype=float)
         for line in list(assembly.lines):
             distance, t, nearest = _closest(point, line['a'], line['b'])
             if distance <= tolerance and 1e-3 < t < 1 - 1e-3 and min(np.linalg.norm(nearest - line['a']), np.linalg.norm(nearest - line['b'])) > tolerance:
@@ -719,8 +732,9 @@ def split_for_points(assembly: 'Assembly', case: dict) -> None:
                 break
 
 
-def analyse(meshes: list[dict], root, case: dict, default_material: str | None = None, joints: str = 'welds', fasteners: str = 'off') -> dict:
-    """Run a load case on the model's weldment members. Returns the solver's headline numbers and the notes that qualify them."""
+def analyse(meshes: list[dict], root, case: dict, default_material: str | None = None, joints: str = 'welds', fasteners: str = 'off', mesh_check: bool = False) -> dict:
+    """Run a load case on the model's weldment members. Returns the solver's headline numbers and the notes that qualify them.
+    mesh_check: solve again with every member in twice as many pieces and report how much the largest stress changed (audit SIM-011)."""
     assembly = Assembly.from_meshes(meshes, root, default_material, joints, fasteners)
     split_for_points(assembly, case)
     frame, origin = assembly.frame(case['segments'])
@@ -740,5 +754,14 @@ def analyse(meshes: list[dict], root, case: dict, default_material: str | None =
     worst = result.members[result.max_stress_member]
     at = {tuple(np.round(node, 4)) for node in frame.nodes}   # the members that were solved are those whose ends are joints of the solved frame (by place: two members may share a label)
     solved = [row for row in assembly.lines if tuple(np.round(row['a'], 4)) in at and tuple(np.round(row['b'], 4)) in at]   # pieces left out carry no load, and their weight is not applied, so it is not counted
-    return {'result': result, 'assembly': assembly, 'frame': frame, 'pieces': len(pieces), 'members': len({row['name'].split(' / ')[0] + str(row.get('part')) for row in solved}), 'nodes': len(frame.nodes), 'worst_member': worst['name'],
+    mesh_change = None
+    if mesh_check:
+        finer = frame.subdivided(2)
+        try:
+            again = finer.solve(buckling=False)
+            mesh_change = abs(again.max_von_mises - result.max_von_mises) / max(result.max_von_mises, 1e-30)
+            assembly.notes.append(f'Mesh check: twice as many pieces change the largest stress by {mesh_change * 100:.2g} %.')
+        except beam.Unstable:
+            pass
+    return {'result': result, 'assembly': assembly, 'frame': frame, 'pieces': len(pieces), 'mesh_change': mesh_change, 'members': len({row['name'].split(' / ')[0] + str(row.get('part')) for row in solved}), 'nodes': len(frame.nodes), 'worst_member': worst['name'],
             'notes': assembly.notes, 'mass': sum(row['material'].density * row['section'].area * float(np.linalg.norm(row['b'] - row['a'])) for row in solved)}

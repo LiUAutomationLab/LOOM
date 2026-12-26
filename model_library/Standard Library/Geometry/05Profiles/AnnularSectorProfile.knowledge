@@ -7,7 +7,7 @@ knowledge Geometry.Profiles.AnnularSectorProfile {
   input outerRadius "the radius of the outer arc";
   input startAngle "where the sector starts, measured from +y towards +z";
   input endAngle "where the sector ends, measured from +y towards +z";
-  input segments "how many straight pieces approximate each arc";
+  input segments "how many steps the points take along each arc (the profile is a true arc whatever this is)";
   aliases { "annular sector"; "ring sector"; "donut slice"; }
   works "draws a closed ring sector in the plane x = centerX, angles from +y toward +z, below 360 degrees";
 }

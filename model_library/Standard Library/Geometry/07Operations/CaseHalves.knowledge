@@ -1,0 +1,14 @@
+knowledge Geometry.Operations.CaseHalves {
+  input solid "the closed outer form";
+  input plane "the way the halves come apart, and the cut when there is no surface";
+  input surface "the parting sheet, past the form all round";
+  input wall "how thick both halves are";
+  input lip "how high the lip stands; 0 for none";
+  input lipWidth "how thick the lip is";
+  input clearance "room round the lip in its groove";
+  input seam "the gap you see along the joint; 0 for none";
+  input seamDepth "how deep that gap goes";
+  aliases { "split a case"; "case halves"; "two shells"; "lip on a curved seam"; "panel gap"; "shut line"; }
+  works "Two hollow halves that fit along a seam of any shape";
+  returns "new";
+}

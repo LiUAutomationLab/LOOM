@@ -1,4 +1,4 @@
-import { CONSTANTS, KEYWORDS, NAMESPACES, OLD_SECTIONS, SECTIONS } from './mtLanguage.js';
+import { CONSTANTS, KEYWORDS, NAMESPACES, OLD_SECTIONS, SECTIONS } from './mtStream.js';
 import { LENGTH_UNITS as LENGTH_FACTORS, NESTED_BLOCKS } from './mtLexicon.js';
 import { mateLines } from './mtMateLines.js';
 import { everyParameterIsAnInput, sectionId } from './mtWords.js';

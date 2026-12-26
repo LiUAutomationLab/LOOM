@@ -36,7 +36,7 @@ assert.deepEqual(cards[1].variant, { values: { thickness: '0.004 m' } });
 assert.deepEqual(galleryCards({ sets: [{ name: 'Thin', ok: true, configuration: 'Thin', values: { t: '1 mm' } }] })[0].variant, { configuration: 'Thin', values: { t: '1 mm' } });
 assert.equal(differenceNote(undefined), 'Working out what was added and removed…');
 assert.equal(differenceNote({ exact: true, added: {}, removed: {}, not_compared: 0 }), 'red is removed, green is added');
-assert.equal(differenceNote({ exact: true, added: {}, not_compared: 2 }), 'green is added (2 bodies without a recorded build not compared)');
+assert.equal(differenceNote({ exact: true, added: {}, not_compared: 2 }), 'green is added (2 repeated bodies changed but cannot be coloured)');
 assert.equal(differenceNote({ exact: true }), 'no material added or removed');
 assert.match(differenceNote({ exact: false, why: 'too many bodies changed' }), /too many bodies/);
 console.log('variant gallery: ok');
@@ -73,4 +73,52 @@ console.log('variant gallery: ok');
   assert.equal(frame.radius, shared.radius);
   assert.equal(cardFrame({ meshes: [] }, shared), null);
   console.log('variant gallery frames: ok');
+}
+
+{   // audit 2026-12-18: refused cards, the current value, sorting, one at a time with Stop, save as configuration
+  const { buildOneByOne, configurationFrom, sortCards } = await import('./src/variantGallery.js');
+  const cards2 = galleryCards({ parameter: 'w', rows: [{ value: '20 mm', ok: true, volume: 2e-6 }, { value: '10 mm', ok: true, volume: 1e-6, warnings: ['b: sizeZ'] }, { value: '200 mm', ok: false, refused: true, error: 'outside [1 mm, 100 mm]' }, { value: '30 mm', pending: true }] }, null, '10 mm');
+  assert.deepEqual(cards2.map(card => [card.ok, card.refused, card.pending, Boolean(card.now)]), [[true, false, false, false], [true, false, false, true], [false, true, false, false], [false, false, true, false]]);
+  assert.equal(cards2[2].error, 'refused: outside [1 mm, 100 mm]');
+  assert.equal(cards2[3].error, '');
+  assert.deepEqual(cards2[1].warnings, ['b: sizeZ']);
+  assert.deepEqual(sortCards(cards2, 'volume').map(card => card.title), ['w = 10 mm', 'w = 20 mm', 'w = 200 mm', 'w = 30 mm']);
+  assert.equal(variantFigures({ ok: true, mass: 0.5, weighed: 1, solids: 3 })[0].text, '500 g (1 of 3 bodies)');
+
+  const asked = [], seen = [];
+  const sweepTool = async params => { asked.push(params.values?.[0] ?? params.sets?.[0]?.name); return params.values ? { rows: [{ value: params.values[0], ok: true }] } : { sets: [{ name: params.sets[0].name, ok: true }] }; };
+  let stopAfter = 2;
+  const got = await buildOneByOne(sweepTool, { parameter: 'w', values: ['1', '2', '3', '4'] }, { onRow: (sofar, done, total) => seen.push(`${done}/${total}:${sofar.rows.filter(row => row.pending).length}`), stopped: () => asked.length >= stopAfter });
+  assert.deepEqual(asked, ['1', '2']);
+  assert.deepEqual(seen, ['1/4:3', '2/4:2']);
+  assert.equal(got.stopped, true);
+  assert.deepEqual(got.rows.map(row => row.value), ['1', '2']);
+  stopAfter = 99;
+  const sets = await buildOneByOne(sweepTool, { sets: [{ name: 'A' }, { name: 'B' }] });
+  assert.deepEqual(sets.sets.map(set => set.name), ['A', 'B']);
+  assert.equal(sets.stopped, undefined);
+
+  const params = [{ name: 'w', default: '10 mm' }, { name: 'h', default: '5 mm' }];
+  const made = configurationFrom(cards2[0], params, [{ name: 'w 20 mm', values: {} }]);
+  assert.equal(made.name, 'w 20 mm 2');
+  assert.deepEqual(made.rows[1].values, { w: '20 mm', h: '5 mm' });
+  assert.equal(configurationFrom(cards2[2], params, []), null);
+  console.log('variant gallery audit fixes: ok');
+}
+
+// OPT-045: designs handed over by Optimise (mt-open-gallery { source: 'values', variants }) become the gallery's sets.
+{
+  const { handedDesigns } = await import('./src/variantGallery.js');
+  const got = handedDesigns({ source: 'values', variants: [
+    { label: 'Design 12', values: { width: '40 mm', count: 3 } },
+    { label: 'Design 12', values: { width: '60 mm' } },
+    { label: 'Empty', values: {} },
+    { values: { 'bad name': '1', width: '80 mm' } },
+  ] });
+  assert.deepEqual(got.map(row => row.label), ['Design 12', 'Design 12 (2)', 'Design 4']);
+  assert.deepEqual(got[0].values, { width: '40 mm', count: '3' });
+  assert.deepEqual(got[2].values, { width: '80 mm' });
+  assert.deepEqual(handedDesigns({ source: 'configs', names: ['A'] }), []);
+  assert.equal(handedDesigns({ source: 'values', variants: Array.from({ length: 20 }, (_, i) => ({ values: { w: `${i} mm` } })) }).length, 12);
+  console.log('gallery takes handed designs: ok');
 }

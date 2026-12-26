@@ -1,0 +1,4 @@
+knowledge Documents.Structure.Warning {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it before an instruction step whose neglect could injure or kill someone, such as lifting or live-voltage work.";
+}

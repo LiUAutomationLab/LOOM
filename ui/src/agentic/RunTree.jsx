@@ -3,6 +3,7 @@ import { CornerDownRight, Square } from 'lucide-react';
 import { api } from '../model.js';
 import { follow, isOpen, pollInterval, watchOpen } from '../runEvents.js';
 import { LIVE, OUTCOME, RUN_STATUS, missionMatches, modelRollup } from './runLists.js';
+import { t } from '../i18n/index.js';
 
 // The tree view of the runs on Proposals (it was the Missions page until 2026-12-13): one entry per ask, with its variants side by side, a continued or
 // handed-over run under the one it continued, and helpers under the run that asked them. Choosing a run shows it beside the tree, as in the list.
@@ -13,7 +14,7 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const worked = node => node.kind === 'agent' ? `${plural(node.usage.edit_steps, 'edit')}, ${plural(node.usage.tool_calls, 'call')}, ${duration(node.usage.seconds)}` : '';
 
 function StopButton({ node, stopping, onStop }) {
-  return LIVE.has(node.status) && node.kind === 'agent' && <button type="button" className="button pr-stop" disabled={stopping === node.id} onClick={() => onStop(node)} title="Stop it after the model turn it is in"><Square size={11} /> Stop</button>;
+  return LIVE.has(node.status) && node.kind === 'agent' && <button type="button" className="button pr-stop" disabled={stopping === node.id} onClick={() => onStop(node)} title={t('Stop it after the model turn it is in')}><Square size={11} /> {t('Stop')}</button>;
 }
 
 function RunNode({ node, selected, onSelect, stopping, onStop }) {
@@ -21,12 +22,12 @@ function RunNode({ node, selected, onSelect, stopping, onStop }) {
   const said = node.angle || ((LIVE.has(node.status) || ['failed', 'cancelled', 'planned'].includes(node.status)) && node.message) || '';
   return <li>
     {node.link && <span className="pr-run-link"><CornerDownRight size={12} aria-hidden="true" />{LINK[node.link]}</span>}
-    {node.kind === 'helper' ? <div className="pr-run helper" title="A read-only sub-agent another agent asked one question; it changes nothing">
-        <span className="pr-run-line"><span className={`pr-status ${node.status}`}>{RUN_STATUS[node.status] || node.status}</span><code>{node.model || 'no model'}</code></span>
+    {node.kind === 'helper' ? <div className="pr-run helper" title={t('A read-only sub-agent another agent asked one question; it changes nothing')}>
+        <span className="pr-run-line"><span className={`pr-status ${node.status}`}>{RUN_STATUS[node.status] || node.status}</span><code>{node.model || t('no model')}</code></span>
         <small>{node.task} · {plural(node.usage.tool_calls, 'step')}, {duration(node.usage.seconds)}</small>
-        {node.answer && <small>The helper's answer: {node.answer}</small>}</div>
+        {node.answer && <small>{t('The helper\'s answer: {answer}', { answer: node.answer })}</small>}</div>
       : <><button type="button" className={`pr-run ${selected === node.id ? 'selected' : ''}`} aria-current={selected === node.id || undefined} onClick={() => onSelect(node.id)}>
-          <span className="pr-run-line"><span className={`pr-status ${node.status}`}>{node.undone ? 'Undone' : RUN_STATUS[node.status] || node.status}</span>{node.variant > 0 && <b>Variant {node.variant}</b>}<code>{node.model || 'no model'}</code></span>
+          <span className="pr-run-line"><span className={`pr-status ${node.status}`}>{node.undone ? t('Undone') : RUN_STATUS[node.status] || node.status}</span>{node.variant > 0 && <b>{t('Variant {variant}', { variant: node.variant })}</b>}<code>{node.model || t('no model')}</code></span>
           {facts && <small>{facts}</small>}{said && <small className="pr-run-said">{said}</small>}</button>
         <StopButton node={node} stopping={stopping} onStop={onStop} /></>}
     {node.children.length > 0 && <ul>{node.children.map(child => <RunNode key={child.id} node={child} selected={selected} onSelect={onSelect} stopping={stopping} onStop={onStop} />)}</ul>}
@@ -54,24 +55,24 @@ export default function RunTree({ project, filters, selected, onSelect, setNotic
     catch (failure) { setProblems?.([failure.message]); }
     finally { setStopping(''); }
   };
-  if (!data) return <p className="ag-muted">Reading the runs…</p>;
+  if (!data) return <p className="ag-muted">{t('Reading the runs…')}</p>;
   if (data.error) return <p className="ag-warning">{data.error}</p>;
   const shown = data.missions.filter(mission => missionMatches(mission, filters)), rollup = modelRollup(data.missions);
   const node = { selected, onSelect, stopping, onStop: stop };
   return <>
-    {data.missions.length > 0 && !shown.length && <p className="ag-muted">No run matches what you are looking for.</p>}
-    <ol className="pr-tree" aria-label="Runs as a tree">{shown.map(mission => { const only = mission.runs === 1 ? mission.tree[0] : null; return <li key={mission.id} className="pr-ask">
+    {data.missions.length > 0 && !shown.length && <p className="ag-muted">{t('No run matches what you are looking for.')}</p>}
+    <ol className="pr-tree" aria-label={t('Runs as a tree')}>{shown.map(mission => { const only = mission.runs === 1 ? mission.tree[0] : null; return <li key={mission.id} className="pr-ask">
       {only ? <><button type="button" className={`pr-run ${selected === only.id ? 'selected' : ''}`} aria-current={selected === only.id || undefined} onClick={() => onSelect(only.id)}>
-          <span className="pr-run-line"><span className={`pr-status ${only.status}`}>{only.undone ? 'Undone' : RUN_STATUS[only.status] || only.status}</span><small>{when(mission.created)}</small></span>
+          <span className="pr-run-line"><span className={`pr-status ${only.status}`}>{only.undone ? t('Undone') : RUN_STATUS[only.status] || only.status}</span><small>{when(mission.created)}</small></span>
           <b>{mission.task}</b><small>{[mission.source_path.split('/').pop(), only.model, worked(only), mission.from_chat && 'from the Chat'].filter(Boolean).join(' · ')}</small></button>
           <StopButton node={only} stopping={stopping} onStop={stop} /></>
         : <><div className="pr-ask-head"><span className="pr-run-line"><span className={`pr-status ${mission.outcome === 'working' ? 'running' : mission.outcome}`}>{OUTCOME[mission.outcome] || RUN_STATUS[mission.outcome] || mission.outcome}</span><small>{when(mission.created)}</small>
-              {mission.kind === 'variants' && new Set(mission.tree.map(row => row.model)).size > 1 && <span className="ag-badge scope" title="Each variant worked on its own model: the model is beside each variant below">Arena</span>}</span>
+              {mission.kind === 'variants' && new Set(mission.tree.map(row => row.model)).size > 1 && <span className="ag-badge scope" title={t('Each variant worked on its own model: the model is beside each variant below')}>{t('Arena')}</span>}</span>
             <b>{mission.task}</b><small>{[mission.source_path.split('/').pop(), mission.kind === 'variants' ? plural(mission.tree.length, 'variant') : plural(mission.runs, 'run'),
               !mission.from_chat && `${plural(mission.used.edit_steps, 'edit')}, ${plural(mission.used.tool_calls, 'call')}, ${duration(mission.used.seconds)}${mission.budget_seconds ? ` of ${duration(mission.budget_seconds)}` : ''}`].filter(Boolean).join(' · ')}</small></div>
           <ul>{mission.tree.map(row => <RunNode key={row.id} node={row} {...node} />)}</ul></>}</li>; })}</ol>
-    {rollup.length > 1 && <details className="ag-rollup"><summary>By model <small className="ag-muted">how often each reached a proposal, and what you did with it</small></summary>
-      <table className="pr-table"><thead><tr><th>Model</th><th>Runs</th><th>Proposed</th><th>Applied</th><th>Rejected</th><th title="Not proposed or cancelled">Failed</th><th title="Minutes">Min</th></tr></thead>
+    {rollup.length > 1 && <details className="ag-rollup"><summary>{t('By model')} <small className="ag-muted">{t('how often each reached a proposal, and what you did with it')}</small></summary>
+      <table className="pr-table"><thead><tr><th>{t('Model')}</th><th>{t('Runs')}</th><th>{t('Proposed')}</th><th>{t('Applied')}</th><th>{t('Rejected')}</th><th title={t('Not proposed or cancelled')}>{t('Failed')}</th><th title={t('Minutes')}>{t('Min')}</th></tr></thead>
         <tbody>{rollup.map(row => <tr key={row.model}><td><code>{row.model}</code></td><td>{row.runs}</td><td>{row.proposed}</td><td>{row.merged}</td><td>{row.rejected}</td><td>{row.failed}</td><td>{Math.round(row.seconds / 6) / 10}</td></tr>)}</tbody></table></details>}
   </>;
 }

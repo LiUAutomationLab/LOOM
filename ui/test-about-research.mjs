@@ -25,7 +25,7 @@ test('research: every study names its source, what it found, what the app does w
 });
 
 test('research: the where-line follows the ribbon, and the two papers the code cites are both here', () => {
-  assert.equal(whereIs('sim_forming'), 'Simulation > Forming');
+  assert.equal(whereIs('prod_cut'), 'Production > Cut');
   assert.equal(whereIs('prod_packaging'), 'Production > Packaging');
   assert.equal(whereIs('nonsense'), '');
   const sources = RESEARCH.map(item => item.source).join(' ');

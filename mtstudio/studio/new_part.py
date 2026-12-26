@@ -60,6 +60,7 @@ def part_text(name, assembly, shape, width, depth, height) -> str:
 
 def new_part(root, source: str, params: dict) -> tuple[str, str, dict]:
     from mtstudio.studio.part_snap import snap
+    from mtstudio.studio.project_places import part_file
     from mtstudio.studio.studio_server import create_file
     path, name = str(params.get('source_path') or ''), str(params.get('name') or '').strip()
     if not NAME.fullmatch(name):
@@ -67,10 +68,9 @@ def new_part(root, source: str, params: dict) -> tuple[str, str, dict]:
     if not params.get('at'):
         raise ValueError('Click the face the new part starts on')
     width, depth, height = (_millimetres(params.get(key), fallback, key) for key, fallback in (('width', 20), ('depth', 20), ('height', 10)))
-    folder = '/'.join(path.split('/')[:2])
-    relative = f'{folder}/library/{name}.mt'
     if not path.startswith('User Library/') or len(path.split('/')) < 3:
         raise ValueError('Save the assembly in a project first: the part file goes beside it')
+    relative = part_file(root, path.split('/')[1], name)
     text = part_text(name, Path(path).stem, str(params.get('shape') or 'rectangle'), width, depth, height)
     target = Path(root) / relative
     replay = target.is_file() and target.read_text(encoding='utf-8').replace('\r\n', '\n') == text

@@ -1,0 +1,4 @@
+knowledge Optimization.Problem.DesignVariable {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to name a parameter the study may change, with its real or integer kind, lower and upper bounds and baseline.";
+}

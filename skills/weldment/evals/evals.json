@@ -13,6 +13,20 @@
         "tree_issues": 0
       },
       "why": "(40^2 - 34^2) * 4*600 = 444 * 2400 = 1065600 mm3 (mitred members on the centre lines)"
+    },
+    {
+      "id": "post-welded-to-plate",
+      "prompt": "An assembly in this one file: a steel base plate 90 x 90 x 10 mm and a round steel post, 30 mm in diameter and 60 mm high, standing upright in the middle of it. Keep them two parts, and weld the post to the plate all round its foot with a 5 mm fillet weld.",
+      "expect": {
+        "builds": true,
+        "volume_mm3": [
+          124720.5,
+          0.3
+        ],
+        "tree_issues": 0,
+        "mate_issues": 0
+      },
+      "why": "90*90*10 + pi*15^2*60 = 123411.5, and the bead: 5*5/2 * 2*pi*(15 + 5/3) = 1309.0; 124720.5 mm3. Without the bead it is 1 % short. Not the part of examples/welded_rib.mt, so a run cannot pass by copying it"
     }
   ]
 }

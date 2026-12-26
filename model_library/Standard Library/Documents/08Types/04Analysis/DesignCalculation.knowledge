@@ -1,0 +1,4 @@
+knowledge Documents.Types.Analysis.DesignCalculation {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it when a document must show by calculation that a design meets a requirement, for example a bolt or beam strength check.";
+}

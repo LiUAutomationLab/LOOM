@@ -5,7 +5,7 @@ import re
 
 from mtstudio.language.mt_source_document import read_source
 
-KINDS = ('model', 'module', 'parameter', 'face', 'edge', 'corner')
+KINDS = ('model', 'module', 'parameter', 'face', 'edge', 'corner', 'document', 'requirement', 'run', 'class')   # the last four: CH-024
 LIMIT = 12
 
 
@@ -31,7 +31,57 @@ def project_models(project, allowed_paths, limit=200):
     """The project's model files, for the @ menu: [{id, label}]."""
     prefix = f'User Library/{project}/'
     paths = sorted(path for path in allowed_paths if path.startswith(prefix) and path.endswith('.mt') and '/harness/' not in path)
-    return [{'id': path, 'label': path.rsplit('/', 1)[-1][:-3]} for path in paths[:limit]]
+    return [{'id': path, 'label': path.rsplit('/', 1)[-1][:-3], **({'kind': 'document'} if '/Documents/' in path else {})} for path in paths[:limit]]
+
+
+def project_extras(root, project, limit=30):
+    """The @ menu's Brief requirements (as agents see them: hidden ones left out) and latest runs (CH-024)."""
+    out = {'requirements': [], 'runs': []}
+    if not project:
+        return out
+    try:
+        from mtstudio.harness import brief
+        shown = brief.for_agent(brief.read(root, project)['brief'])
+        out['requirements'] = [{'id': row['id'], 'title': row.get('title') or ''} for row in shown.get('requirements') or []][:limit]
+    except Exception:   # noqa: BLE001  no Brief, or one that cannot be read: no rows
+        pass
+    try:
+        from mtstudio.harness import runs
+        out['runs'] = [{'id': row['id'], 'task': str(row.get('task') or '')[:120], 'status': row.get('status') or ''} for row in runs.listing(root, project)[:limit]]
+    except Exception:   # noqa: BLE001
+        pass
+    return out
+
+
+def _requirement_line(label, ident, root, project):
+    from mtstudio.harness import brief
+    shown = brief.for_agent(brief.read(root, project)['brief'])
+    row = next((row for row in shown.get('requirements') or [] if row.get('id') == ident), None)
+    if row is None:
+        return ''
+    limit = ' '.join(str(row.get(key)) for key in ('quantity', 'op', 'limit', 'unit') if row.get(key) not in (None, ''))
+    if row.get('limit_high') is not None:
+        limit += f' to {row["limit_high"]}'
+    return f'@{label}: Brief requirement {ident} "{row.get("title", "")}"' + (f' ({row.get("statement")})' if row.get('statement') else '') + (f', {limit}' if limit else '')
+
+
+def _run_line(label, ident, root, project):
+    from mtstudio.harness import runs
+    row = next((row for row in runs.listing(root, project) if row.get('id') == ident), None)
+    if row is None:
+        return ''
+    said = str(row.get('message') or row.get('summary') or '')[:200]
+    return f'@{label}: agent run {ident} on {row.get("source_path") or "?"}, task "{str(row.get("task") or "")[:160]}", {row.get("status")}, {row.get("steps", 0)} steps' + (f': {said}' if said else '')
+
+
+def _class_line(label, ident, root):
+    from mtstudio.studio.chat import slash
+    lib, classes = slash._library(root)
+    item = next((item for item in classes if ident in (item.name, item.qualified_name)), None)
+    if item is None:
+        return ''
+    inputs = ', '.join(f'{row["name"]} ({row["type"]})' for row in (getattr(item, 'inputs', None) or [])[:10])
+    return f'@{label}: Standard Library class {item.qualified_name}: {slash._first_sentence(getattr(item, "description", "") or "")} Inputs: {inputs or "none"}. Gives: {slash._gives(item)}.'
 
 
 def _line_of(source, offset):
@@ -81,13 +131,19 @@ def _module_line(label, name, source):
             + (f'; set: {", ".join(settings)}' if settings else ''))
 
 
-def context_lines(mentions, *, root, source, allowed_paths):
+def context_lines(mentions, *, root, source, allowed_paths, project=''):
     """One line per mention the Studio can say something true about, in the order written."""
     lines = []
     for item in mentions:
         kind, ident, label = item['kind'], item['id'], item['label']
-        if kind == 'model':
+        if kind in ('model', 'document'):
             line = _model_line(label, ident, root, allowed_paths)
+        elif kind in ('requirement', 'run', 'class'):
+            try:
+                line = (_requirement_line(label, ident, root, project) if kind == 'requirement' else _run_line(label, ident, root, project) if kind == 'run'
+                        else _class_line(label, ident, root))
+            except Exception:   # noqa: BLE001  unreadable: no line, as for the others
+                line = ''
         elif kind == 'parameter':
             line = _parameter_line(label, ident, source or '')
         elif kind == 'module':

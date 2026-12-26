@@ -157,10 +157,10 @@ const GERBER = '.gbr,.ger,.gko,.gm1,.gtl,.gbl,.gts,.gbs,.gto,.gbo';
 const IMAGES = '.png,.jpg,.jpeg,.webp,.gif,.svg';
 const FILE_PORTS = {
   ImportStep: { path: '.step,.stp' }, ImportStepCopies: { path: '.step,.stp' }, ImportIges: { path: '.igs,.iges' }, ImportBrep: { path: '.brep,.brp' },
-  ImportDocument: { path: '.xbf' }, ImportSurfaceFile: { path: '.igs,.iges,.brep,.brp,.step,.stp' }, InsertMesh: { path: '.stl,.obj,.gltf,.glb' },
+  ImportDocument: { path: '.xbf' }, ImportSurfaceFile: { path: '.igs,.iges,.brep,.brp,.step,.stp' }, InsertMesh: { path: '.stl,.obj,.gltf,.glb,.ply,.3mf' },
   InsertPointCloud: { path: '.xyz,.csv,.txt,.pts,.asc,.ply' }, SheetFromDxf: { path: '.dxf,.dwg' }, FitMeshFileSection: { file: '.stl' },
   // a decal's or canvas's picture (TG-020, TG-021): the image file is kept in the project as the other files are, and the artwork names its library path
-  SurfaceDecal: { artwork: IMAGES }, FaceCanvas: { artwork: IMAGES },
+  SurfaceDecal: { artwork: IMAGES }, FaceCanvas: { artwork: IMAGES }, PicturePlane: { artwork: IMAGES },
   PcbFromGerber: { path: GERBER, drills: '.drl,.xln,.exc,.txt', placement: '.csv,.pos,.txt', copper: GERBER, copperBottom: GERBER, mask: GERBER, maskBottom: GERBER, silk: GERBER, silkBottom: GERBER },
 };
 export const fileAcceptFor = (className, port) => FILE_PORTS[String(className || '').split('.').pop()]?.[port] || null;
@@ -617,6 +617,9 @@ export function ribbonGroups(catalog = []) {
 const NUMBER_WITH_UNIT = /^\s*(-?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([A-Za-z]*)\s*$/;
 // The classes whose parameters can be dragged: mates, the typed joints (which also carry limits), rotate joints and exploded views.
 const DRIVEN_CLASS = /Mate|(?:Revolute|Slider|Cylindrical|Ball|Planar|PinSlot|Screw|Origin|AsBuilt|Rotate)Joint|ExplodeSolid|GearCoupling|RackPinion|CamFollower|MotionLink/;
+// A plain rotation is a hinge when a parameter drives its angle: Motion and Robotics read it so (mtstudio/motion/steps.py), and a robot arm drawn that
+// way (UR10e: six RotateSolid steps on q1 to q6) had 'No joint reads a parameter yet' under Drive joints (audit ROB-001).
+const POSE_CLASS = /(?:^|\.)RotateSolids?$/;
 const LIMIT_PORTS = { angle: ['angleMin', 'angleMax'], offset: ['offsetMin', 'offsetMax'], spin: ['spinMin', 'spinMax'], offsetX: ['offsetXMin', 'offsetXMax'], offsetY: ['offsetYMin', 'offsetYMax'] };
 const LENGTH_IN_M = { m: 1, cm: 0.01, mm: 0.001, in: 0.0254, ft: 0.3048 };
 // A number with a unit as a number in another unit of the same kind (degrees and radians, or lengths); null when it is not one.
@@ -644,8 +647,9 @@ function jointLimits(parameter, joints, modules, unit) {
   return { min, max };
 }
 export function driveInfo(parameter, modules = [], angleStep = 1) {
-  const joints = (parameter.users || []).filter(name => DRIVEN_CLASS.test(modules.find(module => module.name === name)?.class || ''));
   const parsed = NUMBER_WITH_UNIT.exec(parameter.default || '');
+  const turns = parameter.type === 'Angle' || ['deg', 'rad'].includes(parsed?.[2]);
+  const joints = (parameter.users || []).filter(name => { const kind = modules.find(module => module.name === name)?.class || ''; return DRIVEN_CLASS.test(kind) || (turns && POSE_CLASS.test(kind)); });
   if (!joints.length || !parsed) return null;
   const value = Number(parsed[1]), unit = parsed[2];
   const angle = parameter.type === 'Angle' || unit === 'deg' || unit === 'rad';
@@ -709,6 +713,6 @@ export function pickPromptFor(kind, port, type) {
 export function modulesPresent(modules = [], source = '') {
   if (!source || !modules.length) return modules;
   const words = new Set(String(source).match(/[A-Za-z_]\w*/g));
-  const here = row => !row.name || words.has(row.name) || Boolean(row.mate_line && source.includes(row.mate_line));
+  const here = row => !row.name || words.has(row.name) || Boolean(row.mate_line && source.includes(row.mate_line) || row.weld_line && source.includes(row.weld_line));
   return modules.every(here) ? modules : modules.filter(here);
 }

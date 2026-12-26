@@ -1,0 +1,18 @@
+knowledge Geometry.Operations.SkinTexture {
+  input solid "the part";
+  input at "the place on the skin where the middle of the patch goes";
+  input style "dots: round bumps in staggered rows; ribs: rounded ridges side by side";
+  input side "raised from the skin or cut into it";
+  input pitch "from one dot or rib to the next, measured over the skin";
+  input size "how wide a dot or rib is at the skin";
+  input height "how far it stands out, or how deep it is cut";
+  input width "the patch across the rows";
+  input length "the patch along the rows";
+  input patch "round (an oval) or square corners";
+  input dx "the way the rows run, X part";
+  input dy "the way the rows run, Y part";
+  input dz "the way the rows run, Z part";
+  aliases { "grip texture"; "surface texture"; "texture pattern"; "grip dots"; "grip ribs"; "non-slip pattern"; }
+  works "raises or cuts evenly spaced dots or ribs on a curved skin";
+  returns "changed";
+}

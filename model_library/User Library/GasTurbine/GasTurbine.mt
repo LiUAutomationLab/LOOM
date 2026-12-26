@@ -1,5 +1,5 @@
 MT GasTurbine {
-  // A single-shaft industrial gas turbine of about 50 MW. Own design, sized from public class figures: Docs/Specification.md.
+  // A single-shaft industrial gas turbine of about 50 MW. Own design, sized from public class figures: Documents/Specification.md.
   // Machine axis X, flow along +X, x = 0 at the front flange of the compressor casing, Z up.
   descriptor { role Assembly; version "0.3"; usage Template; }
 
@@ -24,15 +24,15 @@ MT GasTurbine {
     let Integer every = if inputs.rows == "all" then 1 else if inputs.casing == "open" then 4 else 8;
 
     // ---- the rotor: shafts, discs, blades and tie bolts, one turning body
-    module GasTurbine.library.FrontShaft frontShaft;
+    module GasTurbine.Parts.Made.FrontShaft frontShaft;
     module Geometry.Assembly.Component frontPart(solids: [frontShaft.solid], name: "Front stub shaft", parent: "Rotor");
-    module GasTurbine.library.CentreShaft centreShaft;
+    module GasTurbine.Parts.Made.CentreShaft centreShaft;
     module Geometry.Assembly.Component centrePart(solids: [centreShaft.solid], name: "Centre shaft", parent: "Rotor");
-    module GasTurbine.library.RearShaft rearShaft;
+    module GasTurbine.Parts.Made.RearShaft rearShaft;
     module Geometry.Assembly.Component rearPart(solids: [rearShaft.solid], name: "Rear stub shaft", parent: "Rotor");
-    module GasTurbine.library.CompressorRotor compressorRotor(every: every);
-    module GasTurbine.library.TurbineStageOne turbineOne(every: every);
-    module GasTurbine.library.TurbineRotor turbineRotor(every: every);
+    module GasTurbine.Assemblies.CompressorRotor compressorRotor(every: every);
+    module GasTurbine.Assemblies.TurbineStageOne turbineOne(every: every);
+    module GasTurbine.Assemblies.TurbineRotor turbineRotor(every: every);
     let List<Solid> turning = [frontPart.parts[0], centrePart.parts[0], rearPart.parts[0]];
     for each group in [compressorRotor.discs, compressorRotor.tieBolts, turbineOne.discs, turbineRotor.discs, turbineRotor.tieBolts,
                        compressorRotor.blades, turbineOne.blades, turbineRotor.blades] {
@@ -40,15 +40,15 @@ MT GasTurbine {
     }
 
     // ---- the standing halves
-    module GasTurbine.library.InletCasing inletCasing;
-    module GasTurbine.library.CompressorStator compressorStator(every: every);
-    module GasTurbine.library.Combustor combustor;
-    module GasTurbine.library.TurbineStator turbineStator(every: every);
-    module GasTurbine.library.ExhaustSection exhaust;
-    module GasTurbine.library.Bearing frontBearing(x: -300 mm, width: 160 mm, journal: 130 mm, housing: 218 mm);
-    module GasTurbine.library.Bearing rearBearing(x: 3950 mm, width: 160 mm, journal: 120 mm, housing: 225.5 mm);
-    module GasTurbine.library.ThrustBearing thrustBearing;
-    module GasTurbine.library.CasingBolts casingBolts;
+    module GasTurbine.Parts.Made.InletCasing inletCasing;
+    module GasTurbine.Assemblies.CompressorStator compressorStator(every: every);
+    module GasTurbine.Assemblies.Combustor combustor;
+    module GasTurbine.Assemblies.TurbineStator turbineStator(every: every);
+    module GasTurbine.Assemblies.ExhaustSection exhaust;
+    module GasTurbine.Parts.Made.Bearing frontBearing(x: -300 mm, width: 160 mm, journal: 130 mm, housing: 218 mm);
+    module GasTurbine.Parts.Made.Bearing rearBearing(x: 3950 mm, width: 160 mm, journal: 120 mm, housing: 225.5 mm);
+    module GasTurbine.Parts.Made.ThrustBearing thrustBearing;
+    module GasTurbine.Assemblies.CasingBolts casingBolts;
 
     let List<Solid> lower = [];
     let List<Solid> upper = [];
@@ -85,8 +85,8 @@ MT GasTurbine {
     // ---- what stands round the machine
     let List<Solid> outside = [];
     if inputs.outsideShown {
-      module GasTurbine.library.BaseFrame frame;
-      module GasTurbine.library.Piping piping;
+      module GasTurbine.Assemblies.BaseFrame frame;
+      module GasTurbine.Assemblies.Piping piping;
       for each one in frame.members { append one to outside; }
       for each one in piping.oil { append one to outside; }
       for each one in piping.fuel { append one to outside; }

@@ -4,7 +4,7 @@ MT ISO7089 {
     id "ISO 7089";
     title "Plain washers, normal series, product grade A";
     revision "snapshot";
-    status draft;
+    status as-received;
     date "2026-11-12";
     profile norm;
     documentType "Documents.Types.Standards.DimensionalStandard";

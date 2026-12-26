@@ -157,13 +157,18 @@ class SketchError(ValueError):
 
 
 # ---------------------------------------------------------------- the plane's axes
-def framed(plane, origin=None, horizontal=None):
-    """The sketch plane with its origin dropped square onto it from a given point, and its horizontal (xDirection) along a given line (audit SK-004)."""
+def framed(plane, origin=None, horizontal=None, offset=0.0):
+    """The sketch plane with its origin dropped square onto it from a given point, and its horizontal (xDirection) along a given line (audit SK-004);
+    then moved `offset` (metres) along its normal, so a loft's sections need no offset plane each (NewModel9 review, 2026-12-22)."""
     origin, horizontal = next(iter(origin or []), None), next(iter(horizontal or []), None)
-    if origin is None and horizontal is None:
+    offset = float(offset or 0.0)
+    if origin is None and horizontal is None and not offset:
         return plane
     n = plane_basis(plane['normal'])[2]
     made = dict(plane)
+    if offset:
+        made['origin'] = [float(c) + offset * n[i] for i, c in enumerate(plane.get('origin') or (0.0, 0.0, 0.0))]
+        plane = made
     if origin is not None:
         p, o = [float(c) for c in origin['coordinates']], [float(c) for c in plane.get('origin') or (0.0, 0.0, 0.0)]
         off = sum((p[i] - o[i]) * n[i] for i in range(3))
@@ -3003,6 +3008,12 @@ def _flat_arc(sketch, points):
     return None
 
 
+def _short_line(sketch, points):
+    """The name of a drawn line whose two ends are at the same place, or None."""
+    return next((edge['name'] for edge in sketch['edges'].values() if edge['kind'] == 'line' and not edge.get('construction') and not edge.get('stroke')
+                 and math.dist(points[edge['points'][0]], points[edge['points'][1]]) < 1e-9), None)
+
+
 def _walk(edge, here, ends, used):
     """The edges from `edge`, leaving point `here`, on to the next edge at each end until none is left unused: [(edge, reversed)]."""
     run, current = [], edge
@@ -3024,6 +3035,9 @@ def _pieces(sketch, points):
     flat = _flat_arc(sketch, points)
     if flat:
         raise SketchError(f'Arc {flat} has no length: its two ends are on the same point. Drag one end back to where it belongs, or delete the arc')
+    short = _short_line(sketch, points)
+    if short:      # it failed in the solid as "command not done" (sketcher audit, 2026-12-24)
+        raise SketchError(f'Line {short} has no length: its two ends are at the same place. Delete it, or drag one end away')
     loops = []
     open_edges = []
     strokes = []
@@ -3043,6 +3057,10 @@ def _pieces(sketch, points):
         ends.setdefault(edge['points'][-1], []).append(edge)
     for name, touching in ends.items():
         if len(touching) > 2:
+            from mtstudio.kernel.sketch_outline import doubled_message, twice
+            on_top = _curves_twice([edge for edge in touching if edge['kind'] == 'line'], points, twice)
+            if on_top:
+                raise SketchError(doubled_message(*on_top[0]))
             raise SketchError(f'The sketch is not a closed profile: point {name} has {len(touching)} edges meeting at it')
     loose = [name for name, touching in ends.items() if len(touching) == 1]
     used, chains = set(), []
@@ -3070,6 +3088,11 @@ def open_lines_note(loose):
     return f'The open lines of the sketch (loose ends {named}) are not part of its profile: they are its paths'
 
 
+def _curves_twice(edges, points, twice):
+    from mtstudio.kernel.sketch_outline import same_run
+    return twice([([edge['name']], edge_samples(edge, points, {})) for edge in edges], same_run)
+
+
 def _shaped(loops, points, radii):
     """The closed loops of `_pieces` ([(edge, reversed)] each) with their boundary polygons and areas, each outer loop followed by its
     holes (see below)."""
@@ -3082,6 +3105,10 @@ def _shaped(loops, points, radii):
             samples = edge_samples(edge, points, radii)
             polygon += (samples[::-1] if reverse else samples)[:-1]
         shaped.append({'edges': loop, 'polygon': polygon, 'area': _signed_area(polygon)})
+    from mtstudio.kernel.sketch_outline import doubled_message, same_ring, twice
+    double = twice([([edge['name'] for edge, _ in row['edges']], row['polygon']) for row in shaped], same_ring) if len(shaped) > 1 else []
+    if double:      # neither inside nor beside each other: the solid failed with "probably crosses itself"
+        raise SketchError(doubled_message(*double[0]))
     shaped.sort(key=lambda row: -abs(row['area']))
     if abs(shaped[0]['area']) < 1e-14:
         raise SketchError('The sketch profile encloses no area')
@@ -3871,7 +3898,7 @@ def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=Fa
         reach = 1.0 / length
         start = [au, av] if drawn['edges'][name].get('ray') else [au - (bu - au) * reach, av - (bv - av) * reach]
         samples[name] = [start, [bu + (bu - au) * reach, bv + (bv - av) * reach]]
-    path_ok, regions, open_paths, region_rows, rings, outside = False, [], 0, [], [], []
+    path_ok, regions, open_paths, region_rows, rings, outside, shaped = False, [], 0, [], [], [], []
     if quick and not sketch.get('regions'):
         return {**solved, 'samples': {name: [[round(u, 9), round(v, 9)] for u, v in run] for name, run in samples.items()},
                 'infinite': infinite, 'partial': True}
@@ -3908,6 +3935,10 @@ def editor_state(entities, dimensions, drag=None, angles=(), auto=None, quick=Fa
         extra['written'].update(exploded_copies(entities, typed, dimensions, angles, solved['blocks']))
     if solved['solved'] and not drag:
         extra['crosses'] = [row for row in extra['inspect']['crossings'] if _same_outline(row['edges'], rings)] if closed else []
+        from mtstudio.kernel.sketch_outline import outline_findings
+        alone, extra['twice'] = outline_findings(drawn, points, samples, rings, closed)
+        extra['crosses'] += alone if closed else []
+        extra['loops'] = [{'edges': [edge['name'] for edge, _ in loop['edges']], 'hole': loop['hole']} for loop in shaped] if closed and not sketch.get('regions') else None if closed else []      # what Finish compares
         if sketch.get('regions') or extra['inspect']['crossings'] or not closed and extra['inspect']['branches']:      # crossing outlines are joined, which may not be what was meant (SK-103)
             extra['areas'] = _areas(drawn, points, solved['radii'])
     if solved['solved'] and not drag:      # rules the drawing nearly keeps already (AutoConstrain), less any that the rest makes redundant

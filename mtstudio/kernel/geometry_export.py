@@ -27,6 +27,13 @@ FORMATS.update({'spoollist': ('text/csv; charset=utf-8', '.csv'), 'supportlist':
 FORMATS.update({'stlbodies': ('application/zip', '_stl.zip')})      # P15: one STL per body, in a zip
 FORMATS.update({'pack': ('application/zip', '_pack.zip')})      # every file the model reads, in one zip (studio/model_files.py)
 P15_DXF = {'dxfnotes': ('image/vnd.dxf', '.dxf'), 'dxfsingle': ('image/vnd.dxf', '.dxf'), 'dxfarcs': ('image/vnd.dxf', '.dxf'), 'dxfparts': ('application/zip', '.zip')}
+FORMATS.update({'checkmarks': ('application/json', '.json')})      # a check's faces and places for the 3D view (geometry_checkmarks)
+FORMATS.update({'workorders': ('text/csv; charset=utf-8', '.csv'), 'traveller': ('text/html; charset=utf-8', '.html')})      # work orders and their traveller (geometry_route)
+FORMATS.update({'build': ('text/csv; charset=utf-8', '.csv')})      # the product table of Production > Build (geometry_build)
+FORMATS.update({'steps': ('text/csv; charset=utf-8', '.csv')})      # the work steps, with their tools (geometry_steps)
+FORMATS.update({'buy': ('text/csv; charset=utf-8', '.csv'), 'nestbest': ('image/svg+xml', '.svg')})      # what to buy, and the nest on the sheets it names (geometry_buy)
+FORMATS.update({'route': ('text/csv; charset=utf-8', '.csv'), 'lca': ('text/csv; charset=utf-8', '.csv'), 'packaging': ('application/json', '.json'),
+                'decalsheet': ('image/svg+xml', '.svg')})      # Production audit 2026-12-18: route (PRD-043), material footprint (036), container figures (032), artwork at print size (038)
 FORMATS.update(P15_DXF)      # P15: flat-pattern DXF options (bend notes, one layer, splines as arcs, one file per part)
 STL_DETAIL = {'normal': (0.0005, 0.2), 'fine': (0.0001, 0.1)}      # (deflection m, angle rad) of the triangles
 
@@ -113,21 +120,35 @@ def step_header(root, source_path, name):
 
 
 def _stamp_header(step_writer, header):
-    """Write the author, organization and description into FILE_NAME and FILE_DESCRIPTION of a STEP writer that has transferred."""
-    if not header:
-        return
+    """Write the author, organization and description into FILE_NAME and FILE_DESCRIPTION of a STEP writer that has transferred. What the model
+    does not say stays empty: Open CASCADE's own words there ('Author', 'Open CASCADE') read as if somebody had said them."""
+    header = header or {}
     from OCP.APIHeaderSection import APIHeaderSection_MakeHeader
     from OCP.TCollection import TCollection_HAsciiString
     maker = APIHeaderSection_MakeHeader(step_writer.Model(False))
     text = lambda value: TCollection_HAsciiString(' '.join(str(value).split()))   # STEP strings are one line
     if header.get('name'):
         maker.SetName(text(header['name']))
-    if header.get('author'):
-        maker.SetAuthorValue(1, text(header['author']))
-    if header.get('organization'):
-        maker.SetOrganizationValue(1, text(header['organization']))
+    maker.SetAuthorValue(1, text(header.get('author') or ''))
+    maker.SetOrganizationValue(1, text(header.get('organization') or ''))
+    maker.SetOriginatingSystem(text('LOOM'))
     if header.get('description'):
         maker.SetDescriptionValue(1, text(header['description']))
+
+
+def _number_products(step_writer, ids):
+    """Give each product of a STEP writer that has transferred its part number as id and its description: Open CASCADE writes the name as both."""
+    from OCP.StepBasic import StepBasic_Product
+    from OCP.TCollection import TCollection_HAsciiString
+    model = step_writer.Model(False)
+    for index in range(1, model.NbEntities() + 1) if ids else ():
+        entity = model.Value(index)
+        if isinstance(entity, StepBasic_Product):
+            number, description = ids.get(entity.Name().ToCString(), ('', ''))
+            if number:
+                entity.SetId(TCollection_HAsciiString(number))
+            if description:
+                entity.SetDescription(TCollection_HAsciiString(description))
 
 
 _UNIT_LOCK = __import__('threading').RLock()
@@ -166,10 +187,11 @@ def export_step_assembly(shapes, title, header=None, root=None):
     from OCP.TCollection import TCollection_ExtendedString
     from OCP.TDocStd import TDocStd_Document
     from OCP.XCAFApp import XCAFApp_Application
-    from mtstudio.kernel.exchange_structure import product_tree, write_tree
+    from mtstudio.kernel.exchange_structure import product_ids, product_tree, write_tree
     document = TDocStd_Document(TCollection_ExtendedString('MDTV-XCAF'))
     XCAFApp_Application.GetApplication_s().InitDocument(document)
-    write_tree(document.Main(), product_tree(shapes, title, root))
+    tree = product_tree(shapes, title, root)
+    write_tree(document.Main(), tree)
     writer = STEPCAFControl_Writer()
     from OCP.Interface import Interface_Static
     Interface_Static.SetCVal_s('write.step.schema', 'AP242DIS')     # registered once a writer exists; AP242 carries the semantic PMI
@@ -181,6 +203,7 @@ def export_step_assembly(shapes, title, header=None, root=None):
     with step_units('MM'):
         if not writer.Transfer(document, STEPControl_AsIs):
             raise ValueError('STEP assembly translation failed')
+        _number_products(writer.ChangeWriter(), product_ids(tree))
         _stamp_header(writer.ChangeWriter(), header)
 
         def write(path):
@@ -464,7 +487,7 @@ def gltf_document(shapes, title='model'):
             groups[group] = shape_tool.NewShape()
             named(groups[group], group)
             shape_tool.AddComponent(root, groups[group], TopLoc_Location())
-        part = shape_tool.AddShape(shape, False)
+        part = shape_tool.AddShape(shape.Located(TopLoc_Location()), False)      # the part as drawn; where it stands goes on its component
         named(part, mesh.get('label') or 'part')
         look = _gltf_material(mesh)
         if look:
@@ -472,7 +495,7 @@ def gltf_document(shapes, title='model'):
             color_tool.SetColor(part, Quantity_Color(*rgb, Quantity_TOC_RGB), XCAFDoc_ColorGen)
             color_tool.SetColor(part, Quantity_Color(*rgb, Quantity_TOC_RGB), XCAFDoc_ColorSurf)
             material_tool.SetShapeMaterial(part, material_label(name, rgb, metallic, roughness))
-        shape_tool.AddComponent(groups[group], part, TopLoc_Location())
+        shape_tool.AddComponent(groups[group], part, shape.Location())      # a placed copy (a table's leg) kept its place only here (audit EXC-018)
     shape_tool.UpdateAssemblies()
     return document
 
@@ -501,6 +524,12 @@ def export_glb(shapes, title='model'):
         writer = RWGltf_CafWriter(TCollection_AsciiString(path), True)
         writer.SetNodeNameFormat(RWMesh_NameFormat_ProductOrInstance)    # nodes named after the parts, not after document labels
         writer.SetMeshNameFormat(RWMesh_NameFormat_ProductOrInstance)
+        from OCP.RWMesh import RWMesh_CoordinateSystem
+        convert = writer.ChangeCoordinateSystemConverter()      # glTF is Y-up by its own rules: written Z-up, every viewer laid the model on its back (EXC-019)
+        convert.SetInputLengthUnit(1.0)
+        convert.SetInputCoordinateSystem(RWMesh_CoordinateSystem.RWMesh_CoordinateSystem_Zup)
+        convert.SetOutputLengthUnit(1.0)
+        convert.SetOutputCoordinateSystem(RWMesh_CoordinateSystem.RWMesh_CoordinateSystem_glTF)
         if not writer.Perform(document, _string_map(), Message_ProgressRange()):
             raise ValueError('glTF file could not be written')
     return _through_file('.glb', write)
@@ -647,7 +676,7 @@ def bill_of_materials(meshes, density=None, levels='parts', groupby='part', colu
 
     levels: parts (the default: every part, flat), top (one line per component put in the assembly, its parts summed and equal ones counted) or
     indented (each component's line followed by the parts one of it holds, numbered 1.1, 1.2 ...). groupby: see
-    bom_groups. columns: the columns to keep, in the file's order (item always; the column chooser of Inspect > Bill of materials, AS-023)."""
+    bom_groups. columns: the columns to keep, in the file's order (item always; the column chooser of Review > Make > Bill of materials, AS-023)."""
     from mtstudio.kernel.mesh_origin import listed
     if levels not in BOM_LEVELS:
         raise ValueError('levels must be one of: ' + ', '.join(BOM_LEVELS))
@@ -656,12 +685,14 @@ def bill_of_materials(meshes, density=None, levels='parts', groupby='part', colu
     out = io.StringIO()
     writer = csv.writer(out, lineterminator='\n')
     writer.writerow(['item', 'group', 'kind', 'material', 'quantity', 'size_x_m', 'size_y_m', 'size_z_m',
-                     'unit_volume_m3', 'total_volume_m3', 'unit_mass_kg', 'total_mass_kg', 'part_number', 'description', 'properties'])
+                     'unit_volume_m3', 'total_volume_m3', 'unit_mass_kg', 'total_mass_kg', 'part_number', 'description', 'properties', 'size_mm'])
     totals = {'volume': 0.0, 'mass': 0.0, 'unassigned': 0, 'quantity': 0}
+    in_mm = lambda size: ' x '.join(f'{round(v * 1000, 1):g}' for v in size)   # the size as people read it, beside the metre columns kept for tools (audit PRD-028)
 
     def write_line(number, key, row, times=1):
         total = row['volume'] * row['quantity']
-        line = [number, key[0], key[1], key[4], row.get('count', row['quantity']), *row['size'], f"{row['volume']:.9g}", f'{total:.9g}']
+        kind = key[1] if key[1] in ('harness', 'material', 'component') else 'part'      # not the last step it was made with ('transform', 'boolean difference')
+        line = [number, key[0], kind, key[4], row.get('count', row['quantity']), *row['size'], f"{row['volume']:.9g}", f'{total:.9g}']
         if row['density']:
             unit_mass = row['volume'] * row['density']
             line += [f'{unit_mass:.6g}', f'{unit_mass * row["quantity"]:.6g}']
@@ -671,7 +702,7 @@ def bill_of_materials(meshes, density=None, levels='parts', groupby='part', colu
             totals['unassigned'] += row.get('count', row['quantity']) * times
         totals['volume'] += total * times
         totals['quantity'] += row.get('count', row['quantity']) * times
-        writer.writerow([*line, *key[5]])
+        writer.writerow([*line, *key[5], in_mm(row['size'])])
 
     if levels == 'parts':
         for number, (key, row) in enumerate(bom_groups(meshes, density, groupby), 1):
@@ -689,13 +720,16 @@ def bill_of_materials(meshes, density=None, levels='parts', groupby='part', colu
             bodies = f"{len(members)} {'body' if len(members) == 1 else 'bodies'}{' each' if quantity > 1 else ''}"
             placed = '' if copies == [name] else ', '.join(dict.fromkeys(copies)) + ': '
             writer.writerow([number, name, 'component', '', quantity, *(round(bounds[i + 3] - bounds[i], 6) for i in range(3)), f'{volume:.9g}', f'{volume * quantity:.9g}',
-                             f'{sum(masses):.6g}' if weighed else '', f'{sum(masses) * quantity:.6g}' if weighed else '', '', placed + bodies, ''])
-            if levels == 'top' or members and all(m.get('one_line_in_parts_list') and m['one_line_in_parts_list']['path'].count('.') == 1 for m in members):      # one line: not opened
+                             f'{sum(masses):.6g}' if weighed else '', f'{sum(masses) * quantity:.6g}' if weighed else '', '', placed + bodies, '',
+                             in_mm([bounds[i + 3] - bounds[i] for i in range(3)])])
+            if levels == 'top' or members and all(m.get('one_line_in_parts_list') and m['one_line_in_parts_list']['path'].count('.') == 1 and not m['one_line_in_parts_list'].get('welded') for m in members):      # one line: not opened
                 totals['volume'] += volume * quantity
                 totals['mass'] += sum(masses) * quantity
                 totals['unassigned'] += 0 if weighed else (len(members) - len(masses)) * quantity
                 totals['quantity'] += quantity
                 continue
+            if members and all((m.get('one_line_in_parts_list') or {}).get('welded') and m['one_line_in_parts_list']['path'].count('.') == 1 for m in members):
+                members = [{key: value for key, value in m.items() if key != 'one_line_in_parts_list'} for m in members]      # a welded assembly: the parts it is made of
             for sub, (key, row) in enumerate(bom_groups(members, density, groupby), 1):      # what one of them holds; the totals count every copy
                 write_line(f'{number}.{sub}', key, row, quantity)
     writer.writerow(['TOTAL', '', '', '', totals['quantity'], '', '', '', '',
@@ -719,75 +753,32 @@ def bill_of_materials(meshes, density=None, levels='parts', groupby='part', colu
     return text.encode('utf-8')
 
 
-# default shop rates for the cost estimate (currency units): material per kg, laser per metre of cut and per pierce, brake per bend, weld per metre
-RATES = {'material_per_kg': 1.5, 'laser_per_m': 2.0, 'pierce': 0.05, 'bend': 0.4, 'weld_per_m': 6.0}
+def _default_rates():
+    from mtstudio.kernel.geometry_cost import shop_profile
+    shop = shop_profile()
+    return {'material_per_kg': shop['material_per_kg'], 'laser_per_m': shop['laser_per_m'], 'pierce': shop['pierce'], 'bend': shop['bend'], 'weld_per_m': shop['weld_per_m']}
 
 
-def _cut_length_mm(mesh):
-    from mtstudio.kernel.geometry_sheet import _flat_drawing
-    length, pierces = 0.0, 1
-    for item in _flat_drawing(mesh):
-        if item[0] == 'line':
-            length += math.dist(item[1], item[2])
-        elif item[0] == 'circle':
-            length += 2 * math.pi * item[2]
-            pierces += 1
-        elif item[0] == 'arc':
-            length += item[2] * math.radians((item[4] - item[3]) % 360)
-    return length, pierces
+class _Rates(dict):
+    """The default shop's rates (Standard Library/Specs/shop.json), read when first asked: kept for code that read the old RATES table."""
+    def __missing__(self, key):
+        self.update(_default_rates())
+        return dict.__getitem__(self, key)
+
+
+RATES = _Rates()
 
 
 def _stock_text(mesh):
-    """The stock a part is cut from (length x width x thickness, mm): its Stock size property (StockSize), a sheet part's flat blank, or the
-    smallest box round it (Bnd_OBB)."""
-    given = (mesh.get('properties') or {}).get('Stock size')
-    if given:
-        return str(given).replace(' mm', '')
-    try:
-        from mtstudio.kernel.geometry_kernel import shape_of
-        from mtstudio.kernel.ops.make import stock_mm
-        if isinstance(mesh.get('sheet'), dict):
-            from mtstudio.kernel.geometry_sheet import _flat_shape
-            shape = _flat_shape(mesh)
-        else:
-            shape = shape_of(mesh)
-        return ' x '.join(f'{v:g}' for v in stock_mm(shape))
-    except (ValueError, KeyError):
-        return ''
+    """The stock a part is cut from (length x width x thickness, mm, to 0.1 mm): geometry_cost.stock_text."""
+    from mtstudio.kernel.geometry_cost import stock_text
+    return stock_text(mesh)
 
 
-def cost_estimate(meshes, density=None, rates=None):
-    """CSV cost estimate, one row per bill-of-materials line: material mass x price, laser cut length and pierces from a sheet part's flat pattern, bends,
-    and weld length from Weld length properties. Rates are RATES defaults; the total is the last row."""
-    import csv
-    rate = dict(RATES, **(rates or {}))
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator='\n')
-    writer.writerow(['item', 'part', 'quantity', 'mass_kg', 'material_cost', 'cut_length_m', 'pierces', 'bends', 'laser_cost', 'bend_cost', 'weld_length_m', 'weld_cost', 'line_total', 'stock_mm'])
-    total = 0.0
-    for number, (key, row) in enumerate(bom_groups(meshes, density), 1):
-        mesh = meshes[row['parts'][0]]
-        quantity = row['quantity']
-        mass = row['volume'] * (row['density'] or 0.0)
-        cut = pierces = bends = 0
-        if isinstance(mesh.get('sheet'), dict) and not mesh['sheet'].get('flat'):
-            cut_mm, pierces = _cut_length_mm(mesh)
-            cut, bends = cut_mm / 1000, len(mesh['sheet'].get('bends') or [])
-        weld = 0.0
-        for index in row['parts'][:1]:
-            text = str((meshes[index].get('properties') or {}).get('Weld length', '')).split()
-            try:
-                weld = float(text[0]) / (1000 if len(text) > 1 and text[1] == 'mm' else 1)
-            except (IndexError, ValueError):
-                weld = 0.0
-        material, laser, bend, welding = mass * rate['material_per_kg'], cut * rate['laser_per_m'] + pierces * rate['pierce'], bends * rate['bend'], weld * rate['weld_per_m']
-        line = (material + laser + bend + welding) * quantity
-        total += line
-        part = key[5][0] or key[1] or key[0] or 'part'
-        writer.writerow([number, part, quantity, f'{mass * quantity:.4g}', f'{material * quantity:.4g}', f'{cut:.4g}', pierces, bends, f'{laser * quantity:.4g}', f'{bend * quantity:.4g}',
-                         f'{weld:.4g}', f'{welding * quantity:.4g}', f'{line:.4g}', _stock_text(mesh)])
-    writer.writerow(['', 'TOTAL', '', '', '', '', '', '', '', '', '', '', f'{total:.4g}', ''])
-    return out.getvalue().encode('utf-8')
+def cost_estimate(meshes, density=None, rates=None, query=None, root=None):
+    """CSV cost estimate per bill-of-materials line, by process, with a shop profile and a quantity: geometry_cost.cost_estimate."""
+    from mtstudio.kernel.geometry_cost import cost_estimate as estimate
+    return estimate(meshes, density, rates, query, root)
 
 
 def sheet_options(query):
@@ -834,7 +825,16 @@ def export_model(root, source_path, fmt, density=None, ignore_same_group=None, c
     name = os.path.splitext(os.path.basename(source_path))[0]
     content_type, suffix = FORMATS[fmt]
     if fmt in p6.FORMATS:
+        if fmt in ('kerfdxf', 'camgcode', 'camsim', 'camsetup'):      # the shop's kerf, spindle limit and rapid speed, unless the query gives them (audit PRD-047)
+            from mtstudio.kernel.geometry_cost import shop_profile
+            shop = shop_profile(sheet or {})
+            sheet = {**({'kerf': shop.get('kerf_mm')} if shop.get('kerf_mm') is not None else {}),
+                     **({'maxrpm': shop.get('max_rpm')} if shop.get('max_rpm') else {}),
+                     **({'rapid': shop.get('rapid_mm_min')} if shop.get('rapid_mm_min') else {}), **(sheet or {})}
         data, filename, content_type, skipped = p6.export(fmt, root, meshes, name, sheet or {})
+        if fmt == 'kerfdxf':      # the shop's own layer names (audit PRD-031)
+            from mtstudio.kernel.geometry_cost import shop_dxf, shop_profile
+            data = shop_dxf(data, shop_profile(sheet or {}))
         return data, filename, content_type, skipped, warnings
     if fmt == 'analysis':
         import json
@@ -852,8 +852,9 @@ def export_model(root, source_path, fmt, density=None, ignore_same_group=None, c
         report = stability_report(meshes)
         return (json.dumps(report, indent=2).encode('utf-8'), name + '_stability' + suffix, content_type, report['skipped'], warnings)
     if fmt == 'dxf' and not any(key.startswith('dxf') for key in (sheet or {})):
+        from mtstudio.kernel.geometry_cost import shop_dxf, shop_profile
         from mtstudio.kernel.geometry_sheet import flat_dxf
-        return flat_dxf(meshes), name + '_flat' + suffix, content_type, [], warnings
+        return shop_dxf(flat_dxf(meshes), shop_profile(sheet or {})), name + '_flat' + suffix, content_type, [], warnings
     if fmt == 'dxf' or fmt in P15_DXF:   # P15: flat-pattern DXF with bend notes, one layer, splines as arcs or one file per part (geometry_sheet_options)
         from mtstudio.kernel.geometry_sheet_options import flat_dxf_export
         data, filename, content_type = flat_dxf_export(meshes, name, fmt, sheet or {})
@@ -920,20 +921,56 @@ def export_model(root, source_path, fmt, density=None, ignore_same_group=None, c
     if fmt == 'strengthcheck':
         from mtstudio.kernel.geometry_strength import strength_check
         return strength_check(meshes), name + '_strengthcheck' + suffix, content_type, [], warnings
-    if fmt == 'nest':
-        from mtstudio.kernel.geometry_nest import nest_svg
-        return nest_svg(meshes), name + '_nest' + suffix, content_type, [], warnings
-    if fmt == 'nestcsv':
-        from mtstudio.kernel.geometry_nest import nest_csv
-        return nest_csv(meshes), name + '_nest' + suffix, content_type, [], warnings
+    if fmt in ('nest', 'nestcsv'):      # the batch the shop profile makes, on its sheets (audit PRD-029, 030)
+        from mtstudio.kernel.geometry_cost import shop_profile
+        from mtstudio.kernel.geometry_nest import nest_csv, nest_svg
+        shop = shop_profile(sheet or {})
+        size = tuple(float(v) for v in (shop.get('sheet_mm') or (1250, 2500))[:2])
+        mode = str((sheet or {}).get('mode') or 'free')
+        data = (nest_svg if fmt == 'nest' else nest_csv)(meshes, mode, shop['quantity'], size)
+        return data, name + '_nest' + suffix, content_type, [], warnings
     if fmt == 'tubebends':
         from mtstudio.kernel.geometry_tube import tube_bends
         return tube_bends(meshes), name + '_tubebends' + suffix, content_type, [], warnings
     if fmt == 'cost':
-        return cost_estimate(meshes, density), name + '_cost' + suffix, content_type, [], warnings
+        return cost_estimate(meshes, density, query=sheet or {}, root=root), name + '_cost' + suffix, content_type, [], warnings
+    if fmt == 'build':
+        from mtstudio.kernel.geometry_build import build_csv
+        return build_csv(meshes, density, sheet or {}, root), name + '_build' + suffix, content_type, [], warnings
+    if fmt == 'steps':
+        from mtstudio.kernel.geometry_steps import steps_csv
+        return steps_csv(meshes, density, sheet or {}, root), name + '_work_steps' + suffix, content_type, [], warnings
+    if fmt in ('buy', 'nestbest'):
+        from mtstudio.kernel.geometry_buy import best_nest_svg, buy_csv
+        return (buy_csv if fmt == 'buy' else best_nest_svg)(meshes, density, sheet or {}, root), name + ('_shopping_list' if fmt == 'buy' else '_nest_best') + suffix, content_type, [], warnings
+    if fmt == 'route':
+        from mtstudio.kernel.geometry_route import route_csv
+        return route_csv(meshes, density, sheet or {}, root), name + '_route' + suffix, content_type, [], warnings
+    if fmt == 'checkmarks':
+        import json
+        from mtstudio.kernel.geometry_checkmarks import check_overlay
+        marked = check_overlay(meshes, str((sheet or {}).get('check') or 'shopcheck'), sheet or {})
+        return json.dumps(marked).encode('utf-8'), name + '_checkmarks' + suffix, content_type, [], warnings
+    if fmt == 'workorders':
+        from mtstudio.kernel.geometry_route import work_orders_csv
+        return work_orders_csv(meshes, density, sheet or {}, root), name + '_workorders' + suffix, content_type, [], warnings
+    if fmt == 'traveller':
+        from mtstudio.kernel.geometry_route import traveller_html
+        return traveller_html(meshes, density, sheet or {}, root, name), name + '_traveller' + suffix, content_type, [], warnings
+    if fmt == 'lca':
+        from mtstudio.kernel.geometry_lca import lca_csv
+        return lca_csv(meshes, density, root, sheet or {}), name + '_lca' + suffix, content_type, [], warnings
+    if fmt == 'packaging':
+        import json
+        from mtstudio.kernel.geometry_packaging import packaging_report
+        return json.dumps(packaging_report(meshes, sheet or {})).encode('utf-8'), name + '_packaging' + suffix, content_type, [], warnings
+    if fmt == 'decalsheet':
+        from mtstudio.kernel.geometry_decal import decal_sheet
+        return decal_sheet(meshes), name + '_decals' + suffix, content_type, [], warnings
     if fmt == 'cutplan':
+        from mtstudio.kernel.geometry_cost import shop_profile
         from mtstudio.kernel.geometry_frame import cut_plan
-        return cut_plan(meshes), name + '_cutplan' + suffix, content_type, [], warnings
+        return cut_plan(meshes, shop_profile(sheet or {})['quantity']), name + '_cutplan' + suffix, content_type, [], warnings
     if fmt == 'geocheck':
         from mtstudio.kernel.geometry_geocheck import geometry_check
         shapes, skipped = _shapes(meshes)     # the exact shapes are made further down for the other formats; this check needs them here
@@ -966,6 +1003,8 @@ def export_model(root, source_path, fmt, density=None, ignore_same_group=None, c
         return bill_of_materials(meshes, density, **bom_options(sheet)), name + '_bom' + suffix, content_type, [], warnings
     if fmt == 'bomjson':
         return bill_of_materials_json(meshes, density, **bom_options(sheet)), name + '_bom' + suffix, content_type, [], warnings
+    if fmt.startswith('stl'):      # a print file: the flat pattern is the same part as the folded one, so it is not printed too (audit PRD-021)
+        meshes = without_flats(meshes)
     shapes, skipped = _shapes(meshes)
     if not shapes:
         raise ValueError('None of the model\'s solids can be exported as exact geometry')

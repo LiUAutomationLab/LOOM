@@ -58,8 +58,12 @@ def register(spec, record):
         if len(_registry) >= MAX_ENTRIES:
             for stale in list(_registry)[:MAX_ENTRIES // 10]:
                 _registry.pop(stale, None)
-        _registry[id(spec)] = (spec, record)
-        _pending.append((spec, record))
+        _registry[id(spec)] = entry = (spec, record)
+        _pending.append(entry)
+        if len(_pending) > MAX_ENTRIES:
+            # nothing may ask (same_step, alike_paths) for many edits, and every row holds its spec and the solid data in it: a bicycle
+            # added 1,500 a edit without end (speed audit SPD-002). Only rows the registry still holds as they are can matter.
+            _pending[:] = [row for row in _pending if _registry.get(id(row[0])) is row]
 
 
 def spec_hash(spec):

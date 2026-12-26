@@ -7,4 +7,5 @@ knowledge Geometry.Operations.TrimByPlane {
   works "keeps the side of the plane its normal points to, or below";
   notFor "keeping both sides: use SplitSolid";
   returns "changed";
+  input keepAt "a click on the part on the side to keep; then keep is not read";
 }

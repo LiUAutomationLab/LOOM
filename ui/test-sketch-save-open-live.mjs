@@ -9,12 +9,12 @@ import { openModel, startStudio } from './test-helpers.mjs';
 
 const studio = await startStudio({ retired: false });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
-const file = path.join(studio.library, 'User Library', 'Table', 'SimpleTable.mt');
+const file = path.join(studio.library, 'User Library', 'Table', 'Parts', 'Made', 'OakTableTop.mt');
 const sketches = () => (fs.readFileSync(file, 'utf8').match(/module Geometry\.Sketches\.Sketch /g) || []).length;
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   await page.goto(studio.base);
-  await openModel(page, 'User Library/Table/SimpleTable.mt');
+  await openModel(page, 'User Library/Table/Parts/Made/OakTableTop.mt');
   await page.waitForTimeout(4000);
   const before = sketches();
   await page.getByRole('button', { name: /^New sketch/ }).first().click();

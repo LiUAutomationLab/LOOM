@@ -1,0 +1,7 @@
+knowledge Robotics.Robots.Robot {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "an industrial robot as one assembly: axes, reach and payload";
+  aliases { "robot"; "industrial robot"; "robot arm"; "manipulator"; "cobot"; }
+  works "a model whose joints make a chain with a free end counts as an arm: Robotics > Robot > Robot overview lists its joints, reach and moving mass; Import robot brings in URDF, MJCF or SDF";
+  notFor "a mobile base driving on a floor: use MobileRoute and OccupancyMap";
+}

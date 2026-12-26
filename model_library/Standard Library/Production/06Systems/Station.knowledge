@@ -1,0 +1,4 @@
+knowledge Production.Systems.Station {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to declare a place in a line where steps are done, with its operators, part flow in and out, and robots.";
+}

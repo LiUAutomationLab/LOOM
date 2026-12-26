@@ -1,7 +1,7 @@
 // Right-click menus for the Browser rows that are not modules or bodies: section headings, parameters, named views and the origin.
 // Pure: each item is { id, label, icon?, do: <action name>, arg?, disabled? } (or { rule: true }); BrowserTree runs the action by name.
 
-const SECTIONS = ['favourites', 'doc', 'binder', 'parameters', 'views', 'origin', 'reference', 'bodies', 'features'];
+const SECTIONS = ['favourites', 'doc', 'binder', 'parameters', 'views', 'origin', 'reference', 'bodies', 'features', 'notes'];
 
 export function sectionMenu(key, { open = {}, hasModel = false, bodies = [], parts = [], lightweight = [], mates = [] } = {}) {
   const isOpen = Boolean(open[key]);
@@ -16,7 +16,7 @@ export function sectionMenu(key, { open = {}, hasModel = false, bodies = [], par
       { id: 'light-all', label: 'All parts graphics only', icon: 'Layers', do: 'partsLight', arg: true, disabled: parts.every(name => lightweight.includes(name)) },
       { id: 'resolve-all', label: 'Resolve all parts (build again)', icon: 'History', do: 'partsLight', arg: false, disabled: !parts.some(name => lightweight.includes(name)) }] : [],
     // a mate as one line of MT (hinge door.pin in frame.barrel;): the ones whose faces have a name, when every part stays where it is
-    mates: hasModel && mates.length ? [{ id: 'mate-lines', label: 'Write the mates as lines', icon: 'ListTree', do: 'mateLines', disabled: mates.every(module => module.mate_line) }] : [],
+    mates: hasModel && mates.length ? [{ id: 'mate-lines', label: 'Write the mates as lines', icon: 'ListTree', do: 'mateLines', disabled: mates.every(module => module.mate_line || module.weld_line) }] : [],
     features: hasModel ? [{ id: 'replay', label: 'Show how it was built', icon: 'History', do: 'historyPlay' }] : [],
     views: [{ id: 'save-view', label: 'Save current view…', icon: 'ScanEye', do: 'saveView' }],
     origin: [{ id: 'origin-show', label: 'Show origin and axes', icon: 'Eye', do: 'originAll', arg: true },

@@ -16,6 +16,7 @@ import { shortClass } from './moduleCommands.js';
 // list counts what is really placed (Pawn ×16, not 1).
 
 const GROUND = /^Geometry\.Joints\.Ground(?:Solid)?$/;
+const WELD = 'Geometry.Joints.WeldJoint';
 const GROUPING = 'Geometry.Assembly.Component';
 const NAMES = /(?<![.\w"])([A-Za-z_]\w*)(?=\s*(?:\.|\[|,|\]|$|\s))/g;
 
@@ -102,7 +103,7 @@ export function copiesMade(module) {
 // Parts made in context: a project class that makes a solid from another part's output (Bottle's cola, from glass.inside). The server says
 // `part: false` of such a class, since a solid goes into it, so the Browser counted 3 of that bottle's 4 parts (2026-12-13). The same rule as
 // assembly_mates.record: not a weld, and not a body that is only the tool of a cut.
-const WELDS = /Weld(?!ment)|Bead/;
+const WELDS = /Weld(?!ment|ed)|Bead/;
 function madeInContext(live, byName) {
   const ports = new Map();
   for (const module of live) for (const [port, text] of Object.entries(module.bindings || {})) {
@@ -168,21 +169,34 @@ export function assemblyTree(modules = [], source = '') {
   const components = live.filter(module => isComponent(module) && !inside.has(module.name));
   // a mate moves `solid`, or a whole component's parts (`solids = whitePawn.parts`); its parent may be a part held by a Component (the board)
   const mates = live.filter(isMate).map(module => {
+    if (module.class === WELD) {      // it names both its parts and moves neither
+      const end = port => ownerOf(componentOf(readsFrom(String(module.bindings?.[port] ?? '').replace(/^\s*\[|\]\s*$/g, ''))));
+      return { module, part: end('solidsA'), parent: end('solidsB'), grounds: false, weld: true };
+    }
     const part = ownerOf(componentOf(readsFrom(module.bindings?.solid ?? module.bindings?.solids)));
     const parent = ownerOf(componentOf(readsFrom(module.bindings?.parent)));
     return { module, part, parent, grounds: GROUND.test(module.class) };
   });
-  const mated = new Set(mates.filter(row => !row.grounds && row.part && row.parent).map(row => row.part));
-  const setInWorld = new Set(mates.filter(row => !row.grounds && row.part && !row.parent).map(row => row.part));   // a mate with no parent only puts the base in the world
+  const mated = new Set(mates.filter(row => !row.grounds && !row.weld && row.part && row.parent).map(row => row.part));
+  const setInWorld = new Set(mates.filter(row => !row.grounds && !row.weld && row.part && !row.parent).map(row => row.part));   // a mate with no parent only puts the base in the world
   const grounded = new Set(mates.filter(row => row.grounds && row.part).map(row => row.part));
-  const parents = new Set(mates.filter(row => row.parent).map(row => row.parent));
+  const parents = new Set(mates.filter(row => row.parent && !row.weld).map(row => row.parent));
   const fixedHere = fixedParts(source);
+  const holdsFast = name => mated.has(name) || grounded.has(name) || fixedHere.includes(name) || parents.has(name);
+  const welded = new Set(), seams = mates.filter(row => row.weld && row.part && row.parent);      // held by a weld to a part that is held
+  for (let found = true; found;) {
+    found = false;
+    for (const row of seams) for (const [one, other] of [[row.part, row.parent], [row.parent, row.part]]) {
+      if ((holdsFast(one) || welded.has(one)) && !holdsFast(other) && !welded.has(other)) { welded.add(other); found = true; }
+    }
+  }
   const state = module => {
     const name = module.name, own = module.bindings || {};
     if (grounded.has(name) || fixedHere.includes(name) || String(own.grounded).trim() === 'true') return 'fixed';
     if (mated.has(name)) return 'mated';
     if (contextual.has(name)) return 'in context';
     if (parents.has(name)) return 'fixed';
+    if (welded.has(name)) return 'welded';
     return setInWorld.has(name) || (module.class === GROUPING && own.at) || hasPlace(own) ? 'placed' : 'free';
   };
   const sure = module => contextual.has(module.name) || mated.has(module.name) || grounded.has(module.name) || fixedHere.includes(module.name) || String(module.bindings?.grounded).trim() === 'true';

@@ -1,0 +1,4 @@
+knowledge Documents.Types.Design.FirmwareConfiguration {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to control the settings firmware is released with: parameter values, versions and the hardware they belong to.";
+}

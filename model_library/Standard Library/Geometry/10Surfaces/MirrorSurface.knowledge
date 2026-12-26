@@ -1,0 +1,14 @@
+knowledge Geometry.Surfaces.MirrorSurface {
+  input surface "the surface to mirror";
+  input plane "the mirror plane, instead of point and normal";
+  input point "a point on the mirror plane";
+  input nx "the mirror plane normal X part";
+  input ny "the normal Y part";
+  input nz "the normal Z part";
+  input join "true: the surface and its image sewn into one surface along the mirror plane";
+  aliases { "mirror surface"; "symmetric surface"; "other half"; }
+  works "across a plane; only the mirror image, or with join both halves as one surface";
+  needs "always: plane | point";
+  notFor "a solid: use MirrorSolid";
+  returns "new";
+}

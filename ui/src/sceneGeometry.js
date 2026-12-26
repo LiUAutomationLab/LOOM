@@ -190,7 +190,7 @@ export function reconcileMeshes(scene,meshes,rows) {
     mesh.userData.preview=row;applyColor(mesh,row);syncDecals(mesh,row);syncFaceTints(mesh,row);syncCloud(mesh,row.cloudDisplay);
   }
   for(const [id,mesh] of meshes)if(!live.has(id)){
-    syncTrail(mesh,null);syncCloud(mesh,null);syncMaps(mesh,null);syncFaceTints(mesh,{});scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();meshes.delete(id);counts.removed++;
+    mesh.userData.weldLine?.geometry.dispose();mesh.userData.weldLine?.material.dispose();syncTrail(mesh,null);syncCloud(mesh,null);syncMaps(mesh,null);syncFaceTints(mesh,{});scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();meshes.delete(id);counts.removed++;
   }
   return counts;
 }

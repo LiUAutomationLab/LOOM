@@ -7,6 +7,7 @@ import { useDisplayUnits } from './documentSettings.js';
 import { Bell, CircleX, TriangleAlert } from 'lucide-react';
 import InfoTip from './InfoTip.jsx';
 import BuildTimes from './BuildTimes.jsx';
+import { t } from './i18n/index.js';
 import './ideas.css';
 
 // A quiet chip when the server's code, or the interface build, is newer than what this window runs; a click says which files and how to update.
@@ -39,21 +40,21 @@ function FreshnessChip() {
     catch { const range = document.createRange(); range.selectNodeContents(command.current); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); setCopied('Could not copy: the command is selected, press Ctrl+C.'); }
   };
   return <span className="status-fresh" ref={root}>
-    <button type="button" className="status-fresh-chip" ref={chip} aria-haspopup="dialog" aria-expanded={open} title={note.server ? 'The server is behind the code on disk: click to update and restart it' : 'The interface was rebuilt: click to reload this page'}
+    <button type="button" className="status-fresh-chip" ref={chip} aria-haspopup="dialog" aria-expanded={open} title={note.server ? t('The server is behind the code on disk: click to update and restart it') : t('The interface was rebuilt: click to reload this page')}
       onClick={() => { if (!note.server) { window.location.reload(); return; }   // only the interface changed: the click is the reload
         const box = chip.current?.getBoundingClientRect(); if (box) setPlace({ right: Math.max(8, Math.round(window.innerWidth - box.right)), bottom: Math.round(window.innerHeight - box.top + 8) }); setOpen(value => !value); setCopied(''); }}>
       <i aria-hidden="true" />{note.label}</button>
     {open && createPortal(<div className="status-fresh-pop" role="dialog" aria-label={note.label} ref={pop} style={place}>
       <p>{note.detail}</p>
-      {note.server && note.command && <div className="status-fresh-actions"><button type="button" className="primary" disabled={updating.startsWith('Updating')} onClick={() => update()}>Update and restart</button>{busy && <button type="button" onClick={() => update(true)}>Update anyway</button>}</div>}
+      {note.server && note.command && <div className="status-fresh-actions"><button type="button" className="primary" disabled={updating.startsWith('Updating')} onClick={() => update()}>{t('Update and restart')}</button>{busy && <button type="button" onClick={() => update(true)}>{t('Update anyway')}</button>}</div>}
       {updating && <p className="status-fresh-copied" role="status">{updating}</p>}
-      {report && <pre className="status-fresh-report" aria-label="What the update said">{report}</pre>}
-      {note.command && <><p className="status-fresh-how">Or run this in a terminal: <InfoTip about="the command">It does the pull, the rebuild and the restart. Add <b>-Check</b> to only see what is out of date.</InfoTip></p><code ref={command}>{note.command}</code>
-        <div className="status-fresh-actions"><button type="button" onClick={copy}>Copy update command</button></div></>}
-      {note.server && !note.command && <p className="status-fresh-how">Stop the Studio and start it again to load the new code.</p>}
-      {note.ui && <div className="status-fresh-actions"><button type="button" onClick={() => window.location.reload()}>Reload this page</button></div>}
+      {report && <pre className="status-fresh-report" aria-label={t('What the update said')}>{report}</pre>}
+      {note.command && <><p className="status-fresh-how">{t('Or run this in a terminal:')} <InfoTip about={t('the command')}>{t('It does the pull, the rebuild and the restart. Add')} <b>{t('-Check')}</b> {t('to only see what is out of date.')}</InfoTip></p><code ref={command}>{note.command}</code>
+        <div className="status-fresh-actions"><button type="button" onClick={copy}>{t('Copy update command')}</button></div></>}
+      {note.server && !note.command && <p className="status-fresh-how">{t('Stop the Studio and start it again to load the new code.')}</p>}
+      {note.ui && <div className="status-fresh-actions"><button type="button" onClick={() => window.location.reload()}>{t('Reload this page')}</button></div>}
       {copied && <p className="status-fresh-copied" role="status">{copied}</p>}
-      <div className="status-fresh-actions"><button type="button" className="quiet" onClick={() => { setDismissed(note.signature); setOpen(false); }}>Hide until it changes</button></div></div>, document.body)}
+      <div className="status-fresh-actions"><button type="button" className="quiet" onClick={() => { setDismissed(note.signature); setOpen(false); }}>{t('Hide until it changes')}</button></div></div>, document.body)}
   </span>;
 }
 
@@ -87,26 +88,26 @@ export default function StatusBar({ name = '', path = '', dirty = false, onCopyP
     window.addEventListener('mt-sketch-stats', on);
     return () => window.removeEventListener('mt-sketch-stats', on);
   }, []);
-  return <footer className="status-bar" role="status" aria-label="Status">
-    <span className="status-name">{name || 'No model open'}</span>
-    {path && <button type="button" className="status-path" title="Copy the file path" onClick={onCopyPath}>{path}</button>}
-    {path && <span className={`status-state ${dirty ? 'modified' : ''}`}>{dirty ? 'Modified' : 'Saved'}</span>}
-    {path && <button type="button" className="status-problems" title="Problems (Ctrl+Shift+M): open the list" aria-label={`${problems.errors + problems.warnings} problems: ${problems.errors} to fix, ${problems.warnings} to check. Open the Problems list`} onClick={() => window.dispatchEvent(new Event('mt-open-problems'))}><CircleX size={12} /><span className="errs">{problems.errors}</span><TriangleAlert size={12} /><span className="warns">{problems.warnings}</span></button>}
+  return <footer className="status-bar" role="status" aria-label={t('Status')}>
+    <span className="status-name">{name || t('No model open')}</span>
+    {path && <button type="button" className="status-path" title={t('Copy the file path')} onClick={onCopyPath}>{path}</button>}
+    {path && <span className={`status-state ${dirty ? 'modified' : ''}`}>{t(dirty ? 'Modified' : 'Saved')}</span>}
+    {path && <button type="button" className="status-problems" title={t('Problems (Ctrl+Shift+M): open the list')} aria-label={t('{n} problems: {errors} to fix, {warnings} to check. Open the Problems list', { n: problems.errors + problems.warnings, errors: problems.errors, warnings: problems.warnings })} onClick={() => window.dispatchEvent(new Event('mt-open-problems'))}><CircleX size={12} /><span className="errs">{problems.errors}</span><TriangleAlert size={12} /><span className="warns">{problems.warnings}</span></button>}
     <span className="status-extra" ref={statusRef} />
-    {prompt && <span className="status-prompt" role="status" aria-label="Next step" title="What the open command wants next">{prompt}</span>}
-    {sketchStats && <span className="status-sketch" title="The open sketch">Sketch: {sketchStats.text}</span>}
+    {prompt && <span className="status-prompt" role="status" aria-label={t('Next step')} title={t('What the open command wants next')}>{prompt}</span>}
+    {sketchStats && <span className="status-sketch" title={t('The open sketch')}>{t('Sketch')}: {sketchStats.text}</span>}
     {stats && name && !sketchStats && <>
-      <span title="Solids in the preview">{stats.bodies} {stats.bodies === 1 ? 'body' : 'bodies'}</span>
-      {stats.volume > 0 && <span title="Total volume of the solids">{formatVolume(stats.volume, units, decimals)}</span>}
-      {stats.size && <span title="Overall size, x × y × z">{formatSize(stats.size, units, decimals)}</span>}</>}
+      <span title={t('Solids in the preview')}>{stats.bodies} {t(stats.bodies === 1 ? 'body' : 'bodies')}</span>
+      {stats.volume > 0 && <span title={t('Total volume of the solids')}>{formatVolume(stats.volume, units, decimals)}</span>}
+      {stats.size && <span title={t('Overall size, x × y × z')}>{formatSize(stats.size, units, decimals)}</span>}</>}
     {path && <BuildTimes />}
     <span className="status-spacer" />
     <FreshnessChip />
     <button type="button" className={`status-notices${noticesUnread ? ' has-unread' : ''}`} key={noticesUnread ? `u${noticesUnread}` : 'none'}
-      title={noticesUnread ? `${noticesUnread} problem${noticesUnread === 1 ? '' : 's'} you have not looked at: open the notice list` : noticesTotal ? 'Notices from this session' : 'Notices: nothing yet'}
-      aria-label={noticesUnread ? `Notices, ${noticesUnread} unread problems` : 'Notices'} onClick={() => window.dispatchEvent(new Event('mt-notices-toggle'))}>
+      title={noticesUnread ? t(noticesUnread === 1 ? '{n} problem you have not looked at: open the notice list' : '{n} problems you have not looked at: open the notice list', { n: noticesUnread }) : t(noticesTotal ? 'Notices from this session' : 'Notices: nothing yet')}
+      aria-label={noticesUnread ? t('Notices, {n} unread problems', { n: noticesUnread }) : t('Notices')} onClick={() => window.dispatchEvent(new Event('mt-notices-toggle'))}>
       <Bell size={12} />{noticesUnread > 0 && <span className="status-notices-count">{noticesUnread}</span>}</button>
-    {fps !== null && <span>{fps} fps</span>}
-    {stats?.renderer && <span className="status-renderer" title="Graphics processor in use">{stats.renderer.replace(/^ANGLE \((.*)\)$/, '$1')}</span>}
+    {fps !== null && <span>{t('{fps} fps', { fps: fps })}</span>}
+    {stats?.renderer && <span className="status-renderer" title={t('Graphics processor in use')}>{stats.renderer.replace(/^ANGLE \((.*)\)$/, '$1')}</span>}
   </footer>;
 }

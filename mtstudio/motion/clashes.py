@@ -1,4 +1,4 @@
-"""Simulation > Motion > Clashes: do the moving parts run into anything as their joints move?
+"""Simulation > Kinematics > Clashes: do the moving parts run into anything as their joints move?
 
 For each joint Motion finds (`discover`), the saved model is rebuilt at poses across the joint's range: its parameter set, everything else
 at its default. Rebuilding, not moving the picture, is the point: cables re-route as the bars turn, and a pose the model cannot be built in
@@ -42,10 +42,11 @@ def poses(joint, count=POSES):
 
 
 def _shapes_for(meshes, ids, cache):
+    from mtstudio.kernel.geometry_analysis import without_helices
     from mtstudio.kernel.geometry_kernel import shape_of
     for i in ids:
         if i not in cache:
-            cache[i] = shape_of(meshes[i])
+            cache[i] = without_helices([(meshes[i], shape_of(meshes[i]))])[0][1]
     return cache
 
 

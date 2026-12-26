@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 
 from mtstudio.language.mt_declarations import extends_of
+from mtstudio.language.path_scope import mt_files
 
 FOLDER = Path('Standard Library') / 'Documents'
 DESCRIPTOR = re.compile(r'descriptor\s*\{([^}]*)\}')
@@ -42,7 +43,7 @@ def _qualified(relative: Path) -> str:
 def _read(folder: str, signature: tuple) -> dict:
     root = Path(folder)
     keywords, profiles, types, rules = {}, {}, {}, {}
-    for path in sorted((root / FOLDER).rglob('*.mt')):
+    for path in sorted(mt_files((root / FOLDER))):
         source = path.read_text(encoding='utf-8-sig')
         match = DESCRIPTOR.search(source)
         properties = dict(PROPERTY.findall(match[1])) if match else {}
@@ -72,7 +73,7 @@ def vocabulary(library_root: Path) -> dict:
     """{'keywords': {keyword: class}, 'profiles': {profile: class}, 'types': {class: {profile, extends}}}, read again when a class changes."""
     root = Path(library_root).resolve()
     folder = root / FOLDER
-    signature = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in folder.rglob('*.mt'))) if folder.is_dir() else ()
+    signature = tuple(sorted((p.name, p.stat().st_mtime_ns) for p in mt_files(folder))) if folder.is_dir() else ()
     return _read(str(root), signature)
 
 

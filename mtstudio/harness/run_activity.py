@@ -9,6 +9,7 @@ Events (a reader folds them into items by `i`):
   {"i": 3, "kind": "note", "t": 12.4, "text": "..."}                         the model's words between tool calls
   {"i": 4, "kind": "thinking", "t": 12.4, "text": "..."}                     its thinking, only when a person turned on "show thinking"
   {"i": 5, "kind": "tool", "t": 12.5, "tool": "mt.describe_class", "args": {...}, "state": "running"}
+  an event of an agent that draws one part beside others carries "by": the part's name (product_team.py)
   {"i": 5, "kind": "done", "t": 13.1, "state": "ok"|"failed", "result": "...", "seconds": 0.6}
 
 Outside agents (Claude Code, OpenCode ... over Studio's MCP) have no run until they hand in: their calls go to a live log of their
@@ -19,6 +20,7 @@ last hand-in to the new run.
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
 import threading
@@ -27,7 +29,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 FLUSH = 0.5          # seconds between writes at most
-MAX_EVENTS = 1500    # events kept for one run or session; later ones are counted, not written
+MAX_EVENTS = 1500    # events written as they come for one run or session; past it a call's end still is, and the last TAIL events at close (HB-011)
+TAIL = 60
 MAX_TEXT = 1200      # characters of one note
 MAX_RESULT = 240     # characters of a call's short result
 MAX_ARG = 160        # characters of one argument value
@@ -101,6 +104,9 @@ class Recorder:
         self.count = count        # events written or waiting
         self.pending: list[dict] = []
         self.dropped = 0
+        self.started_calls: set = set()   # the calls whose start was written: their end is always written too
+        self.tail: list[dict] = []        # past the cap: the newest events, written at close so the feed shows how the run ended
+        self.gap_said = False
         self.lock = threading.RLock()
         self.last = 0.0
         self.timer: threading.Timer | None = None
@@ -111,11 +117,28 @@ class Recorder:
     def _add(self, event: dict) -> None:
         with self.lock:
             if self.count >= MAX_EVENTS:
+                if event.get('kind') == 'done' and event.get('i') in self.started_calls:   # a call shown running must end (HB-011)
+                    self.started_calls.discard(event['i'])
+                    self._put(event)
+                    return
                 self.dropped += 1
+                self.tail = (self.tail + [event])[-TAIL:]
+                if not self.gap_said:
+                    self.gap_said = True
+                    self._put({'i': self.items, 'kind': 'note', 'gap': True, 't': self._t(),
+                               'text': 'The feed is long: later events are counted and the last ones shown when the run ends.'})
+                    self.items += 1
                 return
-            self.count += 1
-            self.pending.append(event)
-            self._schedule()
+            if event.get('kind') == 'tool':
+                self.started_calls.add(event.get('i'))
+            elif event.get('kind') == 'done':
+                self.started_calls.discard(event.get('i'))
+            self._put(event)
+
+    def _put(self, event: dict) -> None:
+        self.count += 1
+        self.pending.append(event)
+        self._schedule()
 
     def _schedule(self) -> None:
         wait = FLUSH - (time.monotonic() - self.last)
@@ -126,13 +149,17 @@ class Recorder:
             self.timer.daemon = True
             self.timer.start()
 
-    def note(self, text: str, thinking: str = '') -> None:
+    def by(self, name: str) -> '_By':
+        """The same feed for an agent that draws the part `name` beside others (product_team.py): its events carry `by`."""
+        return _By(self, name)
+
+    def note(self, text: str, thinking: str = '', **more) -> None:
         """The model's words between calls; its thinking only when a person asked to see it."""
         said, thought = split_thinking(text, thinking)
         if thought and self.show_thinking:
-            self._item({'kind': 'thinking', 'text': thought[:MAX_TEXT]})
+            self._item({'kind': 'thinking', 'text': thought[:MAX_TEXT], **more})
         if said:
-            self._item({'kind': 'note', 'text': said[:MAX_TEXT]})
+            self._item({'kind': 'note', 'text': said[:MAX_TEXT], **more})
 
     def _item(self, event: dict) -> int:
         with self.lock:
@@ -141,13 +168,14 @@ class Recorder:
             self._add({'i': index, **event, 't': self._t()})
             return index
 
-    def start(self, tool: str, arguments=None) -> int:
-        return self._item({'kind': 'tool', 'tool': str(tool or '?'), 'args': short_args(arguments), 'state': 'running'})
+    def start(self, tool: str, arguments=None, **more) -> int:
+        return self._item({'kind': 'tool', 'tool': str(tool or '?'), 'args': short_args(arguments), 'state': 'running', **more})
 
-    def finish(self, index: int, ok: bool, result: str = '', seconds: float | None = None) -> None:
+    def finish(self, index: int, ok: bool, result: str = '', seconds: float | None = None, steered: bool = False) -> None:
+        """`steered`: refused on purpose to send the agent another way (tools.ToolError steer), not a failure."""
         if index is None or index < 0:
             return
-        self._add({'i': index, 'kind': 'done', 't': self._t(), 'state': 'ok' if ok else 'failed', 'result': str(result or '')[:MAX_RESULT],
+        self._add({'i': index, 'kind': 'done', 't': self._t(), 'state': 'ok' if ok else 'steered' if steered else 'failed', 'result': str(result or '')[:MAX_RESULT],
                    **({'seconds': round(float(seconds), 2)} if seconds is not None else {})})
 
     def attach(self, path: Path) -> None:
@@ -179,10 +207,29 @@ class Recorder:
 
     def close(self) -> None:
         with self.lock:
+            if self.tail:   # past the cap: how many were not shown, then the newest events, so the feed ends where the run ended (HB-011)
+                tail, self.tail = self.tail, []
+                hidden = self.dropped - len(tail)
+                if hidden > 0:
+                    self._put({'i': self.items, 'kind': 'note', 'gap': True, 't': self._t(), 'text': f'{hidden:,} events not shown.'})
+                    self.items += 1
+                for event in tail:
+                    self._put(event)
             if self.timer is not None:
                 self.timer.cancel()
                 self.timer = None
             self.flush()
+
+
+class _By:
+    def __init__(self, recorder: Recorder, name: str):
+        self.recorder, self.name, self.finish = recorder, name, recorder.finish
+
+    def note(self, text: str, thinking: str = '') -> None:
+        self.recorder.note(text, thinking, by=self.name)
+
+    def start(self, tool: str, arguments=None) -> int:
+        return self.recorder.start(tool, arguments, by=self.name)
 
 
 # -- where the events are ---------------------------------------------------------------------------------------------------------
@@ -229,20 +276,46 @@ def _lines(path: Path) -> int:
         return 0
 
 
+_READ_AT: dict = {}     # path -> (line number, byte offset, file id) just after the last whole line a read went past
+_READ_KEPT = 64
+
+
 def read_events(path: Path, since: int = 0) -> dict:
-    """The events from line `since` on, and where the next read starts."""
+    """The events from line `since` on, and where the next read starts.
+    The file only grows (one JSON line per event), and the page asks every second during a live build: a read starts where the last one
+    ended instead of reading the whole file again (speed audit SPD-022)."""
     since = max(0, int(since or 0))
+    key = str(path)
     try:
-        with open(path, encoding='utf-8') as stream:
-            lines = stream.read().splitlines()
+        info = os.stat(path)
+        line_no, offset = 0, 0
+        kept = _READ_AT.get(key)
+        if kept and kept[0] <= since and kept[1] <= info.st_size and kept[2] == info.st_ino:   # same file, not one made again
+            line_no, offset = kept[:2]
+        with open(path, 'rb') as stream:
+            stream.seek(offset)
+            data = stream.read()
     except OSError:
         return {'events': [], 'next': 0}
-    events = []
-    for line in lines[since:]:
+    parts = data.split(b'\n')
+    events, broken = [], False
+    for raw in parts[:-1]:                  # whole lines (a newline after them)
+        if line_no >= since:
+            try:
+                events.append(json.loads(raw.decode('utf-8')))
+            except ValueError:              # a line cut by a write in progress is read the next time
+                broken = True
+                break
+        line_no += 1
+        offset += len(raw) + 1
+    if not broken and line_no >= since and parts[-1].strip():   # a last line with no newline yet: read if whole, not kept as a start
         try:
-            events.append(json.loads(line))
-        except ValueError:   # a line cut by a write in progress is read the next time
-            break
+            events.append(json.loads(parts[-1].decode('utf-8')))
+        except ValueError:
+            pass
+    _READ_AT[key] = (line_no, offset, info.st_ino)
+    while len(_READ_AT) > _READ_KEPT:
+        _READ_AT.pop(next(iter(_READ_AT)))
     return {'events': events, 'next': since + len(events)}
 
 
@@ -374,7 +447,7 @@ class OutsideLog:
         return self.recorder.start(tool, arguments)
 
     def done(self, index: int, envelope: dict) -> None:
-        self.recorder.finish(index, bool(envelope.get('ok')), short_result(bool(envelope.get('ok')), envelope.get('error') or '', envelope.get('data')), envelope.get('seconds'))
+        self.recorder.finish(index, bool(envelope.get('ok')), short_result(bool(envelope.get('ok')), envelope.get('error') or '', envelope.get('data')), envelope.get('seconds'), steered=bool(envelope.get('steer')))
 
     def hand_in(self, run: dict) -> None:
         """Copy the session's events since its last hand-in to the new run, numbered from 0, so the run keeps what led to it."""

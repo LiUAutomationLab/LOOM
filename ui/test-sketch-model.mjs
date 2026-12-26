@@ -49,7 +49,9 @@ test('merging into the origin keeps the origin', () => {
 test('deleting a point takes its edges and rules, and dimension numbers close up', () => {
   let model = readSketch(['point a 1 0', 'point b 1 1', 'line l1 O a', 'line l2 a b', 'horizontal l1', 'dim dx O a #0', 'dim dy a b #1', 'dim distance O b #2'], ['1 mm', '2 mm', '3 mm']);
   model = removeSelected(model, new Set(['p:a']));
-  assert.deepEqual(writeSketch(model), ['point b 1000mm 1000mm', 'dim distance O b #0']);
+  assert.deepEqual(writeSketch(model), []);      // b ended l2 alone: its size does not keep it (2026-12-24)
+  model = removeSelected(readSketch(['point a 1 0', 'point b 1 1', 'line l1 O a', 'line l2 a b', 'line l3 b O', 'dim dx O a #0', 'dim dy a b #1', 'dim distance O b #2'], ['1 mm', '2 mm', '3 mm']), new Set(['p:a']));
+  assert.deepEqual(writeSketch(model), ['point b 1000mm 1000mm', 'line l3 b O', 'dim distance O b #0']);
   assert.deepEqual(model.dims, ['3 mm']);
 });
 

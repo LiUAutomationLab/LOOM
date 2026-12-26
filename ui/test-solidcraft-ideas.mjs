@@ -111,8 +111,8 @@ import { locationForObject, objectForLocationKey, sourceKeysForRow, sourceLinkIn
 
 const FILE = 'User Library/B2SimpleTruss/B2SimpleTruss.mt';
 const chainRow = (id, calls) => ({ id, provenance: { mt_call_chain: calls.map(([source_path, instance_path, output_port]) => ({ source_path, instance_path, output_port })) } });
-const beam = chainRow('beam0', [['Standard Library/Polyline.mt', 'make_output.truss.bottomBeam', 'curve'], ['User Library/B2SimpleTruss/library/Truss.mt', 'make_output.truss', 'beams'], [FILE, 'make_output', 'beams']]);
-const joint = chainRow('joint0', [['Standard Library/Sphere.mt', 'make_output.truss.jointSpheres.each_center[0].sphere', 'solid'], ['User Library/B2SimpleTruss/library/Truss.mt', 'make_output.truss', 'joints'], [FILE, 'make_output', 'joints']]);
+const beam = chainRow('beam0', [['Standard Library/Polyline.mt', 'make_output.truss.bottomBeam', 'curve'], ['User Library/B2SimpleTruss/Parts/Made/Truss.mt', 'make_output.truss', 'beams'], [FILE, 'make_output', 'beams']]);
+const joint = chainRow('joint0', [['Standard Library/Sphere.mt', 'make_output.truss.jointSpheres.each_center[0].sphere', 'solid'], ['User Library/B2SimpleTruss/Parts/Made/Truss.mt', 'make_output.truss', 'joints'], [FILE, 'make_output', 'joints']]);
 const base = chainRow('base0', [['Standard Library/PointXYZ.mt', 'make_output.baseline.start', 'point'], [FILE, 'make_output', 'baseline']]);
 
 test('a generated row maps to its module call and its public output', () => {

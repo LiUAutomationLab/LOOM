@@ -325,6 +325,19 @@ def self_intersection(shape):
     return {'self_intersecting': bool(pairs) or bool(analyzer_faulty), 'analyzer_faulty': analyzer_faulty, 'face_pairs': pairs}
 
 
+def _met(a, b):
+    """Audit REV-005: a gap of 0 is either two parts touching or two parts overlapping; the common volume tells which."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    common = BRepAlgoAPI_Common(a, b)
+    if not common.IsDone():
+        return 'touching'
+    props = GProp_GProps()
+    BRepGProp.VolumeProperties_s(common.Shape(), props)
+    return 'overlapping' if props.Mass() > 1e-12 else 'touching'
+
+
 def proximity(named, distance):
     """Pairs of bodies closer than `distance` (metres), found fast on meshes (BRepExtrema_ShapeProximity), then measured exactly: each with its
     gap and the two nearest points. Touching or overlapping pairs read gap 0."""
@@ -347,7 +360,7 @@ def proximity(named, distance):
                 continue
             gap, at_a, at_b = _distance(named[i][1], named[j][1])
             if gap is not None and gap < distance:
-                rows.append({'a': named[i][0], 'b': named[j][0], 'gap_m': gap, 'points_m': [at_a, at_b]})
+                rows.append({'a': named[i][0], 'b': named[j][0], 'gap_m': gap, 'points_m': [at_a, at_b], 'state': _met(named[i][1], named[j][1]) if gap <= 1e-9 else 'close'})
     rows.sort(key=lambda row: row['gap_m'])
     return {'distance_m': distance, 'close': rows}
 
@@ -501,7 +514,11 @@ def repair_report(named, *, tolerance=None, minimum_volume=None):
         crumbs, solids = small_solids(shape, threshold)
         advice = []
         if not report['valid_before'] or report['small_faces_before']:
-            advice.append('RepairSolid (Geometry > Operations) fixes this solid' if report['valid_after'] else 'repair cannot make this solid valid: rebuild the feature that made it')
+            # audit REV-009: only say repair fixes it when repair changes something
+            mends = (not report['valid_before'] and report['valid_after']) or report['small_faces_after'] < report['small_faces_before']
+            advice.append('RepairSolid (Geometry > Operations) fixes this solid' if mends and report['valid_after'] else
+                          'repair cannot make this solid valid: rebuild the feature that made it' if not report['valid_after'] else
+                          f"repair would not change this solid: its {report['small_faces_before']} small face(s) stay; rebuild the feature that made them if they matter")
         if crumbs:
             advice.append(f'RemoveSmallSolids (Geometry > Operations) removes {len(crumbs)} solid(s) under {threshold:.3g} m3')
         bodies.append({'label': label, **{key: report[key] for key in ('valid_before', 'valid_after', 'tolerance_before', 'tolerance_after',

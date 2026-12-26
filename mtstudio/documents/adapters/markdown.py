@@ -13,7 +13,7 @@ import re
 from html.parser import HTMLParser
 from pathlib import Path
 
-from mtstudio.documents.adapters.base import Adapter, Outline, Raw, normalise
+from mtstudio.documents.adapters.base import Adapter, Outline, Raw, normalise, split_lines
 
 PAGE = re.compile(r'^\s*<!--\s*PAGE\s+(\d+)\s+(START|END)\s*-->\s*$', re.I)
 COMMENT = re.compile(r'^\s*<!--.*?-->\s*$')
@@ -82,7 +82,7 @@ def parse_front(text: str) -> tuple[dict, str, int]:
     if not match:
         return {}, text, 0
     fields = {}
-    for line in match.group(1).splitlines():
+    for line in split_lines(match.group(1)):
         key, _, value = line.partition(':')
         if value.strip():
             fields[key.strip().lower()] = value.strip().strip('"\'')
@@ -105,7 +105,7 @@ class MarkdownAdapter(Adapter):
 
     def describe(self, raw: Raw) -> dict:
         fields, body, _ = parse_front(raw.text())
-        title = fields.get('title') or next((clean_title(m.group(2)) for line in body.splitlines() if (m := HEADING.match(line)) and len(m.group(1)) == 1), '')
+        title = fields.get('title') or next((clean_title(m.group(2)) for line in split_lines(body) if (m := HEADING.match(line)) and len(m.group(1)) == 1), '')
         guessed_id, guessed = guess_id(raw.name)
         return {'id': fields.get('id') or guessed_id, 'title': title or Path(raw.name).stem, 'revision': fields.get('revision') or 'snapshot', 'status': fields.get('status') or 'as-received',
                 'date': fields.get('date') or '', 'profile': self.profile, 'genre': self.genre, 'file': raw.name, 'id_guessed': not fields.get('id') and guessed}
@@ -116,7 +116,7 @@ class MarkdownAdapter(Adapter):
     def translate(self, raw: Raw) -> Outline:
         container = self.describe(raw)
         _, body, removed = parse_front(raw.text())
-        lines = body.splitlines()
+        lines = split_lines(body)
         skipped: dict = {}
         notes = [f"The document id {container['id']!r} was guessed from the file name; change it in Write if it is wrong."] if container.pop('id_guessed') else []
         root: list = []

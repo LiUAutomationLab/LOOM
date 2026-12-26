@@ -1,0 +1,4 @@
+knowledge Production.Interfaces.MaterialFlowPort {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to connect the flow of parts and its rate between production elements, such as from one Station to the next in a LineSimulation.";
+}

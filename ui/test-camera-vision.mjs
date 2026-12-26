@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { CAMERAS, intrinsics, cameraInfo, project, deproject, packDepth, unpackDepth, decodeDepth, depthColour, plyFromDepth, detectPart, detection3DArray } from './src/cameraVision.js';
+import { CAMERAS, intrinsics, cameraInfo, project, deproject, packDepth, unpackDepth, decodeDepth, depthColour, plyFromDepth, detectPart, detection3DArray, placeLabels, projectionScale } from './src/cameraVision.js';
+import * as THREE from 'three';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
 
@@ -19,6 +20,36 @@ const p = [0.2, -0.1, 1.5], px = project(k, p);
 const back = deproject(k, px.u, px.v, px.depth);
 p.forEach((value, i) => near(value, back[i], 1e-9));
 assert.equal(project(k, [0, 0, -1]), null);
+
+// the picture and the figures agree: a point lands on the pixel the intrinsics give, in every mode (audit ROB-007). A renderer set up from the
+// vertical field of view alone draws the same point up to 4 % of the half width away.
+for (const [name, mode] of Object.entries(CAMERAS)) {
+  const size = { width: 480, height: Math.round(480 * mode.height / mode.width) }, kMode = intrinsics(mode, size.width, size.height);
+  const camera = new THREE.PerspectiveCamera(mode.vfov, size.width / size.height, 0.02, 40);
+  camera.updateProjectionMatrix();
+  const plain = new THREE.Vector3(0.6, 0.2, -1.5).applyMatrix4(camera.projectionMatrix);   // three looks along -z, y up; the optical frame has z forward, y down
+  const [scaleX, scaleY] = projectionScale(kMode);
+  camera.projectionMatrix.elements[0] = scaleX; camera.projectionMatrix.elements[5] = scaleY;
+  const drawn = new THREE.Vector3(0.6, 0.2, -1.5).applyMatrix4(camera.projectionMatrix);
+  const pixel = project(kMode, [0.6, -0.2, 1.5]);
+  near((drawn.x + 1) / 2 * size.width, pixel.u, 1e-4);
+  near((1 - drawn.y) / 2 * size.height, pixel.v, 1e-4);
+  near((1 - plain.y) / 2 * size.height, pixel.v, 1e-4);   // the vertical field of view was always right
+  if (name === 'd435i_depth') assert.ok(Math.abs((plain.x + 1) / 2 * size.width - pixel.u) > 3, 'this mode was drawn several pixels off sideways before');
+}
+
+// name tags: parts that stand in a row had their tags one over the other (audit ROB-009)
+{
+  const boxes = [{ u0: 100, v0: 60 }, { u0: 104, v0: 62 }, { u0: 110, v0: 58 }, { u0: 300, v0: 4 }, { u0: 470, v0: 100 }], widths = [80, 90, 70, 60, 50], size = { width: 480, height: 270 };
+  const spots = placeLabels(boxes, widths, size);
+  for (let i = 0; i < spots.length; i += 1) for (let j = i + 1; j < spots.length; j += 1) {
+    const a = spots[i], b = spots[j], apart = a.x + widths[i] <= b.x || b.x + widths[j] <= a.x || a.y + 17 <= b.y || b.y + 17 <= a.y;
+    assert.ok(apart, `tags ${i} and ${j} overlap`);
+  }
+  assert.deepEqual(spots[0], { x: 100, y: 43 });                       // the first stays above its box
+  assert.equal(spots[3].y, 0);                                        // a box at the top edge keeps its tag inside the picture
+  assert.equal(spots[4].x, 430);                                      // and one at the right edge too
+}
 
 // depth packing is lossless to 16 bits
 for (const d of [0.3, 1, 2.9999]) { const [hi, lo] = packDepth(d, 3); near(unpackDepth(hi, lo, 3), d, 3 / 65535); }

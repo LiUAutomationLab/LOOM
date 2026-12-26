@@ -1,19 +1,26 @@
 import { closeQuestion, forgetOpenWork, openWorkNames, useOpenWork, withOpenWork } from './openWork.js';
+import { showWorkspaceTab } from './workspaceTabs.js';
 import { STARTERS } from './newFileStarters.js';
 import { escCloses } from './dialogEscape.js';
 import { withSummary } from './chat/newFlows.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { modelViewName } from './modelKind.js';
-import { DRAFTS, startProject } from './newModelDialog.js';
+import { watchDisk } from './diskWatch.js';
+import { DRAFTS, projectOfFile, startProject } from './newModelDialog.js';
+import { PAGE_ID, isBlankFile, openBlankFile, savedNow, shownName, tellUnsaved } from './blankFile.js';
+import BlankFileBar from './BlankFileBar.jsx';
 import { chooseWorkspace } from './workspaceRequest.js';
 import MtTextArea from './MtTextArea.jsx';
 import NodesIcon from './NodesIcon.jsx';
 import { Check, Boxes, Frame, History, FileText, Square, Minimize2, GraduationCap, Box, ChevronDown, Code2, Columns2, Keyboard, Library, Monitor, Moon, Search, Settings, Sun, ExternalLink, Home, FileInput, FilePlus2, FolderInput, FolderOpen, FolderPlus, Network, Pencil, PanelRightClose, PanelRightOpen, PanelTopClose, Plus, Trash2, Wrench, X, Save, RefreshCw, Copy, Download, Info, GitPullRequest } from 'lucide-react';
 import NewDocument from './documents/NewDocument.jsx';
+import { changedPaths as changedDocuments } from './documents/documentDraft.js';
 import LibraryPanel, { MT_CLASS_DRAG } from './LibraryPanel.jsx';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
 import { api, apiLibrary, apiShared } from './model.js';
 import { flightLaunch, setPendingStudy } from './studyOpen.js';
+import { fromStudy } from './motion/kinematicsModel.js';
+import { fromStudy as fromForces } from './motion/dynamicsModel.js';
 import { setOptimiseTarget } from './optimize/optimizeTarget.js';
 import usePopoutWindows from './usePopoutWindows.js';
 import StartScreen from './StartScreen.jsx';
@@ -29,23 +36,23 @@ import { allCommands } from './commandRegistry.js';
 import { buildKeymap, effectiveKeys, matchEvent } from './keybindings.js';
 import useNotices from './notices/useNotices.js';
 import NoticeCenter from './notices/NoticeCenter.jsx';
-import { ARM, BICYCLE, UR10E } from './motion/motionPose.js';
-import { PAPER_PLANE } from './flight/flightPose.js';
 import { useSettings } from './useSettings.js';
+import { t } from './i18n/index.js';
 import { PAGES, applyProfile, getValues, readProfiles, setValues, updateSetting } from './settings.js';
 import { profileList } from './profilePresets.js';
 import useWalkthrough from './useWalkthrough.js';
 import { runAction } from './actions.js';
-import FeedbackWindow from './agentic/FeedbackWindow.jsx';
 import { chooseMtFiles, filesFromDrop, hasFiles, openMtFiles, openedNotice } from './openFromDisk.js';
-import { importKind } from './exchangeModel.js';
+import { importKind, sizeText } from './exchangeModel.js';
 import { link as linkOriginal, links as linkedOriginals, unlink as unlinkOriginal, writeBack, writtenNotice } from './originalFiles.js';
 import StatusBar from './StatusBar.jsx';
 import DocumentTabs from './DocumentTabs.jsx';
 import AskDialog from './AskDialog.jsx';
 import { VIEW_PRESETS } from './namedViews.js';
 import { nextTheme } from './theme.js';
-import { clearDraft, forgetRecent, readDraft, rememberRecent } from './workspaceMemory.js';
+import { clearSketchDraft, moveSketchDraft, readSketchDraft } from './sketch/sketchDrafts.js';
+import { clearDraft, forgetRecent, listDrafts, readDraft, rememberRecent } from './workspaceMemory.js';
+import { deletedWords, deleteQuestion, isProject, pathsIn } from './libraryTrash.js';
 import PanelHandle from './PanelHandle.jsx';
 import DialogCard from './DialogCard.jsx';
 import usePanelSize from './usePanelSize.js';
@@ -70,21 +77,29 @@ const ExportDialog = defer(() => import('./ExportDialog.jsx'));
 const ShortcutsDialog = defer(() => import('./ShortcutsDialog.jsx'));
 const CommandReference = defer(() => import('./CommandReference.jsx'));
 const AboutDialog = defer(() => import('./AboutDialog.jsx'));
-const MoveDialog = defer(() => import('./MoveDialog.jsx'));
+const MoveDialog = defer(() => import('./MoveDialog.jsx')), MoveToFolder = defer(() => import('./MoveDialog.jsx').then(found => ({ default: found.MoveToFolder })));
 const PreferencesDialog = defer(() => import('./PreferencesDialog.jsx'));
 const FileLayoutBar = defer(() => import('./FileLayoutBar.jsx'));
 const FormingDialog = defer(() => import('./forming/FormingDialog.jsx'));
 const StudiesDialog = defer(() => import('./StudiesDialog.jsx'));
 const MaterialsDialog = defer(() => import('./MaterialsDialog.jsx'));
+const OptimizeStart = defer(() => import('./optimize/OptimizeWorkspace.jsx'));   // Optimise with no model open: its start page (OPT-021)
 const FormingToolsDrawer = defer(() => import('./FormingToolsDrawer.jsx'));
 const FoldPlayer = defer(() => import('./forming/FoldPlayer.jsx'));
 const FlightPlayer = defer(() => import('./flight/FlightPlayer.jsx'));
+const FrameCheck = defer(() => import('./simulation/FrameCheck.jsx'));
+const ThermalCheck = defer(() => import('./simulation/ThermalCheck.jsx'));
+const HeatOverTime = defer(() => import('./simulation/HeatOverTime.jsx'));
+const TryItPanel = defer(() => import('./tryit/TryItPanel.jsx'));
 const MotionPlayer = defer(() => import('./motion/MotionPlayer.jsx'));
+const KinematicsPanel = defer(() => import('./motion/KinematicsPanel.jsx'));
+const DynamicsPanel = defer(() => import('./motion/DynamicsPanel.jsx'));
+const RoboticsPanel = defer(() => import('./robotics/RoboticsPanel.jsx'));
 const LearnPanel = defer(() => import('./learn/LearnPanel.jsx'));
 const HelpBot = defer(() => import('./help/HelpBot.jsx'));
 
 const INITIAL_SOURCE = STARTERS[0].source;
-const PAGE_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;   // this page, for the list of files each open page has (open_files.py)
+const NEW_PLACES = { made: 'Parts/Made', bought: 'Parts/Bought', fastener: 'Parts/Fasteners', assembly: '' };      // until the server has said (project_places.py)
 const STARTER_ICONS = { Box, Boxes, FileText, Square, Frame };
 // the number (with its unit) around a caret: a click on 100 mm selects all of it, so typing replaces the size
 const numberAt = (text, at) => { for (const found of text.matchAll(/-?\d+(?:\.\d+)?(?: ?(?:mm|cm|m|deg|°))?/g)) if (at >= found.index && at <= found.index + found[0].length) return [found.index, found.index + found[0].length]; return null; };
@@ -97,7 +112,7 @@ export default function App() {
   const popouts = usePopoutWindows();
   useMovableDialogs();
   const [sourcePath, setSourcePath] = useState('');
-  const [tab, setTab] = useState(openView), [rightPanel, setRightPanel] = useState('chat'), [newMenu, setNewMenu] = useState(false), [optimiseSpace, setOptimiseSpace] = useState(false), [docsView, setDocsView] = useState('page');   // the Optimise workspace is chosen: Split then shows Optimise and 3D side by side
+  const [tab, setTab] = useState(openView), [rightPanel, setRightPanel] = useState('chat'), [newMenu, setNewMenu] = useState(false), [docsView, setDocsView] = useState('page');
   useEffect(() => {   // the New menu closes on Escape or a click anywhere else
     if (!newMenu) return undefined;
     const close = event => { if (event.type === 'keydown' ? event.key === 'Escape' : !event.target.closest?.('.new-menu-wrap')) setNewMenu(false); };
@@ -120,8 +135,8 @@ export default function App() {
   const [actionsHost, setActionsHost] = useState(null), [statusHost, setStatusHost] = useState(null);
   const [stepOpen, setStepOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
-  const [anyOpen, setAnyOpen] = useState(false), [exportOpen, setExportOpen] = useState(false);   // Exchange > Import (any file) and Export (every format)
-  const importedFile = result => { open(result.source_path); window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.project, created_source_path: result.source_path } })); setNotice(`Imported ${result.path} into ${result.project}${result.kind === 'cloud' ? ' as a fitted surface' : result.closed ? ' as a solid' : ' as a surface'}.`); };
+  const [anyOpen, setAnyOpen] = useState(false), [exportOpen, setExportOpen] = useState(false);   // File > Import (any file; true or a dropped File) and File > Export (every format)
+  const importedFile = result => { open(result.source_path); window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.project, created_source_path: result.source_path } })); setNotice(`Imported ${result.path} into ${result.project}${result.kind === 'cloud' ? ' as a fitted surface' : result.closed ? (result.pieces > 1 ? ` as ${result.pieces} solids` : ' as a solid') : ' as a surface'}${sizeText(result.size_mm) ? `, ${sizeText(result.size_mm)}` : ''}.`); };
   const importedStep = result => { open(result.source_path); window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.project, created_source_path: result.source_path } })); const said = result.updated ? `Updated ${result.project} from the STEP file. The files as they were are in reference/previous.` : `Imported ${result.parts} part${result.parts === 1 ? '' : 's'}${result.assemblies ? ` in ${result.assemblies} sub-assembl${result.assemblies === 1 ? 'y' : 'ies'}` : ''}${result.fasteners ? ' and the fasteners' : ''} into ${result.project}. Right-click a part and choose Convert to editable MT to rebuild it.`; if (!result.updated && result.instances > 1) notices.notify({ ...describeNotice(said, 'success'), source: 'notice', actions: [{ id: `mates.find:${result.source_path}`, label: 'Find mates' }] }); else setNotice(said); };
   const [dockHidden, setDockHiddenState] = useState(() => { try { return localStorage.getItem('mt-dock-hidden') === '1'; } catch { return false; } });   // the right-hand panel (Inspect, Chat ...) is folded away
   useEffect(() => {   // a layout was applied: the right-hand pane as it saved it
@@ -137,7 +152,7 @@ export default function App() {
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const setDockHidden = hide => { setDockHiddenState(hide); try { localStorage.setItem('mt-dock-hidden', hide ? '1' : '0'); } catch { /* private window */ } };
   const [pinned, setPinned] = useState(false), [homeHidden, setHomeHidden] = useState(true);   // homeHidden: the library is put away even on Home. Starts true: the app opens with the library closed (user, 2026-12-07); the books button opens it
-  const [forming, setForming] = useState(null), [foldPlayer, setFoldPlayer] = useState(false), [formingStudy, setFormingStudy] = useState(null);   // the dieless folding study, opened from the Simulation > Forming ribbon
+  const [forming, setForming] = useState(null), [foldPlayer, setFoldPlayer] = useState(false), [formingStudy, setFormingStudy] = useState(null);   // the dieless folding study, opened from Production > Cut > Forming (an optional tool)
   useEffect(() => {
     const open = event => { if (event.detail?.tab === 'play') setFoldPlayer(true); else { setFormingStudy(event.detail?.study || null); setForming(event.detail?.tab || 'study'); } };
     window.addEventListener('mt-forming', open);
@@ -173,6 +188,7 @@ export default function App() {
     else if (id === 'sketch.tangent-plane') window.dispatchEvent(new Event('mt-tangent-plane'));      // SK-003
     else if (id === 'problems.open') window.dispatchEvent(new Event('mt-open-problems'));
     else if (id === 'prefs.assistant') setPrefs({ page: 'assistant' });
+    else if (id.startsWith('trash.undo:')) restoreDeleted(id.slice(11).split(','));
   };   // setNotice(text) and setProblems([text]) work as before; notices.notify takes a title and actions
   useEffect(() => {   // Ctrl+F1 hides or shows the whole ribbon (layout.ribbonHidden, 2026-12-09)
     const key = event => { if (event.key === 'F1' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) { event.preventDefault(); updateSetting('layout.ribbonHidden', !getValues()['layout.ribbonHidden']); } };
@@ -197,7 +213,7 @@ export default function App() {
   const [newProjectName, setNewProjectName] = useState('');   // a new project's own name (Pen), when it is not the first file's (Barrel)
   const [newSource, setNewSource] = useState(INITIAL_SOURCE), [newStarter, setNewStarter] = useState(STARTERS[0].id), [codeOpen, setCodeOpen] = useState(false), [copyOpen, setCopyOpen] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(null), [deleting, setDeleting] = useState(false), [deleteError, setDeleteError] = useState('');
-  const [folderConfirmation, setFolderConfirmation] = useState('');
+  const [deletingProjects, setDeletingProjects] = useState(null), [emptying, setEmptying] = useState(null);   // the questions before projects go to the trash, and before it is emptied
   const [startOpen, setStartOpen] = useState(true), [libraryPaths, setLibraryPaths] = useState([]);
   const [fileKinds, setFileKinds] = useState({});   // path: Part, Assembly or Document, told by each open workspace
   const noteKind = useCallback((path, kind) => setFileKinds(now => (!kind || now[path] === kind ? now : { ...now, [path]: kind })), []);
@@ -238,7 +254,7 @@ export default function App() {
   const commands = useMemo(() => allCommands(moduleTools?.catalog), [moduleTools?.catalog]);
   const keymap = useMemo(() => buildKeymap(commands, settings['shortcuts.bindings']), [commands, settings]);
   // the search on the top bar: a box that says what it is and its key; on the Start screen it takes the middle, where the view switch does nothing (2026-12-11)
-  const searchBox = <button type="button" className={`command-search search-box ${startOpen ? 'wide' : ''}`} onClick={() => setPaletteOpen(true)} title="Search commands and models (Ctrl+K)" aria-label="Search commands and models"><Search size={14} aria-hidden="true" /><span>Search commands and models</span><kbd>Ctrl K</kbd></button>;
+  const searchBox = <button type="button" className={`command-search search-box ${startOpen ? 'wide' : ''}`} onClick={() => setPaletteOpen(true)} title={t('Search commands and models (Ctrl+K)')} aria-label={t('Search commands and models')}><Search size={14} aria-hidden="true" /><span>{t('Search commands and models')}</span><kbd>Ctrl K</kbd></button>;
   const keysById = useMemo(() => new Map(commands.map(command => [command.id, effectiveKeys(command, settings['shortcuts.bindings'])]).filter(([, keys]) => keys.length)), [commands, settings]);   // the palette shows a row's key as the person set it
   const keyRows = useMemo(() => commands.map(command => ({ keys: effectiveKeys(command, settings['shortcuts.bindings']).join(' / '), label: command.label, text: command.help, group: command.group })).filter(row => row.keys), [commands, settings]);
   const cycleTheme = () => updateSetting('appearance.theme', nextTheme(theme));
@@ -270,21 +286,22 @@ export default function App() {
     window.addEventListener('mt-docs-view-is', onView);
     return () => window.removeEventListener('mt-docs-view-is', onView);
   }, []);
+  const ribbonTabNow = useRef('');   // the ribbon tab in front, so a page with a ribbon of its own opens on the same tab
   useEffect(() => {   // choosing the Optimise workspace in the ribbon opens its screen; choosing any other brings the 3D view back
     const onWorkspace = event => {
       const optimise = event.detail?.space === 'optimise';
-      setOptimiseSpace(optimise);
       if (event.detail?.space !== 'robotics' && (tab === 'twin' || tab === 'camera')) activateTab('three');   // leaving Robotics closes the digital twin and the camera
       if (event.detail?.space === 'agentic') { if (tab !== 'agentic') activateTab('agentic'); return; }   // the Agentic workspace: versions, diagrams, skills, with the chat beside
       if (event.detail?.space === 'documents') { if (tab !== 'documents') activateTab('documents'); return; }   // the Documents workspace: library, read, write, requirements
       if (tab === 'agentic' || tab === 'documents' || tab === 'drawingcheck') { activateTab(optimise ? 'optimize' : 'three'); return; }
-      if (optimise) { if (tab !== 'optimize' && tab !== 'split') activateTab('optimize'); } else if (tab === 'optimize') activateTab('three');   // in a split, the panes just change
+      if (optimise) { if (tab !== 'optimize') activateTab('optimize'); } else if (tab === 'optimize') activateTab('three');
     };
     window.addEventListener('mt-workspace-change', onWorkspace);
     // Review > Drawing check is a page of its own (the drawing and its redraw report); the other Review tabs work on the 3D view
     const REVIEW_TABS = WORKSPACES.find(item => item.id === 'review').tabs.filter(id => id !== 'drawing_check');   // all of them: Make and Ask left the drawing page under their buttons
     const onRibbonTab = event => {
       const next = event.detail?.tab;
+      ribbonTabNow.current = next;
       if (next === 'drawing_check') { if (tab !== 'drawingcheck') activateTab('drawingcheck'); return; }
       if (tab === 'drawingcheck' && REVIEW_TABS.includes(next)) {
         window.mtRibbonNext = next;   // the 3D view mounts a ribbon of its own: told by an event, it was not there yet to hear it, opened on Drawing check and brought this page back
@@ -292,9 +309,16 @@ export default function App() {
       }
     };
     window.addEventListener('mt-ribbon-tab', onRibbonTab);
-    const onTwin = event => { const command = event.detail?.command || ''; if (command === 'open' || command === 'sim' || command === 'live' || command.startsWith('model:')) { if (tab !== 'twin') activateTab('twin'); } if (command === 'sim') api('/api/twin/configure', { method: 'POST', body: JSON.stringify({ source: 'sim' }) }).catch(() => {}); else if (command.startsWith('model:')) api('/api/twin/configure', { method: 'POST', body: JSON.stringify({ model: command.slice(6) }) }).catch(() => {}); };
+    // The twin and the camera are pages of their own with a ribbon of their own: it opens on the tab the button was on, not on the workspace's first (audit ROB-006).
+    const keepRibbonTab = () => { if (ribbonTabNow.current?.startsWith('robo_')) window.mtRibbonNext = ribbonTabNow.current; };
+    const onTwin = event => {
+      const command = event.detail?.command || '';
+      if (command === 'open' || command === 'sim' || command === 'live' || command.startsWith('model:')) { if (tab !== 'twin') { keepRibbonTab(); activateTab('twin'); } }
+      // the page hears the same event when it is up; one that is still loading takes the command from here (audit ROB-004, ROB-005)
+      window.mtTwinRequest = { command, at: Date.now() };
+    };
     window.addEventListener('mt-twin-command', onTwin);
-    const onCamera = event => { const command = event.detail?.command || ''; const source = /^source:(virtual|webcam|stream)$/.exec(command)?.[1]; if (source) window.mtCameraRequest = { source }; if (command === 'open' || source) { if (tab !== 'camera') activateTab('camera'); } };
+    const onCamera = event => { const command = event.detail?.command || ''; const source = /^source:(virtual|webcam|stream)$/.exec(command)?.[1]; if (source) window.mtCameraRequest = { source }; if (command === 'open' || source) { if (tab !== 'camera') { keepRibbonTab(); activateTab('camera'); } } };
     window.addEventListener('mt-camera-command', onCamera);
     return () => { window.removeEventListener('mt-workspace-change', onWorkspace); window.removeEventListener('mt-ribbon-tab', onRibbonTab); window.removeEventListener('mt-twin-command', onTwin); window.removeEventListener('mt-camera-command', onCamera); };
   });
@@ -314,11 +338,12 @@ export default function App() {
     refresh(); window.addEventListener('mt-library-changed', refresh);
     return () => window.removeEventListener('mt-library-changed', refresh);
   }, []);
+  useEffect(() => watchDisk(), []);   // files written outside the Studio: the Library and the open models follow them
   const setDirty = useCallback((path, value) => { setDirtyPaths(previous => previous[path] === value ? previous : { ...previous, [path]: value }); }, []);
   dirtyRef.current = Object.values(dirtyPaths).some(Boolean);   // any tab, for the leave-page warning
   useEffect(() => {
     const warn = event => {
-      if (!dirtyRef.current) return;
+      if (!dirtyRef.current && !changedDocuments().size) return;   // a model tab or a document draft not saved
       event.preventDefault();
       event.returnValue = '';
     };
@@ -326,7 +351,6 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
   const changeTab = next => {
-    setOptimiseSpace(current => next === 'optimize' ? true : next === 'split' ? current : false);   // choosing a design view leaves the Optimise workspace; Split keeps whichever is chosen
     if (next === 'knowledge' && tab !== 'knowledge') {
       libraryBeforeKnowledge.current = collapsed;
       setCollapsed(true);
@@ -336,7 +360,7 @@ export default function App() {
     }
     setTab(next);
   };
-  const showThree = () => changeTab(tab === 'split' ? 'split' : 'three');   // 3D commands keep the split view when it is open
+  const showThree = () => changeTab(tab === 'split' || tab === 'optimize' ? tab : 'three');   // 3D commands keep the split view, and Optimise, whose middle is the 3D view
   const activateTab = next => {
     if (popouts.targets[`view:${next}`]) popouts.focus(`view:${next}`);
     else changeTab(next);
@@ -406,7 +430,7 @@ export default function App() {
       const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
       if (action === 'shortcuts') setShortcutsOpen(true);
       else if (startOpen) showHint('noModel');
-      else if (tab !== 'three' && tab !== 'split') showHint('needs3d');
+      else if (tab !== 'three' && tab !== 'split' && tab !== 'optimize') showHint('needs3d');
       else if (action.startsWith('pickmode:')) fire('mt-entity-mode-key', { action: action.slice(9) });
       else if (action.startsWith('insert:')) { if (moduleTools) fire('mt-insert-module', { class: action.slice(7) }); else showHint('noModel'); }
       else if (action === 'rename-module' || action === 'delete-module') fire('mt-module-key', { action: action.split('-')[0] });
@@ -422,9 +446,9 @@ export default function App() {
     while (next.length > MAX_TABS) { const drop = next.findLastIndex(other => other !== path && !dirtyPaths[other]); if (drop < 0) break; next.splice(drop, 1); }   // drops the oldest (rightmost) tab, never one with unsaved changes
     return next;
   });
-  useEffect(() => {   // "Open part in new tab" on an assembly's module (BrowserTree) asks for the part's own file, as in SolidWorks or CATIA
+  useEffect(() => {   // "Open in new tab" on an assembly's module (BrowserTree) asks for the part's own file, as in SolidWorks or CATIA
     // `created`: a file just made (the chat's Save as new part) is not in the library list until it refreshes, and opens all the same
-    const listener = event => { const path = event.detail?.path; if (/^User Library\/[^/]+\/Documents\/[^/]+\.mt$/.test(path || '')) { showDocument(path, event.detail?.page || 'read'); return; }   // a document is read in Documents, not built as a model
+    const listener = event => { const path = event.detail?.path; if (/^User Library\/[^/]+\/Documents\/(?:[^/]+\/)*[^/]+\.mt$/.test(path || '')) { showDocument(path, event.detail?.page || 'read'); return; }   // a document is read in Documents, not built as a model
       if (path && (libraryPaths.includes(path) || event.detail?.created)) open(path, ...(OPEN_VIEWS.includes(event.detail?.view) ? [event.detail.view] : [])); };   // `view`: the chat opens a part it made in Split, code and 3D together
     window.addEventListener('mt-open-model', listener);
     return () => window.removeEventListener('mt-open-model', listener);
@@ -435,6 +459,7 @@ export default function App() {
   useEffect(() => { if (previewPath && dirtyPaths[previewPath]) setPreviewPath(''); }, [dirtyPaths, previewPath]);   // changing the model keeps its tab
   useEffect(() => { if (previewPath && !openTabs.includes(previewPath)) setPreviewPath(''); }, [openTabs, previewPath]);
   const removeTab = path => {
+    if (openWorkNames(path).length) clearSketchDraft(path);      // closed with a sketch open: the question said it is lost
     forgetOpenWork(path);
     createdWorkspaces.current.delete(path);
     const index = openTabs.indexOf(path), remaining = openTabs.filter(other => other !== path);
@@ -445,8 +470,8 @@ export default function App() {
   // A new model closed without ever being used (still the starter file, nothing unsaved) is removed, so NewModel does not fill up
   // with empty NewModel7, NewModel8 ...; the server decides (studio_new_model.discard_untouched) and keeps anything changed or used.
   const discardIfUntouched = path => {
-    if (readDraft(path)) return;   // a recovery draft of it is kept on the Start page: it needs its file
-    if (!/^User Library\/[^/]+\/(library\/)?[^/]+\.mt$/.test(path)) return;   // a project's file or a part in its library/ folder; the server keeps anything changed, tracked or used
+    if (readDraft(path) || readSketchDraft(path)) return;   // a recovery draft of it is kept on the Start page: it needs its file
+    if (!/^User Library\/[^/]+\/((library|Assemblies|Parts(\/(Made|Bought|Fasteners))?)\/)?[^/]+\.mt$/.test(path)) return;   // a project's file or a part in its folders; the server keeps anything changed, tracked or used
     api('/api/library/new-model/discard', { method: 'POST', body: JSON.stringify({ source_path: path, page: PAGE_ID }) }).then(result => {
       if (!result?.deleted) return;
       forgetRecent(path);
@@ -488,15 +513,24 @@ export default function App() {
     setSourcePath(path); changeTab(mode); setNotice(''); setProblems([]);
     if (window.innerWidth < 680) setCollapsed(true);
   };
-  const [flightPlayer, setFlightPlayer] = useState(false);   // Simulation > Flight: the example model and the flight panel
+  const [frameCheck, setFrameCheck] = useState(null);   // Analysis > Strength and Thermal: null, 'frame' (Frame check), 'solid' (Solid stress) or 'thermal' (Thermal)
+  useEffect(() => {
+    const onFrame = event => { setFrameCheck(['solid', 'thermal', 'thermal-stress', 'heat-over-time', 'large', 'buckling'].includes(event.detail?.kind) ? event.detail.kind : 'frame'); if (sourcePath && !startOpen) showThree(); };
+    const onSpace = event => { if (event.detail?.space && event.detail.space !== 'analysis') setFrameCheck(null); };
+    window.addEventListener('mt-frame-check', onFrame); window.addEventListener('mt-workspace-change', onSpace);
+    return () => { window.removeEventListener('mt-frame-check', onFrame); window.removeEventListener('mt-workspace-change', onSpace); };
+  });
+  const [flightPlayer, setFlightPlayer] = useState(false);   // Simulation > Dynamics > Flight (an optional tool): the flight panel
   const [studiesProject, setStudiesProject] = useState('');   // the Studies dialog of one project (right-click a project > Studies)
   const [studyStart, setStudyStart] = useState({ n: 0, launch: null, joint: '' });   // a saved study opened again: the settings the panel starts from
   useEffect(() => {
     const onStudies = event => setStudiesProject(event.detail?.project || '');
     const onStudy = event => {   // StudiesDialog > Open in ...: the study's model, in its workspace, with its saved settings (studyOpen.js)
       const record = event.detail?.record || {}, model = record.about?.model || record.data?.run?.study?.model || record.parts?.evaluator?.values?.source || '';
-      if (record.source === 'flight' && model) { open(model, 'three'); setStudyStart(start => ({ n: start.n + 1, launch: flightLaunch(record), joint: '' })); setFlightPlayer(true); setMotionPlayer(null); }
-      else if (record.source === 'motion' && model) { open(model, 'three'); setStudyStart(start => ({ n: start.n + 1, launch: null, joint: record.values?.joint || '' })); setFlightPlayer(false); setMotionPlayer(record.values?.kind === 'sweep' ? 'sweep' : 'drop'); }
+      if (record.source === 'flight' && model) { open(model, 'three'); setStudyStart(start => ({ n: start.n + 1, launch: flightLaunch(record), joint: '' })); setFlightPlayer(true); setMotionPlayer(null); setDynamics(null); }
+      else if (record.source === 'motion' && model && fromStudy(record)) { open(model, 'three'); setFlightPlayer(false); setMotionPlayer(null); setDynamics(null); setKinematics({ ...fromStudy(record), n: Date.now() }); }
+      else if (record.source === 'motion' && model && fromForces(record)) { open(model, 'three'); setFlightPlayer(false); setMotionPlayer(null); setKinematics(null); setDynamics({ tab: 'motors', set: fromForces(record), n: Date.now() }); }
+      else if (record.source === 'motion' && model) { setKinematics(null); setDynamics(null); open(model, 'three'); setStudyStart(start => ({ n: start.n + 1, launch: null, joint: record.values?.joint || '' })); setFlightPlayer(false); setMotionPlayer(record.values?.kind === 'sweep' ? 'sweep' : 'drop'); }
       else if (record.source === 'optimise' && model) { setPendingStudy(model, { run: record.run, title: record.title, snapshot: record.data?.run }); setOptimiseTarget(model); open(model, 'optimize'); }
       else if (record.source === 'forming') window.dispatchEvent(new CustomEvent('mt-forming', { detail: { tab: 'accuracy', study: record.data?.result ? { title: record.title, result: record.data.result } : null } }));
       else if (record.source === 'twin') window.dispatchEvent(new CustomEvent('mt-twin-command', { detail: { command: record.values?.arm ? `model:${record.values.arm}` : 'open' } }));
@@ -505,26 +539,58 @@ export default function App() {
     window.addEventListener('mt-studies', onStudies); window.addEventListener('mt-study-open', onStudy);
     return () => { window.removeEventListener('mt-studies', onStudies); window.removeEventListener('mt-study-open', onStudy); };
   });
-  const [motionPlayer, setMotionPlayer] = useState(null);   // Simulation > Motion: null, or the run the panel starts on ('drop' | 'sweep' | 'clashes')
+  const [motionPlayer, setMotionPlayer] = useState(null);   // Simulation > Dynamics, and Clashes: null, or the run the panel starts on ('drop' | 'sweep' | 'motors' | 'clashes')
+  const [kinematics, setKinematics] = useState(null);   // Simulation > Kinematics: null, or { tool: 'graphs' | 'path' | 'swept', n, set?, pick? } (a saved study brings its settings)
+  const [dynamics, setDynamics] = useState(null);   // Simulation > Dynamics > Joint forces: null, or { tab: 'motors' | 'loads' | 'springs', n, set? }
+  // Robotics: null outside the workspace; in it { page, option }, page null when only the Browser's Robot tab shows (RoboticsPanel, workspaceTabs.js)
+  const [robotics, setRobotics] = useState(() => { try { return localStorage.getItem('mt-workspace') === 'robotics' ? { page: null, option: '' } : null; } catch { return null; } });
+  useEffect(() => {
+    const EXAMPLES = { ur10e: ['User Library/Robotics/UR10e.mt', 'robo_robot'], yumi: ['User Library/Robotics/YuMi.mt', 'robo_robot'], hall: ['User Library/Robotics/WorkshopHall.mt', 'robo_nav'] };
+    const onRobotics = event => {
+      const command = event.detail?.command || '';
+      if (command.startsWith('example:')) {
+        const [path, ribbonTab] = EXAMPLES[command.slice(8)] || [];
+        if (path) { window.mtRibbonNext = ribbonTab; open(path, 'three'); chooseWorkspace({ space: 'robotics', tab: ribbonTab }); }
+        return;
+      }
+      const [page, ...rest] = command.split(':');
+      if (tab !== 'three' && tab !== 'split') { if (ribbonTabNow.current?.startsWith('robo_')) window.mtRibbonNext = ribbonTabNow.current; activateTab('three'); }   // the panel stands beside the 3D view
+      setStartOpen(false);
+      setRobotics({ page, option: rest.join(':'), n: Date.now() });
+    };
+    const onSpace = event => { const space = event.detail?.space; if (space) setRobotics(old => (space === 'robotics' ? old || { page: null, option: '' } : null)); };   // the panel and tree belong to Robotics
+    const onOpenModel = event => { if (event.detail?.path) open(event.detail.path, event.detail.view === 'optimize' ? 'optimize' : 'three'); };   // a page that made a model asks for it (Robotics > Import robot)
+    window.addEventListener('mt-robotics', onRobotics); window.addEventListener('mt-workspace-change', onSpace); window.addEventListener('mt-open-model', onOpenModel);
+    return () => { window.removeEventListener('mt-robotics', onRobotics); window.removeEventListener('mt-workspace-change', onSpace); window.removeEventListener('mt-open-model', onOpenModel); };
+  });
+  const [tryIt, setTryIt] = useState(() => { try { return localStorage.getItem('mt-workspace') === 'simulation' ? { command: null, n: 0 } : null; } catch { return null; } });   // Simulation's tab in the Browser (Motion): null outside Simulation, else the last command from the ribbon
+  useEffect(() => {
+    const onTry = event => { setMotionPlayer(null); setKinematics(null); setDynamics(null); setFlightPlayer(false); setTryIt({ command: event.detail?.command, n: Date.now() }); showWorkspaceTab('simulation'); if (sourcePath && !startOpen) showThree(); };
+    const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') setTryIt(null); else if (event.detail?.space) setTryIt(old => old || { command: null, n: 0 }); };
+    window.addEventListener('mt-tryit', onTry); window.addEventListener('mt-workspace-change', onSpace);
+    return () => { window.removeEventListener('mt-tryit', onTry); window.removeEventListener('mt-workspace-change', onSpace); };
+  });
   useEffect(() => {
     const onMotion = event => {
       const command = event.detail?.command;
-      if (command === 'example-bicycle') open(BICYCLE, 'three');
-      else if (command === 'example-arm') open(ARM, 'three');
-      else if (command === 'example-ur10e') open(UR10E, 'three');
-      else { setMotionPlayer(command === 'sweep' || command === 'clashes' ? command : 'drop'); setFlightPlayer(false); if (sourcePath && !startOpen) showThree(); }
+      if (command?.startsWith('try:')) { window.dispatchEvent(new CustomEvent('mt-tryit', { detail: { command: command.slice(4) } })); return; }   // Simulation > Kinematics > By hand
+      if (['graphs', 'path', 'swept'].includes(command)) { setKinematics(old => ({ tool: command, n: old?.n || Date.now() })); setDynamics(null); setMotionPlayer(null); setFlightPlayer(false); if (sourcePath && !startOpen) showThree(); return; }
+      setKinematics(null);
+      if (['forces', 'loads', 'springs'].includes(command)) { setDynamics(old => ({ tab: command === 'forces' ? 'motors' : command, n: old?.n || Date.now() })); setMotionPlayer(null); setFlightPlayer(false); if (sourcePath && !startOpen) showThree(); return; }
+      setDynamics(null);
+      setMotionPlayer(command === 'sweep' || command === 'motors' || command === 'clashes' ? command : 'drop'); setFlightPlayer(false); if (sourcePath && !startOpen) showThree();
     };
-    const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') setMotionPlayer(null); };   // the panel belongs to Simulation
+    const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') { setMotionPlayer(null); setKinematics(null); setDynamics(null); } };   // the panels belong to Simulation
     window.addEventListener('mt-motion', onMotion); window.addEventListener('mt-workspace-change', onSpace);
     return () => { window.removeEventListener('mt-motion', onMotion); window.removeEventListener('mt-workspace-change', onSpace); };
   });
   useEffect(() => {
-    const onFlight = event => { if (event.detail?.command === 'example') open(PAPER_PLANE, 'three'); else { setFlightPlayer(true); setMotionPlayer(null); if (sourcePath && !startOpen) showThree(); } };
+    const onFlight = () => { setFlightPlayer(true); setMotionPlayer(null); setKinematics(null); setDynamics(null); if (sourcePath && !startOpen) showThree(); };
     const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') setFlightPlayer(false); };   // the flight panel belongs to Simulation: leaving it closes the panel
     window.addEventListener('mt-flight', onFlight); window.addEventListener('mt-workspace-change', onSpace);
     return () => { window.removeEventListener('mt-flight', onFlight); window.removeEventListener('mt-workspace-change', onSpace); };
   });
-  const reopened = useRef(false);
+  const reopened = useRef(false), reopenedTabs = useRef(new Set());   // the tabs brought back from last time
   // ?fresh=1: the launcher (studio.ps1 / studio_ctl start) opened this tab: start empty on the Start screen, and keep last time's list
   // saved until a model is opened here (2026-12-09: starting the Studio used to reopen old models, in yet another tab)
   const freshStart = useRef(new URLSearchParams(window.location.search).has('fresh'));
@@ -551,9 +617,20 @@ export default function App() {
     try {
       const saved = JSON.parse(window.localStorage.getItem('mt-studio.tabs.v1') || '{}');
       const tabs = (saved.tabs || []).filter(path => libraryPaths.includes(path)).slice(0, MAX_TABS);
-      if (tabs.length) { setOpenTabs(tabs); setSourcePath(tabs.includes(saved.active) ? saved.active : tabs[0]); setStartOpen(false); }
+      if (tabs.length) { tabs.forEach(path => reopenedTabs.current.add(path)); setOpenTabs(tabs); setSourcePath(tabs.includes(saved.active) ? saved.active : tabs[0]); setStartOpen(false); }
     } catch { /* nothing saved, or storage blocked */ }
   }, [libraryPaths]);
+  // A reopened tab with unsaved changes left from last time opens with them, not with the saved file: its recovery draft is the person's
+  // own work. It waited on the Start page for Restore before, and a tab that showed the saved file instead let the next Chat build start
+  // from that (an edit "found the draft empty" and built a new plate, 2026-12-22). Once per tab, the first time it is shown.
+  useEffect(() => {
+    if (startOpen || !reopenedTabs.current.has(sourcePath) || dirtyPaths[sourcePath]) return;
+    reopenedTabs.current.delete(sourcePath);
+    const draft = settings['general.drafts'] && readDraft(sourcePath);
+    if (!draft) return;
+    setRestore({ path: sourcePath, source: draft.source, nonce: Date.now() });   // in the view it opened in (Restore on the Start page goes to the code)
+    setNotice(`${sourcePath.split('/').pop().replace(/\.mt$/, '')}: the unsaved changes from last time are back. Save (Ctrl+S) to keep them.`);
+  }, [sourcePath, startOpen, openTabs]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!reopened.current) return;
     if (freshStart.current) { if (!openTabs.length) return; freshStart.current = false; }   // a fresh start keeps the old list until a model opens
@@ -567,15 +644,74 @@ export default function App() {
   const headerFor = (source, name) => source.replace(/^MT\s+[A-Za-z_]\w*/, `MT ${name}`);
   useEffect(() => { if (createOpen) setCopyOpen(false); }, [createOpen]);   // the menus start closed each time the dialog opens
   const baseName = () => newFileName.replace(/\.mt$/, '') || 'NewModel';
-  // Where the new file goes. A part made in an existing project, or in a new project named apart from it, goes into the project's library/
-  // folder with the other parts (as TableAssembly keeps its own), so the project folder shows its assembly, documents and main
-  // model, not every part beside them. Any other file goes into the project folder itself.
-  const placeOf = (project, fileName) => {
-    if (project === DRAFTS) { const stem = fileName.replace(/\.mt$/, ''); return { folder: stem, path: `User Library/${stem}/${stem}.mt`, newProject: true, separate: false, draft: true }; }
+  // Where the new file goes. The server names the folder of each kind (project_places.py): a part goes with the project's parts, an assembly after the
+  // first one with its assemblies, so the top of the project shows its main assembly. Any other file goes into the project folder itself.
+  const [places, setPlaces] = useState(NEW_PLACES), [partKind, setPartKind] = useState('made');
+  const kindOfNew = () => (newStarter ? newStarter : /\brole\s+Part\s*;/.test(newSource) ? 'part' : /\brole\s+Assembly\s*;/.test(newSource) ? 'assembly' : '');
+  const placeOf = (project, fileName, at = places) => {
+    if (project === DRAFTS) { const stem = fileName.replace(/\.mt$/, ''); return { folder: stem, path: `User Library/${stem}/${stem}.mt`, newProject: true, separate: false, draft: true, into: '' }; }
     const stem = fileName.replace(/\.mt$/, ''), name = project || newProjectName.trim() || stem, separate = !project && name !== stem;
-    const sub = newStarter === 'part' && !newFromFile && (project || separate) ? 'library/' : '';
-    return { folder: name, path: `User Library/${name}/${sub}${stem}.mt`, newProject: !project, separate };
+    const kind = kindOfNew(), into = !(project || separate) ? '' : kind === 'part' ? at[partKind] : kind === 'assembly' ? at.assembly : '', sub = into ? `${into}/` : '';
+    return { folder: name, path: `User Library/${name}/${sub}${stem}.mt`, newProject: !project, separate, into };
   };
+  // An Untitled draft that is told what it is (BlankFileBar.jsx): the dialog on that kind, its Create files the draft instead of making a file.
+  const [settling, setSettling] = useState(null);      // { path, empty, project }
+  const whereTo = () => (settling ? settling.project : startProject(sourcePath, projects, fileProject));
+  const openingBlank = useRef(false);
+  tellUnsaved(() => [...listDrafts().map(row => row.path), ...Object.keys(dirtyPaths).filter(path => dirtyPaths[path])]);
+  const newBlank = async () => {      // New and the plus button: the empty Untitled draft, at once
+    if (openingBlank.current) return;
+    openingBlank.current = true;
+    try {
+      const result = await openBlankFile(api, { project: /^User Library\/([^/]+)\//.exec(sourcePath || '')?.[1] || '' });
+      try { localStorage.setItem('mt-workspace', 'design'); } catch { /* not remembered */ }
+      if (result.entry) createdWorkspaces.current.set(result.source_path, result);
+      open(result.source_path, 'three');
+      chooseWorkspace({ space: 'design', tab: 'sketch' });
+    } catch (error) { setProblems(error.problems || [error.message]); }
+    finally { openingBlank.current = false; }
+  };
+  const settleBlank = async kind => {
+    const path = sourcePath, starter = STARTERS.find(row => row.id === kind);
+    try {
+      const now = await api('/api/library/blank?path=' + encodeURIComponent(path)), empty = Boolean(now.empty) && !dirtyPaths[path];
+      if (kind === 'document' && !empty) { setNotice(`${shownName(path)} holds a model, so it cannot become a document. Choose Part, Assembly or Skeleton.`); return; }
+      generated.current = starter.source; setNewStarter(kind); setNewFromFile(''); setCopyOpen(false); setNewSource(headerFor(starter.source, baseName()));
+      setSettling({ path, empty, project: now.project || '' });      // the server looked: a project made a moment ago may not be in this window's list yet
+      setCreateOpen(true);
+    } catch (error) { setProblems([error.message]); }
+  };
+  const fileBlank = async (path, change) => {      // the draft, saved, becomes a file of a project; its tab and chats follow
+    if (openWorkNames(path).length) throw new Error('Finish or cancel the open sketch first.');
+    if (dirtyPaths[path]) await savedNow(path);
+    const said = result => `${shownName(path)} is now ${result.source_path}.`;
+    if (change.kind !== 'document') { await relocate(path, '/api/library/blank/settle', change, said); return; }
+    const file = await api('/api/library/source?path=' + encodeURIComponent(path));
+    const result = await api('/api/library/blank/settle', { method: 'POST', body: JSON.stringify({ source_path: path, content_hash: file.content_hash, page: PAGE_ID, ...change }) });
+    const others = openTabs.filter(other => other !== path);
+    if (result.removed) { forgetRecent(path); removeTab(path); }
+    window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.project, created_source_path: result.source_path } }));
+    showDocument(result.source_path, 'write', !others.length); setNotice(said(result));
+  };
+  const [filing, setFiling] = useState({});      // path: { kind, name }, a draft an agent said the kind of; filed when it is on screen, where it can be saved
+  useEffect(() => {
+    const told = event => { const { path, kind, name } = event.detail || {}; if (isBlankFile(path)) setFiling(now => ({ ...now, [path]: { kind, name } })); };
+    window.addEventListener('mt-blank-file', told);
+    return () => window.removeEventListener('mt-blank-file', told);
+  }, []);
+  useEffect(() => {
+    const asked = filing[sourcePath];
+    if (!asked || startOpen) return undefined;
+    const path = sourcePath, timer = window.setTimeout(async () => {      // after the build's last step is in the draft
+      setFiling(now => { const { [path]: _done, ...rest } = now; return rest; });
+      try {
+        const now = await api('/api/library/blank?path=' + encodeURIComponent(path));
+        if (now.draft && !(now.empty && !dirtyNow.current[path])) await fileBlank(path, { kind: asked.kind, name: asked.name, project: now.project, auto: true });
+      } catch (error) { setProblems([error.message]); }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [filing, sourcePath, startOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const dirtyNow = useRef({}); dirtyNow.current = dirtyPaths;
   const generated = useRef(INITIAL_SOURCE);   // the text a starting point gave: when the box differs, the person has edited it
   const keepEdits = () => newSource === headerFor(generated.current, baseName()) || window.confirm('Replace the code you edited?');
   const chooseStarter = starter => {
@@ -596,7 +732,7 @@ export default function App() {
   });
   const askName = async project => {
     const suggestion = await api('/api/library/new-model' + (project === undefined || project === DRAFTS ? '' : project ? `?project=${encodeURIComponent(project)}` : '?new=1'));
-    return { project: suggestion.draft ? DRAFTS : suggestion.project || '', file: suggestion.file, name: suggestion.name };
+    return { project: suggestion.draft ? DRAFTS : suggestion.project || '', file: suggestion.file, name: suggestion.name, places: suggestion.places || NEW_PLACES };
   };
   const useSuggestion = suggestion => {
     setFileProject(suggestion.project); setNewFileName(suggestion.file); setNewSource(source => headerFor(source, suggestion.name));
@@ -607,18 +743,24 @@ export default function App() {
   // and then switched to it)
   useLayoutEffect(() => {
     if (!createOpen || newFromFile) return;
-    const start = startProject(sourcePath, projects, fileProject);
-    if (start && start !== fileProject) setFileProject(start);
+    const start = whereTo();
+    if (start !== fileProject) setFileProject(start);
   }, [createOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!createOpen) { typedName.current = false; chosenProject.current = false; return undefined; }
+    if (!createOpen) { typedName.current = false; chosenProject.current = false; setSettling(null); return undefined; }
     if (newFromFile) return undefined;
     let cancelled = false;
-    const start = startProject(sourcePath, projects, fileProject);
+    const start = whereTo();
     // a destination chosen before this answer came back is the user's (sketch pass 7: picked New project, then it switched back)
-    askName(start || undefined).then(suggestion => { if (!cancelled && !typedName.current && !chosenProject.current) useSuggestion(suggestion); }).catch(() => { /* the typed name is checked when the file is made */ });
+    askName(start).then(suggestion => { if (!cancelled && !typedName.current && !chosenProject.current) useSuggestion(suggestion); }).catch(() => { /* the typed name is checked when the file is made */ });
     return () => { cancelled = true; };
   }, [createOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {      // the folders of the chosen project, also when the name was typed
+    if (!createOpen || fileProject === DRAFTS) return undefined;
+    let cancelled = false;
+    askName(fileProject).then(suggestion => { if (!cancelled) setPlaces(suggestion.places); }).catch(() => { /* asked again when the file is made */ });
+    return () => { cancelled = true; };
+  }, [createOpen, fileProject]);   // eslint-disable-line react-hooks/exhaustive-deps
   const chooseProject = async value => {
     chosenProject.current = value === '' ? 'new' : value;     // the latest choice: an answer for an earlier one is dropped
     setFileProject(value);
@@ -633,10 +775,22 @@ export default function App() {
   // The Document tile: a document lives in <project>/Documents/ and is read and written by the Documents workspace, not built as a model
   // (sent to /api/library/create it was always refused: "Unknown section 'document'"). The Documents workspace sits beside a model, so the
   // document opens there when a model is open; with none open, the notice says where it is.
-  const showDocument = (path, page) => {
+  // With no model open, a model of the document's project is opened first, so Documents can be reached from Start and the Library (DOC-069).
+  // A project with only documents has no model to open: `itself`, the document, is then the open file.
+  const besideModel = (project, then, itself = '', noModel = !sourcePath) => {
+    if (!noModel) { then(); return true; }
+    if (!project) return false;
+    api(`/api/docs/models?${new URLSearchParams({ project })}`).then(found => {
+      const rows = found.models || [], model = (rows.find(row => row.name === project) || rows[0])?.model || itself;
+      if (!model) { setNotice(`Documents open beside a model, and ${project} has no model yet. Make one, then choose Documents.`); return; }
+      open(model); window.setTimeout(then, 80);
+    }).catch(failure => setNotice(failure.message));
+    return true;
+  };
+  const showDocument = (path, page, noModel = !sourcePath) => {
     try { localStorage.setItem('mt-docs.path', path); localStorage.setItem('mt-docs.page', page); } catch { /* the event below still shows it */ }
     window.dispatchEvent(new CustomEvent('mt-docs-show', { detail: { path, page } }));
-    if (!sourcePath) return false;
+    if (noModel) return besideModel(/^User Library\/([^/]+)\//.exec(path || '')?.[1], () => window.dispatchEvent(new CustomEvent('mt-workspace-change', { detail: { space: 'documents' } })), path, noModel);
     setStartOpen(false); window.dispatchEvent(new CustomEvent('mt-workspace-change', { detail: { space: 'documents' } }));
     return true;
   };
@@ -664,13 +818,19 @@ export default function App() {
       // "Barrel" is Barrel.mt: typing over the prefilled name took its .mt away, and the form then refused to send without saying why
       let project = fileProject, fileName = /\.mt$/i.test(newFileName) ? newFileName : `${newFileName}.mt`, source = newSource;
       if (fileName !== newFileName) source = source.replace(/^MT\s+[A-Za-z_]\w*/, `MT ${fileName.slice(0, -3)}`);
+      const fresh = await askName(fileProject);
       if (!typedName.current && !newFromFile) {   // look again right now: the name was free a moment ago, but something may have taken it since
-        const fresh = await askName(fileProject);
         project = fresh.project; fileName = fresh.file; source = headerFor(source, fresh.name);
       }
       if (!/^[A-Za-z_]\w*\.mt$/.test(fileName)) throw new Error('Choose a valid .mt filename');
-      const place = placeOf(project, fileName), folder = place.folder, path = place.path;
+      const place = placeOf(project, fileName, fresh.places), folder = place.folder, path = place.path;
       if (place.separate && !/^[A-Za-z_]\w*$/.test(folder)) throw new Error('A project name is letters, digits and _, starting with a letter');
+      if (settling) {
+        const kind = settling.empty && /\brole\s+Document\s*;/.test(source) ? 'document' : newStarter || kindOfNew() || 'part';
+        await fileBlank(settling.path, { kind, name: fileName.slice(0, -3), project, ...(place.newProject ? { new_project: folder } : {}), into: place.into, ...(settling.empty ? { source } : {}) });
+        setCreateOpen(false); setPartKind('made'); setFileProject(''); setNewProjectName('');
+        return;
+      }
       if (/\brole\s+Document\s*;/.test(source)) { await createDocument(folder, fileName.slice(0, -3), source, place.newProject || place.separate, Boolean(place.draft)); return; }
       let result;   // a new project and its first file are made in this one call: both, or neither
       try { result = await api('/api/library/create', { method: 'POST', body: JSON.stringify({ source_path: path, source, create_project: place.newProject, draft: Boolean(place.draft) }) }); }
@@ -684,7 +844,7 @@ export default function App() {
       // A new model opens in the 3D view and the Design workspace, whichever workspace was open before.
       try { localStorage.setItem('mt-workspace', 'design'); } catch { /* not remembered */ }
       createdWorkspaces.current.set(result.entry.source_path, result);
-      open(result.entry.source_path, 'three'); setCreateOpen(false); setFileProject(''); setNewProjectName('');
+      open(result.entry.source_path, 'three'); setPartKind('made'); setCreateOpen(false); setFileProject(''); setNewProjectName('');
       chooseWorkspace({ space: 'design', tab: 'sketch' });   // a new model starts on the Sketch tab: its ribbon takes this when it mounts (workspaceRequest.js)
       // `added`: the list this window has takes the new file's row, instead of reading the whole library again (libraryAdd.js)
       const added = result.library_entry ? { entry: result.library_entry, folders: result.library_folders, project: result.library_entry.project, draft: Boolean(result.draft) } : null;
@@ -745,7 +905,8 @@ export default function App() {
       if (step) { setStepOpen(step); return; }      // one STEP file: the Import STEP window opens with it chosen
       const { files, other } = await filesFromDrop(event.dataTransfer);
       if (files.length) openFromDisk(files);
-      else if (other) setNotice('Drop .mt files, or one STEP file at a time. Other files come in with File > Import.');
+      else if (dropped.length === 1 && importKind(dropped[0].name)) setAnyOpen(dropped[0]);      // a mesh, IGES, BREP, XBF or point cloud: File > Import with it chosen (audit EXC-008)
+      else if (other) setNotice('Drop .mt files, or one file to import at a time (File > Import).');
     };
     window.addEventListener('dragover', over); window.addEventListener('drop', drop);
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
@@ -764,27 +925,72 @@ export default function App() {
   // Rename and Move to project (studio_drafts.py): the file's tab, its place in the recent list and its chats follow.
   const [renaming, setRenaming] = useState(null), [moving, setMoving] = useState(null);
   const isDraft = path => drafts.includes((path || '').split('/')[1]);
+  const unsavedIn = path => pathsIn([path], [...listDrafts().map(row => row.path), ...Object.keys(dirtyPaths).filter(other => dirtyPaths[other])]).length > 0;   // the file itself, or one in the folder
   const askRelocate = (path, show) => {
+    if (!path.endsWith('.mt') && unsavedIn(path)) { setProblems([`A file in ${path.split('/').pop()} has unsaved changes. Save it first (Ctrl+S).`]); return; }
     if (readDraft(path) || dirtyPaths[path]) { setProblems(['This file has unsaved changes. Save it first (Ctrl+S).']); return; }
     show({ path });
   };
   const relocate = async (path, route, change, said) => {
-    const file = await api('/api/library/source?path=' + encodeURIComponent(path));
+    const folder = !path.endsWith('.mt'), file = folder ? {} : await api('/api/library/source?path=' + encodeURIComponent(path));
     const result = await api(route, { method: 'POST', body: JSON.stringify({ source_path: path, content_hash: file.content_hash, page: PAGE_ID, ...change }) });
     const moved = { ...result.moved, [path]: result.source_path }, to = other => moved[other] || other;
-    Object.keys(moved).forEach(other => { if (other !== moved[other]) { clearDraft(other); forgetRecent(other); createdWorkspaces.current.delete(other); } });
+    Object.keys(moved).forEach(other => { if (other !== moved[other]) { moveSketchDraft(other, moved[other]); clearDraft(other); forgetRecent(other); createdWorkspaces.current.delete(other); } });
     setOpenTabs(tabs => [...new Set(tabs.map(to))]);
     setDirtyPaths(previous => { const next = { ...previous }; Object.keys(moved).forEach(other => { delete next[other]; }); return next; });
     if (moved[sourcePath]) { setSourcePath(to(sourcePath)); rememberRecent(to(sourcePath)); }
-    window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.draft ? null : result.project, created_source_path: result.source_path } }));
+    window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_project: result.draft ? null : result.project, created_source_path: result.source_path, renamed: isBlankFile(path) ? null : folder && !isProject(path) ? { from: path, to: result.source_path } : route !== '/api/library/move' && path.split('/')[1] !== result.project ? { from: `User Library/${path.split('/')[1]}`, to: `User Library/${result.project}` } : null } }));
     setProblems([]); setNotice(said(result));
   };
   const renameModel = async newName => {
     const { path } = renaming; setRenaming(null);
-    try { await relocate(path, '/api/library/rename', { new_name: newName }, result => `Renamed to ${result.source_path.split('/').pop()}.`); }
+    try { await relocate(path, path.endsWith('.mt') ? '/api/library/rename' : '/api/library/folder/rename', { new_name: newName }, result => `Renamed to ${result.source_path.split('/').pop()}.`); }
     catch (error) { setProblems([error.message]); }
   };
+  const moveInside = (path, folder) => relocate(path, '/api/library/move', { project: path.split('/')[1], folder }, result => `Moved to ${folder || `the top of ${result.project}`}.`);
+  // What is deleted goes to the Library's trash (studio_trash.py): the notice puts it back, and so does Trash in the Library.
+  const afterDelete = (paths, entries, message) => {
+    const gone = pathsIn(paths, openTabs), remaining = openTabs.filter(tab => !gone.includes(tab));
+    pathsIn(paths, listDrafts().map(row => row.path)).forEach(path => clearDraft(path)); gone.forEach(path => clearSketchDraft(path));
+    setDirtyPaths(previous => { const next = { ...previous }; gone.forEach(path => { delete next[path]; }); return next; });
+    setOpenTabs(remaining);
+    if (gone.includes(sourcePath)) { setSourcePath(remaining[0] || ''); if (!remaining.length) setStartOpen(true); }
+    window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { deleted: true } }));
+    setProblems([]);
+    if (entries.length) notices.notify({ kind: 'info', message, actions: [{ id: `trash.undo:${entries.map(entry => entry.id).join(',')}`, label: t('Undo') }] });
+  };
+  const deleteProjects = async names => {
+    setDeletingProjects(null);
+    try {
+      const { deleted, kept } = await api('/api/library/projects/delete', { method: 'POST', body: JSON.stringify({ projects: names, page: PAGE_ID }) });
+      if (deleted.length) afterDelete(deleted.map(entry => entry.path), deleted, deletedWords(deleted));
+      if (kept.length) setProblems([`Kept ${kept.map(row => `${row.project}: ${row.reason}`).join('; ')}.`]);
+    } catch (error) { setProblems([error.message]); }
+  };
+  // One draft with nothing unsaved goes at once: Undo is in the notice. Anything more is asked first.
+  const requestDeleteProjects = names => {
+    const unsaved = names.filter(name => unsavedIn(`User Library/${name}`));
+    if (names.length === 1 && drafts.includes(names[0]) && !unsaved.length) deleteProjects(names);
+    else setDeletingProjects({ names, unsaved, drafts: names.every(name => drafts.includes(name)) });
+  };
+  const restoreDeleted = async ids => {
+    try {
+      const { restored, kept } = await api('/api/library/trash/restore', { method: 'POST', body: JSON.stringify({ ids }) });
+      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { restored: true } }));
+      setProblems(kept.map(row => row.reason));
+      if (restored.length) setNotice(restored.length === 1 ? `Restored ${restored[0].path.split('/').pop().replace(/\.mt$/, '')}.` : `Restored ${restored.length} from the trash.`, 'success');
+    } catch (error) { setProblems([error.message]); }
+  };
+  const emptyTrash = async ids => {
+    setEmptying(null);
+    try {
+      const { removed } = await api('/api/library/trash/empty', { method: 'POST', body: JSON.stringify({ ids }) });
+      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { deleted: true } }));
+      if (removed.length < ids.length) setProblems([`${ids.length - removed.length} could not be deleted: a file is open in another program.`]); else setNotice('The trash is empty.', 'success');
+    } catch (error) { setProblems([error.message]); }
+  };
   const requestDelete = async path => {
+    if (isDraft(path) && path.split('/').length === 3 && pathsIn([`User Library/${path.split('/')[1]}`], libraryPaths).length <= 1) { requestDeleteProjects([path.split('/')[1]]); return; }
     setDeleteError('');
     try {
       const file = await api('/api/library/source?path=' + encodeURIComponent(path));
@@ -792,7 +998,8 @@ export default function App() {
     } catch (error) { setProblems([error.message]); }
   };
   const requestDeleteFolder = async path => {
-    setDeleteError(''); setFolderConfirmation('');
+    if (isProject(path)) { requestDeleteProjects([path.split('/')[1]]); return; }
+    setDeleteError('');
     try {
       const folder = await api('/api/library/folder?path=' + encodeURIComponent(path));
       setDeleteDialog({ kind: 'folder', path: folder.source_path, name: folder.name, contentHash: folder.content_hash,
@@ -805,17 +1012,11 @@ export default function App() {
     setDeleting(true); setDeleteError('');
     try {
       const { kind, path } = deleteDialog;
-      await api(kind === 'folder' ? '/api/library/folder/delete' : '/api/library/delete', { method: 'POST', body: JSON.stringify({
-        source_path: path, content_hash: deleteDialog.contentHash, ...(kind === 'folder' ? { confirm_name: folderConfirmation } : {}),
+      const { trash } = await api(kind === 'folder' ? '/api/library/folder/delete' : '/api/library/delete', { method: 'POST', body: JSON.stringify({
+        source_path: path, content_hash: deleteDialog.contentHash, ...(kind === 'folder' ? { confirm_name: deleteDialog.name } : {}),
       }) });
       setDeleteDialog(null);
-      if (kind === 'file') clearDraft(path);
-      const gone = tabPath => tabPath === path || (kind === 'folder' && tabPath.startsWith(path + '/'));
-      const remaining = openTabs.filter(tabPath => !gone(tabPath));
-      setOpenTabs(remaining);
-      if (gone(sourcePath)) { setSourcePath(remaining[0] || ''); if (!remaining.length) setStartOpen(true); }
-      window.dispatchEvent(new CustomEvent('mt-library-changed'));
-      setProblems([]); setNotice(`Deleted ${kind === 'folder' ? 'folder ' : ''}${path}.`);
+      afterDelete([path], [trash], deletedWords([trash]));
     } catch (error) { setDeleteError(error.message); }
     finally { setDeleting(false); }
   };
@@ -824,13 +1025,13 @@ export default function App() {
     { id: 'start', label: 'Go to Start', group: 'Navigate', keywords: 'home recent samples', run: () => setStartOpen(true) },
     { id: 'open-file', label: 'Open MT file from disk…', group: 'File', keywords: 'open file disk folder load browse computer drag drop ctrl o', run: () => chooseMtFiles().then(openFromDisk) },
     ...(sourcePath && linked.has(sourcePath) ? [{ id: 'unlink-original', label: 'Stop writing to the original file', group: 'File', keywords: 'unlink original disk link save stop', run: () => unlinkOriginal(sourcePath).then(() => { setLinked(current => { const next = new Set(current); next.delete(sourcePath); return next; }); setNotice('Saving no longer writes the original file.'); }) }] : []),
-    { id: 'new-file', label: 'New MT file', group: 'File', keywords: 'create', run: () => setCreateOpen(true) },
+    { id: 'new-file', label: 'New MT file', group: 'File', keywords: 'create', run: newBlank },
     { id: 'new-project', label: 'New project', group: 'File', keywords: 'create folder', run: () => setProjectOpen(true) },
     { id: 'import', label: 'Import any file', group: 'File', keywords: 'open bring in step stp iges stl obj gltf brep xbf point cloud drop', run: () => setAnyOpen(true) },
     { id: 'export', label: 'Export…', group: 'File', keywords: 'save download step stl iges gltf glb vrml brep xbf unit selection', run: () => setExportOpen(true) },
     { id: 'import-step', label: 'Import STEP', group: 'File', keywords: 'catia solidworks nx assembly stp', run: () => setStepOpen(true) },
     { id: 'import-file', label: 'Import mesh, IGES or point cloud', group: 'File', keywords: 'stl obj gltf glb iges igs brep scan point cloud xyz', run: () => setFileOpen(true) },
-    ...[['three', modelView, '3D view'], ['source', 'Code', 'Code'], ['split', 'Split', optimiseSpace ? 'Optimise and 3D side by side' : 'Code and 3D side by side'], ['recipe', 'Nodes', 'Node modeller'], ['knowledge', 'Graph', 'Knowledge graph'], ['optimize', 'Optimise', 'Optimise'], ['agentic', 'Agentic', 'Agentic workspace']].map(([mode, short, label]) =>
+    ...[['three', modelView, '3D view'], ['source', 'Code', 'Code'], ['split', 'Split', 'Code and 3D side by side'], ['recipe', 'Nodes', 'Node modeller'], ['knowledge', 'Graph', 'Knowledge graph'], ['optimize', 'Optimise', 'Optimise'], ['agentic', 'Agentic', 'Agentic workspace']].map(([mode, short, label]) =>
       ({ id: `tab:${mode}`, label: short === label ? `Show ${label}` : `Show ${short} (${label})`, group: 'View', keywords: `tab switch view ${short} ${label}`, run: () => { setStartOpen(false); activateTab(mode); } })),
     // popping a view out is a right-click on its button in the top bar; here it can be found by name
     ...[['three', modelView, modelViewFull], ['source', 'Code', 'Code'], ['recipe', 'Nodes', 'Node modeller'], ['knowledge', 'Graph', 'Knowledge graph']].map(([mode, short, full]) => {
@@ -877,7 +1078,7 @@ export default function App() {
       // the ribbon's New sketch (K) was not in the palette: typing "sketch" found only Open/Insert Sketch
       { id: 'sketch-new', label: 'New sketch', group: 'Sketch', keywords: 'create draw sketch plane start drawing', run: () => { setStartOpen(false); showThree(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('mt-sketch-command', { detail: { command: 'new' } })), 80); } },
       // the ribbon's model actions (Drive joints, Drag parts, Reach point, Motion study, Interference, Capture position, ...) were not in the palette: typing "drive joints" found Gear Coupling
-      ...ribbonActions().map(row => ({ id: `ribbon:${row.action}`, label: row.label, group: `${row.tab} · ${row.panel}`, keywords: `ribbon command ${row.tip || ''}`, help: row.tip || '', run: () => { setStartOpen(false); showThree(); window.setTimeout(() => runAction(row.action), 80); } })),
+      ...ribbonActions().map(row => ({ id: `ribbon:${row.key || row.action}`, label: row.label, group: `${row.tab} · ${row.panel}`, keywords: `ribbon command ${row.tip || ''}`, help: row.tip || '', run: () => { setStartOpen(false); showThree(); window.setTimeout(() => runAction(row.action, row.target), 80); } })),
       ...agenticPages().map(row => ({ id: `page:${row.action}`, label: row.label, group: 'Agentic', keywords: `page workspace agents ${row.tip}`, help: row.tip, run: () => { setStartOpen(false); runAction(row.action); } })),
       ...moduleTools.catalog.map(row => ({ id: `insert:${row.class}`, cls: row.class, label: `Insert ${row.name}`, group: `Insert · ${row.group}`, keywords: `add module feature ${row.summary}`, help: row.summary || '',
         run: () => { setStartOpen(false); showThree(); window.setTimeout(() => window.dispatchEvent(new CustomEvent('mt-insert-module', { detail: { class: row.class } })), 80); } })),
@@ -903,59 +1104,59 @@ export default function App() {
   const copyPath = () => navigator.clipboard.writeText(sourcePath).then(() => setNotice('MT file path copied.')).catch(() => setProblems(['Could not copy the MT file path.']));
   return <SlotsContext.Provider value={{ actions: actionsHost, status: statusHost }}><div className={`app-shell${zen ? ' zen' : ''}`}>
     <div className="model-tabs-row">
-        <DocumentTabs tabs={openTabs} active={startOpen ? '' : sourcePath} dirty={dirtyPaths} preview={previewPath} onKeep={keepTab} onSelect={path => { setSourcePath(path); setStartOpen(false); }} onClose={closeTab} onNew={() => setCreateOpen(true)} />
+        <DocumentTabs tabs={openTabs} active={startOpen ? '' : sourcePath} dirty={dirtyPaths} preview={previewPath} onKeep={keepTab} onSelect={path => { setSourcePath(path); setStartOpen(false); }} onClose={closeTab} onNew={newBlank} />
     </div>
     <header className="topbar">
       <div className="brand" title="LOOM" aria-label="LOOM"><Logo size={22} /><span className="brand-name"><b className="brand-mt">LOOM</b></span></div>
       <span className="topbar-sep" aria-hidden="true" />
-      <div className="new-menu-wrap file-menu-wrap"><button className="file-menu-button" aria-haspopup="menu" aria-expanded={newMenu} onClick={() => setNewMenu(value => !value)}>File</button>
+      <div className="new-menu-wrap file-menu-wrap"><button className="file-menu-button" aria-haspopup="menu" aria-expanded={newMenu} onClick={() => setNewMenu(value => !value)}>{t('File')}</button>
         {newMenu && <div className="new-menu file-menu" role="menu">
-          <button role="menuitem" title="Open an MT or STEP file from your computer. A file from outside the library opens as a copy in User Library; you can also drop .mt files on the window." onClick={() => { setNewMenu(false); chooseMtFiles().then(openFromDisk); }}><FolderOpen size={15} />Open…<kbd>Ctrl O</kbd></button>
+          <button role="menuitem" title={t('Open an MT or STEP file from your computer. A file from outside the library opens as a copy in User Library; you can also drop .mt files on the window.')} onClick={() => { setNewMenu(false); chooseMtFiles().then(openFromDisk); }}><FolderOpen size={15} />{t('Open…')}<kbd>Ctrl O</kbd></button>
           <hr />
-          <button role="menuitem" onClick={() => { setNewMenu(false); setProjectOpen(true); }}><FolderPlus size={15} />New project</button>
-          <button role="menuitem" onClick={() => { setNewMenu(false); setCreateOpen(true); }}><FilePlus2 size={15} />New MT file</button>
-          <button role="menuitem" onClick={() => { setNewMenu(false); setStepOpen(true); }}><FileInput size={15} />Import STEP</button>
+          <button role="menuitem" onClick={() => { setNewMenu(false); setProjectOpen(true); }}><FolderPlus size={15} />{t('New project')}</button>
+          <button role="menuitem" onClick={() => { setNewMenu(false); newBlank(); }}><FilePlus2 size={15} />{t('New MT file')}</button>
+          <button role="menuitem" title={t('Bring in a STEP, IGES, BREP, XBF, STL, OBJ, glTF, PLY or 3MF file, or a point cloud, as a new project')} onClick={() => { setNewMenu(false); setAnyOpen(true); }}><FileInput size={15} />{t('Import…')}</button>
           <hr />
-          <button role="menuitem" disabled={!hasModel} onClick={() => { setNewMenu(false); window.dispatchEvent(new Event('mt-save')); }}><Save size={15} />Save<kbd>Ctrl S</kbd></button>
-          <button role="menuitem" disabled={!hasModel} onClick={() => { setNewMenu(false); window.dispatchEvent(new CustomEvent('mt-file-action', { detail: { action: 'reload' } })); }}><RefreshCw size={15} />Reload from disk</button>
-          <button role="menuitem" disabled={!hasModel} onClick={() => { setNewMenu(false); copyPath(); }}><Copy size={15} />Copy file path</button>
-          <button role="menuitem" disabled={!sourcePath.startsWith('User Library/')} title="The project's versions: every save and every applied change, to compare and go back to" onClick={() => { setNewMenu(false); runAction('agentic:versions'); }}><History size={15} />History</button>
-          <button role="menuitem" disabled={!hasModel || !sourcePath.startsWith('User Library/')} onClick={() => { setNewMenu(false); askRelocate(sourcePath, setRenaming); }}><Pencil size={15} />Rename…</button>
-          <button role="menuitem" disabled={!hasModel || !sourcePath.startsWith('User Library/')} title="Put this file in a project, with its drawings, builds and chats" onClick={() => { setNewMenu(false); askRelocate(sourcePath, setMoving); }}><FolderInput size={15} />Move to project…</button>
-          <button role="menuitem" disabled={!hasModel || !sourcePath.startsWith('User Library/')} onClick={() => { setNewMenu(false); requestDelete(sourcePath); }}><Trash2 size={15} />Delete this file…</button>
+          <button role="menuitem" disabled={!hasModel} onClick={() => { setNewMenu(false); window.dispatchEvent(new Event('mt-save')); }}><Save size={15} />{t('Save')}<kbd>Ctrl S</kbd></button>
+          <button role="menuitem" disabled={!hasModel} onClick={() => { setNewMenu(false); window.dispatchEvent(new CustomEvent('mt-file-action', { detail: { action: 'reload' } })); }}><RefreshCw size={15} />{t('Reload from disk')}</button>
+          <button role="menuitem" disabled={!hasModel} onClick={() => { setNewMenu(false); copyPath(); }}><Copy size={15} />{t('Copy file path')}</button>
+          <button role="menuitem" disabled={!sourcePath.startsWith('User Library/')} title={t("The project's versions: every save and every applied change, to compare and go back to")} onClick={() => { setNewMenu(false); runAction('agentic:versions'); }}><History size={15} />{t('History')}</button>
+          <button role="menuitem" disabled={!hasModel || !sourcePath.startsWith('User Library/')} onClick={() => { setNewMenu(false); askRelocate(sourcePath, setRenaming); }}><Pencil size={15} />{t('Rename…')}</button>
+          <button role="menuitem" disabled={!hasModel || !sourcePath.startsWith('User Library/')} title={t('Put this file in a project, with its drawings, builds and chats')} onClick={() => { setNewMenu(false); askRelocate(sourcePath, setMoving); }}><FolderInput size={15} />{t('Move to project…')}</button>
+          <button role="menuitem" disabled={!hasModel || !sourcePath.startsWith('User Library/')} onClick={() => { setNewMenu(false); requestDelete(sourcePath); }}><Trash2 size={15} />{t('Delete this file…')}</button>
           <hr />
-          {[['step', 'Export STEP'], ['stl', 'Export STL'], ['iges', 'Export IGES'], ['glb', 'Export glTF (.glb)'], ['pdf', 'Export drawing sheet (PDF)'], ['svg', 'Export drawing sheet (SVG)'], ['bom', 'Export bill of materials (CSV)']].map(([format, label]) =>
-            <button key={format} role="menuitem" disabled={!hasModel} onClick={() => { setNewMenu(false); runAction(`export:${format}`); }}><Download size={15} />{label}</button>)}
+          <button role="menuitem" disabled={!hasModel} title={t('The model or the selected parts as STEP, STL, IGES, glTF, VRML, BREP, XBF or 3MF')} onClick={() => { setNewMenu(false); setExportOpen(true); }}><Download size={15} />{t('Export…')}</button>
+          <button role="menuitem" disabled={!hasModel} title={t('An ISO drawing sheet as PDF: views, border and title block. Documents > Drawing makes a full drawing.')} onClick={() => { setNewMenu(false); runAction('export:pdf'); }}><Download size={15} />{t('Export drawing sheet (PDF)')}</button>
           <hr />
-          <button role="menuitem" onClick={() => { setNewMenu(false); setPrefs({}); }}><Settings size={15} />Preferences…<kbd>Ctrl ,</kbd></button>
-          <button role="menuitem" onClick={() => { setNewMenu(false); setShortcutsOpen(true); }}><Keyboard size={15} />Keyboard shortcuts<kbd>?</kbd></button>
+          <button role="menuitem" onClick={() => { setNewMenu(false); setPrefs({}); }}><Settings size={15} />{t('Preferences…')}<kbd>Ctrl ,</kbd></button>
+          <button role="menuitem" onClick={() => { setNewMenu(false); setShortcutsOpen(true); }}><Keyboard size={15} />{t('Keyboard shortcuts')}<kbd>?</kbd></button>
           <hr />
-          <button role="menuitem" onClick={() => { setNewMenu(false); setAboutTab('contributing'); }}><GitPullRequest size={15} />Contributing</button>
-          <button role="menuitem" onClick={() => { setNewMenu(false); setAboutTab('about'); }}><Info size={15} />About LOOM</button></div>}</div>
+          <button role="menuitem" onClick={() => { setNewMenu(false); setAboutTab('contributing'); }}><GitPullRequest size={15} />{t('Contributing')}</button>
+          <button role="menuitem" onClick={() => { setNewMenu(false); setAboutTab('about'); }}><Info size={15} />{t('About LOOM')}</button></div>}</div>
       <div className="icon-group">
-      <button className={`icon-button start-home ${startOpen ? 'active' : ''}`} title={startOpen ? 'Back to the model' : 'Start'} aria-label="Start" aria-pressed={startOpen} onClick={() => setStartOpen(value => !value)}><Home size={17} /></button>
-      <button className={`icon-button library-toggle ${!collapsed ? 'active' : ''}`} title={collapsed ? 'Show Model Library' : 'Hide Model Library'} aria-label="Model Library" aria-pressed={!collapsed} onClick={toggleLibrary}><Library size={17} /></button>
+      <button className={`icon-button start-home ${startOpen ? 'active' : ''}`} title={t(startOpen ? 'Back to the model' : 'Start')} aria-label={t('Start')} aria-pressed={startOpen} onClick={() => setStartOpen(value => !value)}><Home size={17} /></button>
+      <button className={`icon-button library-toggle ${!collapsed ? 'active' : ''}`} title={t(collapsed ? 'Show Model Library' : 'Hide Model Library')} aria-label={t('Model Library')} aria-pressed={!collapsed} onClick={toggleLibrary}><Library size={17} /></button>
       </div>
       <span className="topbar-sep" aria-hidden="true" />
       <div className="topbar-doc-actions" ref={setActionsHost} />
       {startOpen ? <div className="topbar-views topbar-search-slot">{searchBox}</div> : <div className="topbar-views">
         {tab === 'documents' ? <div className="lens-switch compact" role="group" aria-label="Document views">{[['page', 'Document', 'The document', FileText], ['source', 'Code', 'The document as MT code', Code2], ['split', 'Split', 'Code and document side by side: choose a line on the page and the code goes to it', Columns2], ['nodes', 'Nodes', 'The parts of the document as nodes (placeholder)', NodesIcon], ['graph', 'Graph', 'The document as a graph (placeholder)', Network]].map(([view, label, full, Icon]) =>
-          <div className="tab-slot" key={view}><button className={docsView === view ? 'active' : ''} title={full} aria-label={label} aria-pressed={docsView === view} onClick={() => window.dispatchEvent(new CustomEvent('mt-docs-view', { detail: { view } }))}><Icon size={15} /><span className="lens-label">{label}</span></button></div>)}</div>
-        : <div className="lens-switch compact" role="group" aria-label="Modelling views" title={sourcePath && !startOpen ? `${sourcePath.split('/').pop()}: the model is text; these are views of it` : 'Views of the model'}>{[['three', modelView, modelViewFull, ModelViewIcon], ['source', 'Code', 'Code', Code2], ['split', 'Split', optimiseSpace ? 'Optimise and 3D side by side' : 'Code and 3D side by side: select in one and the other follows', Columns2], ['recipe', 'Nodes', 'Node modeller', NodesIcon], ['knowledge', 'Graph', 'Knowledge graph', Network]].map(([mode, label, full, Icon]) =>
-          <div className="tab-slot" key={mode}><button data-view={mode} className={tab === mode ? 'active' : ''} title={mode === 'split' ? full : `${full} (right-click: ${popouts.targets[`view:${mode}`] ? 'dock it again' : 'pop it out into its own window'})`} aria-label={full} aria-pressed={tab === mode} onClick={() => activateTab(mode)} onContextMenu={mode === 'split' ? undefined : event => { event.preventDefault(); toggleViewPopout(mode, full); }}><Icon size={15} /><span className="lens-label">{label}</span></button>
+          <div className="tab-slot" key={view}><button className={docsView === view ? 'active' : ''} title={t(full)} aria-label={t(label)} aria-pressed={docsView === view} onClick={() => window.dispatchEvent(new CustomEvent('mt-docs-view', { detail: { view } }))}><Icon size={15} /><span className="lens-label">{t(label)}</span></button></div>)}</div>
+        : <div className="lens-switch compact" role="group" aria-label="Modelling views" title={sourcePath && !startOpen ? `${sourcePath.split('/').pop()}: the model is text; these are views of it` : 'Views of the model'}>{[['three', modelView, modelViewFull, ModelViewIcon], ['source', 'Code', 'Code', Code2], ['split', 'Split', 'Code and 3D side by side: select in one and the other follows', Columns2], ['recipe', 'Nodes', 'Node modeller', NodesIcon], ['knowledge', 'Graph', 'Knowledge graph', Network]].map(([mode, label, full, Icon]) =>
+          <div className="tab-slot" key={mode}><button data-view={mode} className={tab === mode ? 'active' : ''} title={mode === 'split' ? full : `${full} (right-click: ${popouts.targets[`view:${mode}`] ? 'dock it again' : 'pop it out into its own window'})`} aria-label={t(full)} aria-pressed={tab === mode} onClick={() => activateTab(mode)} onContextMenu={mode === 'split' ? undefined : event => { event.preventDefault(); toggleViewPopout(mode, full); }}><Icon size={15} /><span className="lens-label">{t(label)}</span></button>
             {mode !== 'split' && <button className="tab-popout" title={popouts.targets[`view:${mode}`] ? `Dock ${full}` : `Pop out ${full}`} aria-label={popouts.targets[`view:${mode}`] ? `Dock ${full}` : `Pop out ${full}`} onClick={() => toggleViewPopout(mode, full)}>
               {popouts.targets[`view:${mode}`] ? <PanelTopClose size={12} /> : <ExternalLink size={12} />}</button>}</div>)}</div>}
       </div>}
       <div className="topbar-actions">
-        <button className="icon-button about-toggle" onClick={() => setAboutTab('about')} title="About LOOM: what it is, who makes it, the research behind it" aria-label="About LOOM"><Info size={16} /></button>   {/* first on the right-hand row (2026-12-11; on the top bar since 2026-12-09) */}
+        <button className="icon-button about-toggle" onClick={() => setAboutTab('about')} title={t('About LOOM: what it is, who makes it, the research behind it')} aria-label={t('About LOOM')}><Info size={16} /></button>   {/* first on the right-hand row (2026-12-11; on the top bar since 2026-12-09) */}
         {zen && <button type="button" className="button secondary zen-exit" title="Leave Zen mode (F9 or Esc)" onClick={() => setZen(false)}><Minimize2 size={14} />Leave Zen</button>}
         {popouts.targets.dock && <button className="button secondary" onClick={() => popouts.close('dock')} title="Dock workspace panels"><PanelTopClose size={16} /><span>Dock panels</span></button>}
         {!startOpen && searchBox}
         <button className="icon-button theme-toggle" onClick={cycleTheme} title={`Theme: ${theme}. Click for ${nextTheme(theme)}`} aria-label={`Theme: ${theme}. Switch to ${nextTheme(theme)}`}>{theme === 'dark' || theme === 'warm' ? <Moon size={16} /> : theme === 'light' ? <Sun size={16} /> : <Monitor size={16} />}</button>
-        <button className={`icon-button learn-toggle ${learnPage ? 'active' : ''}`} onClick={() => setLearnPage(learnPage ? null : lastLearnPage.current)} title={learnPage ? 'Hide the tutorials' : 'Learn: tutorials and GitHub'} aria-label="Learn" aria-pressed={Boolean(learnPage)}><GraduationCap size={16} /></button>
-        <button className="icon-button" onClick={() => setPrefs({})} title="Preferences (Ctrl+,)" aria-label="Preferences"><Settings size={16} /></button>
-        <button className="icon-button" onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><Keyboard size={16} /></button>
-        <button className={`icon-button dock-toggle ${!dockHidden && sourcePath && !startOpen ? 'active' : ''}`} title={dockHidden ? 'Show the side panel (Inspect, Chat ...)' : 'Hide the side panel'} aria-label="Side panel" aria-pressed={!dockHidden} disabled={!sourcePath || startOpen} onClick={() => setDockHidden(!dockHidden)}>{dockHidden ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}</button>
+        <button className={`icon-button learn-toggle ${learnPage ? 'active' : ''}`} onClick={() => setLearnPage(learnPage ? null : lastLearnPage.current)} title={t(learnPage ? 'Hide the tutorials' : 'Learn: tutorials and GitHub')} aria-label={t('Learn')} aria-pressed={Boolean(learnPage)}><GraduationCap size={16} /></button>
+        <button className="icon-button" onClick={() => setPrefs({})} title={t('Preferences (Ctrl+,)')} aria-label={t('Preferences')}><Settings size={16} /></button>
+        <button className="icon-button" onClick={() => setShortcutsOpen(true)} title={t('Keyboard shortcuts (?)')} aria-label={t('Keyboard shortcuts')}><Keyboard size={16} /></button>
+        <button className={`icon-button dock-toggle ${!dockHidden && sourcePath && !startOpen ? 'active' : ''}`} title={t(dockHidden ? 'Show the side panel (Inspect, Chat ...)' : 'Hide the side panel')} aria-label={t('Side panel')} aria-pressed={!dockHidden} disabled={!sourcePath || startOpen} onClick={() => setDockHidden(!dockHidden)}>{dockHidden ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}</button>
       </div>
     </header>
     <div className={`studio-body mt-workspace ${collapsed ? 'library-collapsed' : ''} ${startOpen && !pinned ? 'library-home' : ''} ${learnPage ? 'learn-open' : ''}`} style={{ '--library-width': `${libraryWidth.size}px`, '--learn-width': `${learnWidth.size}px` }}>
@@ -966,29 +1167,36 @@ export default function App() {
         onNewFile={() => { if (projects.includes('FuselageTutorial')) setFileProject('FuselageTutorial'); setCreateOpen(true); }} />}
       {!collapsed && <PanelHandle panel={libraryWidth} direction={1} label="Resize the Model Library" className="library-handle" />}
       <LibraryPanel selectedPath={sourcePath} collapsed={collapsed} onToggle={toggleLibrary}
-        onSelect={entry => { openedFromLibrary(); open(entry.source_path, undefined, { preview: true }); }} onKeep={keepTab} onSource={path => { openedFromLibrary(); open(path, 'source'); }} onDelete={requestDelete} onDeleteFolder={requestDeleteFolder} onRename={path => askRelocate(path, setRenaming)} onMove={path => askRelocate(path, setMoving)}
+        onSelect={entry => { openedFromLibrary(); open(entry.source_path, undefined, { preview: true }); }} onKeep={keepTab} onSource={path => { openedFromLibrary(); open(path, 'source'); }} onDelete={requestDelete} onDeleteFolder={requestDeleteFolder} onDeleteProjects={requestDeleteProjects} onRestore={restoreDeleted} onEmptyTrash={setEmptying} onRename={path => askRelocate(path, setRenaming)} onMove={(path, folders) => askRelocate(path, row => setMoving(folders ? { ...row, folders } : row))} onMoveInside={(path, folder) => askRelocate(path, () => moveInside(path, folder).catch(error => setProblems([error.message])))}
         onDocument={path => { if (!showDocument(path, 'read')) setNotice('Open a model first: documents are shown beside a model. This document opens with it when you go to the Documents workspace.'); }} />
       <div className="studio-content">
         {startOpen && <StartScreen walkthrough={walk} onLearn={id => setLearnPage(id)} library={libraryPaths} onOpen={path => open(path)} onRestore={restoreDraft}
-          onNewFile={() => { setStartOpen(false); setCreateOpen(true); }} onNewProject={() => { setStartOpen(false); setProjectOpen(true); }} onImportStep={() => { setStartOpen(false); setStepOpen(true); }}
+          onNewFile={newBlank} onNewProject={() => { setStartOpen(false); setProjectOpen(true); }} onImportStep={() => { setStartOpen(false); setStepOpen(true); }}
           onClose={sourcePath ? () => setStartOpen(false) : null} />}
         <div className="start-hidden-wrap" hidden={startOpen}>{openTabs.length ? openTabs.map(path => <div key={path} className="doc-pane" hidden={path !== sourcePath}>
-          <LibraryWorkspace onKind={noteKind} libraryPaths={libraryPaths} initialWorkspace={createdWorkspaces.current.get(path)} key={path} active={path === sourcePath && !startOpen} sourcePath={path} mode={tab} optimiseSpace={optimiseSpace} recovery={restore?.path === path ? restore : null} onRestoreApplied={() => setRestore(null)} popoutTargets={path === sourcePath ? popouts.targets : {}} onDockPopout={toggleDockPopout} onPanelPopout={togglePanelPopout} onPanelDock={panel => { popouts.close(`panel:${panel}`); setRightPanel(panel); }} onViewDock={mode => { popouts.close(`view:${mode}`); changeTab(mode); }} onViewFocus={mode => popouts.focus(`view:${mode}`)}
+          <LibraryWorkspace onKind={noteKind} libraryPaths={libraryPaths} initialWorkspace={createdWorkspaces.current.get(path)} key={path} active={path === sourcePath && !startOpen} sourcePath={path} mode={tab} recovery={restore?.path === path ? restore : null} onRestoreApplied={() => setRestore(null)} popoutTargets={path === sourcePath ? popouts.targets : {}} onDockPopout={toggleDockPopout} onPanelPopout={togglePanelPopout} onPanelDock={panel => { popouts.close(`panel:${panel}`); setRightPanel(panel); }} onViewDock={mode => { popouts.close(`view:${mode}`); changeTab(mode); }} onViewFocus={mode => popouts.focus(`view:${mode}`)}
         dockHidden={dockHidden || zen} onDockHidden={setDockHidden} rightPanel={rightPanel} onRightPanelChange={panel => popouts.targets[`panel:${panel}`] ? popouts.focus(`panel:${panel}`) : setRightPanel(panel)} setNotice={setNotice} notify={notices.notify} clearNotices={notices.clear} setProblems={setProblems}
-        onModuleTools={setModuleTools} onDirtyChange={value => setDirty(path, value)} onShowSource={() => changeTab('source')} onShowNode={() => changeTab('recipe')} onShowThree={() => changeTab('three')} onShowSplit={() => changeTab('split')} onOpenSource={path => open(path, 'recipe')} onOpenInCode={path => open(path, 'source')} onDelete={requestDelete} /></div>) : <div className="library-message">No model open. Press the Home button, or Ctrl+K and type a name, to open one.</div>}</div></div>
+        onModuleTools={setModuleTools} onDirtyChange={value => setDirty(path, value)} onShowSource={() => changeTab('source')} onShowNode={() => changeTab('recipe')} onShowThree={() => changeTab('three')} onShowSplit={() => changeTab('split')} onOpenSource={path => open(path, 'recipe')} onOpenInCode={path => open(path, 'source')} onDelete={requestDelete} /></div>) : tab === 'optimize' ? <main className="workspace optimize-workspace"><OptimizeStart sourcePath={null} setNotice={setNotice} setProblems={setProblems} onApplyDesign={null} /></main>
+          : <div className="library-message">No model open. Press the Home button, or Ctrl+K and type a name, to open one.</div>}</div></div>
     </div>
-    <StatusBar name={sourcePath ? sourcePath.split('/').pop().replace(/\.mt$/, '') : ''} path={hasModel ? sourcePath : ''} dirty={Boolean(dirtyPaths[sourcePath])} onCopyPath={copyPath} statusRef={setStatusHost} noticesUnread={notices.unread} noticesTotal={notices.log.length} />
+    {hasModel && isBlankFile(sourcePath) && !createOpen && <BlankFileBar path={sourcePath} onChoose={settleBlank} />}
+    <StatusBar name={shownName(sourcePath)} path={hasModel ? sourcePath : ''} dirty={Boolean(dirtyPaths[sourcePath])} onCopyPath={copyPath} statusRef={setStatusHost} noticesUnread={notices.unread} noticesTotal={notices.log.length} />
+    {deletingProjects && <AskDialog {...deleteQuestion(deletingProjects)} confirmLabel={t('Delete')} danger onSubmit={() => deleteProjects(deletingProjects.names)} onCancel={() => setDeletingProjects(null)} />}
+    {emptying && <AskDialog title={t('Empty the trash?')} message={t('{count} will be deleted for good. This cannot be undone.', { count: emptying.length })} confirmLabel={t('Empty trash')} danger onSubmit={() => emptyTrash(emptying)} onCancel={() => setEmptying(null)} />}
     {renaming && <AskDialog title={`Rename ${renaming.path.split('/').pop().replace(/\.mt$/, '')}`} confirmLabel="Rename" value={renaming.path.split('/').pop().replace(/\.mt$/, '')}
-      message={isDraft(renaming.path) ? 'With a name of its own it leaves Drafts and becomes a project. To put it in a project you have, use Move to project instead.'
+      message={!renaming.path.endsWith('.mt') ? (isProject(renaming.path) ? 'The project gets the new name. Its models, and what uses them in other projects, follow it.' : 'The folder gets the new name. What uses the models in it follows.')
+        : isBlankFile(renaming.path) ? 'With a name of its own it leaves Drafts and becomes a real file: in the project it was opened from, else in a project of its own.'
+        : isDraft(renaming.path) ? 'With a name of its own it leaves Drafts and becomes a project. To put it in a project you have, use Move to project instead.'
         : renaming.path.split('/').length === 3 && renaming.path.split('/')[2] === `${renaming.path.split('/')[1]}.mt` ? `This is the project's main model, so the project ${renaming.path.split('/')[1]} gets the new name too.` : 'It stays where it is. Models that use it follow the new name.'}
       onSubmit={renameModel} onCancel={() => setRenaming(null)} />}
-    {moving && <MoveDialog path={moving.path} projects={projects} draft={isDraft(moving.path)} onClose={() => setMoving(null)}
+    {moving?.folders && <MoveToFolder path={moving.path} folders={moving.folders} onClose={() => setMoving(null)} onMove={folder => moveInside(moving.path, folder)} />}
+    {moving && !moving.folders && <MoveDialog path={moving.path} projects={projects} draft={isDraft(moving.path)} onClose={() => setMoving(null)}
       onMove={change => relocate(moving.path, '/api/library/move', change, result => `Moved to the project ${result.project}.`)} />}
     {closing && <AskDialog title={`Close ${closing.split('/').pop().replace(/\.mt$/, '')}?`} message="Its unsaved changes will be lost." {...(openWorkNames(closing).length ? closeQuestion(closing.split('/').pop().replace(/\.mt$/, ''), openWorkNames(closing)) : {})} confirmLabel="Close without saving" danger
       alternative={openWorkNames(closing).length ? { label: 'Go to the sketch', onSubmit: () => { open(closing, 'three'); setClosing(null); } } : null} onCancel={() => setClosing(null)} onSubmit={() => { removeTab(closing); setClosing(null); }} />}
     {prefs && <PreferencesDialog catalog={moduleTools?.catalog} file={moduleTools?.path ? { path: moduleTools.path, layout: moduleTools.document?.layout || null, run: moduleTools.run } : null} startPage={prefs.page} onClose={() => setPrefs(null)} />}
     {!startOpen && moduleTools?.path && moduleTools.document?.layout && <FileLayoutBar path={moduleTools.path} layout={moduleTools.document?.layout || null} />}
-    <P6Dialogs sourcePath={startOpen ? '' : sourcePath} tools={moduleTools} notify={setNotice} fail={setProblems} onDraft={(path, source, editor) => setRestore({ path, source, editor, nonce: Date.now() })} />
+    <P6Dialogs sourcePath={startOpen ? '' : sourcePath} unsaved={Boolean(dirtyPaths[sourcePath])} tools={moduleTools} notify={setNotice} fail={setProblems} onDraft={(path, source, editor) => setRestore({ path, source, editor, nonce: Date.now() })} />
     {paletteOpen && <CommandPalette initialQuery={typeof paletteOpen === 'string' ? paletteOpen : ''} commands={paletteCommands} extra={rawCommands} keysFor={command => keysById.get(command.id) || []} onClose={() => setPaletteOpen(false)} />}
     {aboutTab && <AboutDialog tab={aboutTab} onClose={() => setAboutTab(null)} onOpenModel={path => open(path)} />}
     {referenceOpen && <CommandReference onClose={() => setReferenceOpen(false)} />}
@@ -998,20 +1206,19 @@ export default function App() {
     {moduleTools && <PartWorkPanel tools={moduleTools} onNotice={setNotice} />}
     {moduleTools && <CoupleJoints tools={moduleTools} onNotice={setNotice} />}
     {moduleTools && <EditInContext tools={moduleTools} />}{/* AS-025: a component edited in context (Browser > Edit in context) */}
-    <FeedbackWindow />
     {projectOpen && <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-project-title" onSubmit={createProject}>
       <div className="modal-heading"><h2 id="new-project-title">New project</h2><button type="button" className="icon-button" title="Close" disabled={projectCreating} onClick={() => setProjectOpen(false)}><X size={16} /></button></div>
       <div className="modal-body"><label className="field"><span>Project name</span><input aria-label="Project name" required pattern="[A-Za-z_][A-Za-z0-9_]*" value={newProject} onChange={event => setNewProject(event.target.value)} /></label></div>
       <div className="modal-actions"><button type="button" className="button" disabled={projectCreating} onClick={() => setProjectOpen(false)}>Cancel</button><button className="button primary" disabled={projectCreating}>{projectCreating ? 'Creating...' : 'Create project'}</button></div>
     </form></div>}
     <NewDocument sourcePath={sourcePath} onMade={(path, page) => setNotice(showDocument(path, page) ? `Created ${path}.` : `Created ${path}. Documents open beside a model: open a model and choose the Documents workspace.`)}
-      onImport={project => { if (!sourcePath) { setNotice('Open a model first: a file is imported in the Documents workspace, beside a model.'); return; } runAction('docs:library'); window.setTimeout(() => window.dispatchEvent(new CustomEvent('mt-docs-import', { detail: { project } })), 60); }} />
+      onImport={project => { if (!besideModel(project, () => { runAction('docs:library'); window.setTimeout(() => window.dispatchEvent(new CustomEvent('mt-docs-import', { detail: { project } })), 60); })) setNotice('Choose a project: a file is imported into a project, beside one of its models.'); }} />
     {createOpen && <div className="modal-backdrop"><form className="modal new-mt-dialog" data-auto-height="1" role="dialog" aria-modal="true" aria-labelledby="new-mt-title" onSubmit={create}
         onKeyDown={event => { if (event.key === 'Escape' && !creating) setCreateOpen(false); }}>
-      <div className="modal-heading"><h2 id="new-mt-title">New MT file</h2><button type="button" className="icon-button" title="Close" aria-label="Close" disabled={creating} onClick={() => setCreateOpen(false)}><X size={16} /></button></div>
+      <div className="modal-heading"><h2 id="new-mt-title">{settling ? `What is ${shownName(settling.path)}?` : 'New MT file'}</h2><button type="button" className="icon-button" title="Close" aria-label="Close" disabled={creating} onClick={() => setCreateOpen(false)}><X size={16} /></button></div>
       <div className="modal-body">
         <div className="dlg-tiles" role="group" aria-label="Start from">
-          {STARTERS.filter(starter => starter.where === 'tile').map(starter => { const Icon = STARTER_ICONS[starter.icon] || Box; return <button key={starter.id} type="button" className="dlg-tile" aria-pressed={newStarter === starter.id} title={starter.hint} onClick={() => chooseStarter(starter)}>
+          {STARTERS.filter(starter => starter.where === 'tile').map(starter => { const Icon = STARTER_ICONS[starter.icon] || Box; return <button key={starter.id} type="button" className="dlg-tile" aria-pressed={newStarter === starter.id} title={starter.hint} disabled={Boolean(settling && !settling.empty && starter.id === 'document')} onClick={() => chooseStarter(starter)}>
             <Icon size={20} strokeWidth={1.6} aria-hidden="true" /><b>{starter.label}</b>{newStarter === starter.id && <Check size={14} className="dlg-tile-on" aria-hidden="true" />}<small>{starter.hint}</small></button>; })}
         </div>
         <div className="dlg-name">
@@ -1024,28 +1231,30 @@ export default function App() {
             typedName.current = true; setNewFileName(`${name}.mt`);
             if (/^[A-Za-z_]\w*$/.test(name)) setNewSource(source => headerFor(source, name));
           }} /><i aria-hidden="true">.mt</i></span></label>
-          <label className="dlg-named"><span>Project</span><select aria-label="MT file project" value={fileProject} onChange={event => chooseProject(event.target.value)}><option value={DRAFTS}>Drafts (no project yet)</option><option value="">New project…</option>{projects.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+          <label className="dlg-named"><span>Project</span><select aria-label="MT file project" value={fileProject} onChange={event => chooseProject(event.target.value)}>{!settling && <option value={DRAFTS}>Drafts (no project yet)</option>}<option value="">New project…</option>{(!fileProject || fileProject === DRAFTS || projects.includes(fileProject) ? projects : [...projects, fileProject]).map(name => <option key={name} value={name}>{name}</option>)}</select></label>
         </div>
         {!fileProject && !newFromFile && <label className="dlg-named dlg-project-name"><span>Name of the new project</span>
           <input aria-label="New project name" spellCheck={false} pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder={baseName()} value={newProjectName}
-            title="The project's folder. Empty: the file's name. A project named apart from its first part (Pen, with the part Barrel) keeps that part in library/"
+            title="The project's folder. Empty: the file's name. A project named apart from its first part (Pen, with the part Barrel) keeps that part with its parts, in Parts/Made"
             onChange={event => setNewProjectName(event.target.value)} /></label>}
+        {fileProject !== DRAFTS && kindOfNew() === 'part' && places.made !== places.bought && (fileProject || (newProjectName.trim() && newProjectName.trim() !== baseName())) && <label className="dlg-named dlg-project-name"><span>{t('This part is')}</span>
+          <select aria-label={t('This part is')} value={partKind} onChange={event => setPartKind(event.target.value)}><option value="made">{t('Made here')}</option><option value="bought">{t('Bought')}</option><option value="fastener">{t('A fastener')}</option></select></label>}
         <input ref={newFileInput} type="file" hidden accept=".mt,text/plain" aria-label="Open MT file" onChange={async event => {
           const file = event.target.files?.[0]; event.target.value = ''; if (!file || !keepEdits()) return;
           setNewSource(await file.text()); setNewFileName(file.name); setNewFromFile(file.name); setNewStarter('');
         }} />
-        <div className="dlg-links">
+        {settling && !settling.empty ? <small className="dlg-hint">What is in {shownName(settling.path)} stays, with its drawings, builds and chats.</small> : <div className="dlg-links">
           <span>Or start from</span>
           <button type="button" className="dlg-from" onClick={() => newFileInput.current?.click()}><FolderOpen size={14} aria-hidden="true" />An MT file…</button>
           <button type="button" className="dlg-from" aria-expanded={copyOpen} onClick={() => setCopyOpen(open => !open)}><Copy size={14} aria-hidden="true" />A copy of a model…</button>
           <button type="button" className="dlg-from dlg-code-toggle" aria-expanded={codeOpen} title={codeOpen ? 'Hide the code' : 'See and edit the code the file starts with'} onClick={() => setCodeOpen(open => !open)}><Code2 size={14} aria-hidden="true" />Code<ChevronDown size={13} aria-hidden="true" /></button>
-        </div>
-        {copyOpen && <select className="dlg-copy" aria-label="Model to copy" defaultValue="" onChange={async event => {
+        </div>}
+        {!(settling && !settling.empty) && copyOpen && <select className="dlg-copy" aria-label="Model to copy" defaultValue="" onChange={async event => {
           const path = event.target.value; if (!path || !keepEdits()) return;
           try { const file = await api('/api/library/source?path=' + encodeURIComponent(path)); const text = file.content ?? file.source ?? ''; generated.current = text; setNewSource(headerFor(text, baseName())); setNewStarter(''); setNewFromFile(''); setCopyOpen(false); setCodeOpen(true); }
           catch (failure) { setProblems([failure.message || 'Could not read that model']); }
         }}><option value="">Choose a model to copy…</option>{libraryPaths.filter(path => path.startsWith('User Library/')).map(path => <option key={path} value={path}>{path.replace(/^User Library\//, '')}</option>)}</select>}
-        <div className="dlg-codewrap" data-open={codeOpen} aria-hidden={!codeOpen}><div>
+        <div className="dlg-codewrap" data-open={codeOpen && !(settling && !settling.empty)} aria-hidden={!codeOpen}><div>
                   <MtTextArea className="product-mt-editor dlg-code" aria-label="New MT source" required spellCheck={false} value={newSource} onChange={event => setNewSource(event.target.value)}
           onClick={event => { const box = event.target, at = box.selectionStart; if (at !== box.selectionEnd) return; const token = numberAt(box.value, at); if (token) box.setSelectionRange(token[0], token[1]); }}
           tabIndex={codeOpen ? 0 : -1} autoSize minHeight={150} maxHeight={Math.round(window.innerHeight * 0.45)} />
@@ -1058,20 +1267,27 @@ export default function App() {
     </form></div>}
     {fileOpen && <ImportFileDialog onClose={() => setFileOpen(false)} onDone={result => { setFileOpen(false); importedFile(result); }} />}
     {stepOpen && <ImportStepDialog file={stepOpen === true ? null : stepOpen} onClose={() => setStepOpen(false)} onDone={result => { setStepOpen(false); importedStep(result); }} />}
-    {anyOpen && <ImportAnyDialog onClose={() => setAnyOpen(false)} onFileDone={result => { setAnyOpen(false); importedFile(result); }} onStepDone={result => { setAnyOpen(false); importedStep(result); }} />}
+    {anyOpen && <ImportAnyDialog file={anyOpen === true ? null : anyOpen} onClose={() => setAnyOpen(false)} onFileDone={result => { setAnyOpen(false); importedFile(result); }} onStepDone={result => { setAnyOpen(false); importedStep(result); }} />}
     {exportOpen && <ExportDialog initial={typeof exportOpen === 'string' ? exportOpen : 'step'} onClose={() => setExportOpen(false)} />}
     {deleteDialog && <div className="modal-backdrop" onKeyDown={escCloses}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="delete-mt-title" onSubmit={deleteItem}>
       <div className="modal-heading"><h2 id="delete-mt-title">Delete {deleteDialog.kind === 'folder' ? `folder ${deleteDialog.name}` : `${deleteDialog.name}.mt` }?</h2><button type="button" className="icon-button" title="Close" disabled={deleting} onClick={() => setDeleteDialog(null)}><X size={16} /></button></div>
       <div className="modal-body"><div className="library-path">{deleteDialog.path}</div>
-        {deleteDialog.kind === 'folder' && <><p>{deleteDialog.mtFileCount} MT files, {deleteDialog.otherFileCount} other files, {deleteDialog.directoryCount} subfolders will be removed.</p>
-          <label className="field"><span>Type {deleteDialog.name} to confirm</span><input aria-label="Confirm folder name" required value={folderConfirmation} onChange={event => setFolderConfirmation(event.target.value)} /></label></>}
+        {deleteDialog.kind === 'folder' && <><p>{deleteDialog.mtFileCount} MT files, {deleteDialog.otherFileCount} other files, {deleteDialog.directoryCount} subfolders.</p></>}
+        <p>{t('It goes to the Trash in the Library, where you can restore it.')}</p>
         {(sourcePath === deleteDialog.path || (deleteDialog.kind === 'folder' && sourcePath.startsWith(deleteDialog.path + '/'))) && dirtyRef.current && <p>Unsaved changes in the open file will be lost.</p>}
         {deleteError && <p role="alert" className="three-group-error">{deleteError}</p>}</div>
-      <div className="modal-actions"><button type="button" className="button" disabled={deleting} onClick={() => setDeleteDialog(null)}>Cancel</button><button className="button primary" disabled={deleting || (deleteDialog.kind === 'folder' && folderConfirmation !== deleteDialog.name)}><Trash2 size={15} />{deleting ? 'Deleting...' : `Delete ${deleteDialog.kind}`}</button></div>
+      <div className="modal-actions"><button type="button" className="button" disabled={deleting} onClick={() => setDeleteDialog(null)}>Cancel</button><button className="button primary" autoFocus disabled={deleting}><Trash2 size={15} />{deleting ? 'Deleting...' : `Delete ${deleteDialog.kind}`}</button></div>
     </form></div>}
     {foldPlayer && <FoldPlayer onClose={() => setFoldPlayer(false)} />}
+    {frameCheck === 'thermal' && <ThermalCheck path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
+    {frameCheck === 'heat-over-time' && <HeatOverTime path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
+    {frameCheck && !['thermal', 'heat-over-time'].includes(frameCheck) && <FrameCheck key={frameCheck} kind={frameCheck} path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
     {flightPlayer && <FlightPlayer key={`flight-${studyStart.n}`} path={startOpen ? '' : sourcePath} startLaunch={studyStart.launch} onClose={() => setFlightPlayer(false)} />}
+    {tryIt && !motionPlayer && !flightPlayer && !startOpen && sourcePath && <TryItPanel key={sourcePath} path={sourcePath} start={tryIt} />}   {/* one panel at a time moves the picture */}
+    {kinematics && <KinematicsPanel key={`kinematics-${kinematics.n}`} path={startOpen ? '' : sourcePath} start={kinematics} lens={tab} onClose={() => setKinematics(null)} />}
+    {dynamics && <DynamicsPanel key={`dynamics-${dynamics.n}`} path={startOpen ? '' : sourcePath} start={dynamics} lens={tab} onClose={() => setDynamics(null)} />}
     {motionPlayer && <MotionPlayer key={`motion-${studyStart.n}`} path={startOpen ? '' : sourcePath} startMode={motionPlayer} startJoint={studyStart.joint} lens={tab} onShowCode={() => { if (tab === 'source' || tab === 'split') return false; changeTab('split'); return true; }} onClose={() => setMotionPlayer(null)} />}
+    {robotics && (tab === 'three' || tab === 'split') && <RoboticsPanel path={startOpen ? '' : sourcePath} page={robotics.page} option={robotics.option} onPage={(page, option = '') => setRobotics({ page, option, n: Date.now() })} onClose={() => setRobotics(old => old && { ...old, page: null })} />}
     {studiesProject && <StudiesDialog project={studiesProject} onClose={() => setStudiesProject('')} />}
     {materials && <MaterialsDialog command={materials} onClose={() => setMaterials(null)} />}
     {sheetTools && <FormingToolsDrawer hasModel={Boolean(moduleTools) && !startOpen} onNoModel={() => showHint('noModel')} onClose={() => setSheetTools(false)} />}

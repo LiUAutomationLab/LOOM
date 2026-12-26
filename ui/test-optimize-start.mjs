@@ -6,12 +6,12 @@ const models = [
   { path: 'User Library/Bottle/Bottle.mt', name: 'Bottle', project: 'Bottle', part: false, parameters: ['wall'] },
   { path: 'User Library/Table/SimpleTable.mt', name: 'Table', project: 'Table', part: false, parameters: ['legHeight'] },
   { path: 'User Library/ToolBox/ToolBox.mt', name: 'ToolBox', project: 'ToolBox', part: false, parameters: ['openFraction'] },
-  { path: 'User Library/ToolBox/library/ClawHammer.mt', name: 'ClawHammer', project: 'ToolBox', part: true, parameters: ['length'] },
+  { path: 'User Library/ToolBox/Parts/Made/ClawHammer.mt', name: 'ClawHammer', project: 'ToolBox', part: true, parameters: ['length'] },
   { path: 'User Library/Bicycle/Bicycle.mt', name: 'Bicycle', project: 'Bicycle', part: false, parameters: ['wheelbase'] },
 ];
 
 test('three recent models with parameters, never the open one and never a part; others fill the rest', () => {
-  const recent = [{ path: 'User Library/ToolBox/library/ClawHammer.mt' }, { path: 'User Library/Bottle/Bottle.mt' }, { path: 'User Library/Gone/Gone.mt' }, { path: 'User Library/Table/SimpleTable.mt' }];
+  const recent = [{ path: 'User Library/ToolBox/Parts/Made/ClawHammer.mt' }, { path: 'User Library/Bottle/Bottle.mt' }, { path: 'User Library/Gone/Gone.mt' }, { path: 'User Library/Table/SimpleTable.mt' }];
   const rows = recentModels({ models, recent, openPath: 'User Library/Bottle/Bottle.mt' });
   assert.deepEqual(rows.map(row => row.name), ['Table', 'ToolBox', 'Bicycle']);
   assert.equal(recentModels({ models, recent: [], openPath: '' }).length, 3);

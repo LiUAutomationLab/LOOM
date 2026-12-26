@@ -1122,6 +1122,8 @@ class Annotator:
             for hole in members:
                 if not circle_view.in_break(hole['start']):
                     self.centre_mark(circle_view, hole['start'], hole.get('radius') or 0.002, f'view:{circle_view.id}:centre:{hole["label"]}')
+                    for end in hole.get('ends') or ():      # a slot: its two end centres too
+                        self.centre_mark(circle_view, end, hole['radius'], f'view:{circle_view.id}:centre:{hole["label"]}')
                     if hole.get('tag'):   # the hole table's tag, beside the centre mark
                         px, py = circle_view.paper(circle_view.local(hole['start']))
                         reach = (hole.get('radius') or 0.002) * circle_view.scale + 2.5
@@ -1131,7 +1133,7 @@ class Annotator:
                     self.record(hole['label'], 'size ' + text, 'shown', by_hand[1], by_hand[0])
                 continue
             radius = (first.get('radius') or 0.002) * circle_view.scale
-            cx, cy = circle_view.paper(circle_view.local(first['start']))
+            cx, cy = max((circle_view.paper(circle_view.local(at)) for at in first.get('ends') or [first['start']]), key=sum)      # a slot: from its upper or right end
             start = (cx + radius * math.cos(math.radians(45)), cy + radius * math.sin(math.radians(45)))
             index = counter.get(circle_view.id, 0)
             counter[circle_view.id] = index + 1

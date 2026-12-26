@@ -1,0 +1,4 @@
+knowledge Materials.Interfaces.MaterialInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to pass one material, named by grade, standard and condition, as a connection; Material or MaterialGrade provides one.";
+}

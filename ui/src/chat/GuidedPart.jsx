@@ -6,6 +6,7 @@ import * as tasks from './tasks.js';
 import { replaceDraft } from './autoApply.js';
 import Mark from './Marks.jsx';
 import DimensionCheck from './DimensionCheck.jsx';
+import { t } from '../i18n/index.js';
 
 /* Guided part creation (docs/harness/16): the assistant plans a part as a spec; the person answers its questions, checks its assumptions,
    then builds it step by step. Each step comes from the server with its measurements, a picture and the MT of the part up to that step.
@@ -38,8 +39,8 @@ export function PlanCard({ result, payload, canSend, onAsk, onInsertDraft, onUnd
     try { setJob((await api('/api/chat/agent/start', { method: 'POST', body: JSON.stringify({ project: payload.project, source_path: payload.source_path, request: result.request || result.title, spec: result.spec, name: (result.title || 'Part').replace(/\W+/g, '') || 'Part' }) })).job); }
     catch (failure) { setError(failure.message); }
   };
-  if (!result.spec) return <div className="chat-methods mtc-proposal failed" role="group" aria-label="Part plan that could not be made">
-    <p><X size={13} aria-hidden="true" /> <strong>No plan for this part yet</strong></p>
+  if (!result.spec) return <div className="chat-methods mtc-proposal failed" role="group" aria-label={t('Part plan that could not be made')}>
+    <p><X size={13} aria-hidden="true" /> <strong>{t('No plan for this part yet')}</strong></p>
     <ul>{(result.issues || []).map((issue, i) => <li key={i}>{issue}</li>)}</ul></div>;
   const original = (result.assumptions || []).join('\n').trim();
   const changed = assumptions.trim() !== original;
@@ -56,30 +57,30 @@ export function PlanCard({ result, payload, canSend, onAsk, onInsertDraft, onUnd
     catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   };
-  return <div className="chat-methods mtc-proposal mtc-card mtc-plan" role="group" aria-label={`Plan for ${result.title}`}>
+  return <div className="chat-methods mtc-proposal mtc-card mtc-plan" role="group" aria-label={t('Plan for {title}', { title: result.title })}>
     <div className="mtc-card-head"><strong>{result.title}</strong>
       <span className="mtc-dim">{['Part plan', size(result.size_mm), volume(result.volume_mm3)].filter(Boolean).join(' · ')}</span></div>
     <ol className="mtc-plan-steps">{(result.features || []).map(feature => <li key={feature.id}><span>{feature.label}</span>
       {feature.change_mm3 != null && <small className="mtc-dim">{feature.change_mm3 >= 0 ? '+' : '−'}{volume(Math.abs(feature.change_mm3))}</small>}</li>)}</ol>
     {(result.questions || []).length > 0 && <div className="mtc-plan-questions">
       {result.questions.map((question, i) => <label key={i}><span>{question}</span>
-        <input value={answers[i]} placeholder="Leave blank to use the assumption" disabled={!canSend}
+        <input value={answers[i]} placeholder={t('Leave blank to use the assumption')} disabled={!canSend}
           onChange={event => setAnswers(current => current.map((value, j) => j === i ? event.target.value : value))}
           onKeyDown={event => { if (event.key === 'Enter' && answered && canSend && !sent) sendAnswers(); }} /></label>)}</div>}
     {(result.assumptions || []).length > 0 && <details className="mtc-plan-assumptions" open={(result.questions || []).length === 0}>
-      <summary>Assumptions ({result.assumptions.length}){changed ? ' · edited' : ''}</summary>
-      <textarea aria-label="Assumptions, one per line" rows={Math.min(8, result.assumptions.length + 1)} value={assumptions} disabled={!canSend}
+      <summary>{t('Assumptions (')}{result.assumptions.length}){changed ? ' · edited' : ''}</summary>
+      <textarea aria-label={t('Assumptions, one per line')} rows={Math.min(8, result.assumptions.length + 1)} value={assumptions} disabled={!canSend}
         onChange={event => setAssumptions(event.target.value)} /></details>}
-    {(result.issues || []).length > 0 && <p className="chat-hint">Still to fix: {result.issues.slice(0, 3).join('; ')}</p>}
+    {(result.issues || []).length > 0 && <p className="chat-hint">{t('Still to fix:')} {result.issues.slice(0, 3).join('; ')}</p>}
     {error && <p className="chat-error" role="alert">{error}</p>}
     {/* one primary action: Send answers once something is answered, else Build; once built, the step card's Save is the primary */}
     <div className="mtc-proposal-actions mtc-card-foot mtc-plan-foot">
-      <button type="button" className="button" disabled={Boolean(job)} title="The model calls one library class per step; each step is built and checked before the next" onClick={startAgent}>
-        <Hammer size={14} /> Step agent</button>
+      <button type="button" className="button" disabled={Boolean(job)} title={t('The model calls one library class per step; each step is built and checked before the next')} onClick={startAgent}>
+        <Hammer size={14} /> {t('Step agent')}</button>
       <button type="button" className={`button${answered || build || job ? '' : ' primary'}`} disabled={busy || !result.spec} onClick={buildSteps}>
-        {busy ? <><Mark kind="build" /> Building…</> : build ? 'Build again' : (result.questions || []).length && !answered ? 'Build with these assumptions' : 'Build step by step'}</button>
-      {answered && !sent && <button type="button" className={`button${build || job ? '' : ' primary'}`} disabled={!canSend} onClick={sendAnswers}>Send answers</button>}
-      {sent && (result.questions || []).length > 0 && <span className="mtc-dim"><Check size={13} aria-hidden="true" /> Answered</span>}
+        {busy ? <><Mark kind="build" /> {t('Building…')}</> : build ? t('Build again') : (result.questions || []).length && !answered ? t('Build with these assumptions') : t('Build step by step')}</button>
+      {answered && !sent && <button type="button" className={`button${build || job ? '' : ' primary'}`} disabled={!canSend} onClick={sendAnswers}>{t('Send answers')}</button>}
+      {sent && (result.questions || []).length > 0 && <span className="mtc-dim"><Check size={13} aria-hidden="true" /> {t('Answered')}</span>}
     </div>
     {build && <StepsCard build={build} payload={payload} onInsertDraft={onInsertDraft} onUndoInsert={onUndoInsert} onDraftText={onDraftText} />}
     {job && <AgentCard job={job} payload={payload} onInsertDraft={onInsertDraft} onUndoInsert={onUndoInsert} />}
@@ -113,7 +114,7 @@ function Beside({ anchor, children }) {
     return () => { observer.disconnect(); window.removeEventListener('resize', place); };
   }, [anchor]);
   if (!box) return null;
-  return createPortal(<section className="mtc-side mtc-float" style={box} role="dialog" aria-label="Part beside the chat">{children}</section>, document.body);
+  return createPortal(<section className="mtc-side mtc-float" style={box} role="dialog" aria-label={t('Part beside the chat')}>{children}</section>, document.body);
 }
 
 function StepsCard({ build, payload, onInsertDraft, onUndoInsert, onDraftText }) {
@@ -140,7 +141,7 @@ function StepsCard({ build, payload, onInsertDraft, onUndoInsert, onDraftText })
     finally { setChecking(false); }
   };
   const steps = build.steps || [];
-  if (!steps.length) return <p className="chat-error">The part built no steps.</p>;
+  if (!steps.length) return <p className="chat-error">{t('The part built no steps.')}</p>;
   const step = steps[index], last = index === steps.length - 1, final = steps[steps.length - 1];
   const upTo = steps.length === 1 ? 'the part' : last ? 'all steps' : index === 0 ? 'step 1' : `steps 1–${index + 1}`;
   const save = async () => {
@@ -151,50 +152,50 @@ function StepsCard({ build, payload, onInsertDraft, onUndoInsert, onDraftText })
     : ['Part', `${steps.length} step${steps.length === 1 ? '' : 's'}`, volume(final.volume_mm3), size(final.size_mm)].filter(Boolean).join(' · ');
   const head = where => <div className="mtc-result-head">
     {final.image ? <img src={final.image} alt="" /> : <span className="mtc-result-icon"><Hammer size={14} /></span>}
-    <button type="button" className="mtc-result-title" aria-expanded={where === 'beside' || !folded} title={where === 'beside' ? build.name : folded ? 'Show the part' : 'Fold the part'}
+    <button type="button" className="mtc-result-title" aria-expanded={where === 'beside' || !folded} title={where === 'beside' ? build.name : folded ? t('Show the part') : t('Fold the part')}
       onClick={() => where === 'chat' && !out && setFolded(value => !value)}><strong>{build.name}</strong><small>{summary}</small></button>
     {where === 'chat' && out ? null : <button type="button" className="mtc-tool" disabled={!room && !out} onClick={pop}
-      title={out ? 'Pop in: back into the chat' : room ? 'Pop out beside the chat' : 'Widen the window to pop it out beside the chat'} aria-label={out ? 'Pop in' : 'Pop out beside the chat'}>
+      title={out ? t('Pop in: back into the chat') : room ? t('Pop out beside the chat') : t('Widen the window to pop it out beside the chat')} aria-label={out ? t('Pop in') : t('Pop out beside the chat')}>
       {out ? <ArrowRightToLine size={15} /> : <PictureInPicture2 size={15} />}</button>}
-    {where === 'chat' && !out && <button type="button" className="mtc-tool" title={folded ? 'Show' : 'Fold'} aria-label={folded ? 'Show the part' : 'Fold the part'} onClick={() => setFolded(value => !value)}>
+    {where === 'chat' && !out && <button type="button" className="mtc-tool" title={folded ? t('Show') : t('Fold')} aria-label={folded ? t('Show the part') : t('Fold the part')} onClick={() => setFolded(value => !value)}>
       {folded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}</button>}
   </div>;
   const body = <div className="mtc-result-body">
     <div className="mtc-step-nav">
-      {steps.length > 1 && <button type="button" className="mtc-tool" aria-label="Previous step" disabled={index === 0} onClick={() => setIndex(index - 1)}><ChevronLeft size={15} /></button>}
+      {steps.length > 1 && <button type="button" className="mtc-tool" aria-label={t('Previous step')} disabled={index === 0} onClick={() => setIndex(index - 1)}><ChevronLeft size={15} /></button>}
       <span className="mtc-step-label" title={step.label}>{steps.length > 1 ? `${index + 1}/${steps.length} · ` : ''}{step.label}</span>
-      {steps.length > 1 && <button type="button" className="mtc-tool" aria-label="Next step" disabled={last} onClick={() => setIndex(index + 1)}><ChevronRight size={15} /></button>}
-      {checks && <span className="mtc-step-dots" aria-label="Picture checks">{checks.map(row => <i key={row.index} data-ok={row.ok === true ? 'yes' : row.ok === false ? 'no' : 'unknown'}
-        title={`Step ${row.index}: ${row.reason}`} onClick={() => setIndex(row.index - 1)} />)}</span>}
+      {steps.length > 1 && <button type="button" className="mtc-tool" aria-label={t('Next step')} disabled={last} onClick={() => setIndex(index + 1)}><ChevronRight size={15} /></button>}
+      {checks && <span className="mtc-step-dots" aria-label={t('Picture checks')}>{checks.map(row => <i key={row.index} data-ok={row.ok === true ? 'yes' : row.ok === false ? 'no' : 'unknown'}
+        title={t('Step {index}: {reason}', { index: row.index, reason: row.reason })} onClick={() => setIndex(row.index - 1)} />)}</span>}
       <span className="mtc-grow" />
-      <button type="button" className="mtc-tool" title="Change this step" aria-label="Change this step" onClick={() => onDraftText?.(`Change step ${index + 1} (${step.label}): `)}><Pencil size={14} /></button>
-      <button type="button" className="mtc-tool" disabled={checking} title="Check the pictures: ask the vision model whether each picture shows its step" aria-label="Check the pictures" onClick={checkPictures}>
+      <button type="button" className="mtc-tool" title={t('Change this step')} aria-label={t('Change this step')} onClick={() => onDraftText?.(`Change step ${index + 1} (${step.label}): `)}><Pencil size={14} /></button>
+      <button type="button" className="mtc-tool" disabled={checking} title={t('Check the pictures: ask the vision model whether each picture shows its step')} aria-label={t('Check the pictures')} onClick={checkPictures}>
         {checking ? <Mark kind="look" /> : <Eye size={14} />}</button>
     </div>
-    {step.image ? <img className="mtc-step-image" src={step.image} alt={`The part after step ${index + 1}: ${step.label}`} /> : <p className="chat-hint">No picture for this step.</p>}
+    {step.image ? <img className="mtc-step-image" src={step.image} alt={`The part after step ${index + 1}: ${step.label}`} /> : <p className="chat-hint">{t('No picture for this step.')}</p>}
     {checks?.[index] && <p className={`mtc-step-check ${checks[index].ok === false ? 'bad' : ''}`}>
       {checks[index].ok === false ? <TriangleAlert size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />} {checks[index].reason}</p>}
-    <p className="mtc-step-measures" aria-label="Measurements">
-      <span title="Volume">{volume(step.volume_mm3)}{step.change_mm3 != null && index > 0 ? ` (${step.change_mm3 >= 0 ? '+' : '−'}${volume(Math.abs(step.change_mm3))})` : ''}</span>
-      <span title="Size">{size(step.size_mm)}</span>
+    <p className="mtc-step-measures" aria-label={t('Measurements')}>
+      <span title={t('Volume')}>{volume(step.volume_mm3)}{step.change_mm3 != null && index > 0 ? ` (${step.change_mm3 >= 0 ? '+' : '−'}${volume(Math.abs(step.change_mm3))})` : ''}</span>
+      <span title={t('Size')}>{size(step.size_mm)}</span>
       <span>{step.bodies ?? ''} solid{step.bodies === 1 ? '' : 's'}</span></p>
-    {(build.issues || []).length > 0 && last && <p className="chat-hint">The spec check still says: {build.issues.slice(0, 2).join('; ')}</p>}
+    {(build.issues || []).length > 0 && last && <p className="chat-hint">{t('The spec check still says:')} {build.issues.slice(0, 2).join('; ')}</p>}
     {last && <DimensionCheck validation={build.validation} />}
-    <label className="mtc-part-name"><span>Part name</span><input aria-label="New part name" value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => { setName(event.target.value); setError(''); }} /></label>
+    <label className="mtc-part-name"><span>{t('Part name')}</span><input aria-label={t('New part name')} value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => { setName(event.target.value); setError(''); }} /></label>
     <div className="mtc-card-foot">
-      <button type="button" className="button" disabled={applied === index} title={`Replace this file’s whole unsaved draft with ${upTo}`} onClick={async () => { if (await replaceDraft(payload, onInsertDraft, { proposed_source: step.source, label: `${build.name}, ${upTo}` })) setApplied(index); }}>
-        {applied === index ? <><Check size={14} /> In the draft</> : 'Replace this file’s draft'}</button>
-      {applied === index && onUndoInsert && <button type="button" className="button" title="Put the draft back as it was" onClick={() => { if (onUndoInsert(step.source, `${build.name}, ${upTo}`)) setApplied(-1); }}><RotateCcw size={14} /> Undo</button>}
-      <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} title={`Save ${upTo} as a new part file beside this one`} onClick={save}>
-        {saved ? <><Check size={14} /> Saved and opened</> : steps.length === 1 || last ? 'Save as new part' : `Save ${upTo} as new part`}</button>
+      <button type="button" className="button" disabled={applied === index} title={t('Replace this file’s whole unsaved draft with {upTo}', { upTo: upTo })} onClick={async () => { if (await replaceDraft(payload, onInsertDraft, { proposed_source: step.source, label: `${build.name}, ${upTo}` })) setApplied(index); }}>
+        {applied === index ? <><Check size={14} /> {t('In the draft')}</> : t('Replace this file’s draft')}</button>
+      {applied === index && onUndoInsert && <button type="button" className="button" title={t('Put the draft back as it was')} onClick={() => { if (onUndoInsert(step.source, `${build.name}, ${upTo}`)) setApplied(-1); }}><RotateCcw size={14} /> {t('Undo')}</button>}
+      <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} title={t('Save {upTo} as a new part file beside this one', { upTo: upTo })} onClick={save}>
+        {saved ? <><Check size={14} /> {t('Saved and opened')}</> : steps.length === 1 || last ? t('Save as new part') : t('Save {upTo} as new part', { upTo: upTo })}</button>
     </div>
-    {saved && <p className="chat-hint">Saved as {saved}.</p>}
+    {saved && <p className="chat-hint">{t('Saved as {saved}.', { saved: saved })}</p>}
     {error && <p className="chat-error" role="alert">{error}</p>}
   </div>;
   return <>
-    <div ref={card} className={`mtc-result${out ? ' out' : ''}`} role="group" aria-label={`${build.name}: the built part`}>
+    <div ref={card} className={`mtc-result${out ? ' out' : ''}`} role="group" aria-label={t('{name}: the built part', { name: build.name })}>
       {head('chat')}
-      {out ? <p className="mtc-result-away"><span className="mtc-dim">Beside the chat</span><button type="button" className="mtc-link-btn" onClick={pop}>Pop in</button></p>
+      {out ? <p className="mtc-result-away"><span className="mtc-dim">{t('Beside the chat')}</span><button type="button" className="mtc-link-btn" onClick={pop}>{t('Pop in')}</button></p>
         : !folded && body}
     </div>
     {out && <Beside anchor={card}>{head('beside')}{body}</Beside>}
@@ -232,10 +233,10 @@ export function AgentCard({ job, payload, onInsertDraft, onUndoInsert }) {
     poll();
     return () => { alive = false; window.clearTimeout(timer); tasks.finish(job); };
   }, [job, payload.project, payload.source_path, follow]);
-  if (lost) return <p className="chat-error" role="alert">Lost track of the step agent’s build ({error}). It may still finish on the Studio.
-    <button type="button" className="button" onClick={() => setFollow(n => n + 1)}>Retry</button></p>;
+  if (lost) return <p className="chat-error" role="alert">{t('Lost track of the step agent’s build (')}{error}{t('). It may still finish on the Studio.')}
+    <button type="button" className="button" onClick={() => setFollow(n => n + 1)}>{t('Retry')}</button></p>;
   if (error) return <p className="chat-error" role="alert">{error}</p>;
-  if (!status) return <p className="chat-hint"><Mark kind="build" size={13} /> Starting the step agent…</p>;
+  if (!status) return <p className="chat-hint"><Mark kind="build" size={13} /> {t('Starting the step agent…')}</p>;
   const running = status.status === 'running';
   const byIndex = Object.fromEntries((status.steps || []).map(row => [row.index, row]));
   const rows = status.plan?.steps || [];
@@ -248,11 +249,11 @@ export function AgentCard({ job, payload, onInsertDraft, onUndoInsert }) {
   const stop = () => api('/api/chat/agent/stop', { method: 'POST', body: JSON.stringify({ project: payload.project, source_path: payload.source_path, job }) }).catch(failure => setError(failure.message));
   const save = async () => { try { setSaved(await saveAsNewPart(payload.source_path, name.trim(), status.source)); } catch (failure) { setError(failure.message); } };
   const short = name => (name || '').split('.').pop();
-  return <div className="mtc-steps-card mtc-agent-card" role="group" aria-label="Step agent build" data-task={job}>
-    <div className="mtc-step-nav"><strong>Step agent</strong>
-      <span className="mtc-dim">{running ? `${(status.steps || []).length} of ${rows.length || '…'} steps · ${Math.round(status.seconds)} s` : status.status === 'built' ? 'Built' : status.status === 'asked' ? 'Needs you' : status.status}</span>
-      {running && <button type="button" className="button" onClick={stop}><X size={14} /> Stop</button>}</div>
-    {!rows.length && running && <p className="chat-hint"><Mark kind="think" size={13} /> Writing the plan…</p>}
+  return <div className="mtc-steps-card mtc-agent-card" role="group" aria-label={t('Step agent build')} data-task={job}>
+    <div className="mtc-step-nav"><strong>{t('Step agent')}</strong>
+      <span className="mtc-dim">{running ? `${(status.steps || []).length} of ${rows.length || '…'} steps · ${Math.round(status.seconds)} s` : status.status === 'built' ? t('Built') : status.status === 'asked' ? t('Needs you') : status.status}</span>
+      {running && <button type="button" className="button" onClick={stop}><X size={14} /> {t('Stop')}</button>}</div>
+    {!rows.length && running && <p className="chat-hint"><Mark kind="think" size={13} /> {t('Writing the plan…')}</p>}
     <ol className="mtc-plan-steps mtc-agent-steps">{rows.map((row, index) => {
       const state = stateOf(index), done = byIndex[index];
       return <li key={index} data-state={state}><span>{state === 'now' ? <Mark kind="build" size={12} /> : state === 'failed' ? <TriangleAlert size={12} /> : state === 'next' ? null : <Check size={12} />} {row.do}</span>
@@ -261,14 +262,14 @@ export function AgentCard({ job, payload, onInsertDraft, onUndoInsert }) {
     })}</ol>
     {status.message && <p className={status.status === 'built' ? 'chat-hint' : 'chat-error'}>{status.message}</p>}
     {!running && status.source && <>
-      <label className="mtc-part-name"><span>Part name</span><input aria-label="New part name" value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => setName(event.target.value)} /></label>
+      <label className="mtc-part-name"><span>{t('Part name')}</span><input aria-label={t('New part name')} value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => setName(event.target.value)} /></label>
       <div className="mtc-proposal-actions mtc-card-foot">
-        <button type="button" className="button" disabled={applied} title="Replace this file’s whole unsaved draft with the part" onClick={async () => { if (await replaceDraft(payload, onInsertDraft, { proposed_source: status.source, label: `${status.name}, built by the step agent` })) { setApplied(true); if (status.run) api('/api/harness/runs/chat-applied', { method: 'POST', body: JSON.stringify({ project: status.run.project, id: status.run.id, by: 'You' }) }).catch(() => {}); } }}>
-          {applied ? <><Check size={14} /> In the draft</> : 'Replace this file’s draft'}</button>
-        {applied && onUndoInsert && <button type="button" className="button" title="Put the draft back as it was" onClick={() => { if (onUndoInsert(status.source, `${status.name}, built by the step agent`)) setApplied(false); }}><RotateCcw size={14} /> Undo</button>}
-        <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} title="Save the part as a new part file beside this one" onClick={save}>{saved ? <><Check size={14} /> Saved and opened</> : 'Save as new part'}</button></div>
-      {saved && <p className="chat-hint">Saved as {saved}.</p>}</>}
-    <p className="chat-hint">{status.calls} model calls{status.tokens ? ` · ${status.tokens.toLocaleString()} tokens` : ''}</p>
+        <button type="button" className="button" disabled={applied} title={t('Replace this file’s whole unsaved draft with the part')} onClick={async () => { if (await replaceDraft(payload, onInsertDraft, { proposed_source: status.source, label: `${status.name}, built by the step agent` })) { setApplied(true); if (status.run) api('/api/harness/runs/chat-applied', { method: 'POST', body: JSON.stringify({ project: status.run.project, id: status.run.id, by: 'You' }) }).catch(() => {}); } }}>
+          {applied ? <><Check size={14} /> {t('In the draft')}</> : t('Replace this file’s draft')}</button>
+        {applied && onUndoInsert && <button type="button" className="button" title={t('Put the draft back as it was')} onClick={() => { if (onUndoInsert(status.source, `${status.name}, built by the step agent`)) setApplied(false); }}><RotateCcw size={14} /> {t('Undo')}</button>}
+        <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} title={t('Save the part as a new part file beside this one')} onClick={save}>{saved ? <><Check size={14} /> {t('Saved and opened')}</> : t('Save as new part')}</button></div>
+      {saved && <p className="chat-hint">{t('Saved as {saved}.', { saved: saved })}</p>}</>}
+    <p className="chat-hint">{status.calls} {t('model calls')}{status.tokens ? ` · ${status.tokens.toLocaleString()} tokens` : ''}</p>
   </div>;
 }
 
@@ -294,16 +295,16 @@ function AssemblyResult({ built, change, payload }) {
   };
   const check = built.check || {};
   return <div className="mtc-request-assembly">
-    {change && <p className="chat-hint">Changed: {change.changed.join(', ') || 'a joint'} · moved: {change.moved.join(', ') || 'nothing'} · stayed: {change.stayed.join(', ') || 'nothing'}</p>}
-    <p>{check.ok ? <><Check size={13} aria-hidden="true" /> Builds; every piece is where its interfaces put it; nothing overlaps.</>
+    {change && <p className="chat-hint">{t('Changed:')} {change.changed.join(', ') || t('a joint')} {t('· moved:')} {change.moved.join(', ') || 'nothing'} {t('· stayed:')} {change.stayed.join(', ') || 'nothing'}</p>}
+    <p>{check.ok ? <><Check size={13} aria-hidden="true" /> {t('Builds; every piece is where its interfaces put it; nothing overlaps.')}</>
       : <><TriangleAlert size={13} aria-hidden="true" /> {[...(check.issues || []), ...(check.clashes || []).map(([a, b]) => `${a} and ${b} overlap`),
         ...(check.moved || []).map(([piece, off]) => `${piece} is ${off} mm off`)].slice(0, 4).join('; ')}</>}</p>
-    {(built.bolts || []).length > 0 && <p className="mtc-dim">Bolts: {built.bolts.join(', ')} with nuts · {built.holes} holes</p>}
-    {built.welds > 0 && <p className="mtc-dim">{built.welds} weld{built.welds > 1 ? 's' : ''} recorded; the parts stay apart</p>}
-    <details><summary>MT of the assembly</summary><pre className="mtc-request-source">{built.source}</pre></details>
+    {(built.bolts || []).length > 0 && <p className="mtc-dim">{t('Bolts:')} {built.bolts.join(', ')} {t('with nuts ·')} {built.holes} holes</p>}
+    {built.welds > 0 && <p className="mtc-dim">{built.welds} weld{built.welds > 1 ? 's' : ''} {t('recorded; the parts stay apart')}</p>}
+    <details><summary>{t('MT of the assembly')}</summary><pre className="mtc-request-source">{built.source}</pre></details>
     <div className="mtc-proposal-actions mtc-proposal-new">
-      <label><span>New assembly</span><input aria-label="New assembly name" value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => setName(event.target.value)} /></label>
-      <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} onClick={save}>{saved ? <><Check size={14} /> Saved and opened</> : 'Save as new assembly'}</button>
+      <label><span>{t('New assembly')}</span><input aria-label={t('New assembly name')} value={name} spellCheck={false} disabled={Boolean(saved)} onChange={event => setName(event.target.value)} /></label>
+      <button type="button" className="button primary" disabled={Boolean(saved) || !name.trim()} onClick={save}>{saved ? <><Check size={14} /> {t('Saved and opened')}</> : t('Save as new assembly')}</button>
     </div>
     {error && <p className="chat-error" role="alert">{error}</p>}
   </div>;
@@ -325,23 +326,23 @@ function PartPlans({ result, payload, canSend }) {
     } catch (failure) { setError(failure.message); } finally { setBusy(false); }
   };
   const saved = Object.fromEntries((done?.parts || []).map(part => [part.node, part]));
-  return <div className="mtc-request-tree mtc-part-plans" aria-label="Plans of the new parts"><strong>New parts</strong>
+  return <div className="mtc-request-tree mtc-part-plans" aria-label={t('Plans of the new parts')}><strong>{t('New parts')}</strong>
     <ul>{plans.map(part => { const plan = part.plan || {}; const made = saved[part.node];
       return <li key={part.node}><details><summary>
         {made ? <Check size={13} aria-hidden="true" /> : !plan.spec || plan.ok === false ? <TriangleAlert size={13} aria-hidden="true" /> : null}
-        {part.name} <small className="mtc-dim">{plan.spec ? [`${(plan.features || []).length} steps`, size(plan.size_mm)].filter(Boolean).join(' · ') : 'no plan'}{made ? ` · saved as ${made.path.split('/').pop()}` : ''}</small></summary>
+        {part.name} <small className="mtc-dim">{plan.spec ? [`${(plan.features || []).length} steps`, size(plan.size_mm)].filter(Boolean).join(' · ') : t('no plan')}{made ? ` · saved as ${made.path.split('/').pop()}` : ''}</small></summary>
         {plan.spec ? <ol className="mtc-dim">{(plan.features || []).map(row => <li key={row.id}>{row.label}</li>)}</ol>
-          : <p className="mtc-dim">{(plan.issues || []).slice(0, 2).join('; ') || 'The plan did not come back.'}</p>}
-        {plan.spec && plan.ok === false && (plan.issues || []).length > 0 && <p className="chat-error">Does not pass its checks: {plan.issues.slice(0, 2).join('; ')}</p>}
-        {(plan.assumptions || []).length > 0 && <p className="mtc-dim">Assumed: {plan.assumptions.join('; ')}</p>}
-        {(plan.questions || []).length > 0 && <p className="mtc-dim">Open: {plan.questions.join('; ')} (built with the assumptions)</p>}
+          : <p className="mtc-dim">{(plan.issues || []).slice(0, 2).join('; ') || t('The plan did not come back.')}</p>}
+        {plan.spec && plan.ok === false && (plan.issues || []).length > 0 && <p className="chat-error">{t('Does not pass its checks:')} {plan.issues.slice(0, 2).join('; ')}</p>}
+        {(plan.assumptions || []).length > 0 && <p className="mtc-dim">{t('Assumed:')} {plan.assumptions.join('; ')}</p>}
+        {(plan.questions || []).length > 0 && <p className="mtc-dim">{t('Open:')} {plan.questions.join('; ')} {t('(built with the assumptions)')}</p>}
       </details></li>; })}</ul>
     {done?.assembly?.built ? <AssemblyResult built={done.assembly} payload={payload} />
-      : done?.assembly && <p className="chat-error" role="alert">{[...(done.assembly.problems || []), ...(done.assembly.questions || []).map(row => row.words)].slice(0, 3).join('; ') || 'The assembly did not build.'}</p>}
+      : done?.assembly && <p className="chat-error" role="alert">{[...(done.assembly.problems || []), ...(done.assembly.questions || []).map(row => row.words)].slice(0, 3).join('; ') || t('The assembly did not build.')}</p>}
     {!done?.assembly?.built && <div className="mtc-card-foot">
-      <span className="mtc-dim">{ready ? 'Saved in this project’s library' : 'A plan does not pass its checks: ask for that part again'}</span>
+      <span className="mtc-dim">{ready ? t('Saved in this project’s library') : t('A plan does not pass its checks: ask for that part again')}</span>
       <button type="button" className="button primary" disabled={!ready || busy || !canSend} onClick={buildAll}>
-        {busy ? <><Loader2 size={14} className="spin" aria-hidden="true" /> Building…</> : 'Build all and place'}</button></div>}
+        {busy ? <><Loader2 size={14} className="spin" aria-hidden="true" /> {t('Building…')}</> : t('Build all and place')}</button></div>}
     {error && <p className="chat-error" role="alert">{error}</p>}
   </div>;
 }
@@ -361,10 +362,10 @@ export function RequestCard({ result, canSend, onAsk, payload, answered = false 
   const kind = (record.deliverables || []).join(' and ') || 'question';
   const done = picked.filter(value => String(value).trim()).length;
   const groups = Object.entries((record.sizes || []).reduce((all, row) => ({ ...all, [row.status]: [...(all[row.status] || []), row] }), {}));
-  return <div className="chat-methods mtc-proposal mtc-card mtc-request" role="group" aria-label="What the request asks for">
+  return <div className="chat-methods mtc-proposal mtc-card mtc-request" role="group" aria-label={t('What the request asks for')}>
     <div className="mtc-card-head"><strong>{record.subject || kind}</strong>
       <span className="mtc-dim">{[kind[0]?.toUpperCase() + kind.slice(1), questions.length ? `${questions.length} question${questions.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span></div>
-    {groups.length > 0 && <div className="mtc-card-facts" aria-label="Sizes">{groups.map(([status, list]) => <p key={status}>
+    {groups.length > 0 && <div className="mtc-card-facts" aria-label={t('Sizes')}>{groups.map(([status, list]) => <p key={status}>
       <span className="mtc-dim">{(STATUS_WORDS[status] || status).replace(/^./, c => c.toUpperCase())}</span>
       {list.map((row, i) => <span key={i}>{row.name} <b>{row.value} {row.unit}</b></span>)}</p>)}</div>}
     {questions.length > 0 && <ol className="mtc-card-questions">{questions.map((question, i) =>
@@ -372,20 +373,20 @@ export function RequestCard({ result, canSend, onAsk, payload, answered = false 
         <div className="mtc-choices">{question.options.map(option =>
           <button type="button" key={option} className="mtc-choice" aria-pressed={picked[i] === option} onClick={() => choose(i, option)}>
             {picked[i] === option && <Check size={13} aria-hidden="true" />}{option}{question.topic === 'size' ? ' mm' : ''}</button>)}
-          {question.other === 'number' && <input type="number" min="0" step="any" className="mtc-choice-other" aria-label={`Another value for ${question.about}`} placeholder="Other…"
+          {question.other === 'number' && <input type="number" min="0" step="any" className="mtc-choice-other" aria-label={t('Another value for {about}', { about: question.about })} placeholder={t('Other…')}
             value={question.options.includes(picked[i]) ? '' : picked[i]} onChange={event => choose(i, event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter' && ready) send(); }} />}</div>
       </fieldset></li>)}</ol>}
-    {rows.length > 0 && <div className="mtc-request-tree" aria-label="Product tree"><strong>Product tree</strong>
+    {rows.length > 0 && <div className="mtc-request-tree" aria-label={t('Product tree')}><strong>{t('Product tree')}</strong>
       <ul>{rows.map(({ node, depth }) => <li key={node.id} style={{ paddingLeft: depth * 14 }}>
         {node.name}{node.count > 1 ? ` × ${node.count}` : ''} <small className="mtc-dim">{node.kind}{node.source !== 'new' ? ` · ${node.source} ${node.library}` : ' · new'}</small></li>)}</ul></div>}
-    {(result.interfaces?.interfaces || []).length > 0 && <div className="mtc-request-tree" aria-label="How the pieces meet"><strong>How the pieces meet</strong>
+    {(result.interfaces?.interfaces || []).length > 0 && <div className="mtc-request-tree" aria-label={t('How the pieces meet')}><strong>{t('How the pieces meet')}</strong>
       <ul>{result.interfaces.interfaces.map((row, i) => <li key={i}>{joinWords(row)} <small className="mtc-dim">{row.joint}{row.size ? ` ${row.size}` : ''}</small></li>)}</ul></div>}
     {result.assembly?.built && <AssemblyResult built={result.assembly} change={result.change} payload={payload} />}
     {!result.assembly?.built && (result.parts || []).length > 0 && <PartPlans result={result} payload={payload} canSend={canSend} />}
     {questions.length > 0 && <div className="mtc-card-foot">
-      <span className="mtc-dim">{sent ? 'Sent' : `${done} of ${questions.length} answered`}</span>
+      <span className="mtc-dim">{sent ? t('Sent') : t('{done} of {length} answered', { done: done, length: questions.length })}</span>
       <button type="button" className="button primary" disabled={!ready || !canSend || sent} onClick={send}>
-        {sent ? <><Check size={14} /> Sent</> : 'Send answers'}</button></div>}
+        {sent ? <><Check size={14} /> {t('Sent')}</> : t('Send answers')}</button></div>}
   </div>;
 }

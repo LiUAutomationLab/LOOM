@@ -27,8 +27,9 @@ names every part that is not held this way.
    front, back, left, right, round for a shaft, wall for the inside of a hole). The word says what motion is left:
    - `fix`: none (glued, pressed, bolted, seated); `hinge`: a turn (a wheel, a lid); `slide`: a slide (a drawer);
    - `mate`: only what the two faces stop; several mates on one part hold together (a pin: round in wall, then bottom on top).
+   - `weld a to b size 4 mm;`: two parts held for good by beads where they touch. It moves nothing: mate them first (skill weldment).
    `on` puts flat against flat, `in` round into round. `turn`, `by`, `from` and `to` (stops), `flipped` follow when needed.
-4. **Two faces on one side**: name the step that made it (`bracket.rib.top`, for a part with its own file), or write `near (x, y, z)` in the
+4. **Two faces on one side**: name the step that made it (`bracket.rib.top`, for a part with its own file), or write `near (x mm, y mm, z mm)` in the
    part's own coordinates. A wrong name is answered with the faces the part has: copy one.
 5. **After the line the part is where it puts it**: outputs, other steps and other mates go on reading `lid.solid` (or `.parts`).
 6. **Repeats** (inside `for each`), or a place with no face: the parent gives a frame, a `Geometry.Joints.JointOrigin`, per place and an
@@ -70,7 +71,7 @@ separate `Geometry.Operations.PlaceSolid` that reads it; that form is still read
 
 ## Check before you finish
 
-Run each with `draft_measure` (design agent) or `measure` (Chat); a person can rerun them with `/mates` and `/clash`.
+Run each with `draft_measure` (the same tool is `measure` in the Chat; either name works); a person can rerun them with `/mates` and `/clash`.
 - `assembly.mates`: 0 issues; its `parts` note says one base and how many mated. Text only and quick: run it after each mate.
 - `geometry.interference`: 0 overlaps (a part mated to the wrong face, or that needs `flipped`, overlaps its parent).
 - `model.builds` with no warnings; `geometry.mass` volume is the sum of the parts.

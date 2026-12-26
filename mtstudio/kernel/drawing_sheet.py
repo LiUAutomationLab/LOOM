@@ -20,6 +20,7 @@ the frame line is 0.7 mm. Text follows ISO 3098 sizes (1.8 mm labels, 3.5 mm val
 """
 import datetime
 import math
+import re
 import threading
 from fractions import Fraction
 
@@ -594,6 +595,15 @@ def format_mm(value, decimals=1):
 
 
 # ---------------------------------------------------------------- composing a sheet
+def several_parts(meshes):
+    """Whether the model is an assembly: bodies of different parts, or bought parts with others. One part of several bodies is a detail drawing."""
+    from mtstudio.kernel.mesh_origin import chain_of, top_link
+    parts = [mesh for mesh in meshes if not mesh.get('reference_only') and 'Weld size' not in (mesh.get('properties') or {})]
+    numbers = {(mesh.get('properties') or {}).get('Part number') for mesh in parts} - {None, ''}
+    placed = {link['instance_path'] for link in (top_link(mesh) for mesh in parts if chain_of(mesh)) if link}
+    return len(parts) > 1 and (len(numbers) > 1 or len(placed) > 1)
+
+
 def default_fields(name, meshes):
     from mtstudio.kernel.geometry_export import bom_groups
     materials = sorted({m.get('material') for m in meshes if m.get('material')})
@@ -602,11 +612,17 @@ def default_fields(name, meshes):
     return {
         'drawing.id': ident, 'drawing.revision': 'A', 'drawing.date': datetime.date.today().isoformat(), 'drawing.language': 'en',
         'drawing.title': name, 'drawing.subtitle': '', 'drawing.owner': '', 'drawing.drawnBy': '', 'drawing.approvedBy': '',
-        'drawing.documentType': 'Detail drawing', 'drawing.status': 'Draft', 'drawing.reference': '',
+        'drawing.documentType': 'Assembly drawing' if several_parts(meshes) else 'Detail drawing', 'drawing.status': 'Draft', 'drawing.reference': '',
         'sheet.number': '1/1', 'sheet.units': 'mm', 'sheet.generalTolerance': 'ISO 2768-m',
         'part.material': ', '.join(materials) or '-',
         'part.mass': (f'{mass:.3g} kg' if mass >= 0.1 else f'{mass * 1000:.3g} g') if mass else '-',
     }
+
+
+def _already_said(note, typed):
+    """Whether a note of the drawing's own already gives the sheet thickness this automatic note states ("Material thickness 4 mm, black")."""
+    said = re.fullmatch(r'Sheet thickness (\S+) mm\.', note)
+    return bool(said) and any(re.search(rf'thickness:?\s+(?:of\s+|is\s+)?{re.escape(said[1])}\s*mm', str(text), re.IGNORECASE) for text in typed)
 
 
 def wrap_text(text, size, room):
@@ -638,7 +654,9 @@ TABLE_GROUPS_PER_ROW = 2
 
 
 def _table_widths(table):
-    return table.get('widths') or [TABLE_COLUMN] * len(table['columns'])
+    """The column widths (mm), each at least as wide as its (bold) heading."""
+    widths = table.get('widths') or [TABLE_COLUMN] * len(table['columns'])
+    return [max(width, 1.1 * text_width(str(name), NOTE_SIZE) + 2.5) for width, name in zip(widths, table['columns'])]
 
 
 def tables_layout(tables):
@@ -876,7 +894,7 @@ def compose_sheet(compound, name, meshes=(), size='auto', orientation=None, proj
             notes.append(f'{pattern["count"]} equal {pattern["what"]} at {pattern["pitch"] * 1000:g} mm pitch along {plan["axis"]}; '
                          'the middle of the row is left out of the views.')
     if extraction:
-        notes = [*notes, *[note for note in notes_of(extraction) if note not in notes]]
+        notes = [*notes, *[note for note in notes_of(extraction) if note not in notes and not _already_said(note, notes)]]
     note_rows, note_height = notes_layout(notes, template['width'])
     sheet_tables = [*tables, *(extraction.get('tables') or () if extraction else ())]
     if extraction and hole_table:   # tag every hole and list them

@@ -7,7 +7,7 @@ runs that file). Keep each answer short and true to what the app does now.
 
 BEHAVIOURS = [
     # ---- files (the File menu, top left)
-    ("How do I create a new part, assembly or document file?", "File > New MT file. Pick Part (one point to build on), Assembly (a list of parts to ground and connect), or Document (a specification with a section and a table), type a name and choose the project folder. Copy of a model starts from an existing model instead. Also asked as: start a new model, make a new file.", ""),
+    ("How do I create a new part, assembly or document file?", "File > New MT file opens a blank file called Untitled at once. On the bar over it pick Part (one point to build on), Assembly (a list of parts to ground and connect), Skeleton (planes and sketches parts stand on) or Document (a specification with a section and a table), type a name and choose the project. Until then it is a draft that git does not see. Copy of a model starts from an existing model instead. Also asked as: start a new model, make a new file.", ""),
     ("How do I open an MT file from my computer?", "File > Open… or Ctrl+O, or drop .mt files on the window. A file from outside the library opens as a copy in User Library; a file already in the library opens as it is.", ""),
     ("How do I make a new project folder?", "File > New project: a folder in User Library for a model and its parts (library/), drawings and documents.", ""),
     # ---- the Design workspace tabs

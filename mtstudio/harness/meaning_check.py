@@ -75,8 +75,8 @@ def verdict(said: dict | None, did: dict) -> tuple[str, str]:
         return 'not compared', 'the meaning says neither a size nor a place'
     axes, axis = did['axes'], said['axis']
     shown = f'{did["kind"]} along {", ".join(axes)}' if axes else did['kind']
-    if did['kind'] == 'inside':
-        return 'agrees', f'it changed something inside the same box (the meaning says a {said["kind"]})'
+    if did['kind'] == 'inside':   # a change inside the same box shows neither a size nor a place along an axis: it cannot agree (HB-023)
+        return 'not compared', f'it changed something inside the same box, which cannot show the {said["kind"]} along {axis.upper()} the meaning says'
     if said['kind'] == 'either':
         if axis not in axes:
             return 'disagrees', f'the meaning says along {axis.upper()}, but the output {shown}'

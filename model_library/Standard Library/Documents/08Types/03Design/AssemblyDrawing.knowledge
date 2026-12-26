@@ -1,0 +1,4 @@
+knowledge Documents.Types.Design.AssemblyDrawing {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for the drawing that shows how parts go together into an assembly, unlike PartDrawing which defines one part.";
+}

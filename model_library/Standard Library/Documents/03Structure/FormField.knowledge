@@ -1,0 +1,4 @@
+knowledge Documents.Structure.FormField {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for one field of a form, with its label, value and who filled it, such as an inspector's name.";
+}

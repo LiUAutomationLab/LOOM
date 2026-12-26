@@ -9,7 +9,7 @@
 // Names are Tabler outline icons held by tablerPaths.js.
 
 export const CATEGORY_ICONS = {
-  Analysis: 'chart-line', Collections: 'stack-2', Documents: 'file-text', Engineering: 'ruler-2', Geometry: 'box', Materials: 'flask',
+  Simulation: 'chart-line', Collections: 'stack-2', Documents: 'file-text', Engineering: 'ruler-2', Geometry: 'box', Materials: 'flask',
   Mechatronics: 'cpu', Optimization: 'target-arrow', Production: 'building-factory-2', Robotics: 'robot', Specs: 'ruler-measure', Systems: 'topology-star-3',
 };
 export const MECHATRONICS_ICONS = { Sensors: 'radar-2', Actuators: 'engine', Signals: 'activity', Control: 'adjustments', Wiring: 'plug-connected' };
@@ -30,19 +30,26 @@ export function folderIconFor(path, open = false) {
   return open ? 'folder-open' : 'folder';
 }
 
-// is this file a project's main model: User Library/<Project>/<Project>.mt
+// is this file a project's main model: the one the server names in `mains` ({ project: path }, library_main.py). A project it has not looked at yet
+// (just made): User Library/<Project>/<Project>.mt
+export function isMain(entry, mains = {}) {
+  const project = segments(entry?.source_path)[1];
+  return mains[project] ? mains[project] === entry?.source_path : isMainModel(entry);
+}
+
 export function isMainModel(entry) {
   const parts = segments(entry?.source_path);
   return parts.length === 3 && parts[0] === 'User Library' && parts[2] === `${parts[1]}.mt`;
 }
 
-// the icon of one library entry ({ source_path, name, kind })
+// the icon of one library entry ({ source_path, name, kind }, and from the Library also main and assembly)
 export function libraryIconFor(entry) {
   if (!entry) return DEFAULT_ICON;
   const parts = segments(entry.source_path), file = (parts.at(-1) || entry.name || '').replace(/\.mt$/, ''), folders = parts.slice(0, -1).map(strip);
   if (entry.kind === 'Interface' || file.endsWith('Interface') || folders.includes('Interfaces')) return KIND_ICONS.Interface;
   if (KIND_ICONS[entry.kind]) return KIND_ICONS[entry.kind];
-  if (isMainModel(entry)) return 'star';
+  if (entry.main ?? isMainModel(entry)) return 'star';
+  if (entry.assembly) return 'stack-2';
   if (parts[0] === 'Standard Library') return folderIconFor(parts.slice(0, -1).join('/'));
   return DEFAULT_ICON;
 }

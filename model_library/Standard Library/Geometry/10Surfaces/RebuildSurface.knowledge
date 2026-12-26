@@ -1,0 +1,11 @@
+knowledge Geometry.Surfaces.RebuildSurface {
+  source "written with the class by Claude, 2026-12-18; not reviewed by a person";
+  input surface "the surface to rebuild (one face)";
+  input pointsU "control points one way";
+  input pointsV "control points the other way";
+  input degreeU "degree one way, 1 to 7";
+  input degreeV "degree the other way, 1 to 7";
+  aliases { "rebuild surface"; "refit surface"; "reparameterise surface"; "lighten a surface"; "clean up a surface"; }
+  works "a least-squares fit of evenly spaced B-spline control points to a fine grid of the original's points, corners held; its deviation output is the largest distance between the rebuilt surface and the original";
+  returns "new";
+}

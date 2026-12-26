@@ -20,4 +20,5 @@ knowledge Geometry.Joints.MateSet {
   leaves "what the mates leave together: freedom counts the motions no mate holds (0: fully fixed)";
   frames "picks per mate: fromPoints / toPoints on faces or edges, solved at once for every moving part";
   notFor "picking a round hole or shaft at the seam line every cylinder has (angle 0): a straight edge is snapped, not the circle; pick the rim a quarter turn away, or use a named frame (JointOrigin)";
+  input starts "12 numbers per moving part, a 3 x 4 move each, that the solve starts from instead of where the parts are drawn";
 }

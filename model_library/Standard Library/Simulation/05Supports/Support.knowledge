@@ -1,0 +1,7 @@
+knowledge Simulation.Supports.Support {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "where and how a structure is held: fixed, pinned or a roller";
+  aliases { "support"; "boundary condition"; "fixture"; "restraint"; }
+  works "a point on the model with the directions it holds; on a solid part it covers the face picked (or a reach around the point)";
+  notFor "a load: use LoadCase";
+}

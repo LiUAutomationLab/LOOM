@@ -39,7 +39,20 @@ PROTOCOL = '2024-11-05'
 TIMEOUT = 20.0
 MAX_TEXT = 6000
 SAFE_ENVIRONMENT = {'PATH', 'SYSTEMROOT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LANG', 'LC_ALL', 'COMSPEC', 'PATHEXT', 'WINDIR', 'APPDATA', 'LOCALAPPDATA'}
-TYPES = {'string': 'string', 'integer': 'integer', 'number': 'number', 'boolean': 'boolean', 'object': 'object'}
+TYPES = {'string': 'string', 'integer': 'integer', 'number': 'number', 'boolean': 'boolean', 'object': 'object', 'array': 'array'}
+ITEM_TYPES = {'string', 'integer', 'number', 'boolean', 'object'}
+
+
+class _NotSent:
+    """The default of an optional parameter the model left out: it is not sent, so the server uses its own default (TL-007)."""
+    def __repr__(self):
+        return 'not sent'
+
+    def __bool__(self):
+        return False
+
+
+NOT_SENT = _NotSent()
 
 
 class McpError(Exception):
@@ -159,10 +172,11 @@ class McpHttpServer:
     """A server reached over Streamable HTTP: each JSON-RPC message is a POST to one URL; the reply is JSON or an event stream whose data
     lines carry the answer. The session id the server gives on initialize goes with every later request."""
 
-    def __init__(self, url: str, *, timeout: float = TIMEOUT, opener=None):
+    def __init__(self, url: str, *, timeout: float = TIMEOUT, opener=None, headers: dict | None = None):
         if not isinstance(url, str) or not re.match(r'https?://[^\s/]+', url):
             raise McpError('A server url starts with http:// or https://.')
         self.url, self.timeout = url, timeout
+        self.extra = dict(headers or {})   # a token or key the person set for this server (kept outside the project, PG-027)
         self.session = ''
         self.process = None   # the same shape as McpServer for code that looks
         self.open = opener or urllib.request.urlopen
@@ -183,7 +197,7 @@ class McpHttpServer:
     def _post(self, message: dict, number=None) -> dict | None:
         if not self.running:
             raise McpError('The server is not connected.')
-        headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'}
+        headers = {**self.extra, 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream'}
         if self.session:
             headers['Mcp-Session-Id'] = self.session
         request = urllib.request.Request(self.url, data=json.dumps(message).encode('utf-8'), headers=headers, method='POST')
@@ -266,8 +280,17 @@ def clean_server(identifier, row) -> dict:
     allow = row.get('allow') or []
     if not isinstance(allow, list) or not all(isinstance(item, str) for item in allow):
         raise ValueError(f'The allow-list of {identifier} is a list of tool names.')
+    names = {}
+    for field, pattern, what in (('env', ENV_NAME, 'environment variable'), ('headers', HEADER_NAME, 'header')):   # names only: values stay outside the project (PG-027)
+        listed = row.get(field) or []
+        if not isinstance(listed, list) or len(listed) > 12 or not all(isinstance(name, str) and pattern.fullmatch(name) for name in listed):
+            raise ValueError(f'{identifier}: {field} is a list of up to 12 {what} names (the values are set apart, never in the project file).')
+        if field == 'headers' and listed and command:
+            raise ValueError(f'{identifier}: headers go with a url server; a program server takes env.')
+        if listed:
+            names[field] = list(dict.fromkeys(listed))
     out = {'command': list(command)} if command else {'url': url}
-    return {**out, 'allow': allow[:50], 'label': str(row.get('label') or identifier)[:80], 'enabled': row.get('enabled', True) is not False}
+    return {**out, 'allow': allow[:50], 'label': str(row.get('label') or identifier)[:80], 'enabled': row.get('enabled', True) is not False, **names}
 
 
 def read(root, project) -> dict:
@@ -303,6 +326,9 @@ def remove_server(root, project, identifier: str) -> dict:
         raise ValueError(f'There is no MCP server {identifier} in this project.')
     stop(identifier, project)
     REPORTS.pop(key(project, identifier), None)
+    data = _secrets(root)
+    if data.pop(key(project, identifier), None) is not None:   # its tokens go with it (PG-027)
+        secrets_path(root).write_text(json.dumps(data, indent=1), encoding='utf-8')
     return _write(root, project, servers)
 
 
@@ -328,11 +354,64 @@ def set_enabled(root, project, identifier: str, enabled: bool) -> dict:
     return _write(root, project, servers)
 
 
-def connect(row: dict, root) -> object:
-    """The client for one entry: a process for a command, an HTTP session for a url (not started yet)."""
+ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
+HEADER_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,63}')
+
+
+def secrets_path(root) -> Path:
+    """Where the values of servers' environment variables and headers are kept: beside the library's output, never in a project
+    (a project is shared, versioned and handed to agents; a token is not)."""
+    return Path(root).resolve().parent / 'output' / 'mcp' / 'secrets.json'
+
+
+def _secrets(root) -> dict:
+    try:
+        data = json.loads(secrets_path(root).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def set_secrets(root, project, identifier: str, env: dict | None = None, headers: dict | None = None) -> dict:
+    """A person sets the values of a server's environment variables or headers (only names the server entry lists). An empty value removes
+    one. Returns which names have a value now; the values themselves are never sent back."""
+    row = read(root, project)['servers'].get(identifier)
+    if row is None:
+        raise ValueError(f'There is no MCP server {identifier} in this project.')
+    data = _secrets(root)
+    held = data.setdefault(key(project, identifier), {})
+    for field, given in (('env', env), ('headers', headers)):
+        for name, value in (given or {}).items():
+            if name not in (row.get(field) or []):
+                raise ValueError(f'{identifier} lists no {"environment variable" if field == "env" else "header"} {name}: add the name to the server first.')
+            if not isinstance(value, str) or len(value) > 4000 or '\n' in value or '\r' in value:
+                raise ValueError(f'The value of {name} is one line of text.')
+            if value:
+                held.setdefault(field, {})[name] = value
+            else:
+                held.get(field, {}).pop(name, None)
+    path = secrets_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(data, indent=1), encoding='utf-8')
+    temporary.replace(path)
+    return secret_status(root, project, identifier, row)
+
+
+def secret_status(root, project, identifier: str, row: dict | None = None) -> dict:
+    """{env: {name: set?}, headers: {name: set?}}: which values are set, never what they are."""
+    row = row if row is not None else read(root, project)['servers'].get(identifier) or {}
+    held = _secrets(root).get(key(project, identifier)) or {}
+    return {field: {name: bool((held.get(field) or {}).get(name)) for name in row.get(field) or []} for field in ('env', 'headers')}
+
+
+def connect(row: dict, root, project: str = '', identifier: str = '') -> object:
+    """The client for one entry: a process for a command, an HTTP session for a url (not started yet), with the values of its listed
+    environment variables or headers (PG-027)."""
+    held = _secrets(root).get(key(project, identifier)) or {} if identifier else {}
     if row.get('url'):
-        return McpHttpServer(row['url'])
-    return McpServer(row['command'], cwd=str(Path(root).resolve().parent))
+        return McpHttpServer(row['url'], headers={name: value for name, value in (held.get('headers') or {}).items() if name in (row.get('headers') or [])})
+    return McpServer(row['command'], cwd=str(Path(root).resolve().parent), env={name: value for name, value in (held.get('env') or {}).items() if name in (row.get('env') or [])} or None)
 
 
 def schema_params(schema: dict) -> tuple:
@@ -341,9 +420,9 @@ def schema_params(schema: dict) -> tuple:
     params = []
     for name, spec in properties.items():
         kind = TYPES.get(spec.get('type') if isinstance(spec, dict) else None, 'object')
-        has_default = kind == 'string'
+        items = ((spec or {}).get('items') or {}).get('type') if kind == 'array' and isinstance((spec or {}).get('items'), dict) else 'string'
         params.append(Param(name, kind, str((spec or {}).get('description') or '')[:200], name in required, tuple((spec or {}).get('enum') or ()) if kind == 'string' else (),
-                            '' if has_default and name not in required else (0 if kind in {'integer', 'number'} else False if kind == 'boolean' else {})))
+                            None if name in required else NOT_SENT, items if items in ITEM_TYPES else 'string'))
     return tuple(params)
 
 
@@ -356,7 +435,9 @@ def attach(server_id: str, server: McpServer, allow: list[str], label: str = '',
     """Register the allowed tools a started server offers. Tools it offers that are not on the list are ignored. Returns the tool ids."""
     SERVERS[key(project, server_id)] = server
     registered = []
-    for row in server.list_tools():
+    rows = server.list_tools()
+    server.offered_names = [row.get('name') for row in rows if isinstance(row.get('name'), str)][:200]   # every tool it offers: ticks for the allow-list (PG-027)
+    for row in rows:
         name = row.get('name')
         if name not in allow or not isinstance(name, str):
             continue
@@ -364,7 +445,7 @@ def attach(server_id: str, server: McpServer, allow: list[str], label: str = '',
 
         def run(context, _server=server, _name=name, _id=server_id, **arguments):
             try:
-                reply = _server.call(_name, {key: value for key, value in arguments.items() if value not in ('', None)})
+                reply = _server.call(_name, {key: value for key, value in arguments.items() if value is not NOT_SENT and value is not None and value != ''})
             except McpError as error:
                 raise ToolError(f'{_id}: {error}') from error
             text = _text(reply)[:MAX_TEXT]
@@ -377,7 +458,7 @@ def attach(server_id: str, server: McpServer, allow: list[str], label: str = '',
     return registered
 
 
-def load(root, project, only: str = '') -> dict:
+def load(root, project, only: str = '', take_over: bool = False) -> dict:
     """Start every configured server (or only the one named) and register its allowed tools. A server that will not start is reported, and the
     rest still load. The Studio calls it when a person adds a server, switches one on or presses Connect, and keeps each report for the card."""
     report = {}
@@ -392,11 +473,17 @@ def load(root, project, only: str = '') -> dict:
         if running is not None and getattr(running, 'alive', True):
             report[identifier] = {'status': 'already running'}
             continue
-        stop(identifier)   # a server that died since, or another project's server of this id: tool ids are mcp.<id>.<tool>, so one at a time
+        other = next((name for name, server in SERVERS.items() if name != mine and name.endswith(f'/{identifier}') and getattr(server, 'alive', True)), None)
+        if other and not take_over:   # a run's own load never stops another project's working server under its run; a person's Connect may (TL-023)
+            report[identifier] = {'status': 'failed', 'error': f'A server named {identifier} runs for project {other.rsplit("/", 1)[0]}: tools are named by the server id, so '
+                                                               'only one runs at a time. Give one of them another id, or stop that one first.'}
+            REPORTS[mine] = {**report[identifier], 'at': time.strftime('%Y-%m-%d %H:%M:%S')}
+            continue
+        stop(identifier)   # a server that died since: tool ids are mcp.<id>.<tool>, so one at a time
         try:
-            server = connect(row, root)
+            server = connect(row, root, project, identifier)
             server.start()
-            report[identifier] = {'status': 'ok', 'tools': attach(identifier, server, row['allow'], row['label'], project)}
+            report[identifier] = {'status': 'ok', 'tools': attach(identifier, server, row['allow'], row['label'], project), 'offered': getattr(server, 'offered_names', [])}
             missing = [name for name in row['allow'] if f'mcp.{identifier}.{name}' not in report[identifier]['tools']]
             if missing:
                 report[identifier]['missing'] = missing   # on the allow-list, but the server does not offer them (a typo?)

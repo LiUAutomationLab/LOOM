@@ -5,7 +5,7 @@ The Studio only reads and writes inside the library, so a file from elsewhere is
   - otherwise a new User Library project is made for it: `User Library/<Class>/<Class>.mt`, the file's own `MT <Class>` name
     (the folder takes the next free name, Class2, Class3 ..., when the name is taken, and the file's `MT` line and its
     `<Class>.library.` references follow);
-  - other .mt files picked or dropped with it are its classes: they go into the project's `library/` folder.
+  - other .mt files picked or dropped with it are its classes: they go into the project's folders for parts and assemblies.
 Saving then goes to the copy; the original file on disk is never changed.
 """
 from __future__ import annotations
@@ -47,6 +47,8 @@ def open_file_copy(root: Path, payload: dict) -> dict:
     from mtstudio.studio.studio_server import create_file
     from mtstudio.language.mt_names import check_name, free_name
     from mtstudio.knowledge.mt_knowledge import prepare_new_project, register_project_soon
+    from mtstudio.studio.library_main import assembly_of
+    from mtstudio.studio.project_places import folder_for
     from mtstudio.studio.studio_source_editing import SOURCE_LOCK
 
     files = payload.get('files')
@@ -86,17 +88,21 @@ def open_file_copy(root: Path, payload: dict) -> dict:
         user = root / 'User Library'
         user.mkdir(parents=True, exist_ok=True)
         project = free_name(user, original)
-        rename = (lambda text: text) if project == original else (
-            lambda text: re.sub(rf'\b{re.escape(original)}\.library\.', f'{project}.library.', text))
+        places = {row['class']: folder_for(root, project, 'assembly' if assembly_of(row['text']) == 'marked' else 'made') for row in classes}
+
+        def rename(text):      # a class goes by the place it gets here, wherever it stood in the project it comes from
+            for name, place in places.items():
+                text = re.sub(rf'(?<![\w.]){re.escape(original)}\.(?:\w+\.)+{re.escape(name)}(?!\w)', f'{project}.{place.replace("/", ".")}.{name}', text)
+            return text if project == original else re.sub(rf'(?<![\w.]){re.escape(original)}\.(?=(?:library|Parts|Assemblies)\.)', f'{project}.', text)
         source = rename(main['text'])
         if project != original:
             source = HEADER.sub(lambda m: m.group(0)[: m.start(1) - m.start(0)] + project, source, count=1)
         folder = user / project
         folder.mkdir()
         try:
-            (folder / 'library').mkdir()
             for row in classes:
-                with (folder / 'library' / f'{row["class"]}.mt').open('x', encoding='utf-8', newline='') as handle:
+                (folder / places[row['class']]).mkdir(parents=True, exist_ok=True)
+                with (folder / places[row['class']] / f'{row["class"]}.mt').open('x', encoding='utf-8', newline='') as handle:
                     handle.write(rename(row['text']))
         except Exception:
             shutil.rmtree(folder, ignore_errors=True)

@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 from mtstudio.kernel.geometry_surface_recipes import (bspline_of_edge, bspline_recipe, curve_edges, curve_recipe, curve_value, distance,
-                                                     edges_of, face_normal, faces, kind, make, nearest, recipe_of, sewn, shape, vertex,
+                                                     edges_of, face_normal, faces, joints, kind, make, nearest, recipe_of, sewn, shape, vertex,
                                                      wire_of)
 
 TOL = 1e-5
@@ -191,16 +191,56 @@ def _middle(edge):
     return _xyz(curve.Value((curve.FirstParameter() + curve.LastParameter()) / 2))
 
 
+def _along(edge, count=15):
+    """Points along an edge, its ends left out: the curves round the outside hold those."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    curve = BRepAdaptor_Curve(edge)
+    first, last = curve.FirstParameter(), curve.LastParameter()
+    return [_xyz(curve.Value(first + (last - first) * i / (count + 1))) for i in range(1, count + 1)]
+
+
+@joints('guided loft', 'loft')
+def _guided_joints(r):
+    from mtstudio.kernel.geometry_surface_create import _supporting_edge, with_pcurves
+    out = []
+    for section, key in ((r['sections'][0], 'start'), (r['sections'][-1], 'end')):
+        if r.get(key) and r.get(key + 'Continuity', 'G0') != 'G0':
+            along, face = _supporting_edge(_one_edge(section, 'section'), [with_pcurves(f) for f in faces(shape(r[key]))], 1e-4)
+            if face is None:
+                raise ValueError(f'The {key}Surface has no edge along that end section: it must end where the loft starts')
+            out.append((along, face, int(r[key + 'Continuity'][1])))
+    return out
+
+
 @kind('guided loft')
-def _guided_loft(r):
+def _guided_loft(r, plain=False):
     """BRepFill_Filling bounded by the first and last sections and the two outer guides (else the smooth loft's own sides); the inner
     sections and guides are held as curves the surface passes through; an end section is tangent (G1) or curvature continuous (G2) to the
     surface given there."""
     from OCP.BRepFill import BRepFill_Filling
     from OCP.GeomAbs import GeomAbs_C0
     from mtstudio.kernel.geometry_surface_create import _continuity, _supporting_edge, with_pcurves
+    from mtstudio.kernel.geometry_surface_hermite import fair_patch
+    from mtstudio.kernel.geometry_surface_joints import best
     sections = [_one_edge(s, 'section') for s in r['sections']]
     guides = [_one_edge(g, 'guide') for g in r.get('guides') or []]
+    inside = [point for edge in sections[1:-1] + guides[1:-1] for point in _along(edge)]
+    asked = _guided_joints(r)
+    if not plain and asked and not guides and not r.get('through'):
+        from mtstudio.kernel.geometry_surface_hermite import through_sections
+        sides_ = {key: next((row for row in asked if distance(row[0], vertex(_middle(edge))) < 1e-5), (None, None, 0)) for key, edge in (('start', sections[0]), ('end', sections[-1]))}
+        return through_sections([sides_['start'][0] or sections[0], *sections[1:-1], sides_['end'][0] or sections[-1]],
+                                sides_['start'][1], sides_['end'][1], sides_['start'][2], sides_['end'][2])
+    if not plain and (inside or asked):
+        # the filling passes "near" the inner curves (0.13 to 0.30 mm off in a net of three by three) and refuses G2 (2026-12-17): a patch held to them comes first
+        seed = _guided_loft({**r, 'startContinuity': 'G0', 'endContinuity': 'G0', 'sidesOf': [r.get('startContinuity', 'G0'), r.get('endContinuity', 'G0')]}, plain=True)
+        outer = []
+        for edge in edges_of(seed):
+            match = next((row for row in asked if distance(row[0], vertex(_middle(edge))) < 1e-5), None)
+            outer.append(match or (edge, None, 0))
+        ways = [lambda corner=corner: fair_patch(seed, outer, [*inside, *(r.get('through') or [])], corner) for corner in (0.0, 0.04, 0.12)]
+        filled = [] if any(order > 1 for _, _, order in asked) else [lambda: _guided_loft(r, plain=True)]
+        return best(ways + filled, asked)
     ends, held = [], []
     for edge, support, rule, what in ((sections[0], r.get('start'), r.get('startContinuity', 'G0'), 'startSurface'),
                                       (sections[-1], r.get('end'), r.get('endContinuity', 'G0'), 'endSurface')):
@@ -212,7 +252,9 @@ def _guided_loft(r):
             held.append((face, along))
         else:
             ends.append((edge, None, GeomAbs_C0))
-            held.append(None)
+            wish = (r.get('sidesOf') or ['G0', 'G0'])[0 if what == 'startSurface' else 1]      # the sides leave along the neighbour even where the end is only a first guess
+            along, face = _supporting_edge(edge, [with_pcurves(f) for f in faces(shape(support))], 1e-4) if support and wish != 'G0' else (None, None)
+            held.append((face, along) if face is not None else None)
     sides, inner = (guides[:1] + guides[-1:], guides[1:-1]) if guides else (_side_curves(sections, held), [])
     filling = BRepFill_Filling()
     for edge, face, rule in ends:
@@ -466,7 +508,7 @@ def blend_wrap(impl):
         if alignment not in ('auto','same','reverse'):
             raise ValueError('Choose auto, same or reverse for edge alignment.')
         seam = _num(raw.get('seam') or 0.0, 'seam') / (2 * math.pi)
-        custom = 'G3' in (rule,other) or alignment != 'auto' or seam
+        custom = 'G3' in (rule,other) or alignment != 'auto' or seam or abs(bulge - 1.0) > 1e-12      # the sampled bulge was up to 70 degrees off on curved panels (2026-12-17)
         if abs(bulge - 1.0) < 1e-12 and not stitch and not custom:
             return impl(raw)
         if not 0.05 <= bulge <= 10:
@@ -481,11 +523,6 @@ def blend_wrap(impl):
             value = make(recipe, 'blend surface')
         else:
             value = impl(raw)['surface']
-        if abs(bulge - 1.0) > 1e-12 and not custom:
-            spec = value['surface_spec']
-            if 'G2' in (spec.get('continuity'), spec.get('continuityB')):
-                raise ValueError('A bulge shapes a tangent (G1) or plain (G0) blend: G2 sets the blend by curvature, not by a bulge')
-            value = make({**spec, 'kind': 'bulged blend', 'bulge': bulge}, 'blend surface')
         if stitch:
             recipe = {'kind': 'sew', 'surfaces': [recipe_of(raw['surfaceA'], 'Blend surface'), value['surface_spec'],
                                                   recipe_of(raw['surfaceB'], 'Blend surface')], 'tolerance': 1e-5}
@@ -500,6 +537,18 @@ def _hermite_blend(r):
     from mtstudio.kernel.geometry_surface_hermite import EdgeSupport, between
     edges = [EdgeSupport(*picked_edge(shape(r['surface'+key]), r['near'+key])) for key in ('A','B')]
     return between(*edges, r['a'], r['b'], r['bulge'], r['alignment'], r['seam'])
+
+
+@joints('hermite blend', 'blend')
+def _hermite_joints(r):
+    from mtstudio.kernel.geometry_surface_create import picked_edge
+    return [(*picked_edge(shape(r['surface' + key]), r['near' + key]), r[key.lower()]) for key in ('A', 'B')]
+
+
+@joints('bulged blend', 'blend')
+def _bulged_joints(r):
+    from mtstudio.kernel.geometry_surface_create import _blend_joints
+    return _blend_joints(r)
 
 
 # ---------------------------------------------------------------- extend: tangent mode, up to a plane (SC087)
@@ -703,27 +752,42 @@ def match_wrap(impl):
     return run
 
 
-@kind('chain match')
-def _chain_match(r):
-    """As match, onto several target edges end to end (each nearest a point of targetAt, on whichever face of the target it bounds): the
-    surface's edge is moved to run from one free end of the chain to the other, tangent or curvature continuous to every target face."""
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
-    from OCP.BRepFill import BRepFill_Filling
-    from OCP.GeomAbs import GeomAbs_C0, GeomAbs_G1, GeomAbs_G2
-    from OCP.gp import gp_Pnt, gp_Vec
-    from mtstudio.kernel.geometry_surface_create import _edge_ends, as_support, picked_edge
-    from mtstudio.kernel.geometry_surface_edit import _interior_points, _tangent_spline
-    source, target = shape(r['surface']), shape(r['target'])
-    own, own_face = picked_edge(source, r['near'])
-    theirs = []
+def _chain_targets(r):
+    from mtstudio.kernel.geometry_surface_create import picked_edge
+    target, theirs = shape(r['target']), []
     for point in r['targetAt']:
         edge, face = picked_edge(target, point)
         if not any(edge.IsSame(e) for e, _ in theirs):
             theirs.append((edge, face))
+    return theirs
+
+
+@joints('chain match', 'matched surface')
+def _chain_joints(r):
+    return [(edge, face, int(r.get('continuity', 'G1')[1])) for edge, face in _chain_targets(r)]
+
+
+@kind('chain match')
+def _chain_match(r):
+    from mtstudio.kernel.geometry_surface_create import picked_edge
+    from mtstudio.kernel.geometry_surface_edit import match_ways
+    from mtstudio.kernel.geometry_surface_joints import best
+    own, own_face = picked_edge(shape(r['surface']), r['near'])
+    return best(match_ways(own_face, own, _chain_targets(r), int(r.get('continuity', 'G1')[1]), lambda: _filled_chain(r)), _chain_joints(r))
+
+
+def _filled_chain(r):
+    """As match, onto several target edges end to end (each nearest a point of targetAt, on whichever face of the target it bounds): the
+    surface's edge is moved to run from one free end of the chain to the other, tangent or curvature continuous to every target face."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepFill import BRepFill_Filling
+    from OCP.GeomAbs import GeomAbs_C0, GeomAbs_G1
+    from OCP.gp import gp_Pnt, gp_Vec
+    from mtstudio.kernel.geometry_surface_create import _edge_ends, as_support, picked_edge
+    from mtstudio.kernel.geometry_surface_edit import _interior_points, _tangent_spline
+    own, own_face = picked_edge(shape(r['surface']), r['near'])
+    theirs = _chain_targets(r)
     order, closed = chained([e for e, _ in theirs])
-    if r.get('continuity') == 'G3':
-        from mtstudio.kernel.geometry_surface_hermite import match_patch, match_quad
-        return match_quad(own_face,own,theirs) or match_patch(_chain_match({**r,'continuity':'G1'}),theirs)
     if closed:
         raise ValueError('The target edges close into a loop: pick an open chain')
     first, last = order[0], order[-1]
@@ -733,7 +797,7 @@ def _chain_match(r):
     if math.dist(a0, b1) + math.dist(a1, b0) < math.dist(a0, b0) + math.dist(a1, b1):
         b0, b1 = b1, b0
     shift = {tuple(a0): _sub(b0, a0), tuple(a1): _sub(b1, a1)}
-    rule = {'G1': GeomAbs_G1, 'G2': GeomAbs_G2}[r.get('continuity', 'G1')]
+    rule = GeomAbs_G1
     filling = BRepFill_Filling()
     for edge, face in theirs:
         filling.Add(*as_support(edge, face), rule, True)

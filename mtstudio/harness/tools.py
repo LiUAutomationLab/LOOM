@@ -54,11 +54,12 @@ class Tool:
 
 
 class ToolError(Exception):
-    """A request a tool cannot satisfy. `hint` says what to try, so a model can correct itself."""
+    """A request a tool cannot satisfy. `hint` says what to try, so a model can correct itself. `steer`: nothing went wrong, the harness sends the
+    agent another way (plan a product before drawing it): shown as a turn in the build, not as a failure in red."""
 
-    def __init__(self, message: str, hint: str = '', suggestions: list | None = None):
+    def __init__(self, message: str, hint: str = '', suggestions: list | None = None, steer: bool = False):
         super().__init__(message)
-        self.hint, self.suggestions = hint, suggestions or []
+        self.hint, self.suggestions, self.steer = hint, suggestions or [], steer
 
 
 def source(kind: str, ref: str, title: str = '', **extra) -> dict:
@@ -106,6 +107,10 @@ class ToolContext:
                 raise ToolError(f'This workspace has no {name!r} facility.')
             self._made[name] = self._providers[name](self)
         return self._made[name]
+
+    def forget(self, name: str) -> None:
+        """Read a facility afresh when it is next asked for: the class library, once this run has written a class."""
+        self._made.pop(name, None)
 
 
 REGISTRY: dict[str, Tool] = {}
@@ -185,10 +190,20 @@ def schemas(ids: list[str] | None = None, access: tuple = ('read',), groups: tup
     return rows
 
 
+# The Chat's names for the same tools (skills were written with either): one name works on every surface (TL-016)
+CHAT_NAMES = {'measure': 'draft.measure', 'read_source': 'draft.read', 'read_skill': 'skill.read', 'flex_check': 'draft.flex', 'calculate': 'calc.evaluate',
+              'find_class': 'mt.find_class'}
+
+
+_A = {'integer': 'a whole number', 'number': 'a number', 'string': 'text', 'boolean': 'true or false', 'object': 'an object {...}', 'array': 'a list [...]'}
+
+
 def resolve_name(name: str) -> str:
     """The tool id for a name a model sent: ids use dots, function names cannot, so `find_class` and `mt.find_class` both work."""
     if name in REGISTRY:
         return name
+    if CHAT_NAMES.get(name) in REGISTRY:
+        return CHAT_NAMES[name]
     for key in REGISTRY:
         if key.replace('.', '_') == name:
             return key
@@ -215,11 +230,38 @@ def _better_tool(tool: Tool, names: set) -> Tool | None:
     return best if best is not None and fit(best) > fit(tool) else None
 
 
-def _arguments(tool: Tool, given) -> dict:
+PROSE = {'note', 'answer', 'question', 'left_out', 'text', 'summary', 'say', 'reason', 'message', 'why', 'content', 'body', 'description', 'title', 'comment', 'query'}   # words, where a lone " may be meant
+STRAY_QUOTES = ('Values of this call ended (or began) with a stray " and it was taken off: send ["base", "boss"] and "x = 10 mm", '
+                'not ["base\\"", "boss\\""] and "x = 10 mm\\"". Check how you write the next call.')
+
+
+def _unquoted(value, fixed: list):
+    """A value with an odd number of " that ends (or starts) with one: a model's escaping slipped, as each value of a part agent's calls
+    did in the floor lamp (41 of the Arm's 56 refusals, 2026-12-19: 'tube_outer"', 'Geometry.Solids.HollowTube"', "reach = 825 mm\""). An odd
+    count is never MT (a text in quotes is never closed), so the stray one goes, and the call says so."""
+    if isinstance(value, str):
+        if value.count('"') % 2:
+            if value.endswith('"'):
+                fixed.append(value)
+                return value[:-1]
+            if value.startswith('"'):
+                fixed.append(value)
+                return value[1:]
+        return value
+    if isinstance(value, list):
+        return [_unquoted(item, fixed) for item in value]
+    if isinstance(value, dict):
+        return {key: _unquoted(item, fixed) for key, item in value.items()}
+    return value
+
+
+def _arguments(tool: Tool, given, fixed: list | None = None) -> dict:
     if given is None:
         given = {}
     if not isinstance(given, dict):
         raise ToolError(f'The arguments of {tool.id} must be an object.', hint=_usage(tool))
+    fixed = [] if fixed is None else fixed
+    given = {key: value if key in PROSE else _unquoted(value, fixed) for key, value in given.items()}
     names = {p.name for p in tool.params}
     sent = set(given)
     given = dict(given)
@@ -240,10 +282,12 @@ def _arguments(tool: Tool, given) -> dict:
             values[param.name] = param.default
             continue
         wanted = PARAM_TYPES[param.type]
+        if param.type == 'string' and isinstance(value, (int, float)) and not isinstance(value, bool):      # section_at_mm: 0 is as good as "0"
+            value = repr(value)
         if not isinstance(value, wanted) or (param.type in {'integer', 'number'} and isinstance(value, bool)):
-            raise ToolError(f'{tool.id}: {param.name} must be a {param.type}.')
+            raise ToolError(f'{tool.id.replace(".", "_")}: {param.name} must be {_A.get(param.type, "a " + param.type)}.', hint=_usage(tool))   # the name the model called, and how (TL-017)
         if param.enum and value not in param.enum:
-            raise ToolError(f'{tool.id}: {param.name} must be one of {", ".join(map(str, param.enum))}.')
+            raise ToolError(f'{tool.id.replace(".", "_")}: {param.name} must be one of {", ".join(map(str, param.enum))}.', hint=_usage(tool))
         values[param.name] = value
     return values
 
@@ -257,11 +301,21 @@ def call(tool_id: str, context: ToolContext, args: dict | None = None) -> dict:
         envelope['tool'] = tool.id
         if tool.access not in context.allow and tool.id not in getattr(context, 'granted', ()):
             raise ToolError(f'{tool.id} is a {tool.access} tool and this run may only use: {", ".join(sorted(context.allow))}.')
+        place = context.state.get('check_place')      # a planned product: shapes belong in the part's own file (product_tools.py)
+        if place is not None:
+            place(tool.id, context, args or {})
         with stopping_when(getattr(context, 'stop', None)):      # the run's Cancel also ends the geometry work this call started
-            output = tool.run(context, **_arguments(tool, args))
+            fixed = []
+            values = _arguments(tool, args, fixed)
+            if fixed:
+                envelope['note'] = STRAY_QUOTES
+            output = tool.run(context, **values)
         envelope.update(ok=True, data=output['data'], sources=output.get('sources', []))
-    except ToolError as error:
-        envelope.update(error=str(error), hint=error.hint, suggestions=error.suggestions)
+    except ToolError as error:   # every refusal says what to do: one with no hint of its own gets the tool's usage (TL-017)
+        known = REGISTRY.get(envelope['tool'])
+        envelope.update(error=str(error), hint=error.hint or (_usage(known) if known is not None else ''), suggestions=error.suggestions)
+        if getattr(error, 'steer', False):
+            envelope['steer'] = True
     except ValueError as error:   # an unknown tool id
         envelope['error'] = str(error)
     except Exception as error:   # a bug or an unreadable file in a tool: reported, never raised into a model loop

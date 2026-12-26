@@ -1,0 +1,4 @@
+knowledge Documents.Interfaces.DocumentInterface {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it to type one whole document with id, revision, profile and status; it is an interface, made concrete by DocumentRecord or a Profile.";
+}

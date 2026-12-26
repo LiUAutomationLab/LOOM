@@ -26,6 +26,7 @@ export const PROMPTS = {
     pitch: 'From the start of one weld to the start of the next (100 mm in a 50-100 weld).',
     count: 'How many welds. 0 fits as many as the seam takes, centred on it.',
   },
+  WeldJoint: { solidsA: 'Click the first part.', solidsB: 'Click the part it is welded to.', size: 'The leg of the fillet weld.', avoid: 'Bodies the bead must stop at, such as a stiffener in the corner.', simple: WELD_FACES.simple },
   WeldAtContact: { simple: WELD_FACES.simple }, ContactWeldBead: { simple: WELD_FACES.simple },
   // Audit WD-001 (2026-12-08): each corner of a frame its own treatment
   StructuralMember: { corners: CORNERS_EACH, fitTo: FIT_TO, radii: 'On: the section has the corner radii of its standard, so the mass is right. Off: sharp corners.' },
@@ -90,6 +91,7 @@ export const LABELS = {
   SpotWelds: { solid: 'Flange', edge: 'Edge of the flange', others: 'Other sheets', edgeDistance: 'From the edge', count: 'Number of points' },
   TabAndSlot: { corners: 'Tab corners', cornerSize: 'Corner size', slotRelief: 'Slot corner holes' },
   ClinchFasteners: { solid: 'Sheet', at: 'Where', every: 'All holes like it', otherSide: 'Other side' },
+  WeldJoint: { solidsA: 'First part', solidsB: 'Welded to', avoid: 'Stop at', size: 'Leg size', simple: WELD_FACE_LABELS.simple },
   WeldAtContact: { simple: WELD_FACE_LABELS.simple }, ContactWeldBead: { simple: WELD_FACE_LABELS.simple },
   WeldBeadAtFaces: WELD_FACE_LABELS,
   IntermittentWeldAtFaces: { ...WELD_FACE_LABELS, segment: 'Weld length', pitch: 'Pitch', count: 'Number of welds' },

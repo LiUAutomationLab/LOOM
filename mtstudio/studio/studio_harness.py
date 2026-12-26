@@ -157,16 +157,22 @@ def run_discard_plan(root: Path, project: str, run_id: str, by: str = '') -> dic
     return runs.discard_plan(root, project, run_id, (by or 'A person').strip()[:80] or 'A person')
 
 
-def run_resume(root: Path, project: str, run_id: str, model: str = '', carry: bool = True) -> dict:
-    """Continue a run that stopped without a proposal, from its steps (or fresh, with carry off), on this model: a bigger one if the first gave up."""
+def run_resume(root: Path, project: str, run_id: str, model: str = '', carry: bool = True, upto: int | None = None) -> dict:
+    """Continue a run that stopped without a proposal, from its steps (or fresh, with carry off), on this model: a bigger one if the first gave up.
+    `upto` keeps only its first N steps: a person goes back to step N and lets the agent try again from there (HB-030)."""
     from mtstudio.harness import design_agent, model_answerer, runs
     status = agent_status(root, model)
     if not status['ready']:
         raise ValueError(status['note'])
     earlier = runs.resume_plan(root, project, run_id)
+    script = earlier.get('script') or []
+    if upto is not None:
+        if isinstance(upto, bool) or not isinstance(upto, int) or not 0 <= upto <= len(script):
+            raise ValueError(f'Pick a step from 0 to {len(script)}.')
+        script = script[:upto]
     client = model_answerer.OllamaClient(status['endpoint'], status['model'])
     run = design_agent.start(root, project, source_path=earlier['source_path'], task=earlier['task'], client=client, model=status['model'], budget=earlier.get('budget'),
-                             objective=earlier.get('objective'), parent=run_id, seed=earlier.get('script') if carry and design_agent.carryable(earlier) else None, mode=earlier.get('mode') or '',
+                             objective=earlier.get('objective'), parent=run_id, seed=(script or None) if carry and design_agent.carryable(earlier) else None, mode=earlier.get('mode') or '',
                              goal=earlier.get('goal') or '')
     return {key: run.get(key) for key in ('id', 'status', 'job')} | {'model': status['model'], 'carried': len(run.get('seed') or [])}
 
@@ -284,6 +290,14 @@ def run_cancel(root: Path, project: str, run_id: str, every: bool = False) -> di
     if run.get('kind') == 'helper':   # a building helper stops alone at its marker; the agent that asked it carries on (design_agent._build_piece)
         marker.write_text('cancel\n', encoding='utf-8')
         return {**run, 'message': 'The helper stops before its next model turn; the agent that asked carries on.', 'cancel_requested': True}
+    if run.get('kind') == 'step-build':   # the Chat's step agent: its thread stops at its stop event (HB-007)
+        marker.write_text('cancel\n', encoding='utf-8')
+        if runs.stop_held(run_id):
+            return {**run, 'message': 'The build stops after the step it is on.', 'cancel_requested': True}
+        if runs.foreign_owner(run):
+            return {**run, 'message': CANCEL_NOTE, 'cancel_requested': True}
+        runs.recover(root, project)   # nothing here builds it: a restart left it, so it is marked failed
+        return runs.read(root, project, run_id)
     if runs.headless_alive(run) or runs.foreign_owner(run):   # a command-line run (harness/run_cli.py) or another Studio stops at the marker before its next model turn
         marker.write_text('cancel\n', encoding='utf-8')
         return {**run, 'message': CANCEL_NOTE, 'cancel_requested': True}
@@ -340,7 +354,7 @@ def rules_read(root: Path, project: str) -> dict:
 
 
 def clash_accept(root: Path, payload: dict) -> dict:
-    """Review > Interference: a person accepts overlaps or gaps, or takes one back ({'forget': true}, named by the rule's own patterns)."""
+    """Analysis > Check > Interference: a person accepts overlaps or gaps, or takes one back ({'forget': true}, named by the rule's own patterns)."""
     from mtstudio.harness import allowances, guards
     project = guards.project_of(str(payload.get('path') or ''))
     if not project:
@@ -355,7 +369,7 @@ def clash_accept(root: Path, payload: dict) -> dict:
 
 
 def stack_keep(root: Path, payload: dict) -> dict:
-    """Review > Tolerance stack-up: a person saves a stack with the project, or removes one ({'forget': true, 'name'})."""
+    """Analysis > Check > Tolerance stack-up: a person saves a stack with the project, or removes one ({'forget': true, 'name'})."""
     from mtstudio.harness import guards, tolerance_stack
     project = guards.project_of(str(payload.get('path') or ''))
     if not project:
@@ -366,7 +380,7 @@ def stack_keep(root: Path, payload: dict) -> dict:
 
 
 def watch_keep(root: Path, payload: dict) -> dict:
-    """Review > Watched values: a person adds or changes a watched value of a model, or drops one ({'forget': true, 'name'})."""
+    """Review > Model check > Watched values: a person adds or changes a watched value of a model, or drops one ({'forget': true, 'name'})."""
     from mtstudio.harness import guards, watches
     path = str(payload.get('path') or '')
     project = guards.project_of(path)
@@ -479,7 +493,7 @@ def spec_read_start(root: Path, project: str, attachments: list | None, note: st
     status = reader_status(root, model, agent_model)
     if not status['ready']:
         raise ValueError(status['note'])
-    client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=32768)   # images and three rounds of feedback overflow a 4096 default
+    client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=900, context=model_answerer.reading_context(status['endpoint'], status['model']))   # images and three rounds of feedback overflow a 4096 default
     attempts = 3 if int(attempts or 1) >= 3 else 1   # one reading, or the best of three by the check
     return {**spec_reader.start(root, project, attachments=attachments or [], note=note or '', client=client, attempts=attempts), 'model': status['model'], 'cloud': status['cloud'], 'attempts': attempts}
 
@@ -490,7 +504,7 @@ def instructions_draft_start(root: Path, project: str, attachments: list | None,
     status = reader_status(root, model, agent_model)
     if not status['ready']:
         raise ValueError(status['note'])
-    client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=1200, context=32768)
+    client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=1200, context=model_answerer.reading_context(status['endpoint'], status['model']))
     return {**build_instructions.start_draft(root, project, attachments=attachments or [], note=note or '', client=client), 'model': status['model']}
 
 
@@ -501,7 +515,7 @@ def spec_build_start(root: Path, project: str, document: str, model: str = '') -
     status = agent_status(root, model)
     if not status['ready']:
         raise ValueError(status['note'])
-    client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=1200, context=32768)
+    client = model_answerer.OllamaClient(status['endpoint'], status['model'], timeout=1200, context=model_answerer.reading_context(status['endpoint'], status['model']))
     return {**build_instructions.start(root, project, str(document or ''), client=client), 'model': status['model']}
 
 

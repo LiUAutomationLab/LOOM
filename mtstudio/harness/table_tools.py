@@ -24,7 +24,17 @@ TABLES = {
     'cutlist': ('mtstudio.kernel.geometry_frame', 'cut_list'), 'cutplan': ('mtstudio.kernel.geometry_frame', 'cut_plan'), 'weldtable': ('mtstudio.kernel.geometry_frame', 'weld_table'),
     'linelist': ('mtstudio.kernel.geometry_pipefit', 'line_list'), 'spoollist': ('mtstudio.kernel.geometry_pipe_outputs', 'spool_list'), 'supportlist': ('mtstudio.kernel.geometry_pipe_outputs', 'support_list'), 'wirelist': ('mtstudio.kernel.geometry_harness', 'wire_list'), 'harnessbill': ('mtstudio.kernel.geometry_harness', 'harness_bill'),
     'tubebends': ('mtstudio.kernel.geometry_tube', 'tube_bends'), 'bends': ('mtstudio.kernel.geometry_sheet', 'bend_table'), 'sheetcheck': ('mtstudio.kernel.geometry_sheet', 'sheet_check'),
-    'routecheck': ('mtstudio.kernel.geometry_routecheck', 'route_check'), 'fastenercheck': ('mtstudio.kernel.geometry_fasteners_check', 'fastener_check'), 'strengthcheck': ('mtstudio.kernel.geometry_strength', 'strength_check'), 'nestcsv': ('mtstudio.kernel.geometry_nest', 'nest_csv')}
+    'routecheck': ('mtstudio.kernel.geometry_routecheck', 'route_check'), 'fastenercheck': ('mtstudio.kernel.geometry_fasteners_check', 'fastener_check'), 'strengthcheck': ('mtstudio.kernel.geometry_strength', 'strength_check'), 'nestcsv': ('mtstudio.kernel.geometry_nest', 'nest_csv'),
+    # Production audit PRD-039: the checks and lists of Make, the route and the material footprint
+    'shopcheck': ('mtstudio.kernel.geometry_shopcheck', 'shop_check'), 'sheetlist': ('mtstudio.kernel.geometry_sheet_extras', 'sheet_list'),
+    'moldcheck': ('mtstudio.kernel.geometry_moldcheck', 'mold_check'), 'weldcheck': ('mtstudio.kernel.geometry_frame', 'weld_check'),
+    'holetable': ('mtstudio.kernel.geometry_holes', 'hole_table'), 'radiuscheck': ('mtstudio.kernel.geometry_make_exports', 'radius_check'),
+    'decals': ('mtstudio.kernel.geometry_decal', 'decal_list'), 'build': ('mtstudio.kernel.geometry_build', 'build_csv'), 'buy': ('mtstudio.kernel.geometry_buy', 'buy_csv'), 'steps': ('mtstudio.kernel.geometry_steps', 'steps_csv'), 'route': ('mtstudio.kernel.geometry_route', 'route_csv'), 'workorders': ('mtstudio.kernel.geometry_route', 'work_orders_csv'), 'lca': ('mtstudio.kernel.geometry_lca', 'lca_csv')}
+
+# make.file: the production files an agent may write for a person to take to the shop (PRD-039). Written into the model's project, under Production/.
+MAKE_FILES = ('dxf', 'kerfdxf', 'camgcode', '3mf', 'stlbinary', 'nest', 'cost', 'cutplan', 'route', 'lca', 'decalsheet', 'fabdrawing')
+# what File > Export writes, for another CAD program, a viewer or a printer: into the project folder Exports/ (audit EXC-016)
+EXPORT_FILES = ('step', 'iges', 'stl', 'stlbinary', 'glb', 'vrml', 'brep', 'xbf', '3mf')
 
 
 def _context(context, source_path: str):
@@ -53,7 +63,7 @@ def _table(context, source_path, table, limit):
     module, name = TABLES[table]
     function = getattr(importlib.import_module(module), name)
     try:
-        data = function(_meshes(context, source_path))
+        data = function(_meshes(context, source_path), **({'root': context.root} if table in ('build', 'buy', 'steps', 'route', 'cost', 'workorders', 'lca') else {}))      # these read the materials and the project folders
     except ValueError as error:   # a model with nothing of that kind: the table says what it needs
         raise ToolError(str(error)) from error
     rows = list(csv.DictReader(io.StringIO(data.decode('utf-8'))))
@@ -104,11 +114,42 @@ def _plane_side(context, source_path, axis, distance):
                   [source('model', source_path, f'plane {axis} = {value:g}')])
 
 
+def _make_file(context, source_path, format, options=None, *, into='Production', formats=MAKE_FILES, tool='make.file'):
+    """Write one production file of the model into its project (User Library/<project>/Production/): a proposal the person can open and keep."""
+    if format not in formats:
+        raise ToolError(f'{tool} writes {", ".join(formats)}, not {format!r}.', suggestions=list(formats))
+    model_path(context, source_path)
+    from mtstudio.kernel.geometry_export import export_model
+    query = {str(k): str(v) for k, v in (options or {}).items()} if isinstance(options, dict) else {}
+    try:
+        data, filename, _, skipped, warnings = export_model(Path(context.root), source_path, format, sheet=query)
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+    parts = source_path.split('/')
+    folder = Path(context.root) / '/'.join(parts[:2] if parts[0] == 'User Library' and len(parts) > 2 else parts[:-1]) / into
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / filename).write_bytes(data)
+    written = (folder / filename).relative_to(Path(context.root)).as_posix()
+    return result({'file': written, 'bytes': len(data), 'left_out': list(skipped or [])[:12], 'warnings': list(warnings or [])[:6],
+                   'note': 'Tell the person where the file is and what it leaves out; do not send it anywhere.'}, [source('model', source_path, format)])
+
+
 def register_tools():
     path = Param('source_path', 'string', 'The model, relative to the library, such as User Library/Project/Model.mt')
     register(Tool('table.read', 'Read a table of the model', 'One of the tables the workspaces export, computed from the model (or the open draft): ' + ', '.join(sorted(TABLES)) + '. Rows as the workspace writes them; quote them, never estimate.',
                   (path, Param('table', 'string', 'The table name, such as bom or cutlist', enum=tuple(sorted(TABLES))), Param('limit', 'integer', 'Most rows to return (default 60)', False, default=ROWS)),
                   _table, access='read', returns='{table, columns, rows, total_rows}'))
+    register(Tool('make.file', 'Write a production file', 'Write a production file of the model into its project folder Production/: ' + ', '.join(MAKE_FILES)
+                  + '. options are the export query, such as {"quantity": "20", "shop": "default"} or {"tool": "6", "post": "grbl"} for G-code. The person takes it to the shop.',
+                  (path, Param('format', 'string', 'The file to write', enum=MAKE_FILES), Param('options', 'object', 'Export options (strings)', False, default={})),
+                  _make_file, access='propose', returns='{file, bytes, left_out, warnings}'))
+    register(Tool('file.export', 'Export the model for another program', 'Write the model as File > Export does, into its project folder Exports/: '
+                  + ', '.join(EXPORT_FILES) + '. STEP keeps the assembly, names and colours; STL takes {"unit": "mm"}; {"frame": "<coordinate system>"} '
+                  'writes it relative to a Coordinate system of the model; {"only": "<body>,<body>"} is not taken here, the whole model is written. '
+                  'Tell the person where the file is; do not send it anywhere.',
+                  (path, Param('format', 'string', 'The format to write', enum=EXPORT_FILES), Param('options', 'object', 'Export options (strings)', False, default={})),
+                  lambda context, source_path, format, options=None: _make_file(context, source_path, format, options, into='Exports', formats=EXPORT_FILES, tool='file.export'),
+                  access='propose', returns='{file, bytes, left_out, warnings}'))
     register(Tool('table.threads', 'Read the thread table', 'The standard thread table (reference data), for one size such as M5 or for all sizes.', (Param('size', 'string', 'A size such as M5; empty for all', False, default=''),),
                   _threads, access='read', returns='{columns, rows}'))
     register(Tool('drawing.features', 'List what a drawing must size', 'The features of the model a drawing has to size and locate: coordinates, holes, circles, arcs and notes for each, and what could not be checked. Use it before editing a drawing.',

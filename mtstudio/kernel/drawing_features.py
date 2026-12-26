@@ -519,10 +519,10 @@ def extract(meshes):
                 carried = [t for f in local for t in f['tables']]
                 if notes or carried:
                     measured.append(_feature('notes', f'{mesh.get("label") or "part"} notes', notes=notes, tables=carried))
-                features.extend(measured)
+                features.extend(_with_slots(measured, build))
                 continue
         counter = local_counter
-        features.extend(local)
+        features.extend(_with_slots(local, build))
     datum = tuple(lo) if lo[0] < math.inf else (0.0, 0.0, 0.0)
     extent = tuple(hi) if hi[0] > -math.inf else (0.0, 0.0, 0.0)
     tables, shapes = [], {}
@@ -535,6 +535,18 @@ def extract(meshes):
         for table in feature['tables']:
             tables.append(_station_table(table, datum, len(tables) + 1, feature['label']))
     return {'features': features, 'datum': datum, 'extent': extent, 'tables': tables}
+
+
+def _with_slots(features, build):
+    """The features with the slots of the solid read as slots (drawing_slots.py); only a part with a hole or an arc can have one."""
+    if sum((feature['kind'] == 'hole') + len(feature['arcs']) for feature in features) < 1:
+        return features
+    try:
+        from mtstudio.kernel.drawing_slots import read_slots
+        from mtstudio.kernel.geometry_kernel import build_shape
+        return read_slots(features, build_shape(build))
+    except Exception:      # a shape that cannot be read keeps the dimensions of its tools
+        return features
 
 
 def _station_table(table, datum, number, label):

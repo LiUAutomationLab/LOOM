@@ -14,6 +14,7 @@ from mtstudio.language.kg2_methods import compile_catalog
 from mtstudio.tooling.migrate_standard_library import code_replace, convert
 from mtstudio.language.mt_source_document import sections
 from mtstudio.tooling.unify_mt_algorithms import unified_source
+from mtstudio.language.path_scope import mt_files
 
 ROOT = REPO_ROOT
 ROOT_PORTS = {
@@ -33,7 +34,7 @@ def active_files(root):
     result = {}
     for case in manifest['benchmarks']:
         project = root / Path(case['source_path']).parent
-        for path in sorted(project.rglob('*.mt')):
+        for path in sorted(mt_files(project)):
             if not path.resolve().is_relative_to(project.resolve()):
                 raise ValueError('Project source escapes its folder')
             if is_document_source(path.read_text(encoding='utf8', errors='replace')[:8000]):   # a drawing or a spec filed beside the model is a document: not a class, and not parsed as one
@@ -59,7 +60,7 @@ def migration_sources(root):
             source = source[:at] + 'methodSignature {\n    ' + '\n    '.join(ports) + '\n  }\n  ' + source[at:]
         if names & {'geometry', 'collections', 'geometryObjects', 'geometryMethods'}:
             source = unified_source(convert(source, {'path': relative, 'role': 'composition'}, catalog))
-        if relative == 'User Library/GrasshopperBenchmarks/library/VariablePipe.mt':
+        if relative == 'User Library/GrasshopperBenchmarks/Parts/Made/VariablePipe.mt':
             # The old Count used an Item/Type compatibility specialization;
             # direct calls use the standard, explicitly typed count method.
             source = code_replace(source, r'\bmodule\s+Collections\.Count\s+size\s*;',

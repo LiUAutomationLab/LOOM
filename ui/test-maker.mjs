@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { answersOf, askedToMake, chosenModel, fromMissingTool, keepModel, MAKERS, modelChoices, modelFields } from './src/agentic/makerModel.js';
 import { helpOf, parseSlash, SLASH_HELP } from './src/chat/slashCommands.js';
+import { readSource } from './testSource.mjs';
 
 // 2026-12-14: New skill and New plugin: one form on the Skills page, the Plugins page and in the Chat. A model drafts, only the person saves.
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = path => readSource(new URL(path, import.meta.url), 'utf8');
 const form = read('./src/agentic/MakerForm.jsx'), skills = read('./src/agentic/AgentsPages.jsx'), plugins = read('./src/PluginsSettings.jsx'), chat = read('./src/ChatPanel.jsx');
 
 test('a message that asks for a skill or plugin is recognised, and nothing else is', () => {

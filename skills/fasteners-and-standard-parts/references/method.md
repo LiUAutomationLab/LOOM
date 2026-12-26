@@ -78,7 +78,7 @@ Moved out of the fasteners-and-standard-parts body (2026-12-09) so a small model
 
 - It builds with no warnings; each part, each bolt, washer and nut is its own body.
 - `fasteners.fit`: 0 failures and 0 warnings.
-- The volume matches the hand estimate: parts minus holes, plus fasteners (hex prism area 0.866 s^2 x head height + pi d^2/4 x length;
-  washer pi/4 (d2^2 - d1^2) h; nut 0.866 s^2 m - pi d^2/4 m).
+- `geometry.mass` before and after the fasteners: it rises by about what the screws, washers and nuts add, and each hole takes away
+  about its own material; measure each step rather than adding it up by hand.
 - `model.tree_style` shows 0 issues: holes as hole features, fasteners as one series per kind.
 

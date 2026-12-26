@@ -1,0 +1,7 @@
+knowledge Simulation.Loads.LoadCase {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "one set of supports, loads and self-weight that a structure is checked under";
+  aliases { "load case"; "loading"; "load combination"; "design case"; }
+  works "kept per project in harness/loadcases.json; Frame check, Solid stress, structure.frame and structure.solid read them by name; a case may combine others with factors";
+  notFor "a single support: use Support";
+}

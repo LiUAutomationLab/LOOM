@@ -1,0 +1,7 @@
+knowledge Robotics.Interfaces.RobotInterface {
+  source "drafted by Claude for the Robotics workspace audit (ROB step 5), 2026-12-19; not reviewed by a person";
+  useWhen "how a robot connects: its mounting flange, its tool flange and its payload";
+  aliases { "robot flange"; "tool flange"; "mounting flange"; "payload"; }
+  works "the contract an end effector, a workcell or a station needs from a robot; the tool point is set from the tool flange on Robotics > Robot > Tool point";
+  notFor "the controller link: use ControllerInterface";
+}

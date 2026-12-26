@@ -1,7 +1,6 @@
 # Geometry MT Classes
 
 ```text
-01Interfaces/   reusable composite contracts (a point and a direction, a plane and a profile, ...)
 02Points/       points by coordinates, offset, on curves, faces and planes, at vertices; grids and bolt circles
 03Planes/       standard, offset, angled, through-a-point and on-a-face reference planes
 04Curves/       lines, arcs, splines, polylines, axes, divided, fitted, projected and intersection curves
@@ -22,11 +21,9 @@
 19Import/       STEP, IGES, BREP and document import; PCBs from Gerber files
 ```
 
-Geometry MT files are backend-neutral recipes. They declare operations, arguments, required interfaces, outputs, constraints, and parameters. They contain no engineering block and no aircraft/furniture terminology.
+Geometry MT files are backend-neutral recipes. They declare operations, typed inputs and outputs, constraints, and parameters. They contain no engineering block and no aircraft/furniture terminology.
 
-A geometry interface is a reusable composite contract. It may contain a point, plane, profile, direction, surface, or several related geometric objects. Those fields are bound as one connection. Input-dependent methods require explicit connections for a numeric preview.
-
-Every reusable geometry construction class has an explicit `outputs` for the node editor, alongside its bundled interface contracts. The signature has one primary output; additional named outputs can be exposed separately. Ordered collections and optional inputs retain their cardinalities. Interface definitions and examples are not selectable construction methods.
+Every reusable geometry construction class has an explicit `outputs` for the node editor. The signature has one primary output; additional named outputs can be exposed separately. Ordered collections and optional inputs retain their cardinalities. Examples are not selectable construction methods. (The old composite interfaces, 01Interfaces, were replaced by typed inputs and outputs in November 2026 and removed on 2026-12-21.)
 
 LOOM evaluates these classes with its native Open CASCADE kernel (through OCP): points and lines, planes, sketches, profiles, curves, surfaces, solids and Boolean operations produce exact geometry that can be exported to STEP. Which operations exist, and what each one does not support yet, is listed in the kernel roadmap. A class being listed here does not by itself prove that every combination of its inputs evaluates; the examples in the User Library are the tested uses.
 

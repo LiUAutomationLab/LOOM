@@ -1,0 +1,7 @@
+knowledge Simulation.Fluids.FlowAnalysis {
+  source "drafted by Claude for the Simulation audit (SIM-035), 2026-12-19; not reviewed by a person";
+  useWhen "the base of flow studies: speed and internal or external flow";
+  aliases { "flow analysis"; "fluid study"; }
+  works "a base class: FlightPerformance and CFDAnalysis extend it";
+  notFor "flight of a glider: use FlightPerformance";
+}

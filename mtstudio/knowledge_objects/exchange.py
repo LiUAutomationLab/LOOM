@@ -28,6 +28,7 @@ from pathlib import Path
 from mtstudio.documents import library
 from mtstudio.knowledge_objects import authoring, kinds as kind_table
 from mtstudio.language.mt_source_document import content_hash, read_source
+from mtstudio.language.path_scope import mt_files
 
 FORMAT = 'mt-knowledge-exchange'
 SAFE = re.compile(r'[^A-Za-z0-9_]+')
@@ -53,7 +54,7 @@ def _models(root: Path, project: str) -> dict:
     from mtstudio.documents.role import is_document_file
     base = Path(root) / library.USER / project
     found: dict = {}
-    for path in sorted(base.rglob('*.mt')) if base.is_dir() else []:
+    for path in sorted(mt_files(base)) if base.is_dir() else []:
         if not path.is_symlink() and not is_document_file(path):
             relative = path.relative_to(root).as_posix()
             found[relative] = relative

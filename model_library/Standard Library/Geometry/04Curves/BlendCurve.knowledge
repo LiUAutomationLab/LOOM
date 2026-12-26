@@ -1,0 +1,13 @@
+knowledge Geometry.Curves.BlendCurve {
+  input first "the curve it starts from";
+  input second "the curve it ends on";
+  input continuity "G0 straight, G1 tangent, G2 the same curvature, G3 its change as well";
+  input firstEnd "which end of the first curve; the nearest by itself";
+  input secondEnd "which end of the second curve; the nearest by itself";
+  input firstPull "how far the start holds its direction; 1 is even";
+  input secondPull "how far the end holds its direction; 1 is even";
+  aliases { "blend curve"; "bridge curve"; "connect curves"; "join curves smoothly"; "3D blend"; }
+  works "a smooth curve from one curve to another";
+  notFor "two surfaces: use BlendSurface";
+  returns "new";
+}

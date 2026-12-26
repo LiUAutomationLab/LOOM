@@ -14,6 +14,7 @@ Preferences, which says so before saving. Its API key is kept in the same file a
 import ipaddress
 import json
 import os
+import re
 import socket
 import time
 import urllib.error
@@ -87,19 +88,39 @@ def _request(base, path, payload=None, timeout=PROBE_TIMEOUT):
         raise ValueError(f'{base} answered, but not like Ollama does. Check the address and port.') from None
 
 
+_SHOWN: dict = {}      # (base, model name, digest) -> capabilities: /api/show per model was asked again at every listing (speed audit SPD-020)
+
+
+def _capabilities(base, item):
+    name = item.get('name') or item.get('model')
+    version = item.get('digest') or item.get('modified_at')
+    if not version:            # nothing names the installed version: ask every time, as before
+        try:
+            return _request(base, '/api/show', {'model': name}).get('capabilities') or []
+        except ValueError:
+            return []
+    key = (base, name, version)
+    if key not in _SHOWN:
+        try:
+            _SHOWN[key] = _request(base, '/api/show', {'model': name}).get('capabilities') or []
+        except ValueError:
+            return []      # not kept: asked again next time
+    return _SHOWN[key]
+
+
 def list_models(base_url):
-    """The models installed on an Ollama machine, with whether each can call tools (chat needs that)."""
+    """The models installed on an Ollama machine, with whether each can call tools (chat needs that). Each model's capabilities are kept
+    per installed version (its digest), and asked for several models at once."""
     base = normalise_host(base_url)
     version = _request(base, '/api/version').get('version', '')
     rows = []
-    for item in sorted(_request(base, '/api/tags').get('models', []), key=lambda row: row.get('name', ''))[:80]:
+    items = [item for item in sorted(_request(base, '/api/tags').get('models', []), key=lambda row: row.get('name', ''))[:80]
+             if (item.get('name') or item.get('model')) and not (item.get('name') or item.get('model')).startswith('llamacpp:')]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        found = list(pool.map(lambda item: _capabilities(base, item), items))
+    for item, capabilities in zip(items, found):
         name = item.get('name') or item.get('model')
-        if not name or name.startswith('llamacpp:'):
-            continue
-        try:
-            capabilities = _request(base, '/api/show', {'model': name}).get('capabilities') or []
-        except ValueError:
-            capabilities = []
         details = item.get('details') or {}
         rows.append({'name': name, 'size_gb': round(item.get('size', 0) / 1e9, 1), 'parameters': details.get('parameter_size', ''),
                      'quantization': details.get('quantization_level', ''), 'tools': 'tools' in capabilities,
@@ -158,6 +179,7 @@ def save(root, provider, model='', base_url='', include_source=True, api_key='',
         raise ValueError('That does not look like an Anthropic API key. Copy it again from console.anthropic.com.')
     if before.get('source_budget'):   # the source budget (chat/source.py MT_CHAT_SOURCE_BUDGET) is kept when the model is changed
         value['source_budget'] = before['source_budget']
+    value.update({name: before[name] for name in ADVANCED if name in before})   # how a message starts and the context size (CH-013)
     value.update({name: before[name] for name in before if name.startswith('compatible_')})   # kept when another choice is made, as the Claude key is
     claude_key = key if provider != 'compatible' else ''
     if claude_key or before.get('anthropic_api_key'):
@@ -205,7 +227,42 @@ def to_environment_names(saved):
             'MT_CHAT_API_KEY': saved.get('anthropic_api_key', '') if provider == 'anthropic' else saved.get('compatible_api_key', '') if ours else '',
             'MT_CHAT_TOOLS': '0' if ours and not saved.get('compatible_tools', True) else '1',
             'MT_CHAT_VISION': '1' if ours and saved.get('compatible_vision') else '',
-            'MT_CHAT_INCLUDE_SOURCE': '1' if saved.get('include_source', True) else '0'}
+            'MT_CHAT_INCLUDE_SOURCE': '1' if saved.get('include_source', True) else '0',
+            **({'MT_CHAT_MODE': saved['start_mode']} if saved.get('start_mode') in START_MODES else {}),
+            **({'MT_CHAT_ROUTER': saved['router']} if saved.get('start_mode') == 'router' and saved.get('router') else {}),
+            **({'MT_CHAT_NUM_CTX': str(saved['num_ctx'])} if saved.get('num_ctx') else {})}
+
+
+# Preferences > Assistant > Advanced (CH-013): how a message starts and the context size, once only in .env. A process environment setting
+# still wins (ModelConfig.load). 'led': the model decides (the default); 'pipeline': the request is read first, always; 'router': a small
+# decision model picks the route first.
+START_MODES = ('led', 'pipeline', 'router')
+ADVANCED = ('start_mode', 'router', 'num_ctx')
+CONTEXT_RANGE = (2048, 1_048_576)
+
+
+def save_advanced(root, start_mode='led', router='', num_ctx=0):
+    """Store how a message starts and the context size beside the model choice. num_ctx 0: Ollama's own setting."""
+    start_mode = str(start_mode or 'led').strip().lower()
+    if start_mode not in START_MODES:
+        raise ValueError('How a message starts is led, pipeline or router.')
+    router = str(router or '').strip()
+    if start_mode == 'router' and not re.fullmatch(r'[\w.:/-]{1,120}', router):
+        raise ValueError('Name the local model that picks the route (for example qwen3.5:4b).')
+    try:
+        num_ctx = int(num_ctx or 0)
+    except (TypeError, ValueError):
+        raise ValueError('The context size is a whole number of tokens.') from None
+    if num_ctx and not CONTEXT_RANGE[0] <= num_ctx <= CONTEXT_RANGE[1]:
+        raise ValueError(f'The context size is 0 (Ollama decides) or {CONTEXT_RANGE[0]:,} to {CONTEXT_RANGE[1]:,} tokens.')
+    value = load_saved(root) or {}
+    value.update({'start_mode': start_mode, 'router': router if start_mode == 'router' else '', 'num_ctx': num_ctx})
+    path = settings_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp')
+    temporary.write_text(json.dumps(value, indent=1), encoding='utf-8')
+    os.replace(temporary, path)
+    return public(value)
 
 
 # ---- Claude (Anthropic), an optional add-on: pip install langchain-anthropic (setup installs it with the other extras) ----

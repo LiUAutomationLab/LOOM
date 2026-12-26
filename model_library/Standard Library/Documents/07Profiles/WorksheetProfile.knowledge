@@ -1,0 +1,4 @@
+knowledge Documents.Profiles.WorksheetProfile {
+  source "drafted by Claude for the knowledge coverage round, 2026-12-19; not reviewed by a person";
+  useWhen "Use it for a table worked through row by row, such as an FMEA or a traceability matrix, unlike ListProfile which holds plain rows.";
+}

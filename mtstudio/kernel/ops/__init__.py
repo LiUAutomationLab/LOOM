@@ -30,5 +30,5 @@ ORDER = (
     'joints_motion', 'repair', 'make', 'sheet_convert', 'menu_operations', 'kernel_gaps', 'mate_set', 'extrude_unified',
     'hole_positions', 'part_feature_options', 'weld_types', 'coordinate_system', 'sheet_closed_corner', 'round3_features', 'construction_inputs',
     'picked_frames', 'trade_parts', 'frame_tools', 'sheet_joints', 'trade_joints', 'measured_value', 'face_marks', 'face_distance', 'wiring', 'plastics', 'piping',
-    'region_picks', 'part_link', 'mate_inside', 'on_layout', 'joint_strength',
+    'region_picks', 'part_link', 'weld_joint', 'mate_inside', 'on_layout', 'joint_strength', 'surface_move', 'design_curves', 'skin_band', 'split_case', 'picture_plane', 'curve_net', 'curve_shape', 'skin_texture', 'scan_tools',
 )

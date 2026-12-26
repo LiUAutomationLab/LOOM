@@ -160,6 +160,7 @@ class DiskCache:
         self.name, self.version, self.limit = name, version, limit_mb * 1024 * 1024
         self.base, self.force = base, force
         self.writes = 0
+        self._written = 0                     # bytes written since the last prune
         self._ready = False
         self._encoded: dict = {}              # key -> Encoded, for a pending value pickled once for several caches
         self._pending: dict = {}              # values handed to put_later and not yet on disk: still readable, so nothing is built twice meanwhile
@@ -293,7 +294,14 @@ class DiskCache:
                     time.sleep(RETRY_PAUSE * (attempt + 1))
             temporary = None
             self.writes += 1
-            if self.writes % 300 == 1:
+            try:
+                self._written += os.path.getsize(path)
+            except OSError:
+                pass
+            # every 300 writes, and also once an eighth of the limit has been written since the last look: a held tier of a few large
+            # calls (up to 96 MB each) grew to 891 MB of a 512 MB limit between counted prunes (speed audit SPD-030)
+            if self.writes % 300 == 1 or self._written > self.limit / 8:
+                self._written = 0
                 self._prune()
         except Exception:        # a full disk, a value that cannot be pickled (that raises AttributeError, TypeError ...): only a cache
             pass

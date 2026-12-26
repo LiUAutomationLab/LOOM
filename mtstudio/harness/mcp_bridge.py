@@ -45,7 +45,7 @@ class Bridge:
             self.session, self.initialize = None, message
         try:
             status, reply, headers = self._post(message)
-            if status == 404 and self.initialize is not None and not (isinstance(message, dict) and message.get('method') == 'initialize'):
+            if status in (400, 404) and self.initialize is not None and not (isinstance(message, dict) and message.get('method') == 'initialize'):
                 self.session = None
                 status, _, headers = self._post(self.initialize)
                 self.session = headers.get('Mcp-Session-Id') or headers.get('mcp-session-id')
@@ -58,6 +58,11 @@ class Bridge:
             self.session = session
         if reply is None and status >= 400:
             return self._error(message, f'LOOM answered HTTP {status}.')
+        if isinstance(reply, dict) and reply.get('id') is None and isinstance(message, dict) and message.get('id') is not None:
+            # the Studio's refusals (403 off, 400 no session) carry id null: the client matches answers by id and would wait for ever (TL-006)
+            error = reply.get('error')
+            text = error.get('message') if isinstance(error, dict) else str(error or f'LOOM answered HTTP {status}.')
+            return self._error(message, text)
         return reply
 
     @staticmethod
@@ -67,6 +72,27 @@ class Bridge:
         return None
 
     def serve(self, source, sink) -> None:
+        """Requests go to the Studio one at a time, in order, on a worker; the reading goes on meanwhile, so a client's cancel reaches the Studio
+        while the call it stops is still running (TL-011)."""
+        import queue
+        import threading
+        written, work = threading.Lock(), queue.Queue()
+
+        def write(reply) -> None:
+            if reply is not None:
+                with written:
+                    sink.write(json.dumps(reply, ensure_ascii=False) + '\n')
+                    sink.flush()
+
+        def worker() -> None:
+            while True:
+                message = work.get()
+                if message is None:
+                    return
+                write(self.send(message))
+
+        thread = threading.Thread(target=worker, name='mcp-bridge', daemon=True)
+        thread.start()
         for line in source:
             line = line.strip()
             if not line:
@@ -74,12 +100,14 @@ class Bridge:
             try:
                 message = json.loads(line)
             except ValueError:
-                reply = {'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error: one JSON message per line.'}}
-            else:
-                reply = self.send(message)
-            if reply is not None:
-                sink.write(json.dumps(reply, ensure_ascii=False) + '\n')
-                sink.flush()
+                write({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': 'Parse error: one JSON message per line.'}})
+                continue
+            if isinstance(message, dict) and message.get('method') == 'notifications/cancelled' and 'id' not in message and self.session:
+                threading.Thread(target=self.send, args=(message,), daemon=True).start()   # not queued behind the call it stops
+                continue
+            work.put(message)
+        work.put(None)
+        thread.join()
 
 
 def main(argv=None) -> int:

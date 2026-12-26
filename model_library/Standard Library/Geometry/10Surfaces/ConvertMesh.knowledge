@@ -7,4 +7,5 @@ knowledge Geometry.Surfaces.ConvertMesh {
   aliases { "mesh to solid"; "convert mesh"; "stl to solid"; }
   works "turns a watertight mesh from InsertMesh into a solid, merging coplanar triangles";
   returns "new";
+  input bodies "one makes one body; all makes every closed piece of the mesh a body of its own";
 }

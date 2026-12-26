@@ -4,7 +4,7 @@
 
 It packs the commit that is checked out (HEAD), so commit first. It takes Python from the one .venv was made from, so nothing but the
 packages in requirements.txt is downloaded. Needs: a built interface (ui/dist). Left out on purpose, because their licences ask more of
-whoever hands them on: PyMuPDF (AGPL) and the Kokoro voice (it brings eSpeak NG, GPL). Nothing is signed, so Windows warns the first time.
+whoever hands them on: PyMuPDF (AGPL). Nothing is signed, so Windows warns the first time.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NOT_SHIPPED = ('pymupdf', 'kokoro-onnx')
+NOT_SHIPPED = ('pymupdf',)
 COPYLEFT = re.compile(r'\bA?GPL|GNU (Affero )?General Public', re.I)
 PYTHON_PARTS_LEFT_OUT = {'Doc', 'include', 'libs', 'tcl', 'Scripts', 'share', 'Tools', '__pycache__'}
 LIBRARY_LEFT_OUT = {'test', 'idlelib', 'tkinter', 'turtledemo', 'site-packages', 'ensurepip', '__pycache__'}
@@ -45,7 +45,7 @@ Windows may say "Windows protected your PC", because this download is not signed
 from the project's own page. On a work or school PC, its rules may block "Start {app}.cmd" altogether: ask the people who manage it.
 
 Your models are in app\\model_library\\User Library. To move to a newer version, unpack it into a new folder and copy your own projects over.
-Not in this download: reading PDF drawings, and the Kokoro voice. The full setup in the README has them.
+Not in this download: reading PDF drawings. The full setup in the README has it.
 To remove {app}, delete the folder.
 '''
 

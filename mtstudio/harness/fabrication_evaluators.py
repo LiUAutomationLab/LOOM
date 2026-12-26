@@ -26,9 +26,17 @@ def _rows(data: bytes) -> list[dict]:
     return list(csv.DictReader(io.StringIO(data.decode('utf-8'))))
 
 
-def _sheet_check(context):
+def _sheet_check(context, as_sheet=False):
     meshes, _ = context.built()
     from mtstudio.kernel.geometry_sheet import sheet_check
+    from mtstudio.studio import fitting_checks
+    parts, ask, why = fitting_checks.as_sheet(meshes, True if as_sheet else ())
+    if not parts and ask:
+        raise NotApplicable(f'{ask[0]["part"]} is not drawn with Sheet Metal, but it looks like a bent sheet: {ask[0]["text"]}. Ask the person whether to check it as sheet metal; on a yes, run this again with as_sheet true.')
+    if not parts:
+        fit = fitting_checks.fitting(meshes, fitting_checks.source_of(context))
+        raise NotApplicable((why or 'The model has no sheet-metal parts.') + fitting_checks.instead(fit, 'sheet-check'))
+    meshes = parts
     try:
         rows = [row for row in _rows(sheet_check(meshes)) if row['part'] != 'TOTAL']
     except ValueError as error:
@@ -59,32 +67,53 @@ def _bends(context):
 
 def _cost(context):
     meshes, _ = context.built()
-    from mtstudio.kernel.geometry_export import RATES, cost_estimate
+    from mtstudio.kernel.geometry_cost import cost_rows
     try:
-        rows = _rows(cost_estimate(meshes))
+        rows, shop, notes = cost_rows(meshes, root=context.root)
     except (ValueError, KeyError) as error:
         raise NotApplicable(str(error)) from error
     parts = [row for row in rows if row['part'] != 'TOTAL']
     if not parts:
         raise NotApplicable('The model has no bill of materials lines to price.')
-    total = float(next(row for row in rows if row['part'] == 'TOTAL')['line_total'])
-    note = (f'Indicative, never a quote: material {RATES["material_per_kg"]}/kg, laser {RATES["laser_per_m"]}/m, pierce {RATES["pierce"]}, bend {RATES["bend"]}, '
-            f'weld {RATES["weld_per_m"]}/m (the shop defaults).')
+    usd = 1.0 / float(shop.get('usd_rate') or 1.0)   # the evaluator speaks USD whatever the shop's currency
+    value = lambda key: sum(float(row[key] or 0) for row in parts) * usd
+    total = value('line_total')
+    processes = sorted({row['process'] for row in parts if row.get('process')})
+    note = (f'Indicative, never a quote: shop {shop["name"]} ({shop.get("currency", "USD")}), processes {", ".join(processes)}; laser {shop["laser_per_m"]}/m, '
+            f'bend {shop["bend"]}, weld {shop["weld_per_m"]}/m, machining {shop["machining_per_h"]}/h, overhead {shop["overhead"]:.0%}. ' + ' '.join(notes))
     biggest = max(parts, key=lambda row: float(row['line_total'] or 0))
-    unpriced = [row['part'] for row in parts if float(row['mass_kg'] or 0) == 0.0 and float(row['material_cost'] or 0) == 0.0]
-    if unpriced:
-        note += f' {len(unpriced)} line(s) have no material or mass, so their material cost is 0: {", ".join(unpriced[:4])}.'
     return [measurement('total_cost', total, 'usd', low=total * (1 - SPREAD), high=total * (1 + SPREAD), note=note),
             measurement('lines', len(parts), 'count'), measurement('bends_priced', sum(int(row['bends'] or 0) * int(row['quantity'] or 1) for row in parts), 'count'),
-            measurement('laser_cost', sum(float(row['laser_cost'] or 0) for row in parts), 'usd'), measurement('weld_cost', sum(float(row['weld_cost'] or 0) for row in parts), 'usd'),
-            measurement('largest_line', float(biggest['line_total'] or 0), 'usd', note=f'The most expensive line: {biggest["part"]}.')]
+            measurement('laser_cost', value('laser_cost'), 'usd'), measurement('weld_cost', value('weld_cost'), 'usd'),
+            measurement('largest_line', float(biggest['line_total'] or 0) * usd, 'usd', note=f'The most expensive line: {biggest["part"]} ({biggest.get("process", "")}).')]
+
+
+def _footprint(context):
+    """The material footprint (audit PRD-036): kg CO2e of the material of every part, the share guessed, and the parts left out."""
+    meshes, _ = context.built()
+    from mtstudio.kernel.geometry_lca import lca_rows
+    rows, bare = lca_rows(meshes, root=context.root)
+    if not rows:
+        raise NotApplicable('No part has a material: give the parts a material first.' if bare else 'The model has no parts.')
+    total = sum(row['co2_kg'] for row in rows)
+    guessed = sum(row['co2_kg'] for row in rows if row['factor_source'].startswith('guessed'))
+    biggest = max(rows, key=lambda row: row['co2_kg'])
+    note = 'Material, shaping, 500 km by truck and end of life (Specs/lca.json); use is not counted, recycling credit is apart.' + (f' {len(bare)} part(s) have no material and are left out: {", ".join(bare[:4])}.' if bare else '')
+    return [measurement('co2_kg', total, 'kg', low=total * 0.7, high=total * 1.3 + 1e-12, note=note),
+            measurement('guessed_share', guessed / total if total else 0.0, 'ratio', note='The share of the total from typical family values, not the materials library.'),
+            measurement('parts_left_out', len(bare), 'count'),
+            measurement('largest_part', biggest['co2_kg'], 'kg', note=f"The largest part of it: {biggest['part']} ({biggest['material']})."),
+            measurement('mass_kg', sum(row['mass_kg'] for row in rows), 'kg'),
+            measurement('material_co2_kg', sum(row['material_co2_kg'] for row in rows), 'kg', note='Making the material only (cradle to gate).'),
+            measurement('end_of_life_co2_kg', sum(row['end_of_life_co2_kg'] for row in rows), 'kg'),
+            measurement('recycling_credit_kg', sum(row['recycling_credit_kg'] for row in rows), 'kg', note='Module D: new material that recycling saves; not in co2_kg.')]
 
 
 def _nest(context, mode):
     meshes, _ = context.built()
     from mtstudio.kernel.geometry_nest import nest_csv
     try:
-        rows = _rows(nest_csv(meshes, mode))
+        rows = [row for row in _rows(nest_csv(meshes, mode)) if str(row['sheet']).isdigit()]   # REMNANT rows are the offcut left on a sheet, not parts
     except ValueError as error:
         raise NotApplicable(str(error)) from error
     if not rows:
@@ -130,14 +159,19 @@ def register_fabrication():
                        (Output('sheet_warnings', 'count', 'number', 'Rules broken'), Output('sheet_checks', 'count', 'number', 'Rule checks made'), Output('bend_radius_warnings', 'count', 'number', 'Bends tighter than the thickness'),
                         Output('flange_warnings', 'count', 'number', 'Flanges shorter than 4 x thickness'), Output('hole_to_bend_warnings', 'count', 'number', 'Holes too close to a bend'),
                         Output('hole_size_warnings', 'count', 'number', 'Holes narrower than the thickness')),
-                       _sheet_check, requires=('model', 'solids'), fidelity=0, cost={'seconds': 4.0, 'money': 0.0}))
+                       _sheet_check, requires=('model', 'solids'), fidelity=0, cost={'seconds': 4.0, 'money': 0.0},
+                       args={'as_sheet': {'type': 'bool', 'default': False, 'description': 'Also check bent plates drawn as plain solids. Only after the person said yes'}}))
     register(Evaluator('sheet.bends', 'Bends', 'How many bends the sheet-metal parts have and how tight the tightest is against the thickness.',
                        (Output('bend_count', 'count', 'number', 'Bends'), Output('parts', 'count', 'number', 'Sheet-metal parts with bends'), Output('smallest_radius_ratio', 'ratio', 'number', 'Smallest inside radius over thickness')),
                        _bends, requires=('model', 'solids'), fidelity=0, cost={'seconds': 4.0, 'money': 0.0}))
-    register(Evaluator('fabrication.cost', 'Fabrication cost', 'Material, laser cutting, bending and welding cost from the bill of materials at the shop rates. Indicative only.',
+    register(Evaluator('fabrication.cost', 'Fabrication cost', 'Cost of every part by its process (sheet, frame, machined, printed, moulded) and of the welds, from the bill of materials, the materials library prices and the shop profile (Specs/shop.json). Indicative only.',
                        (Output('total_cost', 'usd', 'number', 'Total at the shop rates'), Output('lines', 'count', 'number', 'Bill of materials lines'), Output('bends_priced', 'count', 'number', 'Bends priced'),
                         Output('laser_cost', 'usd', 'number', 'Laser cutting share'), Output('weld_cost', 'usd', 'number', 'Welding share'), Output('largest_line', 'usd', 'number', 'The most expensive line')),
                        _cost, requires=('model', 'solids'), fidelity=1, cost={'seconds': 6.0, 'money': 0.0}))
+    register(Evaluator('lca.material', 'Material footprint', 'kg CO2e of making the material of every part (cradle to gate), from the materials library or a typical family value, with the share that is guessed and the parts with no material.',
+                       (Output('co2_kg', 'kg', 'number', 'Total kg CO2e of the material'), Output('guessed_share', 'ratio', 'number', 'Share from typical values'),
+                        Output('parts_left_out', 'count', 'number', 'Parts with no material'), Output('largest_part', 'kg', 'number', 'kg CO2e of the largest part'), Output('mass_kg', 'kg', 'number', 'Mass counted')),
+                       _footprint, requires=('model', 'solids'), fidelity=1, cost={'seconds': 6.0, 'money': 0.0}))
     register(Evaluator('nesting.yield', 'Nest yield', 'Sheets needed and the material yield when the flat parts are nested on stock.',
                        (Output('sheets', 'count', 'number', 'Stock sheets used'), Output('yield', 'ratio', 'number', 'Mean sheet coverage, 0 to 1'), Output('parts_nested', 'count', 'number', 'Parts placed')),
                        _nest, requires=('model', 'solids'), fidelity=1, cost={'seconds': 15.0, 'money': 0.0},

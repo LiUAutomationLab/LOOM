@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
 import ChatMarkdown, { CopyText } from './ChatMarkdown.jsx';
+import { t } from '../i18n/index.js';
 
 /** An answer (or an attached picture) opened wide in a pane beside the chat, over the 3D view, as Claude's artifacts and
  *  ChatGPT's canvas do. The arrows step through the conversation's answers; Esc closes it. Nothing here changes the model. */
@@ -42,20 +43,20 @@ export default function AnswerView({ anchor, turns, view, onView }) {
     link.download = 'answer.md'; link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
-  return createPortal(<section className={picture ? 'mtc-side mtc-side-picture' : 'mtc-side'} style={style} role="dialog" aria-label={view.picture ? 'Picture' : 'Answer'}>
+  return createPortal(<section className={picture ? 'mtc-side mtc-side-picture' : 'mtc-side'} style={style} role="dialog" aria-label={view.picture ? t('Picture') : t('Answer')}>
     <header>
-      {view.picture ? <strong>Attached picture</strong> : <>
-        <button type="button" className="mtc-tool" title="Earlier answer" aria-label="Earlier answer" disabled={at <= 0} onClick={() => onView({ index: answered[at - 1].index })}><ChevronLeft size={16} /></button>
+      {view.picture ? <strong>{t('Attached picture')}</strong> : <>
+        <button type="button" className="mtc-tool" title={t('Earlier answer')} aria-label={t('Earlier answer')} disabled={at <= 0} onClick={() => onView({ index: answered[at - 1].index })}><ChevronLeft size={16} /></button>
         <span className="mtc-side-count">{at + 1} / {answered.length}</span>
-        <button type="button" className="mtc-tool" title="Later answer" aria-label="Later answer" disabled={at >= answered.length - 1} onClick={() => onView({ index: answered[at + 1].index })}><ChevronRight size={16} /></button>
+        <button type="button" className="mtc-tool" title={t('Later answer')} aria-label={t('Later answer')} disabled={at >= answered.length - 1} onClick={() => onView({ index: answered[at + 1].index })}><ChevronRight size={16} /></button>
         <strong title={turn?.question}>{turn?.question}</strong>
         {turn?.reply && <CopyText text={turn.reply} />}
-        {turn?.reply && <button type="button" className="chat-md-tool" title="Save as a Markdown file" onClick={save}><Download size={13} /><span>.md</span></button>}
+        {turn?.reply && <button type="button" className="chat-md-tool" title={t('Save as a Markdown file')} onClick={save}><Download size={13} /><span>.md</span></button>}
       </>}
-      <button type="button" className="mtc-tool" title="Close (Esc)" aria-label="Close" onClick={() => onView(null)}><X size={16} /></button>
+      <button type="button" className="mtc-tool" title={t('Close (Esc)')} aria-label={t('Close')} onClick={() => onView(null)}><X size={16} /></button>
     </header>
     <div className="mtc-side-body">
-      {view.picture ? <img src={view.picture} alt="Attached" /> : turn ? <ChatMarkdown text={turn.reply || ''} /> : null}
+      {view.picture ? <img src={view.picture} alt={t('Attached')} /> : turn ? <ChatMarkdown text={turn.reply || ''} /> : null}
     </div>
   </section>, document.body);
 }

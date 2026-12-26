@@ -1,4 +1,5 @@
 knowledge Geometry.Operations.DatumFeature {
+  useWhen "Use it to mark a face of a part as datum A, B or C for geometric tolerances to measure from; shape unchanged.";
   input solid "the part";
   input at "a click on the face";
   input letter "the letter of the datum, not I, O or Q";
