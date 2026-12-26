@@ -16,6 +16,7 @@ Local models make simpler parts today: <a href="#what-works-today">what works</a
 </p>
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/liuautomationlab-loom-9tggme?v=65c221891d83d5faf686aae4488cdfdd)](https://m8ven.ai/mcp/liuautomationlab-loom-9tggme?s=readme)
+[![Tests](https://github.com/LiUAutomationLab/LOOM/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/LiUAutomationLab/LOOM/actions/workflows/check.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](https://www.python.org/downloads/)
 
