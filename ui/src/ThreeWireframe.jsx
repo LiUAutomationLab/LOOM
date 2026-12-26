@@ -498,7 +498,7 @@ function Scene3D({
     (renderData.meshes || []).forEach(mesh => boundingPoints(mesh).forEach(vertex => box.expandByPoint(toThreePoint(vertex))));
     if (box.isEmpty()) box.expandByPoint(new THREE.Vector3());
     const nativeMeshes = new Map();
-    // Rigid poses for named bodies, set by animations such as Simulation > Forming > Play fold: { id: { pivot, axis, angle, move } } in model coordinates.
+    // Rigid poses for named bodies, set by animations: { id: { pivot, axis, angle, move } } in model coordinates.
     // Only the picture moves; the model itself, its exports and its measurements are untouched.
     let poses = null;
     // V10: Graphics > "Show the old place of moved parts": a faint copy stays where a posed body (a move, a motion step, a fold) started. Shares the body's geometry; not pickable.

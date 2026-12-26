@@ -64,7 +64,7 @@ export default function StudiesDialog({ project, onClose }) {
         <button type="button" className="icon-button" aria-label={t('Close')} onClick={onClose}><X size={16} /></button></div>
       <div className="modal-body studies-body">
         {error && <p role="alert" className="three-group-error">{error}</p>}
-        {list && !list.length && <p className="dialog-hint">{t('No studies yet. Press Save as study after a run.')} <InfoTip about="studies">{t('You can save a run of Optimise, Motion, Flight, Forming or the robot twin, on a model of this project.')}</InfoTip></p>}
+        {list && !list.length && <p className="dialog-hint">{t('No studies yet. Press Save as study after a run.')} <InfoTip about="studies">{t('You can save a run of Optimise, Motion, Flight or the robot twin, on a model of this project.')}</InfoTip></p>}
         {list?.length > 0 && <>
           <ul className="studies-list" role="listbox" aria-label={t('Saved studies')}>{list.map(row =>
             <li key={row.path} role="option" aria-selected={row.path === picked} className={row.path === picked ? 'active' : ''} onClick={() => setPicked(row.path)}

@@ -2,7 +2,7 @@
 # Python 3.12. Every package the app imports is listed here with the version it is tested with.
 # Native surfaces and solids (Open CASCADE): needed for extrusions, lofts and every solid model.
 cadquery-ocp==8.0.1.1.0
-# Numerical work: optimisation, surrogate models and the forming study.
+# Numerical work: optimisation and surrogate models.
 numpy==2.5.4
 # The Chat and its model supervisor.
 langgraph==1.2.15

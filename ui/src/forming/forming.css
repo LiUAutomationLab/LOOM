@@ -1,4 +1,4 @@
-/* Dieless folding dialog in the node-card look: solid panels, hairline borders, tinted bars; no glass. */
+/* Player cards and dialogs in the node-card look: solid panels, hairline borders, tinted bars; no glass. */
 .forming-dialog { width: min(760px, calc(100vw - 32px)); }
 .forming-body { display: grid; gap: 12px; align-content: start; }
 .forming-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }

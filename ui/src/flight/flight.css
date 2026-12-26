@@ -1,4 +1,4 @@
-/* The Flight panel: the fold player's card (forming.css) with a side-view plot and a few facts. */
+/* The Flight panel: the player's card (forming.css) with a side-view plot and a few facts. */
 .flight-player { width: min(310px, calc(100vw - 32px)); max-height: calc(100vh - 330px); display: flex; flex-direction: column; }
 .flight-player .fold-body { min-height: 0; overflow-y: auto; grid-auto-rows: max-content; }
 .flight-plot { display: block; width: 100%; height: auto; aspect-ratio: 276 / 96; box-sizing: border-box; border: 1px solid var(--sc-border); border-radius: 8px; background: color-mix(in srgb, var(--sc-text) 3%, var(--sc-panel)); }

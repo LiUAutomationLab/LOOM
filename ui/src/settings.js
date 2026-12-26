@@ -77,7 +77,6 @@ export const SETTINGS = [
   ...RIBBON_TAB_IDS.map(id => define(`layout.tab.${id}`, 'Toolbar tabs', RIBBON_TAB_LABELS[id], 'toggle', true, { help: id === 'sheetmetal' || id === 'weldments' || id === 'plastic' ? 'These also come forward by themselves when the model has such modules.' : '' })),
   // Groups of the ribbon that few models need (commandMap.js, `optional`): off until asked for, here or in the + menu beside the tabs
   define('layout.tool.flight', 'Optional tools', 'Flight, in Simulation > Dynamics', 'toggle', false, { help: 'Throws the open model as a glider and shows it fly. For planes and other models with wings.' }),
-  define('layout.tool.forming', 'Optional tools', 'Forming, in Production > Cut', 'toggle', false, { help: 'Dieless sheet folding with two cones and a crease wheel: the fold played, cases sampled, and a model trained on them.' }),
   define('layout.dialogButtons', 'Windows', 'OK and Cancel sit at the', 'choice', 'bottom', { options: choice(['bottom', 'Bottom'], ['top', 'Top']) }),
   // Audit PF-030: new installs get the panel at the left beside the Browser (one dock, as SolidWorks' PropertyManager). `was` keeps
   // everyone who already has saved settings on the side they had: the old default is written into their settings on load.

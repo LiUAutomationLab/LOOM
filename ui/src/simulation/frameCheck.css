@@ -1,4 +1,4 @@
-/* Analysis > Strength > Frame check: the fold player's card (forming.css) with the case, Ready to run?, the verdict and the hand checks. */
+/* Analysis > Strength > Frame check: the player's card (forming.css) with the case, Ready to run?, the verdict and the hand checks. */
 .frame-check { width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 230px); display: flex; flex-direction: column; }
 .frame-check .fold-body { min-height: 0; overflow-y: auto; grid-auto-rows: max-content; }
 .frame-check section { display: grid; gap: 7px; }

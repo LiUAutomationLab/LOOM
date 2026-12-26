@@ -1490,16 +1490,6 @@ export const COMMAND_TABS = [
       { label: 'Cut plan', icon: 'Scissors', action: 'make:preview', target: { format: 'cutplan' }, tip: 'The bars to buy for the batch: the cuts on each bar, the saw kerf and what is left.' },
       { label: 'Weld table', icon: 'ClipboardList', action: 'make:preview', target: { format: 'weldtable' }, tip: 'Every weld bead: size, length, process and quantity.' },
     ] },
-    // Forming: dieless sheet folding (after Kheirandish, Jonsson and Tarkian, Production Engineering 20:37, 2026), shown when it is turned on
-    { label: 'Forming', optional: 'layout.tool.forming', commands: [
-      { label: 'Time steps', icon: 'Timer', action: 'forming:predict', tip: 'The five snapshots t = 0, 0.1, 1, 2, 3 s of the forming run: see the sheet at each.', use: 'Use it to inspect the sheet geometry at specific instants (0, 0.1, 1, 2, 3 s) during the forming run.' },
-      { label: 'Sample speeds', icon: 'Dices', action: 'forming:study', tip: 'Spread cases over the cone speeds (Latin hypercube; the paper uses 75) and run the stand-in simulator on each.', use: 'Use it to generate training data by sampling cone speeds and running the stand-in simulator on each case.' },
-      { label: 'Random forest', icon: 'TreeDeciduous', action: 'forming:study', tip: 'Train a random forest from node position, time and cone speeds to the X, Y, Z displacement.', use: 'Train a random forest from node position, time and cone speeds to predict X, Y, Z displacement.' },
-      { label: 'Predict shape', icon: 'ChartLine', action: 'forming:predict', tip: 'Move the cone speeds and see the predicted sheet at any time step, in milliseconds.', use: 'Use it to see the predicted sheet shape at any time step while adjusting cone speeds.' },
-      { label: 'Compare', icon: 'ChartScatter', action: 'forming:compare', tip: 'Predicted against simulated displacement for cases the forest never saw.', use: 'Use it to check how well the model predicts displacement for cases the forest never saw.' },
-      { label: 'Accuracy', icon: 'Gauge', action: 'forming:accuracy', tip: 'Normalised RMSE per direction and time step, and which inputs the forest relies on.', use: 'Check the normalised RMSE per direction and time step to see which inputs the forest relies on.' },
-      { label: 'FEM results', icon: 'Database', planned: true, tip: 'Load nodal displacements from LS-DYNA runs instead of the stand-in simulator. Planned.' },
-    ] },
   ] },
   { id: 'prod_machine', label: 'Machine', panels: [
     { label: 'Milling', commands: [

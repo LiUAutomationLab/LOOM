@@ -1,5 +1,5 @@
 // The words of the About dialog's Research tab: who makes LOOM and which of the group's research has shaped it.
-// Only what the repository itself records is claimed here (the papers are cited in commandMap.js, forming/FormingDialog.jsx and packagingLca.js);
+// Only what the repository itself records is claimed here (the papers are cited in commandMap.js and packagingLca.js);
 // when a new study shapes a feature, add it to RESEARCH and name the ribbon tab it landed in, so the dialog and the ribbon cannot drift apart.
 import { COMMAND_TABS, WORKSPACES, workspaceOf } from './commandMap.js';
 
@@ -18,15 +18,6 @@ export const PRODUCT_REALISATION = [
 
 // `tab` is the ribbon tab (commandMap.js) where the work can be tried; `model` is the example model that goes with it.
 export const RESEARCH = [
-  {
-    id: 'dieless-folding',
-    title: 'Dieless sheet folding',
-    source: 'Kheirandish, Jonsson and Tarkian, Production Engineering 20:37 (2026)',
-    study: 'Folds a flat sheet with two rotating cones and a crease wheel, with no die. A random forest is trained on simulated runs and predicts how the sheet folds from the cone speeds, in milliseconds instead of a full simulation.',
-    inApp: 'The sampling, training and accuracy steps of the study. The simulator inside the app is a simple hinge model standing in for the finite-element runs, so the workflow is real but the numbers are not the paper\'s. Turn Forming on with the + after the tabs of Production.',
-    tab: 'prod_cut',
-    model: null,
-  },
   {
     id: 'packaging',
     title: 'Packaging-free and reusable packaging',

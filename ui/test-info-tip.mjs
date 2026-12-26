@@ -44,7 +44,7 @@ const USED_IN = [
   'agentic/SpecPanel.jsx', 'agentic/SuggestedFacts.jsx', 'chat/DrawingReview.jsx', 'chat/GoalActions.jsx', 'chat/NameAsk.jsx',
   'chat/ProjectNotes.jsx', 'chat/SaveCommandForm.jsx', 'chat/StepCard.jsx', 'chat/WebPageCard.jsx', 'chat/Working.jsx',
   'documents/DiagramsPage.jsx', 'documents/DocumentsWorkspace.jsx', 'documents/PresentationsPage.jsx', 'drawing/DrawingWorkspace.jsx', 'flight/FlightPlayer.jsx',
-  'forming/FoldPlayer.jsx', 'forming/FormingDialog.jsx', 'help/HelpBot.jsx', 'help/ReportForm.jsx', 'learn/GitPage.jsx',
+  'help/HelpBot.jsx', 'help/ReportForm.jsx', 'learn/GitPage.jsx',
   'motion/ClashCheck.jsx', 'motion/DynamicsPanel.jsx', 'motion/JointStress.jsx', 'motion/KinematicsPanel.jsx', 'motion/MotionPlayer.jsx', 'optimize/Charts.jsx', 'optimize/OptimizeWorkspace.jsx', 'optimize/Sensitivity.jsx',
   'optimize/Surface.jsx', 'p6/ConfigurationInputs.jsx', 'p6/ConfigurationTabs.jsx', 'p6/P6Dialogs.jsx', 'p6/ProductionDialogs.jsx',
   'simulation/FrameCheck.jsx', 'simulation/ThermalCheck.jsx', 'simulation/ThermalStress.jsx', 'sketch/DimNoteBox.jsx',

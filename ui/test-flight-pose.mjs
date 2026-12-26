@@ -64,6 +64,6 @@ test('ribbon: an optional group shows only when its setting is on, and every one
   const labels = settings => withOptionalTools(COMMAND_TABS, settings).flatMap(tab => tab.panels.filter(panel => panel.optional).map(panel => panel.label));
   assert.deepEqual(labels({}), []);
   assert.deepEqual(labels({ 'layout.tool.flight': true }), ['Flight']);
-  assert.deepEqual(OPTIONAL_TOOLS.map(item => [item.label, item.tab, item.space]), [['Flight', 'sim_motion', 'simulation'], ['Forming', 'prod_cut', 'production']]);
+  assert.deepEqual(OPTIONAL_TOOLS.map(item => [item.label, item.tab, item.space]), [['Flight', 'sim_motion', 'simulation']]);
   for (const item of OPTIONAL_TOOLS) assert.equal(BY_ID.get(item.setting)?.default, false, item.setting);
 });
