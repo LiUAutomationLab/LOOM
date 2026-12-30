@@ -11,19 +11,26 @@ Say what you need. The agent writes the model as a text file, LOOM builds it as 
 <a href="#start-it-with-one-command"><img src="docs/images/loom-mac-linux-button.svg" alt="Mac and Linux: start LOOM with one command" width="184"></a><br>
 <sub>Windows: unpack the zip and double-click <b>Start LOOM.cmd</b>. <a href="#try-it">If Windows warns you</a></sub></p>
 
-<p align="center">
-<a href="#start-it-with-one-command"><b>Start it</b></a> ·
-<a href="#build-with-a-local-llm"><b>Build with a local LLM</b></a> ·
+<p align="center"><sub>
+<a href="#start-it-with-one-command">Start it</a> ·
+<a href="#build-with-a-local-llm">Build with a local LLM</a> ·
 <a href="model_library/User%20Library">Models to open</a> ·
 <a href="docs/USER_GUIDE.md">User guide</a>
+</sub></p>
+
+<p align="center">
+<a href="https://github.com/LiUAutomationLab/LOOM/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/LiUAutomationLab/LOOM/check.yml?branch=main&label=check&style=flat-square" alt="Tests"></a>
+<a href="https://github.com/LiUAutomationLab/LOOM/releases/latest"><img src="https://img.shields.io/github/v/release/LiUAutomationLab/LOOM?label=release&style=flat-square" alt="Latest release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="License: Apache 2.0"></a>
+<a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12-blue?style=flat-square" alt="Python 3.12"></a>
+<a href="https://github.com/LiUAutomationLab/LOOM/discussions"><img src="https://img.shields.io/badge/discussions-ask%20a%20question-8250df?style=flat-square" alt="Discussions"></a>
 </p>
 
+<div align="center">
+
 [![M8ven Score](https://m8ven.ai/badge/mcp/liuautomationlab-loom-9tggme?v=65c221891d83d5faf686aae4488cdfdd)](https://m8ven.ai/mcp/liuautomationlab-loom-9tggme?s=readme)
-[![Tests](https://github.com/LiUAutomationLab/LOOM/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/LiUAutomationLab/LOOM/actions/workflows/check.yml)
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](https://www.python.org/downloads/)
-[![Latest release](https://img.shields.io/github/v/release/LiUAutomationLab/LOOM?label=release)](https://github.com/LiUAutomationLab/LOOM/releases/latest)
-[![Discussions](https://img.shields.io/badge/discussions-ask%20a%20question-8250df)](https://github.com/LiUAutomationLab/LOOM/discussions)
+
+</div>
 
 ## Start it with one command
 
