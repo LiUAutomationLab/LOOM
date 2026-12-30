@@ -43,8 +43,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1
       - run: ~/.local/bin/uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad start --background --no-open --port 3055
-      # a second time, with the optional packages: they must install everywhere too
-      - run: ~/.local/bin/uvx --python 3.12 --from "loom-cad[full] @ $(~/.local/bin/uv run --no-project --python 3.12 python -c "import glob, pathlib; print(pathlib.Path(glob.glob('wheel/*.whl')[0]).resolve().as_uri())")" loom-cad list
+      # a second time, with the optional packages: they must install and load everywhere too
+      - run: ~/.local/bin/uvx --python 3.12 --from "loom-cad[full] @ $(~/.local/bin/uv run --no-project --python 3.12 python -c "import glob, pathlib; print(pathlib.Path(glob.glob('wheel/*.whl')[0]).resolve().as_uri())")" python -c "import mujoco, scipy, shapely, ezdxf, manifold3d; print('MuJoCo', mujoco.__version__); mujoco.mj_step(m := mujoco.MjModel.from_xml_string('<mujoco><worldbody/></mujoco>'), mujoco.MjData(m))"
       - run: ~/.local/bin/uv run --no-project --python 3.12 python tools/package/check_running.py 3055 ~/LOOM
       - run: ~/.local/bin/uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad stop --port 3055
       - if: failure()
