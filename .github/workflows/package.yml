@@ -34,12 +34,18 @@ jobs:
         with: {sparse-checkout: tools/package}
       - uses: actions/download-artifact@v4
         with: {name: loom-cad, path: wheel}
-      - uses: astral-sh/setup-uv@v6
-        with: {enable-cache: false}
+      # uv the way the README installs it
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+      - if: runner.os != 'Windows'
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1
-      - run: uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad start --background --no-open --port 3055
-      - run: uv run --no-project --python 3.12 python tools/package/check_running.py 3055 ~/LOOM
-      - run: uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad stop --port 3055
+      - run: ~/.local/bin/uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad start --background --no-open --port 3055
+      # a second time, with the optional packages: they must install everywhere too
+      - run: ~/.local/bin/uvx --python 3.12 --from "loom-cad[full] @ $(~/.local/bin/uv run --no-project --python 3.12 python -c "import glob, pathlib; print(pathlib.Path(glob.glob('wheel/*.whl')[0]).resolve().as_uri())")" loom-cad list
+      - run: ~/.local/bin/uv run --no-project --python 3.12 python tools/package/check_running.py 3055 ~/LOOM
+      - run: ~/.local/bin/uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad stop --port 3055
       - if: failure()
         run: cat ~/LOOM/output/studio-3055.log

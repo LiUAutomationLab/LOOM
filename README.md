@@ -41,7 +41,26 @@ LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your brows
 
 ## Try it
 
-**Windows, without installing anything:** [download LOOM 0.4.2](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.2) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
+**One command, on Windows, macOS or Linux.** No Git, Python or Node.js needed: the first line installs [uv](https://docs.astral.sh/uv/), a small free tool that fetches the rest. The second starts LOOM and opens it in your browser.
+
+Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+& "$HOME\.local\bin\uvx.exe" --python 3.12 --from https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl loom-cad
+```
+
+macOS and Linux, in a terminal:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+~/.local/bin/uvx --python 3.12 --from https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl loom-cad
+```
+
+The first start downloads about 250 MB and uses about 1.5 GB of disk. Next time only the last line is needed. **Ctrl+C** stops it. The app and your models are in the folder `LOOM` in your home folder; a newer version keeps the models you changed.
+For motion simulation and the other optional packages, write `"loom-cad[full] @ ADDRESS"` after `--from`, quotes included, with the address above. On a bare Ubuntu or Debian, first run `sudo apt-get install libgl1 libegl1`.
+
+**Windows, without installing anything:** [download LOOM 0.4.3](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.3) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
 It is not signed, so Windows may warn you the first time, and a work or school PC may block it.
 
 **Windows, from the source,** needs Git. Setup finds Python 3.12 and Node.js, or installs them for your user only.
