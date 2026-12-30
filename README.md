@@ -6,10 +6,10 @@ Say what you need. The agent writes the model as a text file, LOOM builds it as 
 <p align="center"><a href="https://liuautomationlab.github.io/LOOM/video/"><img src="docs/images/loom-showcase.webp" alt="A 15-second film of models made in LOOM: a gas turbine, a folding scooter, a tool box, a chess set, a phone and a road bike taken apart, a drawing, a stress result, an optimised shape and two robots" width="100%"></a><br>
 <sub>Click the film to watch it with sound.</sub></p>
 
-<p align="center"><a href="https://liuautomationlab.github.io/LOOM/"><img src="docs/images/loom-browser-button.svg" alt="Turn a model in your browser: six models, nothing to install" width="250"></a>
-<a href="https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/LOOM-0.4.3-windows.zip"><img src="docs/images/loom-windows-button.svg" alt="Download LOOM for Windows, a 294 MB zip" width="210"></a>
-<a href="#start-it-with-one-command"><img src="docs/images/loom-mac-linux-button.svg" alt="Mac and Linux: start LOOM with one command" width="148"></a><br>
-<sub>Windows: unpack the zip (294 MB) and double-click <b>Start LOOM.cmd</b>. <a href="#try-it">If Windows warns you</a></sub></p>
+<p align="center"><a href="https://liuautomationlab.github.io/LOOM/"><img src="docs/images/loom-browser-button.svg" alt="Turn a model in your browser: six models, nothing to install" width="184"></a>
+<a href="https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/LOOM-0.4.3-windows.zip"><img src="docs/images/loom-windows-button.svg" alt="Download LOOM for Windows, a 294 MB zip" width="184"></a>
+<a href="#start-it-with-one-command"><img src="docs/images/loom-mac-linux-button.svg" alt="Mac and Linux: start LOOM with one command" width="184"></a><br>
+<sub>Windows: unpack the zip and double-click <b>Start LOOM.cmd</b>. <a href="#try-it">If Windows warns you</a></sub></p>
 
 <p align="center">
 <a href="#start-it-with-one-command"><b>Start it</b></a> ·
