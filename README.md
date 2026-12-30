@@ -40,10 +40,28 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 ~/.local/bin/uvx --python 3.12 --from https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl loom-cad
 ```
 
-**A work or school computer may block this command.** On Windows, try the [zip](#try-it) there instead.
+**A work or school computer may block this command.** On Windows, try pip (below) or the [zip](#try-it) there instead.
 
 The first start downloads about 250 MB and uses about 1.5 GB of disk. Next time only the last line is needed. **Ctrl+C** stops it. The app and your models are in the folder `LOOM` in your home folder; a newer version keeps the models you changed.
 For motion simulation and the other optional packages, write `"loom-cad[full] @ ADDRESS"` after `--from`, quotes included, with the address above. On a bare Ubuntu or Debian, first run `sudo apt-get install libgl1 libegl1`.
+
+**Rather use pip?** You need Python 3.12, no other version. On Windows:
+
+```powershell
+py -3.12 -m venv loom-env
+loom-env\Scripts\pip install https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl
+loom-env\Scripts\loom-cad
+```
+
+On macOS and Linux:
+
+```bash
+python3.12 -m venv loom-env
+loom-env/bin/pip install https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl
+loom-env/bin/loom-cad
+```
+
+pip may warn about a "yanked version" of `cadquery-ocp`. That is expected: LOOM is tested with that version.
 
 ## See what it does
 
