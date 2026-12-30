@@ -154,14 +154,6 @@ Development happens on Windows. macOS is used less, and Linux is new here: pleas
 **Want more power?** The same Chat works with [OpenCode](https://opencode.ai) (local or online models) and with an Anthropic API key. Online models receive your request,
 the pictures you attach and the model's code. You can also connect your own coding agent over MCP; what it builds waits for your yes.
 
-## Your first five minutes
-
-1. Open **User Library → Table → TableAssembly**. Choose **Split** at the top to see the code beside the model.
-2. Change a number in the code, or in the **Inspect** tab. The model follows.
-3. Press **Ctrl+K** and type what you want to do.
-4. Open the **Learn** panel (the graduation cap) for the guided tutorials.
-5. Make your own with **New project**. Keep your work there, so an update never touches it.
-
 ## What a model looks like
 
 ```text
@@ -222,7 +214,7 @@ must be safe.
 
 ## Documentation
 
-[User guide](docs/USER_GUIDE.md) · [The MT language](docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md) · [Design harness for agents](docs/harness/README.md) ·
+[User guide](docs/USER_GUIDE.md) · [First five minutes](docs/USER_GUIDE.md#your-first-five-minutes) · [The MT language](docs/architecture/ARCHITECTURE_AND_MT_GUIDE.md) · [Design harness for agents](docs/harness/README.md) ·
 [Agent skills](skills/README.md) · [All pages](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## People and licence
