@@ -62,6 +62,14 @@ deleting your work. Ignored local settings and runtime data are not included in 
 
 The application binds to localhost. After setup, modelling works without an internet connection.
 
+## Your first five minutes
+
+1. Open **User Library → Table → TableAssembly**. Choose **Split** at the top to see the code beside the model.
+2. Change a number in the code, or in the **Inspect** tab. The model follows.
+3. Press **Ctrl+K** and type what you want to do.
+4. Open the **Learn** panel (the graduation cap) for the guided tutorials.
+5. Make your own with **New project**. Keep your work there, so an update never touches it.
+
 ## Examples to explore
 
 Start with **Table**.
