@@ -32,8 +32,8 @@ def requirements() -> list[str]:
     needed += [row.replace(KERNEL, 'cadquery-ocp-proxy==') for row in needed if row.startswith(KERNEL)]
     more = [found.group(1) for line in lines if (found := re.match(r'#\s*optional:\s*(\S+)', line))]
     more = [f'{row}; extra == "full"' for row in more if not row.lower().startswith(NOT_IN_FULL)]
-    # MuJoCo 4 has no ready-made files for Intel Macs; 3.x has
-    more += [f'mujoco<4; {INTEL_MAC} and extra == "full"'] if any(row.startswith('mujoco') for row in more) else []
+    # MuJoCo 3.10 is the last with ready-made files for Intel Macs
+    more += [f'mujoco<3.11; {INTEL_MAC} and extra == "full"'] if any(row.startswith('mujoco') for row in more) else []
     return needed + more
 
 
