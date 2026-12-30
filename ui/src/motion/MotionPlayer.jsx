@@ -47,6 +47,15 @@ export async function simulate(body, stage = () => {}, live = () => true) {
 }
 const stopRun = () => call('/api/motion/simulate/cancel', {}).catch(() => {});
 // The time of a run and a motor's torque limit (audit SIM-016), as numbers the server takes; an empty or wrong box keeps the default.
+// The height and angle last typed for a model stay when Impact opens and Drop comes back.
+const FALL = { height: '20', tiltX: '0', tiltY: '0' };   // mm, degrees
+let lastFall = { path: '', fall: FALL };
+// Drop: the height (typed in mm) and the start angle; an empty or wrong box keeps the default, and the server says what is out of range.
+export const dropOptions = ({ height, tiltX, tiltY }) => {
+  const value = text => (String(text).trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null);
+  const h = value(height), x = value(tiltX), y = value(tiltY);
+  return { ...(h != null && h >= 0 ? { height: h / 1000 } : {}), ...(x ? { tilt_x: x } : {}), ...(y ? { tilt_y: y } : {}) };
+};
 export const runOptions = text => { const value = Number(text); return text !== '' && Number.isFinite(value) && value > 0 ? { duration: value } : undefined; };
 
 // A step name in the joint list: a click selects that feature, so it lights in 3D, and shows its declaration in the code (the Split view opens
@@ -111,6 +120,7 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
   const float = useFloatingPanel('motion');   // moved by its header, folded to it (floatingPanel.jsx)
   const [motorSpeed, setMotorSpeed] = useState('0.5');   // Motor (AS-027 round 3): rad/s for a turn, m/s for a slide
   const [runTime, setRunTime] = useState(String(startMode === 'motors' ? 2 : 3)), [motorLimit, setMotorLimit] = useState('10'), [stage, setStage] = useState('');
+  const [fall, setFallen] = useState(() => (lastFall.path === path ? lastFall.fall : FALL)), setFall = next => { lastFall = { path, fall: next }; setFallen(next); };
   const [mode, setMode] = useState(startMode), [picked, setPicked] = useState({ path: startJoint ? path : '', name: startJoint || '' }), [run, setRun] = useState(null), [error, setError] = useState('');
   const [busy, setBusy] = useState(false), [time, setTime] = useState(0), [refresh, setRefresh] = useState(0);
   const [playing, setPlaying] = useState(() => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -125,7 +135,7 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
     if (!path) { setRun(null); setError('Open a model first, for example Bicycle in the Model Library.'); return undefined; }
     const ticket = ++asked.current;
     const again = refresh !== refreshed.current; refreshed.current = refresh;
-    const options = mode === 'clashes' ? undefined : runOptions(runTime);
+    const options = mode === 'clashes' ? undefined : mode === 'drop' ? { ...runOptions(runTime), ...dropOptions(fall) } : runOptions(runTime);
     const timer = window.setTimeout(() => {   // a short wait, so typing a time or a speed runs once
       setBusy(true); setError(''); setStage('');
       simulate({ source_path: path, mode: mode === 'clashes' ? 'joints' : mode, joint: mode === 'sweep' ? joint || undefined : undefined, refresh: again,
@@ -135,7 +145,7 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
         .finally(() => { if (ticket === asked.current) setBusy(false); });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [path, mode, joint, refresh, mode === 'clashes' ? '' : runTime, mode === 'motors' ? `${motorSpeed} ${motorLimit}` : '']);
+  }, [path, mode, joint, refresh, mode === 'clashes' ? '' : runTime, mode === 'motors' ? `${motorSpeed} ${motorLimit}` : mode === 'drop' ? `${fall.height} ${fall.tiltX} ${fall.tiltY}` : '']);
 
   useEffect(() => { setTime(0); fresh.current = true; }, [run]);
   useEffect(() => {
@@ -171,6 +181,9 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
       </div>}
       {mode === 'motors' && <label>{t('Speed')}<input aria-label={t('Motor speed')} type="number" step="any" value={motorSpeed} onChange={event => setMotorSpeed(event.target.value)} /><small>rad/s (a slide: m/s)</small></label>}
       {mode === 'motors' && <label>{t('Torque limit')}<input aria-label={t('Motor torque limit')} type="number" min="0" step="any" value={motorLimit} onChange={event => setMotorLimit(event.target.value)} /><small>{t('N m (a slide: N)')}</small></label>}
+      {mode === 'drop' && <label>{t('Drop height')}<input aria-label={t('Drop height in mm')} type="number" min="0" max="10000" step="any" value={fall.height} onChange={event => setFall({ ...fall, height: event.target.value })} /><small>mm</small></label>}
+      {mode === 'drop' && <label>{t('Start angle')}<span className="motion-angles"><input aria-label={t('Start angle about X in degrees')} title={t('Start angle about X in degrees')} type="number" min="-180" max="180" step="any" value={fall.tiltX} onChange={event => setFall({ ...fall, tiltX: event.target.value })} />
+        <input aria-label={t('Start angle about Y in degrees')} title={t('Start angle about Y in degrees')} type="number" min="-180" max="180" step="any" value={fall.tiltY} onChange={event => setFall({ ...fall, tiltY: event.target.value })} /></span><small>{t('° about X, Y')}</small></label>}
       {mode !== 'clashes' && <label>{mode === 'sweep' ? t('Time out and back') : t('Time')}<input aria-label={t('Run time')} type="number" min="0.1" max="30" step="0.5" value={runTime} onChange={event => setRunTime(event.target.value)} /><small>{t('s, 0.1 to 30')}</small></label>}
       {(mode === 'sweep' || mode === 'motors') && movable.length > 0 && <label>{t('Joint')}
         <select value={joint || run?.driven || run?.drives?.[0]?.joint || ''} onChange={event => setPicked({ path, name: event.target.value })}>
@@ -203,6 +216,8 @@ export default function MotionPlayer({ path, startMode = 'drop', startJoint = ''
           <div><dt>{t('Mass')}</dt><dd>{summary.mass_kg.toFixed(2)} kg</dd></div>
           <div><dt>{t('Peak floor force')}</dt><dd>{summary.peak_force_per_weight.toFixed(1)} {t('× weight')}</dd></div>
         </dl>}
+        {run.mode === 'drop' && <p className="motion-warning" role="note">{t('Peak floor force')}: {t('a rough estimate that ignores how stiff the part and the floor are. Do not use it to judge strength.')}</p>}
+        {run.mode === 'drop' && run.landing && <button type="button" className="motion-step" disabled={busy} title={t('The stress in the part when it lands like this')} onClick={() => window.dispatchEvent(new CustomEvent('mt-motion', { detail: { command: 'impact' } }))}>{t('Calculate the impact')}</button>}
         {run.mode === 'sweep' && <table className="motion-loads">
           <thead><tr><th>{t('Joint')}</th><th>{t('Moving')}</th><th>{t('Held still')}</th><th title={t('What speeding up and slowing down adds to holding')}>{t('Speed-up part')}</th><th /></tr></thead>
           <tbody>{summary.peaks.map(row => <tr key={row.joint} className={row.joint === run.driven ? 'driven' : ''}><td>{row.joint}</td><td>{row.peak.toFixed(2)} {row.unit}</td><td>{row.hold.toFixed(2)} {row.unit}</td><td>{row.inertia != null ? `${row.inertia.toFixed(2)} ${row.unit}` : ''}</td>

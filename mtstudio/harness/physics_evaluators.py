@@ -132,24 +132,30 @@ def _glide(context, speed, angle, height, elevator, wind=0.0):
             measurement('flies', summary['verdict'] == 'glides', '', note=summary['why']), measurement('verdict', summary['verdict'], '', note=summary['why'])]
 
 
-def _solid(context, case, default_material, size, modes, fatigue_loading='', fatigue_cycles=1e6, solver='quick'):
-    """Solid stress on cubes or a fitted mesh (audit SIM-042): the same load cases as the frame check, with faces as normals."""
-    from mtstudio.physics.solid_fea import Unsupported
-    from mtstudio.studio import studio_simulation
-    project = _project_of(context.source_path)
+def usual_case(root, source_path, case) -> tuple[str, str]:
+    """(the load case a Solid stress check uses, what to say about it): 'design' or the first one when the project has no case called default."""
+    project = _project_of(source_path)
     if not project:
         raise NotApplicable('Solid stress needs a model inside a User Library project, which keeps the load cases.')
-    cases = loadcases.read(context.root, project)['cases']
+    cases = loadcases.read(root, project)['cases']
     chosen = ''
     if case == 'default' and case not in cases and cases:
         case = 'design' if 'design' in cases else next(iter(cases))
         chosen = f' Load case {case} (the project has no case called default).'
     if case not in cases:
         raise NotApplicable(f'The project has no load case called {case!r} (it has: {", ".join(sorted(cases)) or "none yet"}).')
+    return case, chosen
+
+
+def _solid(context, case, default_material, size, modes, fatigue_loading='', fatigue_cycles=1e6, solver='fitted'):
+    """Solid stress on cubes or a fitted mesh (audit SIM-042): the same load cases as the frame check, with faces as normals."""
+    from mtstudio.physics.solid_fea import Unsupported
+    from mtstudio.studio import studio_simulation
+    case, chosen = usual_case(context.root, context.source_path, case)
     try:
         fatigue = {'loading': fatigue_loading, 'cycles': float(fatigue_cycles or 1e6)} if fatigue_loading else None
         answer = studio_simulation.solid(context.root, {'path': context.source_path, 'case': case, 'default_material': default_material or None,
-                                                         'size': float(size) if size else None, 'modes': int(modes or 0), 'fatigue': fatigue, 'solver': solver or 'quick'}, context.built()[0])
+                                                         'size': float(size) if size else None, 'modes': int(modes or 0), 'fatigue': fatigue, 'solver': solver or 'fitted'}, context.built()[0])
     except Unsupported as error:
         raise NotApplicable(f'Unsupported: {error}') from error
     except ValueError as error:
@@ -161,7 +167,9 @@ def _solid(context, case, default_material, size, modes, fatigue_loading='', fat
     rows = [measurement('max_von_mises', m['max_von_mises_mpa'], 'mpa', note=note), measurement('max_displacement', m['max_displacement_m'], 'm', note=note),
             measurement('elements' if fitted else 'cubes', m['cells'], 'count'), measurement('reactions_balance', bool(answer['hand_checks'][0]['ok']), '', note=answer['hand_checks'][0]['solver'])]
     if fitted:
-        rows += [measurement('mesh_change', m['peak_change'], 'ratio', note='How much the peak stress moved from the first mesh to the finer one.'), measurement('mesh_settled', m['settled'], '', note=note)]
+        rows += [measurement('mesh_change', m['peak_change'], 'ratio', note='How much the peak stress moved from the first mesh to the finer one.' + (' The peak is at a support or a sharp inside corner, where it has no true value.' if m['peak_kind'] in ('support', 'corner') else '')), measurement('mesh_settled', m['settled'], '', note=note)]
+    if m.get('clear_mpa') is not None:
+        rows.append(measurement('max_von_mises_away', m['clear_mpa'], 'mpa', note=f"The most stress away from supports and sharp inside corners; it changed by {m['clear_change'] * 100:.1f} % between the two meshes."))
     if m['safety_factor'] is not None:
         rows.append(measurement('safety_factor', m['safety_factor'], 'ratio', note='Yield strength over the largest von Mises stress. ' + note))
     if m['frequencies_hz']:
@@ -171,7 +179,7 @@ def _solid(context, case, default_material, size, modes, fatigue_loading='', fat
         rows.append(measurement('fatigue_rated', False, '', note='Not rated: ' + ' '.join(worst.get('skipped') or ['no material with an ultimate strength'])))
     if worst.get('loading'):
         rows.append(measurement('fatigue_rated', True, '', note=' '.join(worst.get('skipped') or [])))
-        note = f"{worst['loading']} load, {worst['cycles']:.3g} cycles, {worst['material']}: {worst['note']}"
+        note = f"{worst['loading']} load, {worst['cycles']:.3g} cycles, {worst['material']}: {worst['note']}" + (f" {worst['caution']}" if worst.get('caution') else '')
         rows.append(measurement('fatigue_factor', worst['factor'] if worst['factor'] is not None else 1e9, 'ratio', note=note))
         rows.append(measurement('fatigue_life', worst['life_cycles'] if worst['life_cycles'] is not None else 1e12, 'count',
                                 note='Cycles to failure at this stress; 1e12 means below the endurance limit. ' + note))
@@ -220,19 +228,19 @@ def register_physics():
                              'fatigue_loading': {'type': 'text', 'default': '', 'description': 'Empty: no fatigue check; pulsating (0 to the load and back) or reversed (the load one way then the other)'},
                              'fatigue_cycles': {'type': 'number', 'default': 1e6, 'description': 'Cycles the frame must last, for the fatigue factor'}}))
     from mtstudio.flight import glide
-    register(Evaluator('structure.solid', 'Solid stress', 'Stress, movement and safety factor of solid parts under a named load case, by linear finite elements on a mesh of cubes (quick) or a fitted mesh (Gmsh and CalculiX); '
+    register(Evaluator('structure.solid', 'Solid stress', 'Stress, movement and safety factor of solid parts under a named load case, by linear finite elements on a fitted mesh (Gmsh and CalculiX; the usual one) or on cubes (quick); '
                        'also the lowest natural frequency.',
                        (Output('max_von_mises', 'mpa', 'number', 'Largest von Mises stress'), Output('max_displacement', 'm', 'number', 'Largest movement'),
                         Output('safety_factor', 'ratio', 'number', 'Yield strength over the largest von Mises stress'), Output('first_frequency', 'hz', 'number', 'Lowest natural frequency'),
                         Output('cubes', 'count', 'number', 'Cubes in the mesh (solver quick)'), Output('elements', 'count', 'number', 'Tetrahedra in the finer mesh (solver fitted)'),
                         Output('mesh_change', 'ratio', 'number', 'Change of the largest stress from the first mesh to the finer one (solver fitted)'),
-                        Output('mesh_settled', '', 'bool', 'That change is at most 5 % and the peak is not at a support (solver fitted)'), Output('reactions_balance', '', 'bool', 'The reactions carry the loads'),
+                        Output('mesh_settled', '', 'bool', 'That change is at most 5 % and the peak is not at a support or a sharp inside corner (solver fitted)'), Output('max_von_mises_away', 'mpa', 'number', 'The most stress away from supports and sharp inside corners (solver fitted)'), Output('reactions_balance', '', 'bool', 'The reactions carry the loads'),
                         Output('fatigue_factor', 'ratio', 'number', 'How many times a repeated load may grow before fatigue failure at the cycles asked (only with fatigue_loading)'), Output('fatigue_life', 'count', 'number', 'Cycles to fatigue failure at this load; 1e12: below the endurance limit'), Output('fatigue_rated', '', 'bool', 'A material could be rated for fatigue (it needs an ultimate strength)')),
-                       _solid, requires=('model', 'solids'), fidelity=3, cost={'seconds': 8.0, 'money': 0.0},
+                       _solid, requires=('model', 'solids'), fidelity=3, cost={'seconds': 60.0, 'money': 0.0},
                        args={'case': {'type': 'text', 'default': 'default', 'description': 'Name of the load case in the project\'s harness/loadcases.json (supports and loads on faces: give a normal)'},
                              'default_material': {'type': 'text', 'default': '', 'description': 'Material for parts that have none'},
                              'size': {'type': 'number', 'default': 0, 'description': 'Cube or element size in metres (0: chosen from the part)'},
-                             'solver': {'type': 'text', 'default': 'quick', 'description': 'quick: equal cubes, seconds, rough at holes and fillets; fitted: the exact shape in curved tetrahedra on two mesh sizes, about a minute, for a stress to rely on'},
+                             'solver': {'type': 'text', 'default': 'fitted', 'description': 'fitted: the exact shape in curved tetrahedra on two mesh sizes, about a minute, for a stress to rely on; quick: equal cubes, seconds, rough at holes, fillets and curved faces. Quick only when the person agrees to it'},
                              'fatigue_loading': {'type': 'text', 'default': '', 'description': 'Empty: no fatigue check; pulsating (0 to the load and back) or reversed (the load one way then the other)'},
                              'fatigue_cycles': {'type': 'number', 'default': 1e6, 'description': 'Cycles the part must last, for the fatigue factor'},
                              'modes': {'type': 'number', 'default': 1, 'description': 'Natural frequencies to find (0: none)'}}))

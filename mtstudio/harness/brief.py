@@ -242,6 +242,18 @@ def path_of(root: Path, project) -> Path:
     return project_folder(root, project).joinpath(*BRIEF_PATH)
 
 
+def _solvers(brief: dict, kept: dict) -> dict:
+    """The brief with the solver of every check written down (evaluators.KEPT_BEFORE, KEPT_NOW)."""
+    from mtstudio.harness.evaluators import named
+    rows = []
+    for row in brief.get('requirements', []):
+        row = {**row, 'check': named(row.get('check'), kept)}
+        if row.get('applies_when'):
+            row['applies_when'] = [named(item, kept) if item.get('kind') == 'check' else item for item in row['applies_when']]
+        rows.append(row)
+    return {**brief, 'requirements': rows}
+
+
 def read(root: Path, project) -> dict:
     """The saved brief, or an empty one when the project has none yet."""
     path = path_of(root, project)
@@ -252,13 +264,16 @@ def read(root: Path, project) -> dict:
         brief = clean(json.loads(path.read_text(encoding='utf-8')))
     except ValueError as error:
         raise ValueError(f'The brief of {project} cannot be read: {error}') from error
+    from mtstudio.harness.evaluators import KEPT_BEFORE
+    brief = _solvers(brief, KEPT_BEFORE)
     return {'exists': True, 'brief': brief, 'hash': fingerprint(brief)}
 
 
 def write(root: Path, project, brief: dict) -> dict:
     """Check the brief and save it as one atomic write. Returns what read() would."""
     path = path_of(root, project)
-    tidy = clean(brief)
+    from mtstudio.harness.evaluators import KEPT_NOW
+    tidy = _solvers(clean(brief), KEPT_NOW)      # what was kept before came through read(), which named its solver
     tidy['updated'] = now()
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(dir=path.parent, prefix='.brief-', suffix='.tmp')

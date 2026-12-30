@@ -66,6 +66,7 @@ import MateKindsList from './MateKindsList.jsx';
 import CouplingDriver from './CouplingDriver.jsx';
 import { isDriverPort } from './couplingDrivers.js';
 import { mateFlipFor, tabFlips } from './mateFlip.js';
+import { isMateModule } from './classPresentation.js';
 import { trimFlipFor, trimFlipped, trimKeptSide } from './trimFlip.js';
 import PlacementRows, { useCoordinateClick } from './PlacementRows.jsx';   // tool guide batch F (2026-12-09)
 import { clickRowRole, originFillText, originWantType } from './clickPlacement.js';
@@ -425,6 +426,13 @@ export default function ModuleForm({ module, mode = 'edit', describe, moduleOfOb
     return () => { window.removeEventListener('mt-flange-flip-click', onFlip); window.dispatchEvent(new CustomEvent('mt-flange-flip-state', { detail: null })); };
   }, [flipArrow, visible]);
   useEffect(() => (mateFlip && visible ? tabFlips(() => setValues(previous => ({ ...previous, flip: flippedText(previous.flip) }))) : undefined), [mateFlip, visible]);   // Tab in the view flips a mate (AS-011)
+  // While a mate's panel is open the view shows how its part can still move (dofTriad.js), also with View options > How a part can move off.
+  const matePart = isMateModule(module) ? /^\s*(\w+)/.exec(String(values.solid ?? ''))?.[1] || '' : null;
+  useEffect(() => {
+    if (matePart === null || !visible) return undefined;
+    window.dispatchEvent(new CustomEvent('mt-mate-panel', { detail: { part: matePart } }));
+    return () => window.dispatchEvent(new CustomEvent('mt-mate-panel', { detail: null }));
+  }, [matePart, visible]);
   // TG-246 (2026-12-09): Trim by plane's flip arrow. The view draws it on the cutting plane toward the kept side (trimFlip.js); a click on it keeps
   // the other side: keep turns over and keepAt (which wins over keep) is cleared. The plane is read from the last build's trace.
   const trimFlip = trimFlipFor(module.class);

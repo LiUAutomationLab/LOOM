@@ -38,16 +38,16 @@ const USED_IN = [
   'ModuleForm.jsx', 'MoreChecks.jsx', 'NodeModeller.jsx', 'OutsideAgentsSettings.jsx', 'ParametersDialog.jsx',
   'PlacementRows.jsx', 'PluginsSettings.jsx', 'PreferencesDialog.jsx', 'QualityCard.jsx', 'RenderPanel.jsx', 'ReviewChecklist.jsx',
   'RoutePickParts.jsx', 'SheetFlatPanel.jsx', 'ShortcutsEditor.jsx', 'StabilityView.jsx', 'StatusBar.jsx',
-  'StudiesDialog.jsx', 'SweepPage.jsx', 'ThreeWireframe.jsx', 'TimelinePanel.jsx', 'VariantGallery.jsx', 'agentic/ActivityFeed.jsx',
+  'StudiesDialog.jsx', 'SweepFitted.jsx', 'SweepPage.jsx', 'ThreeWireframe.jsx', 'TimelinePanel.jsx', 'VariantGallery.jsx', 'agentic/ActivityFeed.jsx',
   'agentic/AgenticWorkspace.jsx', 'agentic/AgentsPages.jsx', 'agentic/AutomationsPage.jsx', 'agentic/BriefTab.jsx', 'agentic/BuildsShow.jsx',
   'agentic/FeedbackTab.jsx', 'agentic/McpServersCard.jsx', 'agentic/PageHead.jsx', 'agentic/ProjectPage.jsx', 'agentic/ProposalsTab.jsx', 'agentic/MakerForm.jsx',
   'agentic/SpecPanel.jsx', 'agentic/SuggestedFacts.jsx', 'chat/DrawingReview.jsx', 'chat/GoalActions.jsx', 'chat/NameAsk.jsx',
   'chat/ProjectNotes.jsx', 'chat/SaveCommandForm.jsx', 'chat/StepCard.jsx', 'chat/WebPageCard.jsx', 'chat/Working.jsx',
   'documents/DiagramsPage.jsx', 'documents/DocumentsWorkspace.jsx', 'documents/PresentationsPage.jsx', 'drawing/DrawingWorkspace.jsx', 'flight/FlightPlayer.jsx',
   'help/HelpBot.jsx', 'help/ReportForm.jsx', 'learn/GitPage.jsx',
-  'motion/ClashCheck.jsx', 'motion/DynamicsPanel.jsx', 'motion/JointStress.jsx', 'motion/KinematicsPanel.jsx', 'motion/MotionPlayer.jsx', 'optimize/Charts.jsx', 'optimize/OptimizeWorkspace.jsx', 'optimize/Sensitivity.jsx',
+  'motion/ClashCheck.jsx', 'motion/DynamicsPanel.jsx', 'motion/ImpactPanel.jsx', 'motion/JointStress.jsx', 'motion/KinematicsPanel.jsx', 'motion/MotionPlayer.jsx', 'optimize/Charts.jsx', 'optimize/FittedResult.jsx', 'optimize/OptimizeWorkspace.jsx', 'optimize/Sensitivity.jsx',
   'optimize/Surface.jsx', 'p6/ConfigurationInputs.jsx', 'p6/ConfigurationTabs.jsx', 'p6/P6Dialogs.jsx', 'p6/ProductionDialogs.jsx',
-  'simulation/FrameCheck.jsx', 'simulation/ThermalCheck.jsx', 'simulation/ThermalStress.jsx', 'sketch/DimNoteBox.jsx',
+  'simulation/FlowPanel.jsx', 'simulation/FrameCheck.jsx', 'simulation/ThermalCheck.jsx', 'simulation/ThermalStress.jsx', 'sketch/DimNoteBox.jsx',
 ];
 
 test('the files with an info icon are the listed ones', () => {

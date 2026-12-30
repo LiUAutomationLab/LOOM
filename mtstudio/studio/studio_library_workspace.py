@@ -339,6 +339,7 @@ def _said_by_the_fillet(found, trace):
     """The warning of a fillet whose edges do not meet (kernel/loose_corners.py) goes with its solid through every module that paints it, names
     its material or puts it in a list, and each of them said it again: only the fillet's own line stays (the deepest module, the first of those), with the part it is in."""
     from mtstudio.kernel.loose_corners import SAID
+    once = lambda text: SAID in text or 'Topology optimisation: ' in text      # what a topology shape left out goes with its solid the same way
     maker, part = {}, {}
     for entry in trace:
         path = str(entry.get('instance_path') or '')
@@ -346,11 +347,11 @@ def _said_by_the_fillet(found, trace):
         for value in (entry.get('outputs') or {}).values():
             for item in value if isinstance(value, list) else [value]:
                 for text in (item.get('warnings') or []) if isinstance(item, dict) else []:
-                    if isinstance(text, str) and SAID in text and (text not in maker or path.count('.') > maker[text].count('.')):
+                    if isinstance(text, str) and once(text) and (text not in maker or path.count('.') > maker[text].count('.')):
                         maker[text] = path
     own = {f"{path.rsplit('.', 1)[-1]}: {text}": part[path] for text, path in maker.items()}
     named = lambda row: row.replace(': the ', f' in {own[row]}: the ', 1) if own[row] else row      # "f2024: Fillet in ArmrestPadRight: the rounded ..."
-    return [row if SAID not in row else named(row) for row in found if SAID not in row or row in own]
+    return [row if SAID not in row else named(row) for row in found if not once(row) or row in own]
 
 
 def output_warnings(wireframe):

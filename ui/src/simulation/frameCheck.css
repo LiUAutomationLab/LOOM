@@ -2,6 +2,8 @@
 .frame-check { width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 230px); display: flex; flex-direction: column; }
 .frame-check .fold-body { min-height: 0; overflow-y: auto; grid-auto-rows: max-content; }
 .frame-check section { display: grid; gap: 7px; }
+.frame-check .fold-body, .frame-check section { grid-template-columns: minmax(0, 1fr); }
+.frame-check .fold-body select { min-width: 0; max-width: 100%; }
 .frame-check select, .frame-check input[type="number"], .frame-save input { font: inherit; color: var(--sc-text); background: var(--sc-panel); border: 1px solid var(--sc-border); border-radius: 6px; padding: 3px 6px; }
 .frame-tools { display: flex; gap: 6px; }
 .frame-tools button, .frame-save button, .frame-run { font: inherit; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid var(--sc-border); border-radius: 6px; background: var(--sc-panel); color: var(--sc-text); cursor: pointer; }
@@ -9,7 +11,9 @@
 .frame-tools button:disabled, .frame-save button:disabled, .frame-run:disabled { opacity: .5; cursor: default; }
 .frame-run { justify-content: center; border-color: color-mix(in srgb, var(--sc-accent) 55%, var(--sc-border)); background: color-mix(in srgb, var(--sc-accent) 16%, var(--sc-panel)); font-weight: 600; }
 .frame-force { display: flex; align-items: end; gap: 6px; color: var(--sc-dim); font-size: 11.5px; }
-.frame-force label { width: 64px; }
+.frame-force label { flex: 1 1 64px; min-width: 0; }
+/* the boxes share the row: a panel's own fixed width (motion.css) would lay one over the next */
+.frame-check .fold-body .frame-force :is(input, select) { width: 100%; min-width: 0; margin-top: 0; box-sizing: border-box; }
 .frame-picks { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 11.5px; }
 .frame-picks li { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .frame-picks button { border: 0; background: none; color: var(--sc-dim); cursor: pointer; display: grid; place-items: center; }

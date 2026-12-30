@@ -17,7 +17,7 @@ TOOLS = ['studio.variants']
 MAX_VARIANTS, MAX_MEASURES = 12, 4
 
 
-def _variants(context: ToolContext, source_path='', parameter='', values=None, start='', end='', steps=5, configurations=None, measures=None):
+def _variants(context: ToolContext, source_path='', parameter='', values=None, start='', end='', steps=5, configurations=None, measures=None, check_fitted=0, best='mass', long=False):
     from mtstudio.harness.studio_tools import subject
     from mtstudio.studio import studio_commands as commands
     model = subject(context, source_path)
@@ -67,10 +67,38 @@ def _variants(context: ToolContext, source_path='', parameter='', values=None, s
     items = found.get('rows') or found.get('sets') or []
     for item in items:
         item.pop('meshes', None)
+    from mtstudio.optimization import fitted_check
+    stress = any(fitted_check.quantity_of(name) for name in wanted)
+    checked = _checked(context, path, text, parameter, items, int(check_fitted or 0), str(best or 'mass'), long) if check_fitted and stress else None
+    if stress:      # the same labels as the pages: a stress by Quick is never a winner's
+        rows = {row['design']: row for row in (checked or {}).get('rows') or []}
+        for n, item in enumerate(items, 1):
+            row = rows.get(n)
+            if item.get('ok'):
+                item['stress_from'] = 'Checked with Fitted' if row and row['status'] == 'ok' else 'Fitted could not solve it' if row else fitted_check.QUICK_ONLY
+                item['winner'] = bool(checked) and checked['winner'] == n
+            if row and row['status'] == 'ok':
+                item['fitted'] = {name: row['fitted'].get(name) for name in wanted if fitted_check.quantity_of(name)}
     summary = {'built': sum(1 for item in items if item.get('ok')), 'failed': sum(1 for item in items if not item.get('ok') and not item.get('refused')),
                'refused': sum(1 for item in items if item.get('refused')), 'seconds': round(sum(item.get('seconds') or 0 for item in items), 1)}
     return result({'source_path': path, **({'parameter': parameter} if parameter else {}), 'units': 'volume m3, mass kg (of the bodies with a material: weighed of solids), size m',
-                   **summary, 'variants': items}, [source('model', path)])
+                   **summary, **({'fitted': 'Design n is the nth variant below. ' + checked['message'] if checked else 'The stresses are by Quick only, not checked. Do not name a winner from them: call again with check_fitted=3.'} if stress else {}), 'variants': items}, [source('model', path)])
+
+
+def _checked(context, path, text, parameter, items, count, best, long) -> dict:
+    """The best variants solved again with Fitted, against the Brief's limits."""
+    from mtstudio.studio import studio_commands as commands, sweep_fitted
+    rows = [{**item, 'variant': {'configuration': item['configuration']} if item.get('configuration') else {'values': item.get('values') or {parameter: item.get('value')}}} for item in items]
+    way, _, response = best.rpartition(' ')
+    payload = {'source': text, 'source_path': path, 'params': {'rows': rows, 'limits': commands.brief_limits(context.root, {'source_path': path})['limits'],
+                                                               'goal': {'goal': way or 'min', 'response': response}, 'count': count}}
+    try:
+        ready = sweep_fitted.prepare(context.root, payload)
+        if ready.get('long') and not long:
+            raise ToolError(f"Checking {count} variants with Fitted takes about {ready['least']:.0f} to {ready['minutes']:.0f} minutes.", hint='Ask the person first, then call again with long=true.')
+        return sweep_fitted.check(context.root, payload, ready, context.stop or (lambda: False))
+    except ValueError as error:
+        raise ToolError(str(error)) from None
 
 
 def _grouped(measures: list[dict]) -> dict:
@@ -96,6 +124,9 @@ register(Tool('studio.variants', 'What if: build variants of a model', 'Rebuild 
                Param('end', 'string', 'Instead of values: the last value', False, default=''),
                Param('steps', 'integer', 'Instead of values: how many, 2 to 12 (a count gives whole numbers)', False, default=5),
                Param('configurations', 'array', 'Saved configurations to build side by side, or ["all"]', False, default=[]),
-               Param('measures', 'array', 'Extra measures by id, such as "geometry.stability:tip_angle" (at most 4)', False, default=[])),
+               Param('measures', 'array', 'Extra measures by id, such as "geometry.stability:tip_angle" (at most 4)', False, default=[]),
+               Param('check_fitted', 'integer', 'With a structure.solid measure: solve this many of the best variants again with Fitted, and name the winner from those (0: none; the stresses are then by Quick only)', False, default=0),
+               Param('best', 'string', 'What best means for that check: mass (usual), volume, or a measure id; "max <measure>" for the largest', False, default='mass'),
+               Param('long', 'boolean', 'The person agreed to a check expected to take more than about 10 minutes', False, default=False)),
               _variants, returns='{parameters, configurations, measures} or {built, failed, refused, seconds, variants: [{value|name, ok, volume, mass, weighed, solids, size, warnings, measures, refused, error}]}',
               example='studio_variants(source_path="User Library/Table/TableAssembly.mt", parameter="tableLength", values=["1 m", "1.2 m"], measures=["geometry.stability:tip_angle"])'))

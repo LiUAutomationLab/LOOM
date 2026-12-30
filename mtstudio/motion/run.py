@@ -26,6 +26,12 @@ def simulate(root, payload, stop=None, progress=None):
     if not source_path:
         raise ValueError('Open a model first')
     mode = payload.get('mode') or 'drop'
+    if mode in ('impact', 'impact-check'):      # Simulation > Dynamics > Impact: the landing of the last Drop run, by OpenCourant
+        from mtstudio.studio import impact
+        return (impact.run if mode == 'impact' else impact.check)(root, payload, stop, progress or (lambda text: None))
+    if mode in ('flow', 'flow-check'):      # Simulation > Flow: OpenFOAM through or round one part; it only shares the job with its Stop and progress
+        from mtstudio.studio import flow
+        return (flow.run if mode == 'flow' else flow.check)(root, payload, stop, progress or (lambda text: None))
     if mode in KINEMATICS:
         from mtstudio.motion import kinematics
 
@@ -72,7 +78,9 @@ def simulate(root, payload, stop=None, progress=None):
     if progress:
         progress(f'running {mode}')
     if mode == 'drop':
+        from mtstudio.motion import landing
         result = sim.drop(meshes, found, options, stop)
+        landing.keep(root, source_path, meshes, found, result)
     elif mode == 'motors':
         drives = payload.get('motors') if isinstance(payload.get('motors'), list) else []
         if not drives:      # no motor said: one on the first joint a motor can drive, at a slow turn (or slide)
@@ -122,7 +130,7 @@ def start(root, payload):
         try:
             result = simulate(root, payload, stop, report)
             from mtstudio.studio import studio_studies   # Save as study reads the last run, as after /api/motion/simulate
-            if payload.get('mode') not in ('try', 'driven', 'movable'):
+            if payload.get('mode') not in ('try', 'driven', 'movable', 'impact', 'impact-check', 'flow', 'flow-check'):
                 studio_studies.remember('motion', result.get('source_path') or '', payload, result, root)
             outcome = {'state': 'done', 'result': result}
         except InterruptedError:

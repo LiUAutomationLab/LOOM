@@ -42,6 +42,9 @@ def compare(root, project: str, group: str) -> dict | None:
     from mtstudio.optimization import pareto
     requirements = {row['id']: row for row in briefs.read(root, project)['brief']['requirements']}
     directions = {rid: ('down' if row['op'] in DOWN else 'up') for rid, row in requirements.items() if row['op'] in DOWN | UP and row['status'] != 'waived'}
+    from mtstudio.optimization.fitted_check import QUICK_ONLY
+    solvers = {rid: ((requirements[rid].get('check') or {}).get('args') or {}).get('solver') for rid in directions if (requirements[rid].get('check') or {}).get('evaluator') == 'structure.solid'}
+    by = {rid: 'Checked with Fitted' if solver == 'fitted' else QUICK_ONLY for rid, solver in solvers.items()}      # a kept check names its solver (evaluators.KEPT_BEFORE)
     rows = []
     for run in members:
         verdicts = {row['id']: row for row in (run.get('after') or run.get('before') or {}).get('verdicts', [])}
@@ -57,8 +60,10 @@ def compare(root, project: str, group: str) -> dict | None:
             vectors.append((vector + [float(row['steps'])], float(row['musts_failing'])))
         for index in pareto.non_dominated_sort(vectors)[0]:
             comparable[index]['pareto'] = True
-    return {'group': group, 'variants': rows, 'quantities': [{'id': rid, 'title': requirements[rid]['title'], 'way': way, 'quantity': requirements[rid]['quantity']} for rid, way in directions.items()],
-            'note': 'A variant is marked when no other beats it on every quantity above and on the number of edit steps. It is advice, not a decision.'}
+    return {'group': group, 'variants': rows, 'quantities': [{'id': rid, 'title': requirements[rid]['title'], 'way': way, 'quantity': requirements[rid]['quantity'],
+                           **({'stress_from': by[rid]} if rid in by else {})} for rid, way in directions.items()],
+            'note': 'A variant is marked when no other beats it on every quantity above and on the number of edit steps. It is advice, not a decision.'
+                    + (' Some stresses here are by Quick only, not checked: solve the variant you choose with Fitted before you rely on it.' if QUICK_ONLY in by.values() else '')}
 
 
 def supersede(root, project: str, applied: dict, by: str) -> list[str]:

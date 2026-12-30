@@ -224,6 +224,8 @@ export default {
   "Origin plane XZ (front)": "Origoplan XZ (fram)",
   "Origin plane YZ (right)": "Origoplan YZ (höger)",
   "Orientation gizmo": "Orienteringsindikator",
+  "How a part can move": "Hur en detalj kan röra sig",
+  "On the part selected in an assembly: an arrow for each way it can still slide, a ring for each axis it can still turn about, a grey dot when it is held. While a mate is added or edited they show on its part anyway.": "På detaljen som är vald i en sammanställning: en pil för varje håll den fortfarande kan glida åt, en ring för varje axel den fortfarande kan vridas kring, en grå prick när den hålls fast. Medan ett villkor läggs till eller ändras visas de ändå på dess detalj.",
   "How see-through a faded body is": "Hur genomskinlig en nedtonad kropp är",
   "Show the old place of moved parts": "Visa flyttade detaljers tidigare plats",
   "Ground shadow": "Markskugga",

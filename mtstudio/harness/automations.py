@@ -382,6 +382,11 @@ def _plugin_automations(root) -> list[dict]:
     return found
 
 
+def _solvers(workflow: dict, kept: dict) -> dict:
+    """The workflow with the solver of every check written down (evaluators.KEPT_BEFORE, KEPT_NOW)."""
+    return {**workflow, 'steps': [_evaluators().named(step, kept) if step.get('check') else step for step in workflow['steps']]}
+
+
 def workflows(root, project: str) -> list[dict]:
     """The project's own workflows and the enabled plugins' ones, each with `key`, `source` ('project' | 'plugin') and `enabled` for this project."""
     try:
@@ -391,7 +396,7 @@ def workflows(root, project: str) -> list[dict]:
     rows = []
     for raw in data.get('workflows') or []:
         try:
-            workflow = clean_workflow(raw)
+            workflow = _solvers(clean_workflow(raw), _evaluators().KEPT_BEFORE)
         except ValueError as error:
             rows.append({'id': str((raw or {}).get('id') or '?') if isinstance(raw, dict) else '?', 'name': str((raw or {}).get('name') or 'A damaged automation') if isinstance(raw, dict) else 'A damaged automation',
                          'enabled': False, 'trigger': 'manual', 'model': '', 'every_minutes': 0, 'steps': [], 'description': '', 'problem': str(error), 'key': '', 'source': 'project'})
@@ -421,7 +426,7 @@ def find(root, project: str, key: str) -> dict:
 
 def save_workflow(root, project: str, raw) -> dict:
     """A person adds or changes one of the project's workflows (by id). Returns it cleaned."""
-    workflow = clean_workflow(raw, known=known_steps())
+    workflow = _solvers(clean_workflow(raw, known=known_steps()), _evaluators().KEPT_NOW)
     data = _raw(root, project)
     rows = [row for row in data.get('workflows') or [] if not (isinstance(row, dict) and row.get('id') == workflow['id'])]
     if len(rows) >= MAX_WORKFLOWS:

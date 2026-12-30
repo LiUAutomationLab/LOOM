@@ -1391,7 +1391,7 @@ export const COMMAND_TABS = [
   // so saved ribbon choices hold. Mass is in Measure, Parameters in Review > Manage (and Design > Solid), Sweep in Review > What if.
   { id: 'sim_statics', label: 'Strength', panels: [
     { label: 'Strength', columns: 6, commands: [
-      { label: 'Solid stress', icon: 'Box', action: 'solid:check', tip: 'Stress, movement and natural frequency of solid parts under supports and loads on their faces, by finite elements: quickly on small cubes, or on a mesh fitted to the exact shape.', use: 'Use it on a solid part (a bracket, a plate, a shaft): pick the faces it is held by and the faces the load is on, then run.' },
+      { label: 'Solid stress', icon: 'Box', action: 'solid:check', tip: 'Stress, movement and natural frequency of solid parts under supports and loads on their faces, by finite elements: on a mesh fitted to the exact shape, or quickly and roughly on small cubes.', use: 'Use it on a solid part (a bracket, a plate, a shaft): pick the faces it is held by and the faces the load is on, then run.' },
       { label: 'Bending and yielding', icon: 'Spline', action: 'large:check', tip: 'Bends a solid part as far as the load takes it, puts the load on in steps and takes it off again: where the metal yields, movement against load, and the shape that stays. One solid part, no contact. With only a yield strength known, the metal does not harden.', use: 'Use it when a part bends visibly or Solid stress says it yields: pick the faces it is held by and the faces the load is on, then run. It takes minutes and needs Gmsh and CalculiX.' },
       { label: 'Buckling', icon: 'FoldVertical', action: 'buckling:check', tip: 'How many times this load a solid part can take before it suddenly folds, the shapes it folds to, and whether it yields first. One solid part, no contact. Real parts fold below this ideal load.', use: 'Use it on a slender or thin part that is pressed: pick the faces it is held by and the faces the load is on, then run. For a frame of members use Frame check. It needs Gmsh and CalculiX.' },
       { label: 'Frame check', icon: 'Activity', action: 'frame:check', tip: 'Supports and loads on a weldment frame: stress in each member, how far it bends, and the load that would buckle it, drawn on the model.', use: 'Use it on a frame of weldment members to see whether it holds a load: pick supports and loads, check Ready to run?, then run.' },
@@ -1430,6 +1430,7 @@ export const COMMAND_TABS = [
   { id: 'sim_motion', label: 'Dynamics', panels: [
     { label: 'Study', commands: [
       { label: 'Drop', icon: 'ArrowDownToLine', action: 'motion:drop', tip: 'Let the open model go just above a floor with its joints free: does it stand, roll or fall over, and how hard does it land?', use: 'Use it to test if a model stands, rolls, or falls when dropped onto a floor.' },
+      { label: 'Impact', icon: 'Zap', action: 'motion:impact', tip: 'The stress in a part when it hits the floor, as the last Drop run lets it land: where it is highest, the force of the floor over time, and a slow playback. Needs OpenCourant.', use: 'Use it to see whether a part survives a drop; for whether it stands or falls over, use Drop.' },
       { label: 'Sweep a joint', icon: 'RotateCw', action: 'motion:sweep', tip: 'Hold the base and drive one joint across its range: the torque each joint needs while it moves and when it is held still.', use: 'Use it to find the torque each joint needs while moving or held still, for contact checks use Part contact.' },
       { label: 'Motor', icon: 'Gauge', action: 'motion:motors', tip: 'Drive one joint with a motor at a speed and a torque limit: does it get there, how much torque does it give, and which parts touch on the way.', use: 'Use it to see whether a motor of a given torque can move a joint; for the torque a joint needs, use Sweep a joint.' },
       { label: 'Mass and balance', icon: 'Weight', action: 'inspect:properties', tip: 'Mass, centre of mass, size and moments of inertia of the model or a selected part.' },
@@ -1443,6 +1444,13 @@ export const COMMAND_TABS = [
       { label: 'Play flight', icon: 'Play', action: 'flight:play', tip: 'Throw the open model and watch it fly in the 3D view: set the throw speed and angle and how far the trailing edge is bent up.', use: 'Use it to visualize how the open model flies, adjusting throw speed, angle, and trailing edge bend.' },
       { label: 'Turns', icon: 'RotateCw', planned: true, tip: 'Roll and yaw, so a bent wing tip makes the plane turn. Planned.' },
       { label: 'Longest glide', icon: 'Target', planned: true, tip: 'Hand the flight distance to Optimise, to search for the best span, clip position and throw. Planned.' },
+    ] },
+  ] },
+  // Flow (2026-12-26): a fluid through a channel of one part, or slowly round one, solved by OpenFOAM on the server (mtstudio/studio/flow.py). Only what its known flows stand behind.
+  { id: 'sim_flow', label: 'Flow', panels: [
+    { label: 'Steady flow', commands: [
+      { label: 'Flow inside', icon: 'Droplets', action: 'motion:flow-in', tip: 'Water, air or your own fluid through the channel of one part: laminar in any channel, turbulent in a straight one. Gives the pressure loss, the speed all along, how the flow divides over the outlets and the force on the walls. You pick the inlet and the outlets, and the app finds the inner volume. Needs OpenFOAM.', use: 'Use it on a manifold, a nozzle or a cooling channel to see how much pressure the flow costs.' },
+      { label: 'Flow outside', icon: 'Wind', action: 'motion:flow-out', tip: 'The drag of one part in slow, calm flow, and a picture of the flow round it. Above the Reynolds number where such flow is steady it gives no drag and says why. Needs OpenFOAM.', use: 'Use it for small or slow things: a bead that sinks, a sensor in slow air. The drag of a car or a drone is turbulent, and it does not give that.' },
     ] },
   ] },
   // Production (Production audit 2026-12-18, P1): getting the model made. Prepare sets the shop and batch and shows what it costs and the route;
@@ -2043,7 +2051,7 @@ export const WORKSPACES = [
   // Analysis (2026-12-23): measuring and checking the model, right after Design, and since 2026-12-24 its strength and heat too; Review signs it off, Simulation moves it
   { id: 'analysis', group: 'work', label: 'Analysis', tabs: ['inspect', 'an_check', 'an_surface', 'sim_statics', 'an_thermal'] },
   { id: 'review', group: 'work', label: 'Review', tabs: ['model_check', 'drawing_check', 'make', 'manage', 'whatif', 'view'] },
-  { id: 'simulation', group: 'work', label: 'Simulation', tabs: ['sim_kinematics', 'sim_motion'] },
+  { id: 'simulation', group: 'work', label: 'Simulation', tabs: ['sim_kinematics', 'sim_motion', 'sim_flow'] },
   { id: 'optimise', group: 'work', label: 'Optimise', tabs: ['ag_act', 'opt_study', 'opt_run', 'opt_results'] },
   { id: 'robotics', group: 'work', label: 'Robotics', tabs: ['robo_robot', 'robo_kin', 'robo_manip', 'robo_program', 'robo_nav', 'robo_control', 'robo_sense', 'robo_twin', 'robo_learn'] },
   { id: 'production', group: 'work', label: 'Production', tabs: ['prod_build', 'prod_prepare', 'prod_cut', 'prod_machine', 'prod_print', 'prod_packaging', 'prod_decals'] },
@@ -2097,7 +2105,7 @@ export function agenticPages() {
 
 // The ribbon's actions that Ctrl+K lists. Model sizes and the display styles were missing, so a search for "Model sizes" found only "Close tab: Sizes" (2026-12-14).
 // Actions that need something picked first (module:, sketch:) and the view commands with their own rows stay out.
-const PALETTE_ACTIONS = /^(parameters:|inspect:|manage:|export:|pipes:|style:|rules:|dimensions$|projection$|setting:graphics\.|setting:layout\.nav|motion:(clashes|sweep|drop)$)/;
+const PALETTE_ACTIONS = /^(parameters:|inspect:|manage:|export:|pipes:|style:|rules:|dimensions$|projection$|setting:graphics\.|setting:layout\.nav|motion:(clashes|sweep|drop|impact|flow-in|flow-out)$)/;
 
 export function ribbonActions() {
   const seen = new Set(), out = [];

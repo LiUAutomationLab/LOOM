@@ -97,11 +97,45 @@ export function snapToLines(point, lines) {
 }
 
 // ---- Solid stress (audit SIM-042): the same panel on a voxel finite element answer ----
-export const SOLVERS = [['quick', 'Quick: cubes, seconds'], ['fitted', 'Fitted mesh: exact shape, slower']];
+export const SOLVERS = [['fitted', 'Fitted mesh: exact shape, a minute or so'], ['quick', 'Quick: cubes, seconds, rough']];      // the first is what a new study starts on
+export const QUICK_NOTE = 'The peak stress at holes, fillets and curved faces can be well off with Quick: 16 % too low and 12 % too high in our tests. Use Fitted mesh for a stress to rely on.';
+
+const NO_FITTED = 'Fitted cannot solve this part as it is. Use the Quick solver for a first look, or take small details out of the model.';
+/** Why Fitted cannot run, from the server's English, in the person's language; other words come through as they are. */
+export function whyNot(said = '') {
+  const many = /^It needs about ([\d,]+) elements and ([\d,]+) is the most, because of its many small faces\./.exec(said), missing = /^The fitted mesh needs (.+) on this computer\. Use the Quick solver, or install it \(see the user guide\)\.$/.exec(said);
+  if (missing) return t('The fitted mesh needs {programs} on this computer. Use the Quick solver, or install it (see the user guide).', { programs: missing[1] });
+  const first = many ? t('It needs about {n} elements and {most} is the most, because of its many small faces.', { n: many[1], most: many[2] }) : said.replace(NO_FITTED, '').trim();
+  return said.includes(NO_FITTED) ? `${first} ${t(NO_FITTED)}` : first;
+}
+
+/** About how long a Fitted run takes, from the server's { least, minutes }. */
+export function timeText({ least, minutes }) {
+  if (minutes < 1) return t('Takes less than a minute.');
+  const from = Math.max(1, Math.round(least)), to = Math.ceil(minutes);
+  if (to === 1) return t('Takes about a minute.');
+  return from >= to ? t('Takes about {n} minutes.', { n: to }) : t('Takes about {from} to {to} minutes.', { from, to });
+}
 
 /** Said when the peak stress of a fitted run still moves between the two meshes, or is at the edge of a support. */
-export const changeText = summary => summary.peak_at_support && Math.abs(summary.peak_change) <= 0.05 ? 'The peak stress is at a support, where it has no true value. Read the stress a little away from it.'
-  : `The peak stress has not settled: it changed by ${Math.abs(summary.peak_change * 100).toFixed(0)} % between the two meshes (limit 5 %). Do not rely on it yet; the notes say why.`;
+export function changeText(summary) {
+  const n = Math.abs(summary.peak_change * 100).toFixed(0), moving = Math.abs(summary.peak_change) > 0.05, kind = summary.peak_kind || (summary.peak_at_support ? 'support' : '');
+  if (kind === 'support') return (moving ? `${t('The peak stress changed by {n} % between the two meshes.', { n })} ` : '') + t('The peak is at the edge of a support, where it has no true value. A finer mesh only makes it higher. Read the stress away from it.');
+  if (kind === 'corner') return (moving ? `${t('The peak stress changed by {n} % between the two meshes.', { n })} ` : '') + t('The peak is at a sharp inside corner, which has no true value. Round the corner in the model, or read the stress away from it.');
+  if (kind === 'mesh') return t('The peak stress changed by {n} % between the two meshes (limit 5 %): the mesh is too coarse there. Give a smaller element size before you rely on it.', { n });
+  return `The peak stress has not settled: it changed by ${n} % between the two meshes (limit 5 %). Do not rely on it yet; the notes say why.`;      // a run from before the reason was kept
+}
+
+/** Why the cubes of a Quick run are wrong for this part. */
+export const coarseText = row => row.kind === 'wall' ? t('The walls are about {wall} mm thick and the cubes are {cube} mm, so fewer than two fit through a wall. Stress and movement can be several times off. Use Fitted mesh.', row)
+  : row.more ? t('The cubes fill {percent} % more than the part, so the movement is off as well. Use Fitted mesh.', row) : t('The cubes fill {percent} % less than the part, so the movement is off as well. Use Fitted mesh.', row);
+
+/** The life at the most stress away from supports and corners, beside the one that cannot be used. */
+export function awayLife({ away }) {
+  const vars = { mpa: stressText(away.mpa), life: Number(away.life_cycles).toPrecision(2) };
+  return (away.life_cycles === null ? t('Away from supports and corners, at {mpa} MPa: no limit (below the endurance limit).', vars) : t('Away from supports and corners, at {mpa} MPa: {life} cycles.', vars))
+    + ` ${t('This does not cover the support or the corner itself, where cracks often start.')}` + (away.settled ? '' : ` ${t('This stress has not settled either.')}`);
+}
 
 export const SOLID_SHOW = [['stress', 'Stress (von Mises)'], ['deformed', 'Deformed shape']];
 

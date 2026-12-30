@@ -306,7 +306,7 @@ function Scene3D({
   const weldsShown = useSetting('graphics.welds');
   const notesShown = [useSetting('graphics.holeNotes'), useSetting('graphics.toleranceNotes'), useSetting('graphics.finishNotes')];      // DM-149
   const sizesShown = useSetting('graphics.dimensions');      // DM-103
-  const aoOn = useSetting('graphics.ao'), axesOn = useSetting('graphics.axes'), orbitPerspective = useSetting('nav.orbitPerspective'), preset = useSetting('graphics.preset'), gizmoOn = useSetting('graphics.gizmo'), gizmoRef = useRef(null), gridOn = useSetting('graphics.grid'), projection = useSetting('graphics.projection'), shadowOn = useSetting('graphics.groundShadow'), fpsOn = useSetting('graphics.fps'), visualStyle = useSetting('graphics.visualStyle'), featureColours = useSetting('graphics.featureColours'), fadeOthers = useSetting('design.ghostOthers') === 'faded';
+  const aoOn = useSetting('graphics.ao'), axesOn = useSetting('graphics.axes'), orbitPerspective = useSetting('nav.orbitPerspective'), preset = useSetting('graphics.preset'), gizmoOn = useSetting('graphics.gizmo'), freedomOn = useSetting('graphics.freedom'), gizmoRef = useRef(null), gridOn = useSetting('graphics.grid'), projection = useSetting('graphics.projection'), shadowOn = useSetting('graphics.groundShadow'), fpsOn = useSetting('graphics.fps'), visualStyle = useSetting('graphics.visualStyle'), featureColours = useSetting('graphics.featureColours'), fadeOthers = useSetting('design.ghostOthers') === 'faded';
   const [fps, setFps] = useState(0), [anglesOpen, setAnglesOpen] = useState(false);   // the spin and tilt control that opens from the small view button
   const [orbitPivot, setOrbitPivot] = useState(null);
   const lastStats = useRef(null);
@@ -593,7 +593,7 @@ function Scene3D({
         if (!move?.from || !move?.to || !(move.distance > 0)) continue;
         const a = new THREE.Vector3(...scenePoint(move.from)), b = new THREE.Vector3(...scenePoint(move.to)), length = a.distanceTo(b);
         if (!(length > 0)) continue;
-        const arrow = new THREE.ArrowHelper(b.clone().sub(a).normalize(), a, length, move.changed ? 0xd98c1f : 0x3a7bd5, Math.min(length * 0.25, length), Math.min(length * 0.12, length * 0.5));
+        const arrow = new THREE.ArrowHelper(b.clone().sub(a).normalize(), a, length, move.changed ? 0xd98c1f : 0x3a7bd5, Math.min(length * 0.25, viewHeight() * 0.022), Math.min(length * 0.12, viewHeight() * 0.01));   // the head stays small on a long move
         arrow.traverse(item => { item.raycast = () => {}; item.renderOrder = 7; if (item.material) { item.material.depthTest = false; item.material.transparent = true; } });
         group.add(arrow);
       }
@@ -1067,7 +1067,7 @@ function Scene3D({
       if (!flipArrow.visible) return;
       flipArrow.position.copy(flipAt.position);
       flipArrow.setDirection(flipAt.direction.clone().multiplyScalar(flipState.flip ? -1 : 1));
-      flipArrow.setLength(flipAt.length, flipAt.length * 0.3, flipAt.length * 0.16);
+      flipArrow.setLength(flipAt.length, flipAt.length * 0.2, flipAt.length * 0.09);
     };
     const onFlipState = event => {
       flipState = event.detail || null;
@@ -1903,7 +1903,7 @@ function Scene3D({
       showGlow(found);
       const bend = pickArrow === 'flange' ? flangeDirection(found) : null;
       flangeArrow.visible = Boolean(bend);
-      if (bend) { const length = viewHeight() * 0.12; flangeArrow.position.copy(found.scene); flangeArrow.setDirection(bend); flangeArrow.setLength(length, length * 0.3, length * 0.16); }
+      if (bend) { const length = viewHeight() * 0.12; flangeArrow.position.copy(found.scene); flangeArrow.setDirection(bend); flangeArrow.setLength(length, length * 0.2, length * 0.09); }
       snapDot.scale.setScalar(viewHeight() * 0.0085); snapDot.quaternion.copy(camera.quaternion);
       renderer.domElement.style.cursor = found ? 'crosshair' : 'default';
       const label = found ? `${found.kind} ${found.point.map(c => c.toFixed(4)).join(' ')}` : '';
@@ -3055,7 +3055,7 @@ function Scene3D({
           <div className="menu-head">Graphics</div>
           <label className="menu-select"><span>Preset</span><select value={preset} onChange={event=>updateSetting('graphics.preset',event.target.value)}><option value="performance">Performance</option><option value="quality">Quality</option><option value="custom">Custom</option></select></label>
           <div className="menu-head">Show</div>
-          {[['graphics.grid','Grid',gridOn,Grid3x3],['graphics.groundShadow','Ground shadow',shadowOn,Sun],['graphics.ao','Ambient occlusion',aoOn,Contrast],['graphics.axes','Axis lines',axesOn,Axis3d],['graphics.gizmo','Orientation gizmo',gizmoOn,Move3d]].map(([id,label,on,Icon])=><button key={id} role="menuitemcheckbox" aria-checked={on} type="button" className={on?'chosen':''} onClick={()=>updateSetting(id,!on)}><Icon size={15}/>{label}<span className="menu-check">{on && <Check size={14}/>}</span></button>)}
+          {[['graphics.grid','Grid',gridOn,Grid3x3],['graphics.groundShadow','Ground shadow',shadowOn,Sun],['graphics.ao','Ambient occlusion',aoOn,Contrast],['graphics.axes','Axis lines',axesOn,Axis3d],['graphics.gizmo','Orientation gizmo',gizmoOn,Move3d],['graphics.freedom','How a part can move',freedomOn,Orbit]].map(([id,label,on,Icon])=><button key={id} role="menuitemcheckbox" aria-checked={on} type="button" className={on?'chosen':''} onClick={()=>updateSetting(id,!on)}><Icon size={15}/>{label}<span className="menu-check">{on && <Check size={14}/>}</span></button>)}
           {(renderData.meshes || []).some(isWeld) && <label className="menu-select"><span>Welds</span><select value={weldsShown} onChange={event=>updateSetting('graphics.welds',event.target.value)}><option value="full">Full beads</option><option value="line">Lines</option><option value="hidden">Hidden</option></select></label>}
           <div className="menu-head">Sizes on the model</div>
           {[['none','None'],['feature','Selected feature'],['all','All'],['drawing','What a drawing needs']].map(([id,label])=><button key={id} role="menuitemradio" aria-checked={sizesShown===id} type="button" className={sizesShown===id?'chosen':''} onClick={()=>updateSetting('graphics.dimensions',id)}><Ruler size={15}/>{label}<span className="menu-check">{sizesShown===id && <Check size={14}/>}</span></button>)}

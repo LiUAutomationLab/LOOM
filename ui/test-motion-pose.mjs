@@ -56,5 +56,5 @@ test('the load plot scales both curves to the largest load', () => {
 });
 
 test('Simulation has the tabs Kinematics and Dynamics', () => {
-  assert.deepEqual(WORKSPACES.find(space => space.id === 'simulation').tabs, ['sim_kinematics', 'sim_motion']);
+  assert.deepEqual(WORKSPACES.find(space => space.id === 'simulation').tabs, ['sim_kinematics', 'sim_motion', 'sim_flow']);
 });

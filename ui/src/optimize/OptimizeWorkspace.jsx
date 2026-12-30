@@ -8,7 +8,8 @@ import { formatVolume } from '../format.js';
 import { optimiseTarget, setOptimiseTarget, subscribeOptimiseTarget, takePendingSweep } from './optimizeTarget.js';
 import { fileName, projectGroups, recentModels, studyNote } from './optimizeStart.js';
 import { readRecent } from '../workspaceMemory.js';
-import { ALGORITHMS, ALGORITHM_NOTES, CLASS_LABEL, DOE_METHODS, ONE_GOAL, SEEDLESS, bestDesign, columns, configurationOf, defaultStudy, designAssignments, designClass, designsCsv, doeCount, exportName, extraSeconds, formatNumber, formatSeconds, mergeRun, responseGroups, responseInfo, shownInput, sourceLabel, startRange, studyProblems, totalDesigns, unitsFor, valueOf } from './optimizeModel.js';
+import { BeforeRun, FittedChoice, FittedTable } from './FittedResult.jsx';
+import { FITTED_USUAL, QUICK_RUN, QUICK_TABLE, beforeRun, bestOf, fittedSaid, solvedBy, solvedText, usesQuick, ALGORITHMS, ALGORITHM_NOTES, CLASS_LABEL, DOE_METHODS, ONE_GOAL, SEEDLESS, columns, configurationOf, defaultStudy, designAssignments, designClass, designsCsv, doeCount, exportName, extraSeconds, formatNumber, formatSeconds, mergeRun, responseGroups, responseInfo, shownInput, sourceLabel, startRange, studyProblems, totalDesigns, unitsFor, valueOf } from './optimizeModel.js';
 import { CheckPanel, CompareRuns, DecisionPanel, HowSure, Margins, RunBar, StoppedBanner } from './RunPanels.jsx';
 import { keepSession, sendPreview, sessionOf } from './optimizeSession.js';
 import PanelHandle from '../PanelHandle.jsx';
@@ -170,6 +171,7 @@ function Setup({ study, setStudy, info, designs, section, setSection, locked, so
       {method !== 'none' && <Field label={t('After designs with no gain (empty: never)')}><input type="number" min="1" value={algo.patience ?? ''} onChange={e => setAlgo({ patience: e.target.value === '' ? undefined : num(e.target.value) })} {...dis} /></Field>}
       <Field label={t('Designs built side by side')}><select value={algo.parallel || 1} onChange={e => setAlgo({ parallel: Number(e.target.value) })} {...dis}>{[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}</select></Field>
       {(algo.parallel || 1) > 1 && <p className="opt-hint">{t('Each design builds in its own worker process. Starting the workers takes a few seconds, so this pays off on runs of dozens of designs or more (the Table: 48 designs in 13 s with 4, 22 s with 1). Each worker holds its own copy of the model in memory.')}</p>}
+      {usesQuick(study) && <FittedChoice value={{ ...FITTED_USUAL, ...(study.fitted || {}) }} onChange={fitted => set('fitted', fitted)} dis={dis} />}
       <CheckPanel sourcePath={sourcePath} study={study} setProblems={setProblems} />
     </Section>
   </div>;
@@ -254,7 +256,7 @@ function Flow({ study, run, sourcePath, setSection }) {
   </div>;
 }
 
-function DesignTable({ study, designs, selected, onSelect, onExport, saveStudy = null }) {
+function DesignTable({ study, run, designs, selected, onSelect, onExport, saveStudy = null }) {
   const cols = columns(study), [sort, setSort] = useState({ key: 'id', dir: 1 }), [onlyFront, setOnlyFront] = useState(false);
   const rows = useMemo(() => {
     const list = onlyFront ? designs.filter(d => designClass(d) === 'front') : designs;
@@ -264,13 +266,14 @@ function DesignTable({ study, designs, selected, onSelect, onExport, saveStudy =
   const show = (d, c) => c.key === 'kind' ? (d.kind === 'doe' || d.kind === 'verify' ? t(sourceLabel(d)) : t('Gen {n}', { n: d.generation })) : choiceOf(c.key) ? shownInput(choiceOf(c.key), d) : typeof valueOf(d, c.key) === 'number' ? formatNumber(valueOf(d, c.key)) : (valueOf(d, c.key) ?? '–');
   return <div className="opt-table-wrap">
     <div className="opt-controls"><label className="opt-check"><input type="checkbox" checked={onlyFront} onChange={e => setOnlyFront(e.target.checked)} />{t('Pareto front only')}</label><span className="opt-hint">{t('{shown} of {n} designs', { shown: rows.length, n: designs.length })}</span>
+      {usesQuick(study) && run?.fitted?.mode !== 'every' && study.fitted?.mode !== 'every' && <span className="opt-hint" role="note">{t(run?.fitted?.rows?.length ? QUICK_TABLE : QUICK_RUN)}</span>}
       <button className="button" onClick={() => onExport('csv')} title={t('Download every design with its inputs and responses, for Excel, MATLAB or Python')}><FileSpreadsheet size={14} />{t('Export CSV')}</button>
       <button className="button" onClick={() => onExport('report')} title={t('Download a report of this run as a web page; print it to PDF from the browser')}><Printer size={14} />{t('Report')}</button>
       <button className="button" onClick={() => onExport('document')} title={t('Write a report document into the project\'s Documents (MT), with the best designs and every limit')}><FileText size={14} />{t('Report document')}</button>{saveStudy}</div>
-    <div className="opt-scroll"><table className="opt-table"><thead><tr><th>{t('Status')}</th>{cols.map(c => <th key={c.key} className={c.group} aria-sort={sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
+    <div className="opt-scroll"><table className="opt-table"><thead><tr><th>{t('Status')}</th>{usesQuick(study) && <th>{t('Stress from')}</th>}{cols.map(c => <th key={c.key} className={c.group} aria-sort={sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
       <button onClick={() => setSort(s => ({ key: c.key, dir: s.key === c.key ? -s.dir : 1 }))}>{c.group === 'meta' ? t(c.label) : c.label}{sort.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>)}</tr></thead>
       <tbody>{rows.map(d => { const cls = designClass(d); return <tr key={d.id} className={d.id === selected ? 'selected' : ''} onClick={() => onSelect(d.id)} title={d.error || ''}>
-        <td><span className={`opt-badge c-${cls}`}>{t(CLASS_LABEL[cls])}</span></td>{cols.map(c => <td key={c.key} className={c.group}>{show(d, c)}</td>)}</tr>; })}</tbody></table></div>
+        <td><span className={`opt-badge c-${cls}`}>{t(CLASS_LABEL[cls])}</span></td>{usesQuick(study) && <td>{d.id === run?.fitted?.winner ? <b>{t('Winner')} · </b> : null}{solvedText(solvedBy(run, d.id))}</td>}{cols.map(c => <td key={c.key} className={c.group}>{show(d, c)}</td>)}</tr>; })}</tbody></table></div>
   </div>;
 }
 
@@ -373,14 +376,28 @@ function OptimizeStudy({ sourcePath, openPath, modelSource, onChange, setProblem
   }, [sourcePath]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const running = run && (run.state === 'pending' || run.state === 'running');
-  const start = async () => {
+  const [asking, setAsking] = useState(null);   // what is said and asked before a run with stresses: thin walls, a long time
+  useEffect(() => setAsking(null), [study, sourcePath]);
+  const start = async (fitted = null, agreed = false) => {
     setBusy(true);
     try {
-      const { id } = await api('/api/optimization/start', { method: 'POST', body: JSON.stringify({ study: { ...study, model: sourcePath } }) });
+      const wanted = { ...study, model: sourcePath, ...(fitted ? { fitted: { ...FITTED_USUAL, ...(study.fitted || {}), ...fitted } } : {}) };
+      if (!agreed && usesQuick(study)) {
+        const { found } = await api('/api/optimization/outlook', { method: 'POST', body: JSON.stringify({ study: wanted }) });
+        if (beforeRun(found).ask) { setAsking(found); return; }
+      }
+      setAsking(null);
+      const { id } = await api('/api/optimization/start', { method: 'POST', body: JSON.stringify({ study: wanted, long: agreed }) });
       clearPreview(); setSelected(null); setRun(null); setView(v => (v === 'workflow' ? 'history' : v)); follow(id); refreshRuns().catch(() => {});
     } catch (e) { setProblems?.([e.message]); } finally { setBusy(false); }
   };
   const runStudyNow = () => { if (running) return; if (problems.length) setProblems?.(problems); else start(); };
+  const checkFitted = async (long = false) => {   // the best designs of a run that ended, solved again with Fitted
+    const usual = { ...FITTED_USUAL, ...(run.study.fitted || {}), ...(study.fitted || {}) };
+    setBusy(true);
+    try { const { id } = await api('/api/optimization/fitted', { method: 'POST', body: JSON.stringify({ id: run.id, path: sourcePath, count: usual.count, most: usual.most, long }) }); follow(id); }
+    catch (e) { if (!long && /Confirm it first/.test(e.message)) { if (window.confirm(`${e.message}\n\n${t('Run it anyway?')}`)) checkFitted(true); } else setProblems?.([e.message]); } finally { setBusy(false); }
+  };
   const cancel = () => api('/api/optimization/cancel', { method: 'POST', body: JSON.stringify({ id: run.id, path: sourcePath }) }).then(() => setRun(r => (r ? { ...r, stopping: true } : r))).catch(e => setProblems?.([e.message]));
   const resume = async (extra, force = false) => {
     try {
@@ -449,8 +466,9 @@ function OptimizeStudy({ sourcePath, openPath, modelSource, onChange, setProblem
   }, [selected, running]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectBest = () => {
-    const best = bestDesign(run?.designs || [], run?.study || study, weights);
-    if (best) { setSelected(best.id); setNotice?.(t('Design {id} is the best feasible design so far.', { id: best.id })); } else setNotice?.(t('No feasible design yet. Run the study first.'));
+    const { design: best, by } = run ? bestOf(run, weights) : { design: null, by: '' };
+    if (best) { setSelected(best.id); setNotice?.(by === 'quick' ? t('Design {id} is the best by Quick only. It is not checked with Fitted.', { id: best.id }) : by === 'fitted' ? t('Design {id} is the winner: the best of those checked with Fitted.', { id: best.id }) : t('Design {id} is the best feasible design so far.', { id: best.id })); }
+    else if (by === 'none') setNotice?.(fittedSaid(run.fitted).join(' ')); else setNotice?.(t('No feasible design yet. Run the study first.'));
   };
   const openHere = () => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: sourcePath, view: 'optimize' } }));
   const makeReport = () => api('/api/optimization/report', { method: 'POST', body: JSON.stringify({ id: run.id, path: sourcePath, weights }) })
@@ -458,7 +476,7 @@ function OptimizeStudy({ sourcePath, openPath, modelSource, onChange, setProblem
   const exportRun = kind => {
     if (!run?.designs?.length) { setNotice?.(t('Nothing to export yet. Run the study first.')); return; }
     const stem = exportName(sourcePath, run.study, run.id);
-    if (kind === 'csv') { saveText('﻿' + designsCsv(run.study, run.designs), stem + '.csv', 'text/csv;charset=utf-8'); setNotice?.(t('Saved {stem}.csv: {designs} designs.', { stem, designs: run.designs.length })); }
+    if (kind === 'csv') { saveText('﻿' + designsCsv(run.study, run.designs, run.fitted), stem + '.csv', 'text/csv;charset=utf-8'); setNotice?.(t('Saved {stem}.csv: {designs} designs.', { stem, designs: run.designs.length })); }
     else if (kind === 'document') makeReport();
     else { saveText(runReport({ run, info, modelName: sourcePath.split('/').pop() }), stem + '-report.html', 'text/html;charset=utf-8'); setNotice?.(t('Saved {stem}-report.html. Open it in a browser and print it to get a PDF.', { stem })); }
   };
@@ -523,7 +541,7 @@ function OptimizeStudy({ sourcePath, openPath, modelSource, onChange, setProblem
   const shown3d = preview.id === chosen?.id ? preview.state : 'off';
   const values = chosen ? [...runStudy.variables.map(v => `${v.name} = ${shownInput(v, chosen)}`), ...runStudy.objectives.map(o => `${o.response} = ${formatNumber(chosen.outputs?.[o.response])}`)].join(' · ') : '';
   const applyWhy = !here ? t('Open this study\'s model to apply a design') : !chosen ? t('Choose a design first: a row of the table, a point of a chart, or Select best') : chosen.status !== 'ok' ? t('This design could not be built') : !onApplyDesign ? t('Finish the current edit first') : t('Write these values into the model as an unsaved change');
-  const folded = !hasDesigns && view !== 'workflow';   // nothing to show yet: only the bar with Run, so the model keeps the room
+  const folded = !hasDesigns && view !== 'workflow' && !asking;   // nothing to show yet: only the bar with Run, so the model keeps the room
   return <div className={`opt-root opt-strip${folded ? ' folded' : ''}`} ref={studyRoot} role="region" aria-label={t('Optimisation results')}>
     {!folded && <PanelHandle across panel={height} direction={-1} label={t('Height of the results')} />}
     <header className="opt-bar">
@@ -537,6 +555,7 @@ function OptimizeStudy({ sourcePath, openPath, modelSource, onChange, setProblem
     {hasDesigns && <div className="opt-chosen" role="group" aria-label={t('Chosen design')}>
       {chosen ? <>
         <strong>{t('Design {id}', { id: chosen.id })}</strong><span className={`opt-badge c-${designClass(chosen)}`}>{t(CLASS_LABEL[designClass(chosen)])}</span>
+        {solvedBy(run, chosen.id) && <span className="opt-badge">{chosen.id === run.fitted?.winner ? `${t('Winner')} · ` : ''}{solvedText(solvedBy(run, chosen.id))}</span>}
         <span className="opt-chosen-values" title={values}>{values}</span>
         {chosen.status === 'ok' && here && <span className="opt-chosen-state" role="status">
           {running ? t('Previews wait until the run ends') : shown3d === 'building' ? t('Building it to show it…') : shown3d === 'shown' ? <b>{t('Shown in 3D, not applied')}</b> : shown3d === 'error' ? <span className="err" title={preview.message}>{t('Could not be shown in 3D')}</span> : isApplied(chosen) ? <b>{t('Applied to the model')}</b> : t('Not shown in 3D')}</span>}
@@ -553,13 +572,14 @@ function OptimizeStudy({ sourcePath, openPath, modelSource, onChange, setProblem
       <main className="opt-main">
         {!here && <p className="opt-study-note" role="status"><span>{t('This study runs on {model}, but the 3D view shows {other}.', { model: sourcePath.split('/').pop(), other: openPath ? openPath.split('/').pop() : t('no model') })}</span> <button type="button" className="button" onClick={openHere}>{t('Open {name}', { name: sourcePath.split('/').pop() })}</button></p>}
         {problems.length > 0 && <ul className="opt-problems" role="alert">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
+        {asking && !running && <BeforeRun found={asking} onRun={() => start(asking.missing ? { mode: 'off' } : null, true)} onEvery={() => start({ mode: 'every' }, true)} onQuick={() => start({ mode: 'off' }, true)} onCancel={() => setAsking(null)} />}
         {stoppedEarly && <StoppedBanner key={run.id} run={run} onContinue={extra => resume(extra)} onDelete={removeRun} onKeep={() => setDismissed(d => ({ ...d, [run.id]: true }))} />}
         {run?.stale && !running && <p className="opt-banner warn" role="status">{t('The model changed since this run measured its designs: the numbers may no longer match it. Run again (designs that are the same are not built twice).')}</p>}
         {studyNote && <p className="opt-study-note" role="status">{studyNote} <button type="button" className="button" onClick={() => setStudyNote('')}>{t('Dismiss')}</button></p>}
         {!hasDesigns && <p className="opt-empty">{t('No results yet. Set the study up in the Study tab of the Browser, then press Run.')} <InfoTip about={t('a run')}>{t('The DOE samples the design space; then the optimiser, if one is chosen, searches for better designs. Each design rebuilds the model\'s solids and measures them.')}</InfoTip></p>}
         {view === 'workflow' && <Flow study={study} run={run} sourcePath={sourcePath} setSection={openSection} />}
-        {hasDesigns && view === 'workflow' && <Summary study={runStudy} designs={designs} onSelect={d => { setSelected(d); setView('table'); }} />}
-        {hasDesigns && view === 'table' && <DesignTable study={runStudy} designs={designs} selected={selected} onSelect={setSelected} onExport={exportRun}
+        {hasDesigns && view === 'workflow' && <Summary study={runStudy} run={run} designs={designs} onSelect={d => { setSelected(d); setView('table'); }} />}
+        {hasDesigns && view === 'table' && <DesignTable study={runStudy} run={run} designs={designs} selected={selected} onSelect={setSelected} onExport={exportRun}
           saveStudy={<SaveStudyButton workspace="optimise" path={sourcePath} run={run?.id} className="button" disabled={running} />} />}
         {hasDesigns && view === 'table' && !running && <CompareRuns sourcePath={sourcePath} run={run} runs={runs} />}
         {hasDesigns && view === 'scatter' && <Scatter {...chart} />}
@@ -592,23 +612,29 @@ function OptimizeStudy({ sourcePath, openPath, modelSource, onChange, setProblem
               {preview.difference?.not_compared > 0 && <> {t('Bodies not compared (made by a pattern or a library class):')} {preview.difference.not_compared}.</>}</td></tr></tfoot>
           </table>}
         </section>}
-        <DecisionPanel study={runStudy} designs={designs} weights={weights} setWeights={setWeights} selected={selected} onSelect={setSelected} info={info} galleryOpen={here} />
+        {usesQuick(runStudy) && run?.purpose !== 'robust' && runStudy.purpose !== 'robust' && <section className="opt-decision" aria-label={t('Checked with Fitted')}>
+          <h3>{t('Checked with Fitted')}</h3>
+          <FittedTable found={run.fitted} names={runStudy.responses.filter(name => name.startsWith('chk_structure_solid__'))} selected={selected} onSelect={setSelected} />
+          {!running && (!run.fitted || run.fitted.state === 'stopped' || run.fitted.state === 'failed') && <>{!run.fitted && <p className="opt-hint">{t('No design of this run is checked: the numbers are by Quick only.')}</p>}
+            <button type="button" className="button" disabled={busy} onClick={() => checkFitted()}>{t('Check the best designs with Fitted')}</button></>}</section>}
+        <DecisionPanel run={run} study={runStudy} designs={designs} weights={weights} setWeights={setWeights} selected={selected} onSelect={setSelected} info={info} galleryOpen={here} />
       </aside>}
     </div>
     {host && createPortal(<Setup study={study} setStudy={setStudy} info={info} designs={designs} section={section} setSection={setSection} locked={running} sourcePath={sourcePath} setProblems={setProblems} />, host)}
   </div>;
 }
 
-function Summary({ study, designs, onSelect }) {
+function Summary({ study, run, designs, onSelect }) {
   const front = designs.filter(d => designClass(d) === 'front');
   const infeasible = designs.filter(d => d.status === 'ok' && !d.feasible).length, failed = designs.filter(d => d.status !== 'ok').length;
-  const best = study.objectives.length === 1 && front.length ? front[0] : null;
+  const { design: found, by } = bestOf(run), best = by ? found : study.objectives.length === 1 && front.length ? front[0] : null;
   return <section className="opt-summary" aria-label={t('Result summary')}>
     <div className="opt-stat"><b>{designs.length}</b><span>{t('designs')}</span></div>
     <div className="opt-stat"><b>{front.length}</b><span>{t('on the Pareto front')}</span></div>
     <div className="opt-stat"><b>{infeasible}</b><span>{t('break a constraint')}</span></div>
     <div className="opt-stat"><b>{failed}</b><span>{t('failed to build')}</span></div>
-    {best && <button className="button" onClick={() => onSelect(best.id)}>{t('Best design: {id}', { id: best.id })} · {study.objectives[0].response} = {formatNumber(best.outputs[study.objectives[0].response])}</button>}
+    {best && <button className="button" onClick={() => onSelect(best.id)}>{by === 'fitted' ? t('Winner, checked with Fitted: {id}', { id: best.id }) : by === 'quick' ? t('Best by Quick only: {id}', { id: best.id }) : t('Best design: {id}', { id: best.id })} · {study.objectives[0].response} = {formatNumber(((by === 'fitted' && run.fitted.rows.find(row => row.design === best.id)?.fitted) || best.outputs)[study.objectives[0].response])}</button>}
+    {by === 'none' && <span className="opt-hint">{fittedSaid(run.fitted).join(' ')}</span>}
   </section>;
 }
 

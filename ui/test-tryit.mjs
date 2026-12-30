@@ -57,13 +57,13 @@ test('sliders read in the units of the parameter', () => {
 });
 
 test('Moving by hand is the first group of Kinematics, the first tab of Simulation, and no button opens a model', () => {
-  assert.deepEqual(WORKSPACES.find(space => space.id === 'simulation').tabs, ['sim_kinematics', 'sim_motion']);
+  assert.deepEqual(WORKSPACES.find(space => space.id === 'simulation').tabs, ['sim_kinematics', 'sim_motion', 'sim_flow']);
   const motion = COMMAND_TABS.find(tab => tab.id === 'sim_kinematics').panels, dynamics = COMMAND_TABS.find(tab => tab.id === 'sim_motion');
   assert.deepEqual(motion.map(panel => panel.label), ['By hand', 'Over time', 'Interference']);
   assert.deepEqual([dynamics.label, ...dynamics.panels.map(panel => panel.label)], ['Dynamics', 'Study', 'Forces', 'Flight']);
   assert.equal(dynamics.panels[0].commands.find(command => command.label === 'Motor').action, 'motion:motors');   // a motor run works in the panel
   const labels = COMMAND_TABS.filter(tab => ['sim_statics', 'an_thermal', 'sim_kinematics', 'sim_motion'].includes(tab.id)).flatMap(tab => tab.panels).flatMap(panel => panel.commands).map(command => command.label);
-  assert.deepEqual(['Nonlinear', 'Impact', 'Flow'].filter(label => labels.includes(label)), []);   // hidden until they work
+  assert.deepEqual(['Nonlinear'].filter(label => labels.includes(label)), []);   // hidden until they work
   assert.deepEqual(motion[0].commands.map(command => command.action), ['motion:try:explode', 'motion:try:move', 'motion:try:reset']);
   assert.ok(!COMMAND_TABS.some(tab => tab.id.startsWith('sim_') && tab.panels.some(panel => panel.commands.some(command => /example/.test(command.action || '')))));
 });

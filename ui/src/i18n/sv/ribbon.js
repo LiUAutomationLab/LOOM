@@ -1360,4 +1360,9 @@ export default {
   "Joint forces": "Ledkrafter",
   "Loads": "Laster",
   "Springs and dampers": "Fjädrar och dämpare",
+  "Impact": "Stöt",
+  "Flow": "Strömning",
+  "Steady flow": "Jämn strömning",
+  "Flow inside": "Strömning inuti",
+  "Flow outside": "Strömning utanför",
 };

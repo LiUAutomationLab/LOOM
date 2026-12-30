@@ -1,6 +1,7 @@
 // A small DOF triad in 3D on the selected part of an assembly (Audit AS-013 round 3, 2026-12-09), as Onshape draws one: a double arrow for
 // each way the part may still slide and a ring for each axis it may still turn about, at the part's middle; a grey dot when nothing is left.
 // The Browser already says it in words ("1 DOF left: turns about Z", mateFreedom.js); this is the same reading drawn where the part is.
+// Off until View options > How a part can move is on (2026-12-27); while a mate's panel is open it stands on that mate's part anyway.
 // What moves the part comes from the Browser's assembly reading (BrowserTree sends `mt-assembly-motions`): the mate that made the body (a
 // module of its call chain), or the part's state (fixed, free) when no mate did.
 import * as THREE from 'three';
@@ -8,6 +9,7 @@ import { bodyModules } from './sceneContext.js';
 import { heldFreedom } from './mateRank.js';
 import { holdsOnly, tickedWays } from './mateFreedom.js';
 import { countedMotions } from './countedFreedom.js';
+import { getValues } from './settings.js';
 
 const word = text => String(text ?? '').trim().replace(/^"|"$/g, '');
 const unit = v => { const n = Math.hypot(...v); return n > 1e-12 ? v.map(c => c / n) : [0, 0, 1]; };
@@ -138,36 +140,48 @@ export function dofGlyph(found, size) {
   for (const v of found.slides || []) {
     const way = toScene(v).normalize();
     for (const sign of [1, -1]) {
-      const arrow = new THREE.ArrowHelper(way.clone().multiplyScalar(sign), new THREE.Vector3(), size, colourOf(v), size * 0.28, size * 0.16);
+      const arrow = new THREE.ArrowHelper(way.clone().multiplyScalar(sign), new THREE.Vector3(), size, colourOf(v), size * 0.16, size * 0.07);
       arrow.traverse(part => { if (part.material) { part.material.depthTest = false; part.material.transparent = true; } part.renderOrder = 999; });
       group.add(arrow);
     }
   }
   for (const v of found.turns || []) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(size * 0.7, size * 0.035, 8, 48), material(colourOf(v)));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(size * 0.7, size * 0.012, 8, 96), material(colourOf(v)));
     ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), toScene(v).normalize());   // a torus lies in its xy plane: its axis is z
     ring.renderOrder = 999;
+    const thin = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(new THREE.EllipseCurve(0, 0, size * 0.7, size * 0.7).getPoints(96)), new THREE.LineBasicMaterial({ color: colourOf(v), depthTest: false, transparent: true }));
+    thin.renderOrder = 999;      // a line is never under a pixel wide: on a small part the ring alone was
+    ring.add(thin);
     group.add(ring);
   }
   if (!(found.slides || []).length && !(found.turns || []).length) {
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(size * 0.12, 16, 12), material(0x8a8f98));
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(size * 0.045, 16, 12), material(0x8a8f98));
     dot.renderOrder = 999;
     group.add(dot);
   }
   return group;
 }
 
+/** The body the triad stands on, or null for none: the part of the open mate panel, else the one body selected when the setting is on or a mate panel is open. */
+export function triadBody({ on = false, mate = null, ids = [], bodies = [], modulesOf = () => [] } = {}) {
+  if (!on && !mate) return null;
+  const own = mate?.part ? bodies.find(id => modulesOf(id).includes(mate.part)) : undefined;
+  return own ?? (ids.length === 1 ? ids[0] : null);
+}
+
 /** The triad in a live scene: ctx { scene, meshes: () => Map(id -> mesh), chainOf: id -> call chain, viewKey: () => path, wake }. */
 export function attachDofTriad({ scene, meshes, chainOf, viewKey, wake = () => {} }) {
-  let glyph = null, motions = { path: null, mates: [], parts: {} }, ids = [];
+  let glyph = null, motions = { path: null, mates: [], parts: {} }, ids = [], mate = null, on = getValues()['graphics.freedom'] === true;
   const clear = () => { if (!glyph) return; scene.remove(glyph); glyph.traverse(part => { part.geometry?.dispose?.(); part.material?.dispose?.(); }); glyph = null; };
   const draw = () => {
     clear();
-    if (ids.length !== 1 || motions.path !== (viewKey() || '')) { wake(); return; }
-    const mesh = meshes().get(ids[0]);
-    const found = mesh && bodyMotions(bodyModules(chainOf(ids[0]) || [], viewKey() || ''), motions, window.mtGuideTrace);
+    const modulesOf = id => bodyModules(chainOf(id) || [], viewKey() || '');
+    const id = motions.path === (viewKey() || '') ? triadBody({ on, mate, ids, bodies: [...meshes().keys()], modulesOf }) : null, mesh = id !== null && meshes().get(id);
+    const found = mesh && bodyMotions(modulesOf(id), motions, window.mtGuideTrace);
     if (!found) { wake(); return; }
-    const box = new THREE.Box3().setFromObject(mesh), size = Math.max(box.getSize(new THREE.Vector3()).length() * 0.3, 1e-4);
+    const box = new THREE.Box3().setFromObject(mesh), all = new THREE.Box3(), across3 = b => b.getSize(new THREE.Vector3()).length();
+    for (const other of meshes().values()) if (other.visible) all.expandByObject(other);
+    const size = Math.max(across3(box) * 0.22, all.isEmpty() ? 0 : across3(all) * 0.04, 1e-4);      // a pin in a large assembly still gets one that can be seen
     glyph = dofGlyph(found, size);
     box.getCenter(glyph.position);
     glyph.userData.by = found.by;
@@ -176,9 +190,13 @@ export function attachDofTriad({ scene, meshes, chainOf, viewKey, wake = () => {
   };
   const onSelection = event => { ids = Array.isArray(event.detail?.ids) ? event.detail.ids : []; draw(); };
   const onMotions = event => { motions = { path: event.detail?.path ?? null, mates: event.detail?.mates || [], parts: event.detail?.parts || {}, counted: event.detail?.counted || {} }; draw(); };
+  const onMate = event => { mate = event.detail || null; draw(); };
+  const onSettings = () => { const next = getValues()['graphics.freedom'] === true; if (next !== on) { on = next; draw(); } };
+  window.addEventListener('mt-mate-panel', onMate);
+  window.addEventListener('mt-settings-change', onSettings);
   window.addEventListener('mt-scene-selection', onSelection);
   window.addEventListener('mt-assembly-motions', onMotions);
-  return { redraw: draw, dispose: () => { clear(); window.removeEventListener('mt-scene-selection', onSelection); window.removeEventListener('mt-assembly-motions', onMotions); } };
+  return { redraw: draw, dispose: () => { clear(); window.removeEventListener('mt-mate-panel', onMate); window.removeEventListener('mt-settings-change', onSettings); window.removeEventListener('mt-scene-selection', onSelection); window.removeEventListener('mt-assembly-motions', onMotions); } };
 }
 
 // What BrowserTree sends the view (`mt-assembly-motions`): the assembly's mates with their inputs and each part's state, for the file at `path`.

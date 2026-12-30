@@ -219,6 +219,34 @@ def _result(evaluator: Evaluator, context: Context, arguments: dict, row: dict, 
                            'args': arguments, 'started': started, 'seconds': round(seconds, 3), 'kind': 'computed'}}
 
 
+# Which solver a check uses when nobody named one (2026-12-27: Solid stress went from Quick to Fitted).
+#   a check asked for now                          the evaluator's own default, Fitted
+#   a kept one that names none, from before that   Quick, as it always was, so its verdict does not change by itself
+#   a loop over many designs (Optimise, sweeps)    Quick, for the time; its labels say so
+KEPT_BEFORE = {'structure.solid': {'solver': 'quick'}}
+KEPT_NOW = {'structure.solid': {'solver': 'fitted'}}
+IN_A_LOOP = {'structure.solid': ({'solver': 'quick'}, ' (Quick)', 8.0)}      # its arguments, what its label adds, its seconds
+
+
+def named(row: dict | None, kept: dict) -> dict | None:
+    """A kept check ({'evaluator' or 'check': id, 'args'}) with what it leaves out written down."""
+    missing = kept.get(str((row or {}).get('evaluator') or (row or {}).get('check') or ''))
+    return row if not missing else {**row, 'args': {**missing, **{key: value for key, value in (row.get('args') or {}).items() if value not in (None, '')}}}
+
+
+def loop_args(evaluator_id: str) -> dict:
+    return dict(IN_A_LOOP.get(evaluator_id, ({}, ''))[0])
+
+
+def loop_label(row: dict) -> str:
+    """The label of a catalogue row in a loop: it names the solver when that is not the usual one."""
+    return row['label'] + IN_A_LOOP.get(row['id'], ({}, ''))[1]
+
+
+def loop_seconds(row: dict) -> float:
+    return float(IN_A_LOOP[row['id']][2] if row['id'] in IN_A_LOOP else row['cost'].get('seconds', 1.0))
+
+
 def run(evaluator_id: str, context: Context, args: dict | None = None) -> list[dict]:
     """Run one evaluator. Returns one result per quantity it reports; never raises for an analysis that failed.
 

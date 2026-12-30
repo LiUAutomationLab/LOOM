@@ -101,7 +101,7 @@ export function attachRoboticsViewport({ scene, wake = () => {}, meshes }) {
     }
     if (key === 'frames') for (const frame of value) {
       const colour = tone(frame.tone || 'target'), s = r * (frame.size || 6), at = new THREE.Vector3(...toScene(frame.at));
-      const ball = onTop(new THREE.Mesh(new THREE.SphereGeometry(r * 1.1, 14, 10), new THREE.MeshBasicMaterial({ color: colour })));
+      const ball = onTop(new THREE.Mesh(new THREE.SphereGeometry(r * 0.55, 14, 10), new THREE.MeshBasicMaterial({ color: colour })));
       ball.position.copy(at); layer.add(ball);
       if (frame.rotation) {
         const axes = [[0xe5484d, 0], [0x30a46c, 1], [0x3d86dc, 2]].map(([colourOf, n]) => line([frame.at, frame.at.map((v, i) => v + frame.rotation[i][n] * s)], colourOf, false, r));

@@ -187,7 +187,7 @@ def _stands(context, height, duration, joints):
             + f'; floor contact only, each part by its convex hull. {out["why"]}')
     return [measurement('stands', out['verdict'] == 'stands', '', note=note), measurement('tilt', out['tilt_deg'], 'deg', note='The base\'s tilt from upright at the end.'),
             measurement('settled_time', out['settled_s'], 's', note='When it came to rest (none: still moving at the end).'),
-            measurement('com_drop', out['com_drop_m'], 'm'), measurement('peak_force_per_weight', out['peak_force_per_weight'], 'ratio', note='Largest floor force over the weight, a measure of the landing.'),
+            measurement('com_drop', out['com_drop_m'], 'm'), measurement('peak_force_per_weight', out['peak_force_per_weight'], 'ratio', note='Largest floor force over the weight: a rough estimate that ignores how stiff the part and the floor are, not for strength.'),
             measurement('verdict', out['verdict'], '', note=out['why'])]
 
 
@@ -328,7 +328,7 @@ def register_motion():
     register(Evaluator('motion.stands', 'Stands without tipping', 'Let go just above a floor (MuJoCo): does the assembly come to rest standing, and how far does it tip.',
                        (Output('stands', '', 'bool', 'Comes to rest less than 30 degrees from upright'), Output('tilt', 'deg', 'number', 'Tilt from upright at the end'),
                         Output('settled_time', 's', 'number', 'Time to come to rest'), Output('com_drop', 'm', 'number', 'How far the centre of mass came down'),
-                        Output('peak_force_per_weight', 'ratio', 'number', 'Largest floor force over the weight'), Output('verdict', '', 'text', 'stands, falls over or still moving')),
+                        Output('peak_force_per_weight', 'ratio', 'number', 'Largest floor force over the weight, a rough estimate, not for strength'), Output('verdict', '', 'text', 'stands, falls over or still moving')),
                        _stands, requires=('model', 'mujoco'), fidelity=3, cost={'seconds': 5.0, 'money': 0.0},
                        args={'height': {'type': 'number', 'default': 0.02, 'description': 'Drop height above the floor, m'}, 'duration': {'type': 'number', 'default': 3.0, 'description': 'Simulated time, s'},
                              'joints': {'type': 'text', 'default': 'locked', 'description': 'locked: every joint held (does it stand as a whole); free: joints move, lightly damped (does it fold up under its weight)'}}))

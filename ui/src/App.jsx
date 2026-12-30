@@ -91,6 +91,8 @@ const HeatOverTime = defer(() => import('./simulation/HeatOverTime.jsx'));
 const TryItPanel = defer(() => import('./tryit/TryItPanel.jsx'));
 const MotionPlayer = defer(() => import('./motion/MotionPlayer.jsx'));
 const KinematicsPanel = defer(() => import('./motion/KinematicsPanel.jsx'));
+const ImpactPanel = defer(() => import('./motion/ImpactPanel.jsx'));
+const FlowPanel = defer(() => import('./simulation/FlowPanel.jsx'));
 const DynamicsPanel = defer(() => import('./motion/DynamicsPanel.jsx'));
 const RoboticsPanel = defer(() => import('./robotics/RoboticsPanel.jsx'));
 const LearnPanel = defer(() => import('./learn/LearnPanel.jsx'));
@@ -533,6 +535,8 @@ export default function App() {
   const [motionPlayer, setMotionPlayer] = useState(null);   // Simulation > Dynamics, and Clashes: null, or the run the panel starts on ('drop' | 'sweep' | 'motors' | 'clashes')
   const [kinematics, setKinematics] = useState(null);   // Simulation > Kinematics: null, or { tool: 'graphs' | 'path' | 'swept', n, set?, pick? } (a saved study brings its settings)
   const [dynamics, setDynamics] = useState(null);   // Simulation > Dynamics > Joint forces: null, or { tab: 'motors' | 'loads' | 'springs', n, set? }
+  const [flow, setFlow] = useState(null);   // Simulation > Flow: null, or { where: 'inside' | 'outside', n }
+  const [impact, setImpact] = useState(0);   // Simulation > Dynamics > Impact: 0, or when it was opened
   // Robotics: null outside the workspace; in it { page, option }, page null when only the Browser's Robot tab shows (RoboticsPanel, workspaceTabs.js)
   const [robotics, setRobotics] = useState(() => { try { return localStorage.getItem('mt-workspace') === 'robotics' ? { page: null, option: '' } : null; } catch { return null; } });
   useEffect(() => {
@@ -556,7 +560,7 @@ export default function App() {
   });
   const [tryIt, setTryIt] = useState(() => { try { return localStorage.getItem('mt-workspace') === 'simulation' ? { command: null, n: 0 } : null; } catch { return null; } });   // Simulation's tab in the Browser (Motion): null outside Simulation, else the last command from the ribbon
   useEffect(() => {
-    const onTry = event => { setMotionPlayer(null); setKinematics(null); setDynamics(null); setFlightPlayer(false); setTryIt({ command: event.detail?.command, n: Date.now() }); showWorkspaceTab('simulation'); if (sourcePath && !startOpen) showThree(); };
+    const onTry = event => { setFlow(null); setImpact(0); setMotionPlayer(null); setKinematics(null); setDynamics(null); setFlightPlayer(false); setTryIt({ command: event.detail?.command, n: Date.now() }); showWorkspaceTab('simulation'); if (sourcePath && !startOpen) showThree(); };
     const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') setTryIt(null); else if (event.detail?.space) setTryIt(old => old || { command: null, n: 0 }); };
     window.addEventListener('mt-tryit', onTry); window.addEventListener('mt-workspace-change', onSpace);
     return () => { window.removeEventListener('mt-tryit', onTry); window.removeEventListener('mt-workspace-change', onSpace); };
@@ -564,6 +568,10 @@ export default function App() {
   useEffect(() => {
     const onMotion = event => {
       const command = event.detail?.command;
+      setImpact(command === 'impact' ? Date.now() : 0);
+      setFlow(command === 'flow-in' || command === 'flow-out' ? { where: command === 'flow-in' ? 'inside' : 'outside', n: Date.now() } : null);
+      if (command === 'flow-in' || command === 'flow-out') { setKinematics(null); setDynamics(null); setMotionPlayer(null); setFlightPlayer(false); if (sourcePath && !startOpen) showThree(); return; }
+      if (command === 'impact') { setKinematics(null); setDynamics(null); setMotionPlayer(null); setFlightPlayer(false); if (sourcePath && !startOpen) showThree(); return; }
       if (command?.startsWith('try:')) { window.dispatchEvent(new CustomEvent('mt-tryit', { detail: { command: command.slice(4) } })); return; }   // Simulation > Kinematics > By hand
       if (['graphs', 'path', 'swept'].includes(command)) { setKinematics(old => ({ tool: command, n: old?.n || Date.now() })); setDynamics(null); setMotionPlayer(null); setFlightPlayer(false); if (sourcePath && !startOpen) showThree(); return; }
       setKinematics(null);
@@ -571,12 +579,12 @@ export default function App() {
       setDynamics(null);
       setMotionPlayer(command === 'sweep' || command === 'motors' || command === 'clashes' ? command : 'drop'); setFlightPlayer(false); if (sourcePath && !startOpen) showThree();
     };
-    const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') { setMotionPlayer(null); setKinematics(null); setDynamics(null); } };   // the panels belong to Simulation
+    const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') { setMotionPlayer(null); setKinematics(null); setDynamics(null); setImpact(0); setFlow(null); } };   // the panels belong to Simulation
     window.addEventListener('mt-motion', onMotion); window.addEventListener('mt-workspace-change', onSpace);
     return () => { window.removeEventListener('mt-motion', onMotion); window.removeEventListener('mt-workspace-change', onSpace); };
   });
   useEffect(() => {
-    const onFlight = () => { setFlightPlayer(true); setMotionPlayer(null); setKinematics(null); setDynamics(null); if (sourcePath && !startOpen) showThree(); };
+    const onFlight = () => { setFlow(null); setImpact(0); setFlightPlayer(true); setMotionPlayer(null); setKinematics(null); setDynamics(null); if (sourcePath && !startOpen) showThree(); };
     const onSpace = event => { if (event.detail?.space && event.detail.space !== 'simulation') setFlightPlayer(false); };   // the flight panel belongs to Simulation: leaving it closes the panel
     window.addEventListener('mt-flight', onFlight); window.addEventListener('mt-workspace-change', onSpace);
     return () => { window.removeEventListener('mt-flight', onFlight); window.removeEventListener('mt-workspace-change', onSpace); };
@@ -1273,9 +1281,11 @@ export default function App() {
     {frameCheck === 'heat-over-time' && <HeatOverTime path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
     {frameCheck && !['thermal', 'heat-over-time'].includes(frameCheck) && <FrameCheck key={frameCheck} kind={frameCheck} path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
     {flightPlayer && <FlightPlayer key={`flight-${studyStart.n}`} path={startOpen ? '' : sourcePath} startLaunch={studyStart.launch} onClose={() => setFlightPlayer(false)} />}
-    {tryIt && !motionPlayer && !flightPlayer && !startOpen && sourcePath && <TryItPanel key={sourcePath} path={sourcePath} start={tryIt} />}   {/* one panel at a time moves the picture */}
+    {tryIt && !motionPlayer && !impact && !flow && !flightPlayer && !startOpen && sourcePath && <TryItPanel key={sourcePath} path={sourcePath} start={tryIt} />}   {/* one panel at a time moves the picture */}
     {kinematics && <KinematicsPanel key={`kinematics-${kinematics.n}`} path={startOpen ? '' : sourcePath} start={kinematics} lens={tab} onClose={() => setKinematics(null)} />}
     {dynamics && <DynamicsPanel key={`dynamics-${dynamics.n}`} path={startOpen ? '' : sourcePath} start={dynamics} lens={tab} onClose={() => setDynamics(null)} />}
+    {impact > 0 && <ImpactPanel key={`impact-${impact}`} path={startOpen ? '' : sourcePath} lens={tab} onClose={() => setImpact(0)} />}
+    {flow && <FlowPanel key={`flow-${flow.n}`} path={startOpen ? '' : sourcePath} where={flow.where} lens={tab} onClose={() => setFlow(null)} />}
     {motionPlayer && <MotionPlayer key={`motion-${studyStart.n}`} path={startOpen ? '' : sourcePath} startMode={motionPlayer} startJoint={studyStart.joint} lens={tab} onShowCode={() => { if (tab === 'source' || tab === 'split') return false; changeTab('split'); return true; }} onClose={() => setMotionPlayer(null)} />}
     {robotics && (tab === 'three' || tab === 'split') && <RoboticsPanel path={startOpen ? '' : sourcePath} page={robotics.page} option={robotics.option} onPage={(page, option = '') => setRobotics({ page, option, n: Date.now() })} onClose={() => setRobotics(old => old && { ...old, page: null })} />}
     {studiesProject && <StudiesDialog project={studiesProject} onClose={() => setStudiesProject('')} />}

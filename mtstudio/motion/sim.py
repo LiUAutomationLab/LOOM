@@ -32,13 +32,13 @@ DEFAULT_DENSITY = 1000.0      # kg/m3 for a part without a material
 DAMPING = 0.02                # N m s / rad on every free joint in a drop
 STEP = 0.001                  # s
 FPS = 30
-DROP = {'duration': 3.0, 'height': 0.02, 'damping': DAMPING}
+DROP = {'duration': 3.0, 'height': 0.02, 'damping': DAMPING, 'tilt_x': 0.0, 'tilt_y': 0.0}
 SWEEP = {'duration': 3.0}
 MOTORS = {'duration': 2.0, 'contact': True}
 MOTOR_GAIN = 1.0              # velocity servo gain before it is set from what the joint carries (MOTOR_RESPONSE)
 MOTOR_RESPONSE = 0.02         # s: each motor's servo gain is the inertia (or mass) its joint carries over this, so it reaches its speed in about
                               # this time without overshoot, whatever the part weighs; force = gain (speed wanted - speed), within the motor's limit
-LIMITS = {'duration': (0.1, 30.0, 'a time in s'), 'height': (0.0, 1.0, 'a height in m'), 'damping': (0.0, 1e4, 'a damping in N m s/rad')}   # audit SIM-014: what a run may ask for
+LIMITS = {'duration': (0.1, 30.0, 'a time in s'), 'height': (0.0, 10.0, 'a height in m'), 'tilt_x': (-180.0, 180.0, 'an angle in degrees'), 'tilt_y': (-180.0, 180.0, 'an angle in degrees'), 'damping': (0.0, 1e4, 'a damping in N m s/rad')}   # audit SIM-014: what a run may ask for
 MOTOR_LIMIT = 10.0            # N m (or N) when a motor gives no limit
 STALL_SHARE = 0.1             # a motor turning slower than this share of its speed over the last STALL_TIME is stalled
 STALL_TIME = 0.2              # s
@@ -335,8 +335,12 @@ def _stopped(stop, step):
 
 def drop(meshes, found, options=None, stop=None):
     import mujoco
+    from mtstudio.motion import landing
     o = checked(DROP, options)
-    lowest = min(m['bounds'][2] for m in meshes.values() if m.get('bounds'))
+    turn = landing.turned(o)      # the start angle: the model turned about its own origin before it is let go
+    tilted = bool(o['tilt_x'] or o['tilt_y'])
+    corners = landing.points(meshes)
+    lowest = float((corners @ turn.T)[:, 2].min()) if tilted else min(m['bounds'][2] for m in meshes.values() if m.get('bounds'))
     floor_z = lowest - o['height']
     model, info = build(meshes, found, 'drop', floor_z, o['damping'])
     data = mujoco.MjData(model)
@@ -348,6 +352,12 @@ def drop(meshes, found, options=None, stop=None):
         mujoco.mj_forward(model, data)
     names = [b['name'] for b in info['bodies'] if not b.get('fixed')]
     root = model.body(names[0]).id
+    if tilted:
+        free = model.joint('free').qposadr[0]
+        mujoco.mju_mat2Quat(data.qpos[free + 3:free + 7], turn.ravel())
+        mujoco.mj_forward(model, data)
+    centre = turn.T @ (np.array(data.subtree_com[root]) - data.xpos[root])
+    at_rest, before, touched = float(data.subtree_com[root][2]), None, None
     samples, path, still_since, settled = [], [], None, None
     every = max(1, round(1 / (FPS * STEP)))
     steps = int(o['duration'] / STEP)
@@ -360,7 +370,13 @@ def drop(meshes, found, options=None, stop=None):
             path.append([round(float(x), 5) for x in data.subtree_com[root]])
         if step == steps:
             break
+        if touched is None:      # how it lies and moves before this step, in case it is the last one in free fall
+            before = (np.array(data.xmat[root]).reshape(3, 3), np.array(data.xpos[root]), np.array(data.subtree_linvel[root]) if step else np.zeros(3), np.array(data.cvel[root][:3]))
         mujoco.mj_step(model, data)
+        if touched is None:
+            mujoco.mj_subtreeVel(model, data)
+            if any(model.geom_bodyid[g] == 0 for c in range(data.ncon) for g in data.contact[c].geom):
+                touched = landing.just_before(*before, centre, at_rest, corners, floor_z) if len(names) == 1 else {}
         force = np.zeros(6)
         total = 0.0
         for c in range(data.ncon):
@@ -379,7 +395,7 @@ def drop(meshes, found, options=None, stop=None):
     drop_m = path[0][2] - path[-1][2]
     verdict = 'falls over' if fell else ('stands' if settled is not None else 'still moving')
     why = (f'The base ends {tilt:.0f}° from upright.' + (f' At rest after {settled:.1f} s.' if settled is not None else f' Still moving after {o["duration"]:.1f} s.'))
-    return {'mode': 'drop', 'options': o, 'floor_z': floor_z, 'bodies': [{'name': b['name'], 'parts': b['parts'], 'mass_kg': round(b['mass_kg'], 4)} for b in info['bodies'] if not b.get('fixed')],
+    return {'mode': 'drop', 'options': o, 'landing': touched or None, 'floor_z': floor_z, 'bodies': [{'name': b['name'], 'parts': b['parts'], 'mass_kg': round(b['mass_kg'], 4)} for b in info['bodies'] if not b.get('fixed')],
             'joints': info['joints'], 'riders': info['riders'], 'samples': samples, 'path': path,
             'summary': {'verdict': verdict, 'why': why, 'tilt_deg': round(tilt, 2), 'settled_s': settled, 'com_drop_m': round(drop_m, 4),
                         'peak_floor_force_n': round(peak_force, 2), 'peak_force_per_weight': round(peak_force / weight, 2),

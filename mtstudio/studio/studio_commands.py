@@ -3237,8 +3237,8 @@ def sweep_measures() -> list[dict]:
             continue
         for item in row['outputs']:
             if item['kind'] == 'number':
-                out.append({'id': f"{row['id']}:{item['quantity']}", 'label': f"{row['label']}: {item['quantity'].replace('_', ' ')}", 'unit': item['unit'],
-                            'evaluator': row['id'], 'description': item['description'], 'seconds': row['cost'].get('seconds', 0)})
+                out.append({'id': f"{row['id']}:{item['quantity']}", 'label': f"{evaluators.loop_label(row)}: {item['quantity'].replace('_', ' ')}", 'unit': item['unit'],
+                            'evaluator': row['id'], 'description': item['description'], 'seconds': evaluators.loop_seconds(row)})
     return out
 
 
@@ -3262,7 +3262,7 @@ def brief_limits(root: Path, payload: dict) -> dict:
         if row.get('hidden') or row.get('op') not in briefs.NUMERIC or not check.get('evaluator'):
             continue
         key = f"{check['evaluator']}:{check.get('quantity') or row.get('quantity')}"
-        if check.get('args'):
+        if {key: value for key, value in (check.get('args') or {}).items() if key != 'solver'}:      # the solver: a sweep uses its own, and its label says which
             skipped.append({'id': row['id'], 'why': 'its check needs arguments'})
             continue
         if key not in measures:
@@ -3297,7 +3297,7 @@ def _run_measures(root: Path, relative: str, trial: str, result: dict, wanted) -
         by_evaluator.setdefault(evaluator, []).append((key, quantity))
     for evaluator, keys in by_evaluator.items():
         try:
-            rows = {row['quantity']: row for row in evaluators.run(evaluator, context, {})}
+            rows = {row['quantity']: row for row in evaluators.run(evaluator, context, evaluators.loop_args(evaluator))}
         except Exception as error:   # noqa: BLE001  one measure failing never fails the variant
             out.update({key: {'error': str(error)[:200]} for key, _ in keys})
             continue
@@ -3722,6 +3722,7 @@ COMMANDS = {
     'inspect.sweep': ('Rebuild at several values of a parameter (or several configurations) and report what holds', 'parameter; from, to, steps? | values: [..] | sets: [..]; meshes?; measures?: [evaluator:quantity]', None),
     'inspect.brief_limits': ('The Brief\'s numeric requirements as limits on a sweep, gallery or compare, in each measure\'s unit', '', None),
     'inspect.measures': ('What a sweep can show besides volume, mass and size: the evaluator outputs that need no arguments', '', None),
+    'inspect.fitted': ('Solve the best variants of a sweep again with Fitted and name the winner from those', 'do: start | status | stop; rows, limits, goal, count? | id', None),
     'inspect.variant_difference': ('The exact material removed and added between two variants (Review > Gallery)', 'a, b: {parameter: value} or {configuration: name} or {values: {...}}', None),
 }
 
@@ -3832,6 +3833,9 @@ def run_command(root: Path, payload: dict, for_window: bool = False) -> dict:
         return {'measures': sweep_measures()}
     if command == 'inspect.brief_limits':
         return brief_limits(root, payload)
+    if command == 'inspect.fitted':
+        from mtstudio.studio.sweep_fitted import command as check_fitted
+        return check_fitted(root, payload)
     if command == 'inspect.variant_difference':
         return variant_difference(root, payload)
     if command == 'pick.words':

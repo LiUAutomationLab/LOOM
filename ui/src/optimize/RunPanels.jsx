@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, LayoutGrid, Play, RotateCcw, Scale, Square
 import { api } from '../model.js';
 import { t } from '../i18n/index.js';
 import { RunsOverlay } from './Charts.jsx';
-import { CLASS_LABEL, atRangeEnd, bestDesign, designAssignments, designClass, formatNumber, formatSeconds, margins, runTiming, shortlist } from './optimizeModel.js';
+import { CLASS_LABEL, atRangeEnd, beforeRun, bestOf, designAssignments, designClass, formatNumber, formatSeconds, margins, runTiming, shortlist, solvedBy, solvedText, usesQuick } from './optimizeModel.js';
 
 const isLow = row => row.end === 'lower';
 
@@ -17,10 +17,10 @@ export function RunBar({ run, running, busy, problems, onRun, onStop }) {
       ? <button type="button" className="button danger" onClick={onStop} disabled={stopping}><Square size={14} aria-hidden="true" />{stopping ? t('Stopping…') : t('Stop')}</button>
       : <button type="button" className="button primary" onClick={onRun} disabled={busy} title={problems.length ? problems.join('\n') : t('Build the designs of this study')}><Play size={14} aria-hidden="true" />{t('Run')}</button>}
     {run && <span className={`opt-state s-${run.state}`} role="status">
-      {running ? (stopping ? t('Stopping after design {value}…', { value: run.count + 1 }) : t('Design {count} of {budget}', { count: run.count, budget: run.budget }))
+      {running && run.phase === 'checking' && !stopping ? t('Checking the best designs with Fitted') : running ? (stopping ? t('Stopping after design {value}…', { value: run.count + 1 }) : t('Design {count} of {budget}', { count: run.count, budget: run.budget }))
         : run.state === 'done' ? t('Done · {count} designs', { count: run.count }) : run.state === 'stopped' ? t('Stopped · {count} designs', { count: run.count }) : run.state === 'cancelled' ? t('Stopped by you · {count} designs', { count: run.count }) : t(run.state)}
     </span>}
-    {timing && <span className="opt-timing"><Timer size={13} aria-hidden="true" />{formatSeconds(timing.each)} {t('a design')}{running && timing.left > 0 ? t(' · about {left} left', { left: formatSeconds(timing.left) }) : ''}</span>}
+    {timing && <span className="opt-timing"><Timer size={13} aria-hidden="true" />{formatSeconds(timing.each)} {t('a design')}{running && run.phase !== 'checking' && timing.left > 0 ? t(' · about {left} left', { left: formatSeconds(timing.left) }) : ''}</span>}
     {run?.chosen && <span className="opt-hint" title={t('What Automatic chose after the DOE')}>{t('Automatic chose {method}', { method: run.chosen })}</span>}
     {!running && run?.message && run.state !== 'failed' && /time limit|nothing better|repeat/i.test(run.message) && <span className="opt-hint">{run.message}</span>}
   </div>;
@@ -47,9 +47,11 @@ export function galleryDesigns(study, ranked, info) {
   return ranked.map(({ design }) => ({ label: `Design ${design.id}`, values: designAssignments(study, design, info) })).filter(row => Object.keys(row.values).length);
 }
 
-export function DecisionPanel({ study, designs, weights, setWeights, selected, onSelect, info = null, galleryOpen = false }) {
+export function DecisionPanel({ run = null, study, designs, weights, setWeights, selected, onSelect, info = null, galleryOpen = false }) {
   const ranked = shortlist(designs, study, weights).slice(0, 5);
   if (!designs.some(d => d.status === 'ok')) return null;
+  const { design: best, by } = run ? bestOf(run, weights) : { design: ranked[0]?.design, by: '' };
+  if (by === 'fitted' && best) { const at = ranked.findIndex(row => row.design.id === best.id); ranked.unshift(at >= 0 ? ranked.splice(at, 1)[0] : { design: best, score: null }); }   // the winner first, also where Quick left it out
   const several = study.objectives.length > 1;
   return <section className="opt-decision" aria-label={t('Choose a design')}>
     <h3><Scale size={14} aria-hidden="true" />{t('Choose a design')}</h3>
@@ -62,8 +64,9 @@ export function DecisionPanel({ study, designs, weights, setWeights, selected, o
       : <ol className="opt-shortlist">{ranked.map(({ design, score }, i) => {
         const ends = atRangeEnd(study, design);
         return <li key={design.id}><button type="button" className={design.id === selected ? 'selected' : ''} onClick={() => onSelect(design.id)}>
-          <b>{i === 0 ? t('Best') : `#${i + 1}`}</b> <span>{t('Design {id}', { id: design.id })}</span>
-          <small>{study.objectives.map(o => `${o.response} ${formatNumber(design.outputs?.[o.response])}`).join(' · ')}{several ? t(' · distance {score}', { score: formatNumber(score) }) : ''}</small>
+          <b>{by === 'fitted' && design.id === best?.id ? t('Winner') : i === 0 && by !== 'none' && by !== 'fitted' ? t('Best') : `#${i + 1}`}</b> <span>{t('Design {id}', { id: design.id })}</span>
+          <small>{study.objectives.map(o => `${o.response} ${formatNumber(design.outputs?.[o.response])}`).join(' · ')}{several && score !== null ? t(' · distance {score}', { score: formatNumber(score) }) : ''}</small>
+          {by && <small className="opt-by">{solvedText(solvedBy(run, design.id))}</small>}
           {ends.length > 0 && <small className="opt-edge" title={t('This design sits at the end of a range: a wider range may do better')}>{t('at the')} {ends.map(e => t(isLow(e) ? 'lower end of {name}' : 'upper end of {name}', { name: e.name })).join(', ')}</small>}
         </button></li>;
       })}</ol>}
@@ -114,6 +117,7 @@ export function CheckPanel({ sourcePath, study, setProblems }) {
       {check.state === 'running' && <span>{t('Building the start design…')}</span>}
       {check.state === 'failed' && <span className="err">{check.error}</span>}
       {check.state === 'done' && <span>{t('One design takes {each}: {n} designs take about {total}.', { each: formatSeconds(check.seconds), n: check.designs, total: formatSeconds(check.estimate_seconds) })}</span>}
+      {check.state === 'done' && beforeRun(check.fitted).lines.map(line => <span key={line}>{line}</span>)}
       {(check.ends || []).filter(e => !e.ok).map(e => <span key={e.variable + e.end} className="err">{t(isLow(e) ? '{name} at its lower end ({value}) does not build: {error}' : '{name} at its upper end ({value}) does not build: {error}', { name: e.variable, value: formatNumber(e.value), error: e.error })}</span>)}
       {check.state === 'done' && (check.ends || []).length > 0 && (check.ends || []).every(e => e.ok) && <span>{t('Every range end builds.')}</span>}
     </div>}
@@ -140,7 +144,7 @@ export function HowSure({ sourcePath, run, design, setProblems }) {
     <label className="opt-inline">± <input type="number" min="0.5" max="20" step="0.5" value={share} onChange={e => setShare(e.target.value)} aria-label={t('Scatter, per cent of each range')} />{t('% of each range')}</label>
     {sure && !sure.done && <span role="status">{t('Building {count} of {budget}…', { count: sure.count, budget: sure.budget })}</span>}
     {sure?.error && <span className="err">{sure.error}</span>}
-    {sure?.done && s?.samples > 0 && <span role="status" className={s.share < 0.8 ? 'err' : ''}>{t('{share}% of {n} nearby designs meet every limit', { share: Math.round(s.share * 100), n: s.samples })}
+    {sure?.done && s?.samples > 0 && <span role="status" className={s.share < 0.8 ? 'err' : ''}>{t('{share}% of {n} nearby designs meet every limit', { share: Math.round(s.share * 100), n: s.samples })}{usesQuick(run.study) ? ` (${solvedText('quick')})` : ''}
       {Object.entries(s.worst || {}).map(([k, v]) => <span key={k}> {t('· worst')} {k} {inLimitUnit((run.study.constraints || []).find(c => c.response === k), v)}</span>)}</span>}
   </span>;
 }
@@ -155,9 +159,9 @@ export function CompareRuns({ sourcePath, run, runs }) {
   }, [other, sourcePath]);
   if (!others.length) return null;
   const line = r => {
-    const designs = r.designs || [], best = bestDesign(designs, r.study);
+    const designs = r.designs || [], { design: best, by } = bestOf(r);
     return { count: designs.length, feasible: designs.filter(d => d.feasible && d.status === 'ok').length, front: designs.filter(d => designClass(d) === 'front').length,
-      best: Object.fromEntries((r.study.objectives || []).map(o => [o.response, best?.outputs?.[o.response]])), id: best?.id };
+      best: Object.fromEntries((r.study.objectives || []).map(o => [o.response, ((by === 'fitted' && r.fitted?.rows?.find(row => row.design === best?.id)?.fitted) || best?.outputs)?.[o.response]])), id: best?.id, by };
   };
   const a = line(run), b = snap ? line(snap) : null;
   const goals = [...new Set([...(run.study.objectives || []).map(o => o.response), ...((snap?.study?.objectives) || []).map(o => o.response)])];
@@ -169,7 +173,7 @@ export function CompareRuns({ sourcePath, run, runs }) {
       <tr><td>{t('Meet every limit')}</td><td>{a.feasible}</td><td>{b.feasible}</td></tr>
       <tr><td>{t(CLASS_LABEL.front)}</td><td>{a.front}</td><td>{b.front}</td></tr>
       {goals.map(g => <tr key={g}><td>{t('Best {goal}', { goal: g })}</td><td>{formatNumber(a.best[g])}</td><td>{formatNumber(b.best[g])}</td></tr>)}
-      <tr><td>{t('Best design')}</td><td>{a.id ?? '–'}</td><td>{b.id ?? '–'}</td></tr>
+      <tr><td>{t('Best design')}</td><td>{a.id ?? '–'}{a.by && a.id ? <small> {solvedText(a.by)}</small> : null}</td><td>{b.id ?? '–'}{b.by && b.id ? <small> {solvedText(b.by)}</small> : null}</td></tr>
     </tbody></table>}
     {b && <RunsOverlay a={run} b={snap} aLabel={t('This run ({id})', { id: run.id })} bLabel={t('Run {id}', { id: snap.id })} />}
   </section>;

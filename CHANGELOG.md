@@ -4,6 +4,11 @@ Versions are numbered 0.x while the MT language may still change. The version th
 
 ## Unreleased
 
+- **Flow**: steady flow through a channel of one part, or slowly round one, in Simulation. It needs OpenFOAM, which you download yourself.
+- **Impact**: the stress in a part that hits the floor, carried on from a Drop run. It needs Gmsh and OpenCourant, which you download yourself.
+- **Solid stress opens on Fitted**, a mesh that follows the shape of the part, and says which peaks have no true value.
+- **Optimise checks its winner with Fitted**: the search runs on Quick, then the start and the best designs are solved again, and both numbers are shown.
+- **Topology optimisation gives one closed solid**, or says why the shape falls apart.
 - **Mark a place and change only that**: click a spot or draw on it in the 3D view, and the Chat agent changes only the part you mean.
 - **The agent knows what you are looking at**: the open file, what is selected, and what is hidden or cut away.
 - **Checks that fit the open model**: Analysis lists them, and one that cannot run says why.

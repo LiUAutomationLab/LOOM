@@ -112,3 +112,7 @@
 .joint-stress .joint-stress-bolts li input[type="text"] { width: 80px; margin-left: auto; }
 .joint-stress-bolts ul { max-height: none; }
 .joint-stress .joint-stress-members li .joint-stress-thread small { padding-left: 0; }
+.motion-angles { display: flex; gap: 4px; }
+.motion-angles input:where(:not([type="checkbox"], [type="radio"])) { min-width: 0; width: 100%; }
+:is(.impact-panel, .flow-panel) .impact-assumed { margin: 8px 0 0; padding-left: 16px; font-size: 11px; color: var(--sc-muted, #64748b); }
+:is(.impact-panel, .flow-panel) button.primary { margin: 6px 0; }

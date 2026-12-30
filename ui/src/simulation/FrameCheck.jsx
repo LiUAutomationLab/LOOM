@@ -6,7 +6,7 @@ import { legendStops } from '../analysisOverlays.js';
 import { useDisplayUnits } from '../documentSettings.js';
 import { formatLength } from '../format.js';
 import { t } from '../i18n/index.js';
-import { FIXITIES, SHOW, SOLID_SHOW, SOLVERS, USE_LEGEND, changeText, caseFromPicks, frameOverlay, pickText, snapToLines, solidCaseFromPicks, solidOverlay, solidVerdict, stressLegend, stressText, takePicks, verdict } from './frameCheckModel.js';
+import { FIXITIES, QUICK_NOTE, SHOW, SOLID_SHOW, SOLVERS, USE_LEGEND, awayLife, changeText, coarseText, caseFromPicks, frameOverlay, pickText, snapToLines, solidCaseFromPicks, solidOverlay, solidVerdict, stressLegend, stressText, takePicks, timeText, verdict, whyNot } from './frameCheckModel.js';
 import LargeResult from './LargeResult.jsx';
 import { largeOverlay } from './largeBendingModel.js';
 import BucklingResult from './BucklingResult.jsx';
@@ -54,7 +54,9 @@ export default function FrameCheck({ path, onClose, kind = 'frame' }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [lines, setLines] = useState([]);
   const [repeat, setRepeat] = useState(() => window.mtFatigueNext ? (delete window.mtFatigueNext, 'pulsating') : ''), [cycles, setCycles] = useState(1e6);   // fatigue (audit SIM-044); Simulation > Fatigue opens with it on
 
-  const [solver, setSolver] = useState('quick'), [size, setSize] = useState('');   // Solid stress: which solver, and the cube or element size in mm (empty: chosen from the part)
+  const [solver, setSolver] = useState('fitted'), [size, setSize] = useState('');   // Solid stress: which solver, and the cube or element size in mm (empty: chosen from the part)
+
+  const [expected, setExpected] = useState(null), [agreed, setAgreed] = useState(false);   // Fitted: { minutes, least, long } or { problem }; the yes to a long run
 
   const [heat, setHeat] = useState({ picked: [], cooling: true, film: 10, ambient: 20, reference: 20 });   // Thermal stress: what makes the part warm
   const heatCase = useMemo(() => heatCaseFromPicks(heat.picked, heat.cooling ? { h: +heat.film, ambient: +heat.ambient } : null), [heat]);
@@ -74,7 +76,8 @@ export default function FrameCheck({ path, onClose, kind = 'frame' }) {
   // The case being set up: a saved one, or the points picked here.
   const draft = useMemo(() => (solid ? solidCaseFromPicks : caseFromPicks)(picked, gravity, factor), [picked, gravity, factor, solid]);
   const body = { path, ...(caseName ? { case: caseName } : { case_def: draft }), ...(solid ? { ...(special ? {} : { solver }), ...(+size > 0 ? { size: +size / 1000 } : {}) } : {}), ...(thermal ? { thermal: heatCase, reference: heat.reference === '' ? 20 : +heat.reference } : {}) };
-  const runBody = repeat && !special ? { ...body, fatigue: { loading: repeat, cycles: +cycles || 1e6 } } : body;
+  const runBody = repeat && !special ? { ...body, fatigue: { loading: repeat, cycles: +cycles || 1e6 }, ...(agreed ? { long: true } : {}) } : agreed ? { ...body, long: true } : body;
+  const fitted = solid && !special && solver === 'fitted', placed = Boolean(caseName || picked.length);
 
   useEffect(() => {   // Ready to run? asked again whenever the case changes (no solve)
     if (!path) { setReady(null); return undefined; }
@@ -82,6 +85,18 @@ export default function FrameCheck({ path, onClose, kind = 'frame' }) {
     const timer = window.setTimeout(() => post(`/api/simulation/${kind}/check`, body).then(data => { if (live) { setReady(data); if (data.lines?.length) setLines(data.lines); } }, problem => { if (live) setReady({ ready: false, checks: [{ label: 'Check', ok: false, detail: problem.message }] }); }), 250);
     return () => { live = false; window.clearTimeout(timer); };
   }, [path, caseName, draft, solver, size, heatCase]);
+
+  const asked = fitted && placed && ready?.ready;
+  useEffect(() => {   // how long a Fitted run takes: the server makes its first mesh, once for each part and size
+    setExpected(null); setAgreed(false);
+    if (!asked) return undefined;
+    let live = true;
+    const timer = window.setTimeout(() => post('/api/simulation/solid/expected', { path, solver, ...(+size > 0 ? { size: +size / 1000 } : {}) }).then(data => { if (live) setExpected(data); }, problem => { if (live) setExpected({ problem: problem.message }); }), 400);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [asked, path, size, solver]);
+  const toQuick = () => { setSolver('quick'); setSize(''); setAnswer(null); setError(''); };
+  const setUp = fitted && ready && !ready.ready ? ready.checks.find(row => !row.ok && /Quick solver/.test(row.detail || '')) : null;
+  const offer = fitted && (setUp || expected?.problem || error);      // said, never done by itself
 
   useEffect(() => {   // a click on the model places a support or a load while a tool is on
     if (!tool || warming) return undefined;
@@ -144,7 +159,7 @@ export default function FrameCheck({ path, onClose, kind = 'frame' }) {
       {thermal && <HeatSetup heat={heat} setHeat={heatChange} tool={tool} setTool={setTool} length={length} units={units} />}
       {ready && (caseName || picked.length > 0) && <section aria-label="Ready to run" className="frame-ready">
         <b>Ready to run?</b>
-        <ul>{ready.checks.map(row => <li key={row.label} className={row.ok ? 'ok' : 'bad'}>{row.ok ? <Check size={12} /> : <AlertTriangle size={12} />}{row.label}{row.detail ? <small> {row.detail}</small> : null}</li>)}</ul>
+        <ul>{ready.checks.map(row => <li key={row.label} className={row.ok ? 'ok' : 'bad'}>{row.ok ? <Check size={12} /> : <AlertTriangle size={12} />}{row.label}{row.detail ? <small> {whyNot(row.detail)}</small> : null}</li>)}</ul>
       </section>}
       {!special && <section aria-label="Fatigue" className="frame-fatigue">
         <label>Repeated load (fatigue)<select value={repeat} onChange={event => setRepeat(event.target.value)}>
@@ -156,17 +171,21 @@ export default function FrameCheck({ path, onClose, kind = 'frame' }) {
         <small>{thermal ? 'Solved on two mesh sizes. It takes from about half a minute to a few minutes.' : buckling ? 'Solved on two mesh sizes, and once with the load turned round. It takes from about half a minute to a few minutes.' : 'The load is put on in steps and taken off again. It can take several minutes.'}</small>
       </section>}
       {solid && !special && <section aria-label="Solver">
-        <label>Solver<select value={solver} onChange={event => { setSolver(event.target.value); setSize(''); setAnswer(null); }}>{SOLVERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label>{solver === 'fitted' ? 'Element size' : 'Cube size'} (mm, empty: chosen for the part)<input type="number" min="0" step="any" value={size} onChange={event => { setSize(event.target.value); setAnswer(null); }} /></label>
-        {solver === 'fitted' && <small>Solves on two mesh sizes to see whether the peak stress has settled. It can take a minute or more.</small>}
+        <label>{t('Solver')}<select value={solver} onChange={event => { setSolver(event.target.value); setSize(''); setAnswer(null); setError(''); }}>{SOLVERS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label>
+        <label>{t(fitted ? 'Element size (mm, empty: chosen for the part)' : 'Cube size (mm, empty: chosen for the part)')}<input type="number" min="0" step="any" value={size} onChange={event => { setSize(event.target.value); setAnswer(null); }} /></label>
+        {fitted ? <small>{t('Solves on two mesh sizes to see whether the peak stress has settled.')}</small> : <small>{t(QUICK_NOTE)}</small>}
+        {asked && !answer && !busy && !expected?.problem && <small aria-live="polite">{expected ? timeText(expected) : t('Working out how long it takes…')}</small>}
+        {expected?.long && !answer && !busy && <label className="frame-inline"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} />{t('Run it anyway')}</label>}
+        {expected?.problem && !error && <p className="flight-error" role="alert">{whyNot(expected.problem)}</p>}
       </section>}
-      <button type="button" className="frame-run" disabled={busy || !ready?.ready} onClick={run}><Play size={13} />{busy ? 'Solving…' : `Run ${title.toLowerCase()}`}</button>
-      {error && <p className="flight-error" role="alert">{error}</p>}
+      <button type="button" className="frame-run" disabled={busy || !ready?.ready || (fitted && (Boolean(expected?.problem) || (expected?.long && !agreed)))} onClick={run}><Play size={13} />{busy ? 'Solving…' : `Run ${title.toLowerCase()}`}</button>
+      {error && <p className="flight-error" role="alert">{whyNot(error)}</p>}
+      {offer && !busy && <button type="button" className="frame-run" onClick={toQuick}>{t('Use Quick instead')}</button>}
       {summary && large && <LargeResult answer={answer} show={show} setShow={setShow} small={small} />}
       {summary && thermal && <ThermalStressResult answer={answer} show={show} setShow={setShow} small={small} />}
       {summary && buckling && <BucklingResult answer={answer} show={show} setShow={setShow} small={small} />}
       {summary && solid && !special && <SolidResult answer={answer} show={show} setShow={setShow} small={small} />}
-      {summary?.fatigue && <Fatigue fatigue={summary.fatigue} />}
+      {summary?.fatigue && <Fatigue fatigue={summary.fatigue} solver={solid ? summary.solver === 'fitted' ? 'Fitted mesh' : 'Quick (cubes)' : 'Frame check'} />}
       {summary && !solid && <>
         <p className={`frame-verdict ${summary.safety_factor >= 1.5 ? 'ok' : summary.safety_factor >= 1 ? 'close' : 'bad'}`}>{verdict(summary)}</p>
         <dl className="flight-facts">
@@ -186,7 +205,7 @@ export default function FrameCheck({ path, onClose, kind = 'frame' }) {
         </details>
         {summary.notes?.length > 0 && <details><summary>{summary.notes.length} note{summary.notes.length === 1 ? '' : 's'}</summary><ul>{summary.notes.map(note => <li key={note}>{note}</li>)}</ul></details>}
       </>}
-      {thermal ? <small>One solid part and one material. Steady state: no heating up over time, no radiation, no contact. Supports are perfectly stiff, which makes the stress beside them too high. Expansion comes from the material library and is never guessed.</small> : buckling ? <small>One solid part, no contact. All loads grow together, self-weight too. Real parts fold below the ideal load, because of small imperfections.</small> : large ? <small>One solid part, no contact, and no hardening when only a yield strength is known. The load keeps its direction while the part bends. Yield data comes from the material library and is never guessed.</small> : solid ? <small>Linear finite elements, on small cubes (Quick) or on a mesh that follows the exact shape (Fitted). <InfoTip about="solid stress">Fitted: curved ten-node tetrahedra, smaller at small radii, made by Gmsh and solved by CalculiX, two programs of their own on this computer. Quick: each cube is an eight-node brick with incompatible modes, so bending is not too stiff. Stress is carried out to the surface and compared with the material's yield. Steps of the cube surface raise stress at sharp corners; a smaller cube size shows how much an answer moves. Agents run the same check as structure.solid.</InfoTip></small>
+      {thermal ? <small>One solid part and one material. Steady state: no heating up over time, no radiation, no contact. Supports are perfectly stiff, which makes the stress beside them too high. Expansion comes from the material library and is never guessed.</small> : buckling ? <small>One solid part, no contact. All loads grow together, self-weight too. Real parts fold below the ideal load, because of small imperfections.</small> : large ? <small>One solid part, no contact, and no hardening when only a yield strength is known. The load keeps its direction while the part bends. Yield data comes from the material library and is never guessed.</small> : solid ? <small>Linear finite elements, on a mesh that follows the exact shape (Fitted) or on small cubes (Quick). <InfoTip about="solid stress">Fitted: curved ten-node tetrahedra, smaller at small radii, made by Gmsh and solved by CalculiX, two programs of their own on this computer. Quick: each cube is an eight-node brick with incompatible modes, so bending is not too stiff. Stress is carried out to the surface and compared with the material's yield. Steps of the cube surface raise stress at sharp corners; a smaller cube size shows how much an answer moves. Agents run the same check as structure.solid.</InfoTip></small>
         : <small>Beams along each weldment member, joined at welds. For solid parts use Solid stress. <InfoTip about="the frame check">Members are Euler-Bernoulli beams: stress from axial force, bending (round tubes about the resultant moment) and torsion, compared with the material's yield. Buckling is the whole frame's first linear buckling load. Agents run the same check as structure.frame.</InfoTip></small>}
     </div>
   </aside>;
@@ -195,11 +214,14 @@ export default function FrameCheck({ path, onClose, kind = 'frame' }) {
 export function SolidResult({ answer, show, setShow, small }) {
   const summary = answer.summary, sf = summary.safety_factor, legend = stressLegend(answer), fitted = summary.solver === 'fitted';
   return <>
-    <p className={`frame-verdict ${sf == null ? '' : sf >= 1.5 ? 'ok' : sf >= 1 ? 'close' : 'bad'}`}>{solidVerdict(summary)}</p>
+    <p className={`frame-verdict ${sf == null ? '' : sf >= 1.5 ? summary.settled === false || summary.coarse?.length ? 'close' : 'ok' : sf >= 1 ? 'close' : 'bad'}`}>{solidVerdict(summary)}</p>
     {summary.settled === false && <p className="motion-warning" role="alert"><AlertTriangle size={12} /> {changeText(summary)}</p>}
-    {summary.caution && <p className="motion-warning"><AlertTriangle size={12} /> {summary.caution}</p>}
+    {fitted && Math.abs(summary.movement_change) > 0.05 && <p className="motion-warning" role="alert"><AlertTriangle size={12} /> {t('The movement changed by {n} % between the two meshes, so it has not settled either.', { n: Math.abs(summary.movement_change * 100).toFixed(0) })}</p>}
+    {(summary.coarse || []).map(row => <p key={row.kind} className="motion-warning" role="alert"><AlertTriangle size={12} /> {coarseText(row)}</p>)}
+    {summary.caution && <p className="motion-warning"><AlertTriangle size={12} /> {t(summary.caution)}</p>}
     <dl className="flight-facts">
       <div><dt>{t('Most stress')}</dt><dd>{stressText(summary.max_von_mises_mpa)} MPa</dd></div>
+      {fitted && summary.clear_mpa != null && summary.peak_kind && summary.peak_kind !== 'mesh' && <div><dt>{t('Away from supports and corners')} <InfoTip about={t('Away from supports and corners')}>{t('The most stress more than about one element away from every support and sharp inside corner. The stress at those has no true value: it grows with every finer mesh.')}</InfoTip></dt><dd>{stressText(summary.clear_mpa)} MPa <small>{Math.abs(summary.clear_change) > 0.05 ? t('not settled: changed by {n} %', { n: Math.abs(summary.clear_change * 100).toFixed(0) }) : t('settled')}</small></dd></div>}
       <div><dt>{t('Most movement')}</dt><dd>{summary.max_displacement_m > 0 && summary.max_displacement_m < 5e-7 ? `< ${small(1e-6, 3)}` : small(summary.max_displacement_m, 3)}</dd></div>
       <div><dt>{t('First frequency')}</dt><dd>{summary.frequencies_hz?.length ? `${summary.frequencies_hz[0].toFixed(0)} Hz` : '-'}</dd></div>
       <div><dt>{t(fitted ? 'Elements' : 'Cubes')}</dt><dd>{t('{n} of {size}', { n: summary.cells, size: small(summary.size_m, 2) })}</dd></div>
@@ -217,13 +239,15 @@ export function SolidResult({ answer, show, setShow, small }) {
   </>;
 }
 
-function Fatigue({ fatigue }) {
+function Fatigue({ fatigue, solver }) {
   if (fatigue.factor === null && !fatigue.loading) return <p className="motion-warning">Fatigue not rated: {(fatigue.skipped || []).join(' ')}</p>;
   const life = fatigue.life_cycles === null ? 'no limit (below the endurance limit)' : `${Number(fatigue.life_cycles).toPrecision(2)} cycles`;
   const factor = fatigue.factor === null ? 'no limit' : fatigue.factor.toFixed(2);
   return <div className="frame-fatigue-result">
-    <p className={`frame-verdict ${fatigue.factor === null || fatigue.factor >= 1.5 ? 'ok' : fatigue.factor >= 1 ? 'close' : 'bad'}`}>
+    <p className={`frame-verdict ${fatigue.factor === null || fatigue.factor >= 1.5 ? fatigue.caution ? 'close' : 'ok' : fatigue.factor >= 1 ? 'close' : 'bad'}`}>
       Fatigue factor {factor} at {Number(fatigue.cycles).toPrecision(2)} cycles ({fatigue.material}); life at this load {life}.</p>
-    <small>Stress swings {fatigue.amplitude_mpa.toFixed(1)} MPa about {fatigue.mean_mpa.toFixed(1)} MPa; endurance limit {fatigue.endurance_mpa.toFixed(0)} MPa. <InfoTip about="the fatigue check">{fatigue.note} Endurance limit from {fatigue.endurance_from}.</InfoTip></small>
+    {fatigue.caution && <p className="motion-warning"><AlertTriangle size={12} /> {t(fatigue.caution)}</p>}
+    {fatigue.away && <p className="joint-stress-free">{awayLife(fatigue)}</p>}
+    <small>{t('Peak stress from {solver}.', { solver: t(solver) })} Stress swings {fatigue.amplitude_mpa.toFixed(1)} MPa about {fatigue.mean_mpa.toFixed(1)} MPa; endurance limit {fatigue.endurance_mpa.toFixed(0)} MPa. <InfoTip about="the fatigue check">{fatigue.note} Endurance limit from {fatigue.endurance_from}.</InfoTip></small>
   </div>;
 }
