@@ -70,6 +70,8 @@ The application binds to localhost. After setup, modelling works without an inte
 4. Open the **Learn** panel (the graduation cap) for the guided tutorials.
 5. Make your own with **New project**. Keep your work there, so an update never touches it.
 
+For coursework, give the project a unique name such as `Student_Alex`, add your files with **New MT file**, and back the project up before you update.
+
 ## Examples to explore
 
 Start with **Table**.

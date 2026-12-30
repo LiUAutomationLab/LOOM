@@ -1,6 +1,6 @@
 <p align="center"><b>LOOM</b></p>
 <h1 align="center">Give your AI agent a CAD workshop.</h1>
-<p align="center">Build anything parametrically with AI agents, using your own local LLM.<br>
+<p align="center">Build anything parametrically with AI agents, using your own local or cloud LLMs.<br>
 Say what you need. The agent writes the model as a text file, LOOM builds it as a real solid, and every size stays a number you can change.</p>
 
 <p align="center"><img src="docs/images/loom-showcase.webp" alt="A 15-second film of models made in LOOM: a gas turbine, a folding scooter, a tool box, a chess set, a phone and a road bike taken apart, a drawing, a stress result, an optimised shape and two robots" width="100%"></p>
