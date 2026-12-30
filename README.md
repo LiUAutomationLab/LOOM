@@ -5,7 +5,7 @@ Say what you need. The agent writes the model as a text file, LOOM builds it as 
 
 <p align="center"><img src="docs/images/loom-showcase.webp" alt="A 15-second film of models made in LOOM: a gas turbine, a folding scooter, a tool box, a chess set, a phone and a road bike taken apart, a drawing, a stress result, an optimised shape and two robots" width="100%"></p>
 
-<p align="center"><a href="https://liuautomationlab.github.io/LOOM/"><img src="docs/images/loom-demo-button.svg" alt="Turn a model in your browser: six models, the gas turbine among them, nothing to install" width="520"></a></p>
+<p align="center"><a href="https://liuautomationlab.github.io/LOOM/"><img src="docs/images/loom-browser-button.svg" alt="Turn a model in your browser: six models, nothing to install" width="250"></a></p>
 
 <p align="center">
 <a href="#start-it-with-one-command"><b>Start it</b></a> ·
