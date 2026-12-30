@@ -2,8 +2,9 @@
 
 Versions are numbered 0.x while the MT language may still change. The version that the About window shows is the one in `ui/package.json`.
 
-## Unreleased
+## 0.4.3
 
+- **Install with one command** on Windows, macOS and Linux: `uvx` fetches Python and everything else. See Try it in the README.
 - **Flow**: steady flow through a channel of one part, or slowly round one, in Simulation. It needs OpenFOAM, which you download yourself.
 - **Impact**: the stress in a part that hits the floor, carried on from a Drop run. It needs Gmsh and OpenCourant, which you download yourself.
 - **Solid stress opens on Fitted**, a mesh that follows the shape of the part, and says which peaks have no true value.

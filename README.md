@@ -5,13 +5,12 @@ Say what you need. The agent writes the model as a text file, LOOM builds it as 
 
 <p align="center"><img src="docs/images/gas-turbine.jpg" alt="A gas turbine: its casing fades away over the compressor, the burners and the combustor" width="100%"><br>
 <sub>A gas turbine, about 4,200 parts, written as text by an AI agent under our direction: a study model of our own design. It took a large online model.
-Local models make simpler parts today: <a href="#what-works-today">what works</a>. <a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>.</sub></p>
+<a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>.</sub></p>
 
 <p align="center">
 <a href="#try-it"><b>Try it</b></a> ·
 <a href="#build-with-a-local-llm"><b>Build with a local LLM</b></a> ·
 <a href="https://liuautomationlab.github.io/LOOM/">Turn a model in your browser</a> ·
-<a href="#what-works-today">What works today</a> ·
 <a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
@@ -19,6 +18,42 @@ Local models make simpler parts today: <a href="#what-works-today">what works</a
 [![Tests](https://github.com/LiUAutomationLab/LOOM/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/LiUAutomationLab/LOOM/actions/workflows/check.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue)](https://www.python.org/downloads/)
+[![Latest release](https://img.shields.io/github/v/release/LiUAutomationLab/LOOM?label=release)](https://github.com/LiUAutomationLab/LOOM/releases/latest)
+
+**Start it with one command**, if you have [uv](https://docs.astral.sh/uv/) (if not, [Try it](#try-it) installs it with one more line):
+
+```
+uvx --python 3.12 --from https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl loom-cad
+```
+
+[![Windows](https://img.shields.io/badge/Windows-0078D4)](#try-it) [![macOS](https://img.shields.io/badge/macOS-333333?logo=apple&logoColor=white)](#try-it) [![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)](#try-it)
+
+## See what it does
+
+<table>
+<tr>
+<td width="33%"><a href="docs/images/bike-in-loom.jpg"><img src="docs/images/demo-code.jpg" alt="The code of a road bike beside its 3D view"></a><br><sub><b>Code to 3D.</b> The text is the model.</sub></td>
+<td width="33%"><a href="docs/images/explode-film.gif"><img src="docs/images/demo-explode.jpg" alt="The road bike taken apart, each part in its own colour"></a><br><sub><b>Explode.</b> Take 363 bodies apart with one slider.</sub></td>
+<td width="33%"><a href="docs/images/yumi-film.gif"><img src="docs/images/demo-motion.gif" alt="A two-armed robot moves its arms over a table"></a><br><sub><b>Motion.</b> A robot posed by its joint angles.</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="docs/images/scooter-film.gif"><img src="docs/images/demo-fold.jpg" alt="A folded electric scooter"></a><br><sub><b>One number.</b> Type an angle and the scooter folds.</sub></td>
+<td width="33%"><a href="docs/images/chair-in-loom.jpg"><img src="docs/images/demo-parts.jpg" alt="An office chair from below, coloured by part"></a><br><sub><b>Colour by part.</b> See how a chair* fits together.</sub></td>
+<td width="33%"><a href="docs/images/bike-drivetrain.jpg"><img src="docs/images/demo-render.jpg" alt="A render of the bike's chain and gears"></a><br><sub><b>Render.</b> Studio pictures from the same file.</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="docs/images/drawing.jpg"><img src="docs/images/demo-drawing.jpg" alt="A drawing sheet of the road bike with balloons and a parts list"></a><br><sub><b>Drawing.</b> A sheet with views, balloons and a parts list.</sub></td>
+<td width="33%"><a href="docs/images/nodes.jpg"><img src="docs/images/demo-nodes.jpg" alt="The bike bottle as a node graph"></a><br><sub><b>Node graph.</b> The same file, drawn as nodes.</sub></td>
+<td width="33%"><a href="docs/images/phone.jpg"><img src="docs/images/demo-phone.jpg" alt="A smartphone taken apart, each part in its own colour"></a><br><sub><b>Inside a phone.</b> Every part has its own name.</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="docs/images/robot-arm.jpg"><img src="docs/images/demo-robot-arm.jpg" alt="A render of a robot arm with a gripper"></a><br><sub><b>Robot arm.</b> A UR10e with a gripper.</sub></td>
+<td width="33%"><a href="docs/images/toolbox.jpg"><img src="docs/images/demo-toolbox.jpg" alt="A render of an open red tool box"></a><br><sub><b>Tool box.</b> The trays open on a linkage.</sub></td>
+<td width="33%"><a href="docs/images/chess.jpg"><img src="docs/images/demo-chess.jpg" alt="A chess set on its board"></a><br><sub><b>Chess set.</b> Turned and sculpted pieces.</sub></td>
+</tr>
+</table>
+
+<sub>Click a picture to see it large. *The chair was made with LOOM and is not among the included examples.</sub>
 
 ## Why text
 
@@ -41,7 +76,26 @@ LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your brows
 
 ## Try it
 
-**Windows, without installing anything:** [download LOOM 0.4.2](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.2) (272 MB), unpack the zip and double-click **Start LOOM.cmd**.
+**One command, on Windows, macOS or Linux.** No Git, Python or Node.js needed: the first line installs [uv](https://docs.astral.sh/uv/), a small free tool that fetches the rest. The second starts LOOM and opens it in your browser.
+
+Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+& "$HOME\.local\bin\uvx.exe" --python 3.12 --from https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl loom-cad
+```
+
+macOS and Linux, in a terminal:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+~/.local/bin/uvx --python 3.12 --from https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl loom-cad
+```
+
+The first start downloads about 250 MB and uses about 1.5 GB of disk. Next time only the last line is needed. **Ctrl+C** stops it. The app and your models are in the folder `LOOM` in your home folder; a newer version keeps the models you changed.
+For motion simulation and the other optional packages, write `"loom-cad[full] @ ADDRESS"` after `--from`, quotes included, with the address above. On a bare Ubuntu or Debian, first run `sudo apt-get install libgl1 libegl1`.
+
+**Windows, without installing anything:** [download LOOM 0.4.3](https://github.com/LiUAutomationLab/LOOM/releases/tag/v0.4.3) (294 MB), unpack the zip and double-click **Start LOOM.cmd**.
 It is not signed, so Windows may warn you the first time, and a work or school PC may block it.
 
 **Windows, from the source,** needs Git. Setup finds Python 3.12 and Node.js, or installs them for your user only.
@@ -72,6 +126,8 @@ Development happens on Windows. macOS is used less, and Linux is new here: pleas
 
 ## Build with a local LLM
 
+[![Ollama](https://img.shields.io/badge/Ollama-local%20models-333333?logo=ollama&logoColor=white)](https://ollama.com)
+
 1. Install [Ollama](https://ollama.com) and get a model that can use tools: `ollama pull <model>`.
 2. In LOOM, choose it under **Preferences → Assistant → Chat model**.
 3. Open the **Chat** and say what you want, with the sizes:
@@ -80,21 +136,6 @@ Development happens on Windows. macOS is used less, and Linux is new here: pleas
 
 **Want more power?** The same Chat works with [OpenCode](https://opencode.ai) (local or online models) and with an Anthropic API key. Online models receive your request,
 the pictures you attach and the model's code. You can also connect your own coding agent over MCP; what it builds waits for your yes.
-
-## What works today
-
-The goal is anything. This is how far it is now:
-
-| | Local model | Strong online model |
-|---|---|---|
-| **Change a model**: a size, a hole, a limit to meet | Works well on small models | Works well |
-| **A simple part**, all sizes given | Hit and miss: the same model built 19 of 24 correctly with step-by-step guidance, and 9 of 24 on its own | 24 of 24 correct |
-| **A harder part**, or one from a drawing | Mostly fails: 0 of 8, twice | Often works, but can misread a size |
-| **An assembly** | Not reliable: ask for one part at a time | A few parts work. Large ones: piece by piece |
-
-Our tests, December 2026, on a PC with two 16 GB graphics cards. They were not all run in the Chat as it is now.
-In the Chat, two smaller local models have tried the flange above three times so far, and none came out right.
-A built part is a draft from an AI. Measure what matters before you make it.
 
 ## Your first five minutes
 
@@ -128,14 +169,27 @@ A built part is a draft from an AI. Measure what matters before you make it.
   }
 ```
 
+**Code and 3D side by side.** Select a line and its part lights up in 3D, and back. Here is the road bike, taken apart with **Live explode**:
+
+<p align="center"><a href="docs/images/bike-in-loom.jpg"><img src="docs/images/bike-in-loom.jpg" alt="LOOM with the code of the road bike on the left and the bike in 3D, taken apart, with a colour for each part" width="100%"></a></p>
+
+And an office chair from below, with a colour for each part:
+
+<p align="center"><a href="docs/images/chair-in-loom.jpg"><img src="docs/images/chair-in-loom.jpg" alt="LOOM with the code of an office chair on the left and the chair in 3D, seen from below" width="100%"></a><br>
+<sub>The chair was made with LOOM. It is not among the included examples.</sub></p>
+
+**Take it apart** with one slider, and put it back:
+
+<p align="center"><img src="docs/images/explode-film.gif" alt="The road bike comes apart into its parts and goes back together" width="100%"></p>
+
 <table>
 <tr>
-<td width="50%"><img src="docs/images/loom-split.png" alt="The code of a model beside its 3D view"><br><sub><b>Code and 3D side by side.</b> Select a line and the 3D object lights up, and back.</sub></td>
-<td width="50%"><img src="docs/images/loom-nodes.png" alt="The same model as a node graph"><br><sub><b>The same file as a node graph.</b> It is drawn from the text, not a second file.</sub></td>
+<td width="50%"><img src="docs/images/bike-render.jpg" alt="A render of the road bike"><br><sub><b>The road bike</b>, rendered in LOOM. <a href="model_library/User%20Library/RoadBike/RoadBike.mt">Open the model</a>.</sub></td>
+<td width="50%"><img src="docs/images/chair-render.jpg" alt="A render of an office chair"><br><sub><b>An office chair</b> made with LOOM. It is not among the included examples.</sub></td>
 </tr>
 </table>
 
-Open it yourself: **User Library → Table → TableAssembly**. Change `tableLength` from 1.6 to 2.4 m, and the legs move with the top.
+Try the table above yourself: **User Library → Table → TableAssembly**. Change `tableLength` from 1.6 to 2.4 m, and the legs move with the top.
 
 **Change one number.** `foldAngle` goes from 0 to 45 to 80 degrees, and the scooter folds:
 
