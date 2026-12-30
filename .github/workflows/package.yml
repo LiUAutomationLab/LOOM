@@ -1,0 +1,45 @@
+# The installable package (tools/build_package.py): built once, then installed and started on clean Windows, Mac and Linux machines.
+# Runs when someone starts it under Actions, and on branches named package/...  It publishes nothing: the file is under Artifacts.
+name: package
+on:
+  workflow_dispatch:
+  push: {branches: ['package/**']}
+permissions: {contents: read}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm, cache-dependency-path: ui/package-lock.json}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: npm ci && npm run build
+        working-directory: ui
+      - run: python tools/build_package.py --out wheel
+      - uses: actions/upload-artifact@v4
+        with: {name: loom-cad, path: wheel/*.whl, if-no-files-found: error}
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: {os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: {run: {shell: bash}}
+    env: {UV_PYTHON_PREFERENCE: only-managed}
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: tools/package}
+      - uses: actions/download-artifact@v4
+        with: {name: loom-cad, path: wheel}
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: false}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1
+      - run: uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad start --background --no-open --port 3055
+      - run: uv run --no-project --python 3.12 python tools/package/check_running.py 3055 ~/LOOM
+      - run: uvx --python 3.12 --from "$(ls wheel/*.whl)" loom-cad stop --port 3055
+      - if: failure()
+        run: cat ~/LOOM/output/studio-3055.log
