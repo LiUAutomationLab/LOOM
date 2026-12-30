@@ -5,14 +5,12 @@ Say what you need. The agent writes the model as a text file, LOOM builds it as 
 
 <p align="center"><img src="docs/images/loom-showcase.webp" alt="A 15-second film of models made in LOOM: a gas turbine, a folding scooter, a tool box, a chess set, a phone and a road bike taken apart, a drawing, a stress result, an optimised shape and two robots" width="100%"></p>
 
-<p align="center"><img src="docs/images/gas-turbine.jpg" alt="A gas turbine: its casing fades away over the compressor, the burners and the combustor" width="100%"><br>
-<sub>A gas turbine, about 4,200 parts, written as text by an AI agent under our direction: a study model of our own design. It took a large online model.
-<a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>.</sub></p>
+<p align="center"><a href="https://liuautomationlab.github.io/LOOM/"><img src="docs/images/loom-demo-button.svg" alt="Turn a model in your browser: six models, the gas turbine among them, nothing to install" width="520"></a></p>
 
 <p align="center">
 <a href="#start-it-with-one-command"><b>Start it</b></a> ·
 <a href="#build-with-a-local-llm"><b>Build with a local LLM</b></a> ·
-<a href="https://liuautomationlab.github.io/LOOM/">Turn a model in your browser</a> ·
+<a href="#models-to-open">Models to open</a> ·
 <a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
@@ -40,12 +38,15 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 ~/.local/bin/uvx --python 3.12 --from https://github.com/LiUAutomationLab/LOOM/releases/download/v0.4.3/loom_cad-0.4.3-py3-none-any.whl loom-cad
 ```
 
-**A work or school computer may block this command.** On Windows, try pip (below) or the [zip](#try-it) there instead.
+**A work or school computer may block this command.** On Windows, try pip (click below) or the [zip](#try-it) there instead.
 
 The first start downloads about 250 MB and uses about 1.5 GB of disk. Next time only the last line is needed. **Ctrl+C** stops it. The app and your models are in the folder `LOOM` in your home folder; a newer version keeps the models you changed.
 For motion simulation and the other optional packages, write `"loom-cad[full] @ ADDRESS"` after `--from`, quotes included, with the address above. On a bare Ubuntu or Debian, first run `sudo apt-get install libgl1 libegl1`.
 
-**Rather use pip?** You need Python 3.12, no other version. On Windows:
+<details>
+<summary><b>Rather use pip?</b> Click for the commands</summary>
+
+You need Python 3.12, no other version. On Windows:
 
 ```powershell
 py -3.12 -m venv loom-env
@@ -63,17 +64,14 @@ loom-env/bin/loom-cad
 
 pip may warn about a "yanked version" of `cadquery-ocp`. That is expected: LOOM is tested with that version.
 
+</details>
+
 ## See what it does
 
 <table>
 <tr>
-<td width="33%"><a href="docs/images/bike-in-loom.jpg"><img src="docs/images/demo-code.jpg" alt="The code of a road bike beside its 3D view"></a><br><sub><b>Code to 3D.</b> The text is the model.</sub></td>
 <td width="33%"><a href="docs/images/explode-film.gif"><img src="docs/images/demo-explode.jpg" alt="The road bike taken apart, each part in its own colour"></a><br><sub><b>Explode.</b> Take 363 bodies apart with one slider.</sub></td>
 <td width="33%"><a href="docs/images/yumi-film.gif"><img src="docs/images/demo-motion.gif" alt="A two-armed robot moves its arms over a table"></a><br><sub><b>Motion.</b> A robot posed by its joint angles.</sub></td>
-</tr>
-<tr>
-<td width="33%"><a href="docs/images/scooter-film.gif"><img src="docs/images/demo-fold.jpg" alt="A folded electric scooter"></a><br><sub><b>One number.</b> Type an angle and the scooter folds.</sub></td>
-<td width="33%"><a href="docs/images/chair-in-loom.jpg"><img src="docs/images/demo-parts.jpg" alt="An office chair from below, coloured by part"></a><br><sub><b>Colour by part.</b> See how a chair* fits together.</sub></td>
 <td width="33%"><a href="docs/images/bike-drivetrain.jpg"><img src="docs/images/demo-render.jpg" alt="A render of the bike's chain and gears"></a><br><sub><b>Render.</b> Studio pictures from the same file.</sub></td>
 </tr>
 <tr>
@@ -88,7 +86,7 @@ pip may warn about a "yanked version" of `cadquery-ocp`. That is expected: LOOM 
 </tr>
 </table>
 
-<sub>Click a picture to see it large. *The chair was made with LOOM and is not among the included examples.</sub>
+<sub>Click a picture to see it large.</sub>
 
 ## Why text
 
@@ -99,7 +97,7 @@ Language models are good at text, so in LOOM the model **is** text:
 - **It stays parametric.** Change a number and the part follows. Or drag, sketch and pick faces in 3D: LOOM writes the lines for you.
 - **You stay in charge.** The agent works in an unsaved draft. Stop it when you like, and nothing is saved until you save.
 - **It is real geometry.** Exact solids from Open CASCADE: fillets, sweeps, lofts, sheet metal, welds, assemblies and drawings. Export STEP, STL, DXF and a parts list.
-- **It can simulate.** Motion, flight and statics, and optimisation over any parameter.
+- **You can test it before you make it.** Stress, buckling, fatigue and temperature. Motion, drop tests, flight and flow. Optimisation of the sizes or of the shape itself. Some of these need a free program that you download yourself: the [user guide](docs/USER_GUIDE.md) says which.
 
 LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your browser. With a local model, your request and your design stay there too.
 **No AI?** Every model can also be made by hand, without an account or a key, and tutorials inside the app show you how.
@@ -107,7 +105,8 @@ LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your brows
 **Change a word or a number in the code, and the 3D model follows:**
 
 <p align="center"><img src="docs/images/turbine-film.gif" alt="In the code of the gas turbine, closed becomes open: the upper casing lifts off and shows the rotor with its blades" width="100%"><br>
-<sub>The gas turbine in LOOM: <code>casing</code> goes from closed to open. The wait is cut out: on a model this big a change takes a minute or two.</sub></p>
+<sub><code>casing</code> goes from closed to open. The wait is cut out: on a model this big a change takes a minute or two.<br>
+The gas turbine is a study model of our own design, about 4,200 parts, written as text by an AI agent under our direction. It took a large online model. <a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>.</sub></p>
 
 ## Try it
 
@@ -195,17 +194,6 @@ And an office chair from below, with a colour for each part:
 
 <p align="center"><a href="docs/images/chair-in-loom.jpg"><img src="docs/images/chair-in-loom.jpg" alt="LOOM with the code of an office chair on the left and the chair in 3D, seen from below" width="100%"></a><br>
 <sub>The chair was made with LOOM. It is not among the included examples.</sub></p>
-
-**Take it apart** with one slider, and put it back:
-
-<p align="center"><img src="docs/images/explode-film.gif" alt="The road bike comes apart into its parts and goes back together" width="100%"></p>
-
-<table>
-<tr>
-<td width="50%"><img src="docs/images/bike-render.jpg" alt="A render of the road bike"><br><sub><b>The road bike</b>, rendered in LOOM. <a href="model_library/User%20Library/RoadBike/RoadBike.mt">Open the model</a>.</sub></td>
-<td width="50%"><img src="docs/images/chair-render.jpg" alt="A render of an office chair"><br><sub><b>An office chair</b> made with LOOM. It is not among the included examples.</sub></td>
-</tr>
-</table>
 
 Try the table above yourself: **User Library → Table → TableAssembly**. Change `tableLength` from 1.6 to 2.4 m, and the legs move with the top.
 
