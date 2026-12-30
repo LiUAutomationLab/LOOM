@@ -15,6 +15,9 @@ jobs:
       - run: npm ci && npm run build:page
         working-directory: ui
         env: { VITE_REPOSITORY: '${{ github.server_url }}/${{ github.repository }}' }
+      - name: The film for the page's video/ folder, which is kept with the release and not in the repository
+        run: gh release download v0.4.3 --pattern LOOM-showcase-1080p.mp4 --dir ui/dist-page/video
+        env: { GH_TOKEN: '${{ github.token }}' }
       - uses: actions/upload-pages-artifact@v3
         with: { path: ui/dist-page }
       - id: out

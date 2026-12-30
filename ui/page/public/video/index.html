@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOOM in 15 seconds</title>
+<meta name="description" content="A 15-second film of models made in LOOM, with sound.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235fd3ab' d='M12 2 21 7v10l-9 5-9-5V7z'/%3E%3C/svg%3E">
+<style>
+body { margin: 0; min-height: 100dvh; display: grid; place-content: center; gap: 14px; padding: 16px; box-sizing: border-box; background: #14171e; color: #e8ebf0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+video { display: block; width: min(1600px, 100vw - 32px, (100dvh - 90px) * 16 / 9); aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+a { color: #5fd3ab; }
+</style>
+</head>
+<body>
+<!-- The film is not in the repository: .github/workflows/page.yml takes it from release v0.4.3 when it publishes the page. -->
+<video src="LOOM-showcase-1080p.mp4" poster="cover.jpg" controls autoplay playsinline aria-label="A 15-second film of models made in LOOM"></video>
+<nav><a href="https://github.com/LiUAutomationLab/LOOM">LOOM on GitHub</a><a href="../">Turn a model in your browser</a></nav>
+</body>
+</html>
