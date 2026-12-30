@@ -11,7 +11,11 @@ made here is the case `structure.frame` measures. Everything is in SI (m, N, Pa)
 from __future__ import annotations
 
 import math
+import tempfile
 import threading
+import time
+from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -225,10 +229,17 @@ def frame(root: Path, payload: dict) -> dict:
 
 
 # ---- Solid stress (audit SIM-042, SIM-012) behind the same kind of page. payload['solver'] chooses:
-#   'quick' (the default)  equal cubes, mtstudio/physics/solid_fea.py: seconds
-#   'fitted'               the exact solid in curved tetrahedra on two mesh sizes, Gmsh and CalculiX, mtstudio/physics/fitted_fea.py: a minute or so
-SOLVERS = {'quick': 'Quick (cubes)', 'fitted': 'Fitted mesh'}
-QUICK_NOTE = 'The peak stress at holes, notches and fillets can be well off with Quick (16 % too low on a plate with a hole). Use Fitted mesh for those.'
+#   'fitted' (the default)  the exact solid in curved tetrahedra on two mesh sizes, Gmsh and CalculiX, mtstudio/physics/fitted_fea.py: a minute or so
+#   'quick'                 equal cubes, mtstudio/physics/solid_fea.py: seconds
+# When Fitted cannot run it says why and names Quick; nothing changes the solver by itself.
+SOLVERS = {'fitted': 'Fitted mesh', 'quick': 'Quick (cubes)'}
+DEFAULT_SOLVER = 'fitted'
+QUICK_NOTE = 'The peak stress at holes, fillets and curved faces can be well off with Quick: 16 % too low and 12 % too high in our tests. Use Fitted mesh for a stress to rely on.'
+QUICK_LIFE = 'The stress comes from Quick (cubes). A small error in the peak stress is a large error in the life: use Fitted mesh before you rely on it.'
+NO_LIFE = {'support': 'Do not use this life. The peak stress is at the edge of a support, where it has no true value: a finer mesh gives a higher stress and a shorter life.',
+           'corner': 'Do not use this life. The peak stress is at a sharp inside corner, where it has no true value: a finer mesh gives a higher stress and a shorter life. Round the corner in the model.',
+           'mesh': 'Do not use this life yet. The peak stress has not settled between the two meshes, and a small error in it is a large error in the life. Give a smaller element size.'}
+LONG = 10.0                   # minutes: a run expected to take longer is asked about first, as in Send to Solid stress and Impact
 _FITTED = threading.Lock()    # one fitted run at a time: each takes several cores and some GB
 SOLID_TARGET_CELLS = 9000     # the voxel size is chosen for about this many cubes, unless the person gives one
 DISPLACED_SHARE = 0.08        # the deformed shape is drawn with its largest movement at this share of the part's size
@@ -275,6 +286,26 @@ def _voxel_size(meshes: list, size) -> float:
     return thinnest / max(2, round(thinnest / size))
 
 
+def _too_coarse(meshes: list, model) -> list:
+    """What makes cubes wrong for this part, in words, with the numbers: walls thinner than two cubes, or cubes that do not fill what is drawn."""
+    out, drawn = [], [abs(float(mesh.get('volume') or 0.0)) for mesh in meshes]
+    walls = []
+    for mesh, volume in zip(meshes, drawn):
+        corners = np.asarray(mesh['vertices'], dtype=float)[np.asarray(mesh['triangles'], dtype=int)]
+        area = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1).sum() / 2
+        if volume > 0.05 * sum(drawn) and area > 0:      # a weld bead or a pin does not speak for the model
+            walls.append(2 * volume / area)              # the thickness of a wall or a tube; half the thickness of a rod
+    cube, filled = model.size * 1000, len(model.elements) * model.size ** 3
+    if walls and 2 * model.size > 1.05 * min(walls):
+        out.append({'kind': 'wall', 'cube': round(cube, 1), 'wall': round(float(1000 * min(walls)), 1)})
+    if sum(drawn) > 0 and abs(filled / sum(drawn) - 1) > 0.05:
+        out.append({'kind': 'filled', 'more': filled > sum(drawn), 'percent': round(100 * abs(filled / sum(drawn) - 1))})
+    return out
+
+
+THIN_WALL = 'The walls are about {wall} mm thick and the cubes are {cube} mm, so fewer than two fit through a wall. Stress and movement can be several times off. Use Fitted mesh.'
+
+
 def _solid_model(root: Path, payload: dict, meshes: list | None = None):
     from mtstudio.physics.solid_fea import VoxelModel
     project = _project(payload.get('path'))
@@ -300,7 +331,7 @@ def _solid_model(root: Path, payload: dict, meshes: list | None = None):
 
 
 def _solver(payload: dict) -> str:
-    solver = str(payload.get('solver') or 'quick')
+    solver = str(payload.get('solver') or DEFAULT_SOLVER)
     if solver not in SOLVERS:
         raise ValueError(f'solver is {" or ".join(SOLVERS)}, not {solver}.')
     return solver
@@ -367,9 +398,65 @@ def _fitted_surface(model, result, scale: float, values=None, moves=None) -> tup
     return surface, shifted
 
 
+_EXPECTED: OrderedDict = OrderedDict()      # {(the model's file, the text, the element size): what solid_expected found}
+
+
+def _expected(elements: int, mesh_seconds: float) -> dict:
+    """How long both meshes and both solves take on this computer, from the first mesh."""
+    from mtstudio.physics import fitted_fea
+    found = fitted_fea.expected(elements)
+    second = found['elements']
+    # a solid block takes the whole of this; the five Library parts of 2026-12-27 (bar, plate, bent sheet, stud, welded frame) took from an eighth to two thirds of it
+    return {'elements': second, 'minutes': (elements ** 1.9 + second ** 1.9) * fitted_fea.SOLVE_SECONDS / 60 + mesh_seconds * (1 + second / max(elements, 1)) / 60}
+
+
+def solid_time(root: Path, payload: dict, meshes: list | None = None) -> dict:
+    """About how long a Fitted run takes, from its first mesh: {elements, minutes (at most), least, long}. Solves nothing."""
+    from mtstudio.physics import fitted_fea
+    model = _exact_model(root, payload, meshes)
+    began = time.perf_counter()
+    with _FITTED, tempfile.TemporaryDirectory(prefix='mt-fitted-', ignore_cleanup_errors=True) as name, _or_quick():
+        model._write_solid(Path(name))
+        count = len(model._mesh(Path(name), fitted_fea.programs()['gmsh'], model.size, fitted_fea.AROUND[0], fitted_fea.MAX_GROUP).tets)
+    found = _expected(count, time.perf_counter() - began)
+    return {**found, 'least': found['minutes'] / 4, 'long': found['minutes'] > LONG}
+
+
+def solid_expected(root: Path, payload: dict) -> dict:
+    """About how long a Fitted run of this part takes: {elements, minutes (at most), least, long}. Makes the first mesh, so it also finds out that a part cannot be meshed. Solves nothing."""
+    from mtstudio.optimization.mt_adapter import model_revision
+    root = Path(root)
+    key = (str(root), str(payload.get('path')), model_revision(root, payload.get('path')), hash(str(payload.get('source') or '')), str(payload.get('size') or ''))
+    if key not in _EXPECTED:
+        _EXPECTED[key] = solid_time(root, payload)
+        while len(_EXPECTED) > 32:
+            _EXPECTED.popitem(last=False)
+    return dict(_EXPECTED[key])
+
+
+@contextmanager
+def _or_quick():
+    """Where the mesh or CalculiX is what fails, the words also name Quick. Nothing switches to it by itself."""
+    try:
+        yield
+    except ValueError as error:
+        said = str(error)
+        if 'Quick' in said or not any(word in said for word in ('Gmsh', 'CalculiX', ' elements and ')):
+            raise
+        raise type(error)(f'{said} Fitted cannot solve this part as it is. Use the Quick solver for a first look, or take small details out of the model.') from error
+
+
+def _not_long(elements: int, mesh_seconds: float):
+    minutes = _expected(elements, mesh_seconds)['minutes']
+    if minutes > LONG:
+        raise ValueError(f'This run is expected to take about {minutes:.0f} minutes. Confirm it first, or give a larger element size.')
+
+
 def _fitted(root: Path, payload: dict, meshes: list | None = None) -> dict:
     name, case, model = _fitted_model(root, payload, meshes)
-    with _FITTED:
+    if not payload.get('long'):
+        model.ask = _not_long
+    with _FITTED, _or_quick():
         result = model.solve(float(case['gravity']), modes=int(payload.get('modes', 3)) if payload.get('modes', 3) else 0)
     applied, reaction = np.array(result.applied), np.array(result.reaction)
     hand = [{'check': 'Reactions carry the loads and the weight, within 0.1 %', 'hand': ', '.join(f'{round(-v, 1) + 0.0:.1f}' for v in applied) + ' N', 'solver': ', '.join(f'{round(v, 1) + 0.0:.1f}' for v in reaction) + ' N',
@@ -385,6 +472,8 @@ def _fitted_answer(root: Path, payload: dict, name: str, case: dict, model, resu
                'max_von_mises_mpa': result.max_von_mises / 1e6, 'max_von_mises_at': result.max_von_mises_at, 'safety_factor': None if result.safety_factor is None else float(result.safety_factor),
                'max_displacement_m': result.max_displacement, 'max_displacement_at': result.max_displacement_at, 'frequencies_hz': result.frequencies, 'shape_scale': scale,
                'peak_change': float(result.peak_change), 'movement_change': float(result.movement_change), 'settled': bool(result.settled), 'peak_at_support': result.peak_at_support,
+               'peak_kind': result.peak_kind, 'clear_mpa': None if result.clear_peak is None else result.clear_peak / 1e6, 'clear_at': result.clear_at, 'clear_change': result.clear_change,
+               'clear_safety_factor': min((float(m.yield_strength / peak) for m, peak in result.clear_by_material or [] if m.yield_strength and peak > 0), default=None),
                'mesh_levels': [{'size_m': level['size_m'], 'elements': level['elements'], 'max_von_mises_mpa': level['max_von_mises'] / 1e6, 'max_displacement_m': level['max_displacement'],
                                 'seconds': round(level['mesh_s'] + level['solve_s'], 1)} for level in result.levels], 'notes': result.notes, **(more or {})}
     return _solid_answer(root, payload, name, case, summary, surface, shifted, hand, result)
@@ -394,6 +483,14 @@ def _solid_answer(root: Path, payload: dict, name: str, case: dict, summary: dic
     """What both solvers give the page, and the run kept for Save as study."""
     if payload.get('fatigue'):
         summary['fatigue'], rows = _fatigue([(m.name, m.ultimate_strength, m.category, peak) for m, peak in result.max_by_material], payload['fatigue'])
+        if summary['solver'] == 'quick':
+            summary['fatigue']['caution'] = QUICK_LIFE
+        elif summary.get('peak_kind'):
+            summary['fatigue']['caution'] = NO_LIFE[summary['peak_kind']]
+            if result.clear_by_material and summary['peak_kind'] != 'mesh':      # the same check at the most stress away from such places, beside it and never instead of it
+                away, _ = _fatigue([(m.name, m.ultimate_strength, m.category, peak) for m, peak in result.clear_by_material], payload['fatigue'])
+                if away.get('loading'):
+                    summary['fatigue']['away'] = {**{key: away[key] for key in ('factor', 'life_cycles', 'material')}, 'mpa': summary['clear_mpa'], 'settled': abs(summary['clear_change']) <= 0.05}
         hand += rows
     answer = {'summary': summary, 'surface': surface, 'deformed': shifted, 'hand_checks': hand,
               'supports': case['supports'], 'loads': case['loads'], 'max_legend_mpa': result.max_von_mises / 1e6}
@@ -516,11 +613,13 @@ def solid(root: Path, payload: dict, meshes: list | None = None) -> dict:
     if true_volume > 0 and abs(cube_volume / true_volume - 1) > 0.03:
         result.notes.append(f'The cubes fill {cube_volume / true_volume * 100:.0f} % of the part volume: thin walls and round edges are stepped. '
                             'A smaller cube size follows them more closely.')
+    coarse = _too_coarse(meshes, model)
+    result.notes.extend(THIN_WALL.format(**row) for row in coarse if row['kind'] == 'wall')
     expected = [-v for v in result.applied]
     summary = {'case': name, 'solver': 'quick', 'solver_name': SOLVERS['quick'], 'cells': result.cells, 'size_m': result.size, 'unknowns': result.unknowns,
                'max_von_mises_mpa': result.max_von_mises / 1e6, 'max_von_mises_at': result.max_von_mises_at, 'safety_factor': None if result.safety_factor is None else float(result.safety_factor),
                'max_displacement_m': result.max_displacement, 'max_displacement_at': result.max_displacement_at, 'frequencies_hz': result.frequencies,
-               'shape_scale': scale, 'caution': QUICK_NOTE, 'notes': [QUICK_NOTE, *result.notes, 'Stress is highest, and grows with finer cubes, at sharp inside corners and at the edge of a support: '
+               'shape_scale': scale, 'caution': QUICK_NOTE, 'coarse': coarse, 'notes': [QUICK_NOTE, *result.notes, 'Stress is highest, and grows with finer cubes, at sharp inside corners and at the edge of a support: '
                                                 'there the true stress is also high. Read the colour a little away from them.']}
     hand = [{'check': 'Reactions carry the loads and the weight', 'hand': ', '.join(f'{v:.1f}' for v in expected) + ' N',
              'solver': ', '.join(f'{v:.1f}' for v in result.reaction) + ' N',

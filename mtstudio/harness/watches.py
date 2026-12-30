@@ -62,7 +62,8 @@ def read(root, project, file: str | None = None) -> list[dict]:
     if not path.is_file():
         return []
     try:
-        rows = [clean(row) for row in json.loads(path.read_text(encoding='utf-8')).get('watches', [])[:LIMIT]]
+        from mtstudio.harness.evaluators import KEPT_BEFORE, named
+        rows = [named(clean(row), KEPT_BEFORE) for row in json.loads(path.read_text(encoding='utf-8')).get('watches', [])[:LIMIT]]
     except (OSError, ValueError, AttributeError, KeyError) as error:
         raise ValueError(f'The watched values file is damaged ({error}).') from error
     return rows if file is None else [row for row in rows if row['file'] == str(file).replace('\\', '/')]
@@ -74,7 +75,8 @@ def _same(a, b) -> bool:
 
 def save(root, project, row) -> list[dict]:
     """Add a watched value, or replace the one of the same name on the same model."""
-    row, rows = clean(row), read(root, project)
+    from mtstudio.harness.evaluators import KEPT_NOW, named
+    row, rows = named(clean(row), KEPT_NOW), read(root, project)
     at = next((i for i, old in enumerate(rows) if _same(old, row)), None)
     if at is None and len(rows) >= LIMIT:
         raise ValueError(f'A project watches up to {LIMIT} values. Take some away first.')

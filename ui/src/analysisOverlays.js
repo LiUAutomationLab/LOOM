@@ -196,6 +196,7 @@ export function attachAnalysisOverlays({ scene, getCamera, renderer, wake = () =
       scene.add(group);
     }
     wake();
+    globalThis.requestAnimationFrame?.(wake);   // a long run ends while the window is away: the view would be asleep again before it is next drawn
   };
   const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const onDown = event => { if (picking && event.button === 0) down = [event.clientX, event.clientY]; };

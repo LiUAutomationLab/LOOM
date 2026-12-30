@@ -143,7 +143,14 @@ def normalise_study(raw):
         raise ValueError('DOE needs at least one sample')
     if doe['method'] == 'sobol' and len(variables) > doe_methods.SOBOL_MAX_DIMENSIONS:
         raise ValueError(f'The Sobol sequence supports up to {doe_methods.SOBOL_MAX_DIMENSIONS} variables; use Halton or Latin hypercube')
-    doe['samples'] = doe_methods.count(doe['method'], doe['samples'], len(variables), variables)   # grid methods decide their own size
+    # Grid methods decide their own size. A study is made regular more than once on its way to a run, so the number asked for is kept: counting the
+    # count again made a grid of 4 x 3 listed values into 3 x 3, and left some out unsaid (2026-12-27).
+    if doe.get('asked') and doe['samples'] == doe_methods.count(doe['method'], int(doe['asked']), len(variables), variables):
+        doe['samples'] = int(doe['asked'])
+    asked, doe['samples'] = doe['samples'], doe_methods.count(doe['method'], doe['samples'], len(variables), variables)
+    doe.pop('asked', None)
+    if asked != doe['samples']:
+        doe['asked'] = asked
     if doe['samples'] > MAX_DESIGNS:
         raise ValueError(f"This DOE would build {doe['samples']} designs; the most a run can make is {MAX_DESIGNS}. Use fewer variables or a sampling method")
     algorithm = {'method': 'nsga2', 'budget': 200, 'population': 20, 'seed': 1, **(raw.get('algorithm') or {})}
@@ -181,6 +188,12 @@ def normalise_study(raw):
            'doe': doe, 'algorithm': algorithm}
     if fixed:
         out['fixed'] = fixed
+    if raw.get('fitted'):   # how the best designs are checked with Fitted before one is named (fitted_check.py); a run kept from before has none
+        from mtstudio.optimization.fitted_check import options, solid_names
+        if solid_names(out):
+            out['fitted'] = options(raw['fitted'])
+            if out['fitted']['mode'] == 'every':
+                algorithm['parallel'] = 1      # one Fitted solve at a time: two at once make each other slow
     if raw.get('purpose'):
         out['purpose'] = str(raw['purpose'])
     if isinstance(raw.get('about'), dict):

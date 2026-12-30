@@ -8,6 +8,7 @@ import { handedDesigns, applyRequest, buildOneByOne, cardFrame, configurationFro
 import { variantPicture } from './variantPicture.js';
 import { briefBroken, briefLines, sweepRange, sweepValues, unitOf, withBriefMeasures } from './sweepValues.js';
 import { useBriefLimits } from './briefLimits.js';
+import SweepFitted, { checkRows } from './SweepFitted.jsx';
 import { useDisplayUnits } from './documentSettings.js';
 import { checkRules } from './p6/configTools.js';
 import { t } from './i18n/index.js';
@@ -191,6 +192,10 @@ export default function VariantGallery({ parameters = [], configs = [], configsI
           {keeps && <button type="button" className="button gallery-apply" disabled={busy} title={t('Keep this value as the configuration "{name}"', { name: keeps.name })} onClick={() => keep(card)}><BookmarkPlus size={12} />{t('Save')}</button>}
           {applyRequest(card, configsInFile) && <button type="button" className="button gallery-apply" disabled={busy} title={t('Make this variant the model (Undo takes it back)')} onClick={() => apply(card)}>{t('Apply')}</button>}</span>}</li>;
       })}</ul>}
+    {result && !busy && (() => {
+      const raw = result.sets || result.rows || [], items = cards.map((card, index) => ({ ...raw[index], ...card, mass: raw[index]?.mass, volume: raw[index]?.volume })).filter(card => !card.pending);
+      return <SweepFitted tools={tools} rows={checkRows(items)} names={items.map(card => card.title)} limits={brief.limits} measures={asked.map(item => item.id)} />;
+    })()}
   </>;
   const foot = <>
     <span className="dialog-hint">{picked.length < 2 ? t('Pick two to compare in 3D ({length} of 2)', { length: picked.length }) : t('B is drawn over A, which is shown as a ghost')}</span>

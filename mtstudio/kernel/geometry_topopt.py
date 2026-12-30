@@ -16,8 +16,10 @@ share of material kept is raised (by bisection, up to 0.95) until it holds, and 
 search itself, by the method of moving asymptotes, was tried on 2026-12-19 and did not settle on a test cantilever; this outer search
 always gives a solid that meets the limit when one exists.)
 
-The kept cells (density above a half) are joined into one watertight mesh (manifold3d union of cubes), smoothed (Taubin, so it does not
-shrink) and sewn into a solid.
+The kept cells (density above a half, and more of the densest where that is less than the share asked for) must be one piece that joins every load to a support; if not, the build stops and says so. Cells that touch
+only along an edge or at a corner get one cell more there, and loose cells no load touches are left out: both are counted and said. The skin of
+the cells is smoothed, set back to the volume of the cells, and made a solid. Flat faces of the design space square to the grid stay flat, on
+their own plane, so the held and loaded faces are real faces; round and slanted ones become small facets.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ import math
 import numpy as np
 
 MAX_CELLS = 30000
+LOOSE_SHARE = 0.02      # loose material up to this share of the shape is left out, and said; more than that and the shape falls apart
 
 
 def brick_stiffness(nu=0.3):
@@ -309,27 +312,198 @@ def cell_stresses(active, fixed_nodes, loads, kept, cell_size):
     return worst.reshape(active.shape) / cell_size ** 2
 
 
-def kept_mesh(densities, origin, size, threshold=0.5, smooth_passes=8):
-    """The kept cells as one watertight mesh (manifold3d union of cubes), smoothed without shrinking."""
-    import manifold3d as m
-    from mtstudio.kernel.geometry_mesh_tools import _smooth
+class FallsApart(ValueError):
+    """The kept cells do not make one piece that joins every load to a support."""
+
+
+def _cells_at(shape, nodes):
+    """The cells around these nodes, as a bool grid."""
+    nx, ny, nz = shape
+    nnx, nny = nx + 1, ny + 1
+    out = np.zeros((nx + 2, ny + 2, nz + 2), bool)
+    n = np.asarray(sorted(int(v) for v in nodes), int)
+    i, j, k = n % nnx, (n // nnx) % nny, n // (nnx * nny)
+    for a in (0, 1):
+        for b in (0, 1):
+            for c in (0, 1):
+                out[i + a, j + b, k + c] = True
+    return out[1:-1, 1:-1, 1:-1]
+
+
+def _pinched(block):
+    """Whether the solid or the empty cells of a 2 x 2 x 2 block touch each other only along an edge or at a corner: no solid has such a skin."""
     from scipy import ndimage
-    kept = densities > threshold
-    labels, count = ndimage.label(kept)            # face-connected groups (6-connectivity): cells touching only along an edge do not join a solid
-    if count > 1:
-        sizes = ndimage.sum(kept, labels, range(1, count + 1))
-        kept = labels == (int(np.argmax(sizes)) + 1)
-    cubes = []
-    for (i, j, k) in zip(*np.nonzero(kept)):
-        cubes.append(m.Manifold.cube((size, size, size)).translate((origin[0] + i * size, origin[1] + j * size, origin[2] + k * size)))
-    if not cubes:
-        raise ValueError('Topology optimisation kept no material: raise the volume fraction')
-    union = m.Manifold.batch_boolean(cubes, m.OpType.Add)
-    pieces = union.decompose()
-    if len(pieces) > 1:            # loose islands (cells left over with no load path): the piece that carries the load is the largest
-        union = max(pieces, key=lambda piece: piece.volume())
-    mesh = union.to_mesh()
-    vertices, triangles = np.asarray(mesh.vert_properties)[:, :3].astype(float), np.asarray(mesh.tri_verts).astype(int)
-    if smooth_passes:
-        vertices, triangles = _smooth([(vertices, triangles)], {'passes': smooth_passes, 'strength': 0.5})
-    return np.asarray(vertices), np.asarray(triangles)
+    return ndimage.label(block)[1] > 1 or ndimage.label(~block)[1] > 1
+
+
+def _closed_pinches(kept, active, densities):
+    """The kept cells with a cell added wherever two of them touch only along an edge or at a corner (the densest free cell there), until the skin
+    is that of a solid; where the design space has no room for one, the least dense cell there goes. Returns the cells, how many were added and how many taken."""
+    grid, room, dense = np.pad(kept, 1), np.pad(active, 1), np.pad(np.asarray(densities, float), 1)
+    added, removed, known = 0, 0, {}
+    for _ in range(50):
+        found = False
+        nx, ny, nz = grid.shape
+        code = sum(grid[a:nx - 1 + a, b:ny - 1 + b, c:nz - 1 + c].astype(int) << (4 * a + 2 * b + c) for a in (0, 1) for b in (0, 1) for c in (0, 1))
+        for value in np.unique(code):
+            if int(value) not in known:
+                known[int(value)] = _pinched(np.array([(int(value) >> bit) & 1 for bit in range(8)], bool).reshape(2, 2, 2))
+        for i, j, k in np.argwhere(np.isin(code, [value for value, bad in known.items() if bad])):
+            block = grid[i:i + 2, j:j + 2, k:k + 2]
+            if not _pinched(block):
+                continue      # a cell added beside it settled this one
+            free = [tuple(c) for c in np.argwhere(~block & room[i:i + 2, j:j + 2, k:k + 2])]
+            if not free:      # at the rim of a round design space: the thinnest of the cells there goes instead (kept_cells looks at what still holds after)
+                a, b, c = min((tuple(c) for c in np.argwhere(block)), key=lambda at: (dense[i + at[0], j + at[1], k + at[2]], at))
+                grid[i + a, j + b, k + c] = room[i + a, j + b, k + c] = False      # and is not put back, so this ends
+                found, removed = True, removed + 1
+                continue
+            a, b, c = max(free, key=lambda at: (dense[i + at[0], j + at[1], k + at[2]], at))
+            grid[i + a, j + b, k + c] = found = True
+            added += 1
+        if not found:
+            break
+    else:
+        raise ValueError('Topology optimisation: the shape touches itself along edges that could not be closed. Give more cells.')
+    return grid[1:-1, 1:-1, 1:-1], added, removed
+
+
+def kept_cells(densities, active, fixed_nodes, picks, info=None):
+    """The kept cells (density above a half; where that is less material than the layout holds, the densest cells up to its volume) as one piece that joins every load to a support. `picks`: the nodes of each loaded face.
+    Loose cells that touch no load are left out and counted in `info`; a load that is not joined to a support is refused (FallsApart)."""
+    from scipy import ndimage
+    dense = np.asarray(densities)
+    share = np.sort(dense[active])[::-1][max(0, min(int(active.sum()), int(round(float(dense[active].sum())))) - 1)] if active.any() else 0.5
+    kept = (dense > min(0.5, float(share) - 1e-6)) & (dense > 1e-3) & active
+    if not kept.any():
+        raise FallsApart('no material is left')
+    found = kept
+    kept, added, removed = _closed_pinches(kept, active, densities)
+    labels, count = ndimage.label(kept)
+    at = lambda nodes: set(np.unique(labels[_cells_at(active.shape, nodes)]).tolist()) - {0}
+    held, loaded = at(fixed_nodes), [at(nodes) for nodes in picks]
+    if any(not found for found in loaded):
+        raise FallsApart('no material is left at a loaded face')
+    joined = [label for label in held if all(label in found for found in loaded)]
+    if not joined:
+        raise FallsApart(f'it falls into {count} pieces and none joins every load to a support' if count > 1 else 'it does not reach a support')
+    main = max(joined, key=lambda label: (int((labels == label).sum()), -label))
+    others = [label for label in range(1, count + 1) if label != main]
+    carrying = [label for label in others if any(label in found for found in loaded)]
+    if carrying:
+        raise FallsApart(f'{len(carrying)} pieces under a load are apart from the rest' if len(carrying) > 1 else 'a piece under a load is apart from the rest')
+    lost = int((found & (labels != main)).sum())
+    if lost > LOOSE_SHARE * found.sum():      # so much is no crumb: thin material that is left out may have joined it to the rest
+        raise FallsApart(f'{lost / found.sum():.0%} of the material is apart from the rest')
+    if info is not None:
+        info.update({'loose_pieces': len(others), 'loose_cells': int(sum((labels == label).sum() for label in others)), 'added_cells': added, 'removed_cells': removed, 'cells': int((labels == main).sum()), 'found_cells': int(((labels == main) & found).sum())})
+    return labels == main
+
+
+def _skin(kept):
+    """The outside of the cells: node grid indices, triangles facing outwards and, for every square of the skin, its axis, level and corners."""
+    grid = np.pad(kept, 1)
+    number, points, triangles, squares = {}, [], [], []
+
+    def at(p):
+        if p not in number:
+            number[p] = len(points)
+            points.append(p)
+        return number[p]
+    for axis in range(3):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        for side, step in ((1, 1), (0, -1)):
+            for cell in np.argwhere(grid & ~np.roll(grid, -step, axis=axis)):
+                base = cell - 1
+                ring = []
+                for a, b in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                    p = [0, 0, 0]
+                    p[axis], p[u], p[v] = int(base[axis]) + side, int(base[u]) + a, int(base[v]) + b
+                    ring.append(at(tuple(p)))
+                if side == 0:
+                    ring.reverse()
+                triangles += [(ring[0], ring[1], ring[2]), (ring[0], ring[2], ring[3])]
+                squares.append((axis, int(base[axis]) + side, ring))
+    return np.array(points, int), np.array(triangles, int), squares
+
+
+def _volume(vertices, triangles):
+    a, b, c = (vertices[triangles[:, k]] for k in range(3))
+    return float(np.einsum('ij,ij->i', a, np.cross(b, c)).sum() / 6)
+
+
+def crossings(vertices, triangles) -> int:
+    """How many edges of a closed mesh pass through a triangle they do not belong to: 0 for a skin that does not cross itself."""
+    from scipy.spatial import cKDTree
+    a, b, c = (vertices[triangles[:, k]] for k in range(3))
+    centre = (a + b + c) / 3
+    reach = np.sqrt(max(((p - centre) ** 2).sum(axis=1).max() for p in (a, b, c)))
+    edges = np.unique(np.sort(np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]]), axis=1), axis=0)
+    p, q = vertices[edges[:, 0]], vertices[edges[:, 1]]
+    near = cKDTree(centre).query_ball_point((p + q) / 2, reach + np.linalg.norm(q - p, axis=1).max() / 2)
+    e = np.repeat(np.arange(len(edges)), [len(n) for n in near])
+    t = np.concatenate([np.asarray(n, int) for n in near])
+    apart = ~(triangles[t][:, :, None] == edges[e][:, None, :]).any(axis=(1, 2))
+    e, t = e[apart], t[apart]
+    d, u, v = q[e] - p[e], b[t] - a[t], c[t] - a[t]
+    h = np.cross(d, v)
+    det = np.einsum('ij,ij->i', u, h)
+    ok = np.abs(det) > 1e-12 * np.linalg.norm(d, axis=1) * np.linalg.norm(np.cross(u, v), axis=1)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        s = p[e] - a[t]
+        x = np.einsum('ij,ij->i', s, h) / det
+        w = np.cross(s, u)
+        y, z = np.einsum('ij,ij->i', d, w) / det, np.einsum('ij,ij->i', v, w) / det
+    tiny = 1e-9
+    x, y, z = (np.where(ok, part, 0.0) for part in (x, y, z))
+    return int((ok & (x > tiny) & (y > tiny) & (x + y < 1 - tiny) & (z > tiny) & (z < 1 - tiny)).sum())
+
+
+def kept_mesh(kept, origin, size, planes=(), smooth_passes=8, cells=None):
+    """The kept cells as one closed mesh that shares its corners exactly, smoothed (Taubin). `planes`: (axis, grid level, coordinate, nodes or None):
+    flat faces of the design space; the squares of the skin lying on them stay flat, on the coordinate itself. Smoothing rounds the steps and takes
+    material off thin members, so the free skin is moved until the volume is that of `cells` cells again (the kept ones; without those added to close
+    a pinch, so they add no material)."""
+    points, triangles, squares = _skin(kept)
+    vertices = np.asarray(origin, float) + points * np.asarray(size, float)
+    pinned = np.zeros((len(points), 3), bool)
+    nnx, nny = kept.shape[0] + 1, kept.shape[1] + 1
+    target = vertices.copy()
+    for axis, level, coordinate, nodes in planes:
+        on = None if nodes is None else set(int(n) for n in nodes)
+        for a, l, ring in squares:
+            if a == axis and l == level and (on is None or all(int(p[0] + nnx * (p[1] + nny * p[2])) in on for p in points[ring])):
+                pinned[ring, axis] = True
+                target[ring, axis] = coordinate
+    vertices = target
+    wanted = _volume(vertices, triangles) * (cells / int(kept.sum()) if cells else 1.0)
+    if not smooth_passes:
+        return vertices, triangles
+    from scipy.sparse import coo_matrix
+    most = 0.25 * float(np.min(size))
+    edges = np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
+    links = coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), shape=(len(points),) * 2).tocsr()
+    links = ((links + links.T) > 0).astype(float)
+    count = np.asarray(links.sum(axis=1)).ravel()[:, None]
+    for _ in range(smooth_passes):
+        for factor in (0.5, -0.53):
+            step = (links @ vertices / count - vertices) * factor
+            step[pinned] = 0
+            vertices = vertices + step
+    for _ in range(6):
+        gap = wanted - _volume(vertices, triangles)
+        if abs(gap) < 1e-4 * wanted:
+            break
+        a, b, c = (vertices[triangles[:, k]] for k in range(3))
+        normal = np.cross(b - a, c - a)
+        away = np.zeros_like(vertices)
+        for k in range(3):
+            np.add.at(away, triangles[:, k], normal)
+        length = np.linalg.norm(away, axis=1, keepdims=True)
+        away = np.divide(away, length, out=np.zeros_like(away), where=length > 0)
+        away[pinned] = 0
+        gain = float(np.einsum('ij,ij->i', normal, away[triangles].mean(axis=1)).sum() / 2)      # volume won for each metre outwards
+        if gain <= 0:
+            break
+        vertices = vertices + away * max(-most, min(most, gap / gain))
+    return vertices, triangles

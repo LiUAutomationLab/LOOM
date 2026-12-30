@@ -25,7 +25,7 @@ The plan behind this structure is `docs/proposals/LIBRARY_ROOTS.md`.
 
 Runs in the app today:
 - Analysis > Strength > Frame check: beam theory on weldment members (`mtstudio/physics/beam.py`), with natural frequencies; agents run it as `structure.frame`.
-- Analysis > Strength > Solid stress: linear finite elements, solver Quick on a mesh of cubes (`mtstudio/physics/solid_fea.py`) or solver Fitted on a mesh of the exact solid, by Gmsh and CalculiX (`mtstudio/physics/fitted_fea.py`); agents run it as `structure.solid`. The saved study names the solver.
+- Analysis > Strength > Solid stress: linear finite elements, solver Fitted (the usual one) on a mesh of the exact solid, by Gmsh and CalculiX (`mtstudio/physics/fitted_fea.py`), or solver Quick on a mesh of cubes (`mtstudio/physics/solid_fea.py`); agents run it as `structure.solid`. The saved study names the solver.
 - Simulation > Motion (`mtstudio/motion`) and Simulation > Motion > Flight, an optional tool that is off by default (`mtstudio/flight`).
 
 Save as study writes each run as an instance of these classes (StaticAnalysis, MotionStudy, FlightPerformance, with ResultQuantity and MarginOfSafety parts). Load cases are kept per project in `harness/loadcases.json`. SteadyThermal is what Analysis > Thermal saves. FlowAnalysis and CFDAnalysis are declarations with nothing to run them yet (planned). FEMAnalysis was retired on 2026-12-22: a finite element study is StaticAnalysis with method "finite element".

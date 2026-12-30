@@ -101,6 +101,22 @@ test('every word the code passes to t() has a Swedish entry', () => {
   assert.deepEqual(missing, [], `${missing.length} words have no Swedish`);
 });
 
+test('what the server says about Flow is shown in Swedish, numbers and all', async () => {
+  const { SENTENCES, WORDS, flowText } = await import('./src/simulation/flowText.js');
+  assert.deepEqual([...SENTENCES, ...WORDS, 'at {place}, {width} mm wide'].filter(word => !(word in sv)), []);
+  const drag = 'The Reynolds number is 199. Round a compact body like this the flow is only sure to be steady and laminar up to about 90. Above that no drag is given: the turbulent drag of a car body came out about 35 % wrong in our own test.';
+  assert.equal(flowText(drag), drag);      // English as it came
+  updateSetting('general.language', 'sv');
+  try {
+    assert.match(flowText(drag), /^Reynoldstalet är 199\. .* ungefär 90\./);
+    assert.equal(flowText('mesh 1 of 2, 82,111 cells: round 653, still changing 0.19 % (168 s)'), 'nät 1 av 2, 82,111 celler: varv 653, ändras fortfarande 0.19 % (168 s)');
+    assert.equal(flowText('mesh 2 of 2, 82,111 cells: round 12 (9 s)'), 'nät 2 av 2, 82,111 celler: varv 12 (9 s)');
+    assert.equal(flowText('The channel has 1 more opening that is not picked: at (50.0, 0.0, 20.0) mm, 8.0 mm wide. Pick each as an outlet, or close it in the model.'), 'Kanalen har 1 öppning till som inte är vald: vid (50.0, 0.0, 20.0) mm, 8.0 mm bred. Välj den som utlopp, eller stäng den i modellen.');
+    assert.match(flowText('The mesh lost the outlet2: the cells are too large for it. Give a smaller cell size.'), /^Nätet tappade utloppet 2:/);
+    assert.equal(flowText('Something new'), 'Something new');
+  } finally { updateSetting('general.language', 'en'); }
+});
+
 test('the names the Optimise pages look up from their model have a Swedish entry', async () => {
   const { ALGORITHMS, ALGORITHM_NOTES, CLASS_LABEL, DOE_METHODS } = await import('./src/optimize/optimizeModel.js');
   const words = [...ALGORITHMS.map(row => row[1]), ...DOE_METHODS.map(row => row[1]), ...Object.values(ALGORITHM_NOTES), ...Object.values(CLASS_LABEL)];

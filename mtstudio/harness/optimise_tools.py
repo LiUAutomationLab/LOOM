@@ -79,20 +79,22 @@ def _check(context: ToolContext, source_path, ends=False):
         if context.stop and context.stop():
             break
         time.sleep(0.5)
-    reply = {key: state.get(key) for key in ('state', 'problems', 'seconds', 'designs', 'estimate_seconds', 'ends', 'error')}
+    reply = {key: state.get(key) for key in ('state', 'problems', 'seconds', 'designs', 'estimate_seconds', 'ends', 'error', 'fitted')}
+    if reply.get('fitted') and any(row['kind'] == 'wall' for row in reply['fitted']['coarse']):
+        reply['warning'] = 'The walls are too thin for the cubes of Quick: its numbers cannot be trusted. Tell the person, and offer study.fitted = {"mode": "every"} (every design with Fitted) with its expected time.'
     return result(reply, [source('model', path)])
 
 
-def _start(context: ToolContext, source_path):
+def _start(context: ToolContext, source_path, long=False):
     path = _path(context, source_path)
     manager = _manager()
     study = manager.load_study(path, root=context.root)
     if not study:
         raise ToolError(f'{path} has no study yet.', hint='optimise_setup first.')
     try:
-        started = manager.start(context.root, study)
+        started = manager.start(context.root, study, long=bool(long))
     except ValueError as error:
-        raise ToolError(str(error), hint='optimise_status shows the run that is going; optimise_stop stops it.') from None
+        raise ToolError(str(error), hint='Ask the person before a long run, then call again with long=true.' if 'Confirm it first' in str(error) else 'optimise_status shows the run that is going; optimise_stop stops it.') from None
     return result({**started, 'next': 'optimise_status(source_path=..., run=..., wait=30) to follow it.'}, [source('model', path)])
 
 
@@ -124,7 +126,7 @@ def _status(context: ToolContext, source_path, run='', wait=0):
     left = (data['budget'] - data['count']) * each if each and data['state'] in {'pending', 'running'} else 0
     return result({'run': data['id'], 'state': data['state'], 'message': data.get('message', ''), 'made': data['count'], 'budget': data['budget'],
                    'built': sum(1 for d in designs if d.get('status') == 'ok'), 'feasible': sum(1 for d in designs if d.get('feasible')),
-                   'seconds_per_design': each, 'seconds_left': round(left, 1), 'chosen': data.get('chosen', ''), 'stale': data.get('stale', False),
+                   'seconds_per_design': each, 'seconds_left': round(left, 1), 'chosen': data.get('chosen', ''), 'phase': data.get('phase', 'search'), 'fitted': (data.get('fitted') or {}).get('message', ''), 'stale': data.get('stale', False),
                    'failed_examples': [d.get('error') for d in designs if d.get('status') != 'ok'][:3]},
                   [source('model', path)])
 
@@ -163,15 +165,30 @@ def _results(context: ToolContext, source_path, run='', count=5, weights=None):
             raise ToolError('weights is an object {response: weight}.')
         study['objectives'] = [{**o, 'weight': float(weights.get(o['response'], o.get('weight', 1.0)))} for o in study['objectives']]
     best = _best(data.get('designs') or [], study)
+    from mtstudio.optimization import fitted_check
+    found, stress = data.get('fitted') or {}, bool(fitted_check.solid_names(study))
+    checked = {row['design']: row for row in found.get('rows') or []}
+    if checked:      # what Fitted said of a design is what counts, in Fitted's order; those not checked come after, with their label
+        by_id = {d['id']: d for d in data.get('designs') or []}
+        first = [by_id[i] for i in found['order'] if i in by_id]
+        best = first + [d for d in best if d['id'] not in {row['id'] for row in first}]
     rows = []
     for d in best[:max(1, min(int(count or 5), 20))]:
-        rows.append({'design': d['id'], 'values': {v['name']: (d.get('choices') or {}).get(v['name'], d['inputs'].get(v['name'])) for v in study['variables']},
+        own = checked.get(d['id'])
+        solved = {**d, 'outputs': own['fitted'], 'feasible': own['feasible']} if own and own['status'] == 'ok' else d
+        label = {} if not stress else {'stress_from': 'Checked with Fitted' if solved is not d or found.get('mode') == 'every' else fitted_check.QUICK_ONLY, 'winner': d['id'] == found.get('winner'),
+                                       **({'quick': {n: own['quick'].get(n) for n in fitted_check.solid_names(study)}} if own and own.get('quick') else {}), **({'trust': own['flags']} if own and own.get('flags') else {})}
+        d = solved
+        rows.append({'design': d['id'], **label, 'values': {v['name']: (d.get('choices') or {}).get(v['name'], d['inputs'].get(v['name'])) for v in study['variables']},
                      'parameters': {v.get('target'): d['inputs'].get(v['name']) for v in study['variables'] if v.get('kind') != 'choice'},
                      'goals': {o['response']: d['outputs'].get(o['response']) for o in study['objectives']},
                      'feasible': bool(d.get('feasible')), 'limits': _margins(study, d), 'notes': _edge(study, d)})
     reply = {'run': data['id'], 'state': data['state'], 'best': rows, 'stale': data.get('stale', False),
              'units': 'Values are in each parameter\'s own unit; responses in SI (m, kg, m3) unless named otherwise.',
              'next': 'To use one: draft_set_parameter for each value of "parameters", then studio_submit. Check it builds first (draft_verify).'}
+    if stress:
+        reply['fitted'] = found.get('message') or 'No design of this run is checked with Fitted: do not name a winner. The best is by Quick only.'
+        reply['winner'] = found.get('winner')
     if not rows:
         reply['note'] = 'No design built yet' if not data.get('designs') else 'No design meets every limit yet: loosen a limit or widen a range.'
     if data.get('stale'):
@@ -208,7 +225,7 @@ def register_all() -> None:
     register(Tool('optimise.setup', 'Set up a study', 'Save the study of a model: design variables ({name, target: parameter id, low, high}, kind real or int; '
                   'kind set with values; kind choice with options, target configuration), objectives ({response, goal: min | max | target, value}), limits '
                   '({response, op: <= | >= | =, value, unit}), sampling {method, samples} and optimiser {method: auto | nsga2 | simplex | cmaes | slsqp | '
-                  'surrogate | none, budget}. Ranges are in the parameter\'s own unit and must stay inside what the model allows.',
+                  'surrogate | none, budget}. With a stress from Solid stress, fitted {mode: best | every | off, count, most} says which designs are checked with Fitted (usual: the best 3, at most 8). Ranges are in the parameter\'s own unit and must stay inside what the model allows.',
                   (model, Param('study', 'object', 'The study: {name, variables, objectives, constraints, doe, algorithm}')), _setup, access='propose',
                   returns='{study, problems, designs}',
                   example='optimise_setup(source_path="User Library/Table/TableAssembly.mt", study={"variables": [{"name": "top", "target": "geometry_top_thickness", '
@@ -219,7 +236,8 @@ def register_all() -> None:
                   (model, Param('ends', 'boolean', 'Also build each range end (slower)', False, default=False)), _check,
                   returns='{state, problems, seconds, designs, estimate_seconds, ends}'))
     register(Tool('optimise.start', 'Run the study', 'Start the saved study of a model in the background. One run at a time in a Studio. It builds copies of '
-                  'the model: the model itself is not changed. Follow it with optimise_status.', (model,), _start, access='propose', returns='{id, state}'))
+                  'the model: the model itself is not changed. With a stress among the goals or limits, the start and the best designs are solved with Fitted at the end and the winner is named from those. '
+                  'Follow it with optimise_status.', (model, Param('long', 'boolean', 'The person agreed to a run expected to take more than about 10 minutes', False, default=False)), _start, access='propose', returns='{id, state}'))
     register(Tool('optimise.status', 'How a run is going', 'State, designs made of the budget, how many built and met every limit, time per design and time left. '
                   'With wait (seconds, up to 60) it waits for progress first.', (model, run, Param('wait', 'integer', 'Seconds to wait for progress', False, default=0)),
                   _status, returns='{run, state, made, budget, built, feasible, seconds_per_design, seconds_left}'))

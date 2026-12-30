@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { across, assemblyMotions, bodyMotions, dofGlyph, mateAxis, mateMotions } from './src/dofTriad.js';
+import { across, assemblyMotions, bodyMotions, dofGlyph, mateAxis, mateMotions, triadBody } from './src/dofTriad.js';
+import { defaultValues } from './src/settings.js';
 
 const source = name => readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8');
 const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
@@ -43,12 +44,24 @@ test('AS-013: the glyph has two arrows per slide, a ring per turn, a dot when lo
   const glyph = dofGlyph({ slides: [[1, 0, 0]], turns: [[0, 0, 1]] }, 1);
   assert.equal(glyph.children.filter(child => child instanceof THREE.ArrowHelper).length, 2);
   const ring = glyph.children.find(child => child.geometry?.type === 'TorusGeometry');
+  assert.ok(ring.children[0].isLine, 'a line along the ring, so it shows on a small part');
   const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(ring.quaternion);
   assert.ok(Math.abs(axis.y - 1) < 1e-9, 'model Z is the scene\'s y');
   assert.equal(dofGlyph({ slides: [], turns: [] }, 1).children[0].geometry.type, 'SphereGeometry');
   assert.match(source('ThreeWireframe.jsx'), /attachDofTriad\(\{scene,meshes:\(\)=>nativeMeshes,chainOf:id=>current\.current\.selectionInfo\?\.\[id\]\?\.callChain/);
   assert.match(source('ThreeWireframe.jsx'), /dofTriad\.dispose\(\)/);
   assert.match(source('BrowserTree.jsx'), /new CustomEvent\('mt-assembly-motions', \{ detail: JSON\.parse\(motionsText\) \}\)/);
+});
+
+test('the arrows and rings are off by default, and stand on the part of an open mate panel', () => {
+  assert.equal(defaultValues()['graphics.freedom'], false);
+  const bodies = ['a', 'b'], modulesOf = id => ({ a: ['lid', 'hinge'], b: ['base'] })[id];
+  assert.equal(triadBody({ ids: ['a'], bodies, modulesOf }), null);
+  assert.equal(triadBody({ on: true, ids: ['a'], bodies, modulesOf }), 'a');
+  assert.equal(triadBody({ on: true, ids: ['a', 'b'], bodies, modulesOf }), null);
+  assert.equal(triadBody({ mate: { part: 'lid' }, ids: ['b'], bodies, modulesOf }), 'a');
+  assert.equal(triadBody({ mate: { part: '' }, ids: ['b'], bodies, modulesOf }), 'b', 'no part picked yet: the one selected');
+  assert.equal(triadBody({ mate: { part: '' }, bodies, modulesOf }), null);
 });
 
 // Audit AS-010 round 3 (2026-12-09): a mate's pick can be saved as a frame from its row (tests/test_audit_r3_as010_pick_names.py: the server).

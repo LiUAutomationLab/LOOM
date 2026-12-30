@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Download, Grid3x3, Play, Square, Target, X } from 'lucide-react';
 import InfoTip from './InfoTip.jsx';
 import SweepChart from './SweepChart.jsx';
+import SweepFitted, { checkRows } from './SweepFitted.jsx';
 import SweepMeasurePicker from './SweepMeasurePicker.jsx';
 import { buildOneByOne, configurationFrom } from './variantGallery.js';
 import { useBriefLimits } from './briefLimits.js';
@@ -129,6 +130,11 @@ export default function SweepPage({ path, parameters, tools, display, rules = []
           })}
         </tbody></table>
       </section>}
+    {result && !busy && (() => {
+      const items = result.grid ? result.grid.sets.filter(set => !set.pending).map(set => ({ ...set, title: set.name, variant: { values: { [result.grid.a]: set.grid?.[0], [result.grid.b]: set.grid?.[1] } } }))
+        : rows.map(row => ({ ...row, title: `${result.parameter} = ${row.value}`, variant: { values: { [result.parameter]: row.value } }, now: row.value === current?.default }));
+      return <SweepFitted tools={tools} rows={checkRows(items)} names={items.map(item => item.title)} limits={useBrief ? brief.limits : []} measures={asked.map(item => item.id)} />;
+    })()}
     {result && before?.result === result && before.at && <p className="dialog-hint">{t('Kept from')} {new Date(before.at).toLocaleString()}. Run again after a change to the model.</p>}
     {result?.stopped && <p className="dialog-hint" role="status">{t('Stopped before the end: the values built so far are shown.')}</p>}
   </>;

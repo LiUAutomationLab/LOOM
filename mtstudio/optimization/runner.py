@@ -130,11 +130,14 @@ class Evaluator:
     def _record(self, inputs, kind, generation, key, measured):
         outputs, error, seconds, reused = measured
         ok = error is None
+        about = getattr(self.function, 'about', None) if ok and not reused else None
         with self._lock:
             design = {'id': len(self.designs) + 1, 'kind': kind, 'generation': generation, 'status': 'ok' if ok else 'error',
                       'inputs': dict(inputs), 'outputs': outputs, 'error': error, 'seconds': seconds}
             if reused:
                 design['reused'] = True   # measured in an earlier run of the same model
+            if about:
+                design['fitted'] = about   # solved with Fitted, and how far that answer can be trusted
             choices = {v['name']: v['options'][int(round(inputs[v['name']]))] for v in self.study['variables'] if v.get('kind') == 'choice'}
             if choices:
                 design['choices'] = choices
@@ -234,6 +237,8 @@ class Run:
         self.revision = getattr(function, 'revision', '') or ''
         self.chosen = ''   # what Automatic picked
         self.extra = 0     # designs a Continue adds
+        self.loads = getattr(function, 'loads', '') or ''      # the load cases its stresses were measured under
+        self.phase, self.fitted = 'search', None               # 'checking' while the best designs are solved again with Fitted; what that found
         self._thread, self._saved = None, 0.0
         self._file_lock = threading.Lock()
 
@@ -246,6 +251,7 @@ class Run:
         run.state, run.message = snap.get('state', 'stopped'), snap.get('message', '')
         run.started, run.finished = snap.get('started'), snap.get('finished')
         run.revision, run.chosen = snap.get('revision') or run.revision, snap.get('chosen', '')
+        run.loads, run.fitted = snap.get('loads') or '', snap.get('fitted')
         return run
 
     def execute(self):
@@ -265,14 +271,22 @@ class Run:
             else:
                 seeds = self.evaluator.evaluate_many(doe.generate(self.study), 'doe', generation=0)
                 self._optimise(seeds)
-            self.state = 'cancelled' if self.evaluator.cancelled() else 'done'
+            ended = 'cancelled' if self.evaluator.cancelled() else 'done'
             self.message = self.evaluator.stop_reason if not self.evaluator.cancelled() else ''
         except Stopped:
-            self.state = 'cancelled' if self.evaluator.cancelled() else 'done'
+            ended = 'cancelled' if self.evaluator.cancelled() else 'done'
             self.message = self.evaluator.stop_reason
         except Exception as exc:
-            self.state, self.message = 'failed', f'{type(exc).__name__}: {exc}'
+            ended, self.message = 'failed', f'{type(exc).__name__}: {exc}'
         self.extra = 0
+        rank_designs(self.evaluator.designs)
+        if self.study.get('fitted') and ended != 'failed':
+            try:
+                self.check_fitted(self.study['fitted'])
+            except Exception as error:   # noqa: BLE001  the designs of the search are kept whatever happens here
+                from mtstudio.optimization import fitted_check
+                self.fitted = fitted_check.not_checked(f'{type(error).__name__}: {error}')
+        self.state = ended
         self.finished = time.time()
         if hasattr(self.evaluator.function, 'close'):   # the worker processes end with the run
             self.evaluator.function.close()
@@ -286,6 +300,71 @@ class Run:
             method, why = choose(self.study, self.evaluator)
             self.chosen = f'{method}: {why}'
         ALGORITHMS[method](self.study, self.evaluator, seeds)
+
+    def check_fitted(self, options, long=True):
+        """Solve the start and the best designs again with Fitted, and name the winner from those (fitted_check.py). A run stopped during its
+        search is not checked: the page offers it."""
+        from mtstudio.optimization import fitted_check
+        function, evaluator = self.evaluator.function, self.evaluator
+        if options['mode'] == 'off':
+            self.fitted = None
+            return
+        start = next((d['id'] for d in evaluator.designs if doe.key(self.study, d['inputs']) == self._start_key()), None)
+        if options['mode'] == 'every':
+            self.fitted = fitted_check.every(self.study, evaluator.designs, 'stopped' if evaluator.cancelled() else 'done', start)
+            return
+        solve = getattr(function, 'fitted', None)
+        if evaluator.cancelled() or solve is None:
+            return
+        self.phase = 'checking'
+        self._save()
+        try:
+            try:
+                from mtstudio.physics.fitted_fea import programs
+                if not getattr(solve, 'stands_in', False):      # a test's own solver needs no Gmsh
+                    programs()
+            except ValueError as error:      # said once, not for every design
+                quick = fitted_check.Check(self.study, evaluator.designs, solve).quick_order()
+                self.fitted = fitted_check.not_checked(str(error), quick[0]['id'] if quick and quick[0]['feasible'] else None)
+                return
+            if start is None:      # the search did not make the start itself
+                evaluator.budget = max(evaluator.budget, len(evaluator.designs)) + 1
+                made = evaluator.evaluate_one({v['name']: v['baseline'] for v in self.study['variables']}, 'start')
+                rank_designs(evaluator.designs)
+                start = made['id']
+
+            def one(inputs):
+                from mtstudio.language.mt_cancel import stopping_when
+                with stopping_when(evaluator.cancelled):
+                    return solve(inputs, long=long)
+
+            def update():
+                self.fitted = check.result()
+                self._save()
+            before = (self.fitted or {}).get('rows') if (self.fitted or {}).get('mode') == 'best' else None
+            check = fitted_check.Check(self.study, evaluator.designs, one, start=start, count=options['count'], most=options['most'], rows=before, cancelled=evaluator.cancelled, update=update)
+            self.fitted = check.run()
+        finally:
+            self.phase = 'search'
+
+    def _start_key(self):
+        return doe.key(self.study, {v['name']: v['baseline'] for v in self.study['variables']})
+
+    def recheck(self, options):
+        """Check the best designs of a run that ended, in the background."""
+        was, self.state, self.phase = self.state, 'running', 'checking'
+        self.evaluator._cancel.clear()
+
+        def work():
+            try:
+                self.check_fitted(options)
+            except Exception as error:   # noqa: BLE001
+                from mtstudio.optimization import fitted_check
+                self.fitted = fitted_check.not_checked(str(error))
+            self.state = was
+            self._save()
+        self._thread = threading.Thread(target=work, daemon=True, name='optimisation-fitted-' + self.id)
+        self._thread.start()
 
     def start(self):
         self._thread = threading.Thread(target=self.execute, daemon=True, name='optimisation-' + self.id)
@@ -317,7 +396,7 @@ class Run:
         reply = {'id': self.id, 'state': self.state, 'message': self.message, 'study': self.study,
                  'budget': self.evaluator.budget, 'count': len(designs), 'started': self.started,
                  'finished': self.finished, 'designs': designs[since:], 'since': since, 'revision': self.revision,
-                 'chosen': self.chosen, 'stopping': self.evaluator.cancelled() and self.state in {'pending', 'running'}}
+                 'chosen': self.chosen, 'loads': self.loads, 'phase': self.phase, 'fitted': self.fitted, 'stopping': self.evaluator.cancelled() and self.state in {'pending', 'running'}}
         if since:
             reply['ranks'] = [d.get('pareto_rank') for d in designs]
             reply['feasible'] = [bool(d.get('feasible')) for d in designs]

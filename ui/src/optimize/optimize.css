@@ -364,3 +364,11 @@
 .opt-3d-box { stroke: var(--opt-line); stroke-dasharray: 3 3; }
 .opt-3d-axis { stroke: var(--opt-ink2); stroke-width: 1.5; }
 .opt-3d-drop { stroke: var(--opt-line); }
+
+/* the designs checked with Fitted, beside what Quick said */
+.opt-fitted-said { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0; font-size: 12px; line-height: 1.45; } .opt-fitted-said svg { flex: none; margin-top: 2px; }
+.opt-fitted-said.warn { color: var(--opt-s2); }
+.opt-fitted-table th small, .opt-fitted-table td small { display: block; font-weight: 400; } .opt-fitted-table tr[class~=winner] td { background: rgba(42, 120, 214, 0.08); } .opt-fitted-table tr.selected td { box-shadow: inset 0 -1px 0 var(--opt-s1); }
+.opt-linkish { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; margin-right: 6px; }
+.opt-fitted-choice { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; } .opt-before-line { display: block; } .opt-before > span { flex: 1 1 320px; }
+.opt-fitted-table th, .opt-fitted-table td { padding: 4px 4px; }

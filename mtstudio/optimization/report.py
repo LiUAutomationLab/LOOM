@@ -36,12 +36,22 @@ def _best(designs, study):
     return [d for _, d in sorted(zip(map(distance, vectors), good), key=lambda pair: pair[0])]
 
 
+QUICK_RUN = 'The stress here comes from Quick (cubes), because a run solves it for every design. Check the design you choose with Fitted mesh in Solid stress.'
+
+
 def report_text(study, run, model_name, design=None) -> str:
     designs = run.get('designs') or []
     ok = [d for d in designs if d.get('status') == 'ok']
     feasible = [d for d in ok if d.get('feasible')]
-    best = _best(designs, study)
-    chosen = next((d for d in designs if design and d['id'] == design), None) or (best[0] if best else None)
+    from mtstudio.optimization import fitted_check
+    best, checked = _best(designs, study), run.get('fitted') or {}
+    stress, rows = bool(fitted_check.solid_names(study)), {row['design']: row for row in checked.get('rows') or []}
+    every = checked.get('mode') == 'every'
+    by = lambda d: 'Checked with Fitted' if every or (rows.get(d['id']) or {}).get('status') == 'ok' else 'Fitted could not solve it' if d['id'] in rows else fitted_check.QUICK_ONLY
+    winner = next((d for d in designs if d['id'] == checked.get('winner')), None)
+    if winner:      # the winner by Fitted first, whatever Quick said of it
+        best = [winner, *(d for d in best if d['id'] != winner['id'])]
+    chosen = next((d for d in designs if design and d['id'] == design), None) or (winner if checked.get('rows') else best[0] if best else None)
     anchor = re.sub(r'[^A-Za-z0-9]+', '', model_name) or 'Model'
     lines = [f'MT {anchor}Optimisation {{',
              f'  descriptor {{ role Document; id "OPT-{anchor.upper()[:12]}-{run["id"][-6:]}"; title {_q("Optimisation of " + model_name + ": " + study.get("name", "Study"))}; '
@@ -72,14 +82,27 @@ def report_text(study, run, model_name, design=None) -> str:
               '    }',
               '    section "3 How the run went" {',
               f'      paragraph {_q(went)};',
+              *([f'      paragraph {_q(QUICK_RUN)};'] if stress and not rows else []),
+              *([f'      paragraph {_q(checked["message"])};'] if checked.get('message') else []),
               '    }']
+    if rows:
+        names = fitted_check.solid_names(study)
+        lines += ['    section "Checked with Fitted" {', '      table T-3 "The designs solved again with Fitted" {',
+                  '        columns ' + ', '.join(_q(x) for x in ['Design', *[f'{n} ({s})' for n in names for s in (('Fitted',) if every else ('Quick', 'Fitted'))], 'Limits']) + ';']
+        place = {d: i for i, d in enumerate(checked.get('order') or [])}
+        for row in sorted(rows.values(), key=lambda row: place.get(row['design'], 99)):
+            cells = [f"{row['design']}{' (start)' if row['start'] else ''}{' (winner)' if row['design'] == checked.get('winner') else ''}",
+                     *[_n((row.get('fitted' if s == 'Fitted' else 'quick') or {}).get(n)) for n in names for s in (('Fitted',) if every else ('Quick', 'Fitted'))],
+                     row['error'] if row['status'] != 'ok' else 'holds' if row['feasible'] else 'breaks ' + ', '.join(row['broken'])]
+            lines.append('        row ' + ', '.join(_q(c) for c in cells) + ';')
+        lines += ['      }', '    }']
     if best:
         names = [o['response'] for o in study['objectives']]
         lines += ['    section "4 Best designs" {', '      table T-2 "The best designs, nearest the ideal first" {',
-                  '        columns ' + ', '.join(_q(x) for x in ['Design', *[v['name'] for v in study['variables']], *names, 'Meets limits']) + ';']
+                  '        columns ' + ', '.join(_q(x) for x in ['Design', *[v['name'] for v in study['variables']], *names, *(['Stress from'] if stress else []), 'Meets limits']) + ';']
         for d in best[:10]:
             cells = [str(d['id']), *[(d.get('choices') or {}).get(v['name']) or _n(d['inputs'].get(v['name'])) for v in study['variables']],
-                     *[_n(d['outputs'].get(n)) for n in names], 'yes' if d.get('feasible') else 'no']
+                     *[_n(d['outputs'].get(n)) for n in names], *([by(d)] if stress else []), 'yes' if (rows[d['id']]['feasible'] if d['id'] in rows else d.get('feasible')) else 'no']
             lines.append('        row ' + ', '.join(_q(c) for c in cells) + ';')
         lines += ['      }', '    }']
     if chosen:
@@ -87,8 +110,11 @@ def report_text(study, run, model_name, design=None) -> str:
         for v in study['variables']:
             value = (chosen.get('choices') or {}).get(v['name']) or _n(chosen['inputs'].get(v['name']))
             lines.append(f"        item {_q(v['name'] + ' = ' + str(value))};")
+        solved = (rows.get(chosen['id']) or {}).get('fitted') or chosen['outputs']
+        if stress:
+            lines.append(f"        item {_q('stress from: ' + by(chosen))};")
         for c in study.get('constraints') or []:
-            got = chosen['outputs'].get(c['response'])
+            got = solved.get(c['response'])
             if got is None:
                 continue
             margin = (c['value'] - got) if c['op'] == '<=' else (got - c['value']) if c['op'] == '>=' else c.get('tolerance', 0) - abs(got - c['value'])

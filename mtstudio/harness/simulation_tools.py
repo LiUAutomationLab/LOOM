@@ -74,23 +74,28 @@ def _check(context, source_path: str, case: str = '', case_def: dict | None = No
                   [source('model', source_path)])
 
 
-def _solid_ready(context, source_path: str, case: str = '', case_def: dict | None = None, size: float = 0, solver: str = 'quick'):
+ASK_QUICK = 'Tell the person why Fitted could not run and ask whether to use solver quick: seconds, but the peak stress at holes, fillets and curved faces can be well off.'
+
+
+def _solid_ready(context, source_path: str, case: str = '', case_def: dict | None = None, size: float = 0, solver: str = 'fitted'):
     from mtstudio.studio import studio_simulation
     return result(studio_simulation.solid_check(context.root, {**_payload(context, source_path, case, case_def), **({'size': size} if size else {}), 'solver': solver}))
 
 
-def _solid_check(context, source_path: str, case: str = '', case_def: dict | None = None, size: float = 0, modes: int = 1, solver: str = 'quick'):
+def _solid_check(context, source_path: str, case: str = '', case_def: dict | None = None, size: float = 0, modes: int = 1, solver: str = 'fitted'):
     from mtstudio.physics.solid_fea import Unsupported
     from mtstudio.studio import studio_simulation
     payload = {**_payload(context, source_path, case, case_def), **({'size': size} if size else {}), 'modes': int(modes or 0), 'solver': solver}
     ready = studio_simulation.solid_check(context.root, payload)
     if not ready['ready']:
         raise ToolError('Solid stress cannot run yet: ' + '; '.join(f"{row['label']}: {row['detail']}" for row in ready['checks'] if not row['ok']),
-                        hint='Fix what solid_ready reports, then run again.')
+                        hint=ASK_QUICK if solver == 'fitted' and 'Quick solver' in str(ready['checks']) else 'Fix what solid_ready reports, then run again.')
     try:
         answer = studio_simulation.solid(context.root, payload)
     except Unsupported as error:
         raise ToolError(str(error), hint='Hold more of the part: a whole face, or a reach around the support point.') from error
+    except ValueError as error:
+        raise ToolError(str(error), hint=ASK_QUICK if solver == 'fitted' else 'Fix what it says, then run again.') from error
     return result({'summary': answer['summary'], 'hand_checks': answer['hand_checks']}, [source('model', source_path)])
 
 
@@ -136,7 +141,7 @@ def register_all():
     case_params = (Param('source_path', 'string', 'The model: solid parts'), Param('case', 'string', 'A saved case name', False),
                    Param('case_def', 'object', 'A case not saved: supports and loads with "normal" (the face, as its outward direction) and "radius" (m, how far round '
                          'the point; none: the whole flat face)', False, default={}),
-                   Param('size', 'number', 'Cube size in metres (0: about 9000 cubes)', False, default=0))
+                   Param('size', 'number', 'Element or cube size in metres (0: chosen for the part)', False, default=0))
     register(Tool('thermal.check', 'Steady temperatures', 'Steady temperatures in solid parts by conduction on a mesh of cubes: the hottest and coldest point, '
                   'where the heat goes, and a heat balance. No radiation, no heating up over time.',
                   (Param('source_path', 'string', 'The model: solid parts with materials that have a conductivity'),
@@ -146,10 +151,10 @@ def register_all():
                    Param('default_material', 'string', 'Material for parts that have none', False, default='')), _thermal_check,
                   returns='{summary, hand_checks}',
                   example='thermal_check(source_path="User Library/Brackets/Bracket.mt", heat_case={"heat": [{"at": [0.1, 0, 0.01], "normal": [1, 0, 0], "watts": 5}], "convection": [{"h": 10, "ambient": 20}]})'))
-    solver_param = Param('solver', 'string', 'quick: equal cubes, seconds, rough at holes and fillets; fitted: the exact shape in curved tetrahedra on two mesh sizes, about a minute', False, default='quick')
-    register(Tool('solid.ready', 'Ready to run Solid stress?', 'Before Solid stress: does the model build, how many cubes, is the part held and loaded. Runs no solve.',
+    solver_param = Param('solver', 'string', 'fitted (the usual one): the exact shape in curved tetrahedra on two mesh sizes, about a minute; quick: equal cubes, seconds, rough at holes, fillets and curved faces. When fitted cannot run, say why and ask the person before using quick', False, default='fitted')
+    register(Tool('solid.ready', 'Ready to run Solid stress?', 'Before Solid stress: does the model build, is the solver on this computer, is the part held and loaded. Runs no solve.',
                   (*case_params, solver_param), _solid_ready, returns='{ready, checks: [{label, ok, detail}], size}'))
-    register(Tool('solid.check', 'Solid stress', 'Linear stress of solid parts, on cubes (quick) or a fitted mesh (fitted: also how much the peak moved between two meshes): the most von Mises stress and where, the safety factor against yield, the most '
+    register(Tool('solid.check', 'Solid stress', 'Linear stress of solid parts, on a fitted mesh (the usual one: also how much the peak moved between two meshes) or on cubes (quick): the most von Mises stress and where, the safety factor against yield, the most '
                   'movement, the lowest natural frequencies, and whether the reactions carry the loads. Peaks at sharp corners and support edges grow with finer cubes.',
                   (*case_params, solver_param, Param('modes', 'number', 'Natural frequencies to find (0: none)', False, default=1)), _solid_check,
                   returns='{summary, hand_checks}',

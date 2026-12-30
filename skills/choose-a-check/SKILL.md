@@ -35,6 +35,9 @@ The list may say a part looks like a bent sheet. Ask: "This looks like 12 mm pla
 direction (or the heat), and a material. Ask for what is missing in one question. Never invent a load, a held face or a material, and never
 run with a made-up one "to show how it looks".
 
+`structure.solid` uses its solver `fitted` when you name none. If it cannot run, say why and ask before using `quick`: its peak stress at holes,
+fillets and curved faces can be well off.
+
 ## Check before you finish
 
 Every number you report came from a check you ran on the model as it is now, and nothing in the model was changed.

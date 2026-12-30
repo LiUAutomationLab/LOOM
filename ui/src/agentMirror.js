@@ -84,12 +84,12 @@ export function attachAgentMirror({ THREE, scene, getCamera, controls, perspecti
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: colour, depthTest: false, transparent: true }));
       line.renderOrder = 46; line.raycast = () => {};
       layer.add(line);
-      const start = new THREE.Mesh(new THREE.SphereGeometry(size * 0.008, 12, 8), new THREE.MeshBasicMaterial({ color: colour, depthTest: false }));
+      const start = new THREE.Mesh(new THREE.SphereGeometry(size * 0.005, 12, 8), new THREE.MeshBasicMaterial({ color: colour, depthTest: false }));
       start.position.copy(points[0]); start.renderOrder = 47; start.raycast = () => {};
       layer.add(start);
     });
     for (const mark of view.marks_mm || []) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(size * 0.01, 14, 10), new THREE.MeshBasicMaterial({ color: MARK, depthTest: false }));
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(size * 0.006, 14, 10), new THREE.MeshBasicMaterial({ color: MARK, depthTest: false }));
       dot.position.fromArray(modelToScene(mark)); dot.renderOrder = 47; dot.raycast = () => {};
       layer.add(dot);
     }

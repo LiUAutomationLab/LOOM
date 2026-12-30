@@ -137,3 +137,20 @@ console.log('audit fixes ok');
   assert.deepEqual(frontOf(ds, { response: 'm', goal: 'min' }, { response: 's', goal: 'max' }).map(d => d.id), [0]);
   console.log('groups, map and overlay front ok');
 }
+
+import { beforeRun, bestOf, designsCsv as csvOf, solvedBy } from './src/optimize/optimizeModel.js';
+{ // the winner is named from Fitted only (optimization/fitted_check.py)
+  const U = 'chk_structure_solid__max_displacement', study = { variables: [{ name: 'h' }], objectives: [{ response: 'm', goal: 'min' }], constraints: [{ response: U, op: '<=', value: 1 }], responses: ['m', U] };
+  const designs = [1, 2, 3].map(id => ({ id, status: 'ok', feasible: true, violation: 0, objectives: [id], pareto_rank: id === 1 ? 0 : 1, inputs: { h: id }, outputs: { m: id, [U]: 0.5 } }));
+  const row = (id, feasible) => ({ design: id, status: 'ok', feasible, violation: 0, objectives: [id], inputs: { h: id }, quick: { [U]: 0.5 }, fitted: { m: id, [U]: feasible ? 0.9 : 1.2 }, flags: [], broken: feasible ? [] : [U] });
+  const run = { study, designs, fitted: { mode: 'best', state: 'done', winner: 2, order: [2, 1], rows: [row(1, false), row(2, true)], said: [] } };
+  assert.deepEqual([bestOf(run).design.id, bestOf(run).by], [2, 'fitted']);
+  assert.deepEqual([bestOf({ ...run, fitted: null }).design.id, bestOf({ ...run, fitted: null }).by], [1, 'quick']);
+  assert.deepEqual(bestOf({ ...run, fitted: { ...run.fitted, winner: null } }), { design: null, by: 'none' });
+  assert.deepEqual([1, 2, 3].map(id => solvedBy(run, id)), ['fitted', 'fitted', 'quick']);
+  assert.match(csvOf(study, designs, run.fitted), /Quick only, not checked/);
+  assert.equal(beforeRun({ mode: 'best', count: 3, coarse: [], minutes: 2, least: 1 }).ask, false);
+  assert.equal(beforeRun({ mode: 'best', count: 3, coarse: [{ kind: 'wall', wall: 1, cube: 2 }], minutes: 2, least: 1 }).ask, true);
+  assert.equal(beforeRun({ mode: 'best', count: 3, coarse: [], minutes: 20, least: 8, long: true }).ask, true);
+  console.log('winner by Fitted ok');
+}

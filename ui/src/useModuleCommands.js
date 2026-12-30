@@ -98,6 +98,7 @@ export default function useModuleCommands({ sourcePath, source, editSource, undo
   // a panel's preview group taken back: only that unconfirmed preview (useModelEditing.revertGroup); without a group, a plain undo
   const revert = useCallback(group => (group && revertGroup ? revertGroup(group) : undo?.()), [undo, revertGroup]);
   const sweep = useCallback(params => post('inspect.sweep', params), [post]);
+  const fitted = useCallback(params => post('inspect.fitted', params), [post]);   // the best variants solved again with Fitted
   const variantDifference = useCallback(params => post('inspect.variant_difference', params), [post]);
   const sweepMeasures = useCallback(() => post('inspect.measures', {}), [post]);   // what a sweep, gallery or compare can measure besides volume, mass, size
   const briefLimits = useCallback(() => post('inspect.brief_limits', {}), [post]);   // the Brief's numeric requirements as limits (EXP-052)
@@ -114,5 +115,5 @@ export default function useModuleCommands({ sourcePath, source, editSource, undo
     presentWas.current = next;
     return next;
   }, [modules, source]);
-  return useMemo(() => ({ path: sourcePath, activeComponent, setActiveComponent, modules: present, modulesFor, parameters, document: fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, sweepMeasures, briefLimits, variantDifference, pickWords, pickEdgeWords, pickCornerWords }), [sourcePath, activeComponent, present, modulesFor, parameters, fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, sweepMeasures, briefLimits, variantDifference, pickWords, pickEdgeWords, pickCornerWords]);
+  return useMemo(() => ({ path: sourcePath, activeComponent, setActiveComponent, modules: present, modulesFor, parameters, document: fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, fitted, sweepMeasures, briefLimits, variantDifference, pickWords, pickEdgeWords, pickCornerWords }), [sourcePath, activeComponent, present, modulesFor, parameters, fileDoc, catalog, symbols, run, preview, currentSource, revert, describe, sweep, fitted, sweepMeasures, briefLimits, variantDifference, pickWords, pickEdgeWords, pickCornerWords]);
 }

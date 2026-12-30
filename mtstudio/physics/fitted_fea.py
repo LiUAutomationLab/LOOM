@@ -29,13 +29,14 @@ from pathlib import Path
 
 import numpy as np
 
+from mtstudio.language.mt_cancel import BuildCancelled, stopped
 from mtstudio.physics import bolts, contact
 from mtstudio.physics.solid_fea import GRAVITY, SolidMaterial, Unsupported, _von_mises
 
 MM = 1000.0
 COARSE_ELEMENTS = 7000        # the first mesh aims at about this many tetrahedra before small radii add theirs
-MAX_COARSE = 22000            # a mesh above this is made again with larger elements
-MAX_GROUP = 70000             # a group of parts has more small faces, so its first mesh may be this large
+MAX_COARSE = 22000            # buckling and thermal stress, which solve more than once: a first mesh above this is made again with larger elements
+MAX_GROUP = 70000             # the same for stress, of one part or a group: parts with many small faces need it (a moulded housing 56 000)
 MAX_CONTACT = 30000           # with contact the equations are solved 10 to 30 times, twice as slowly with friction, so its first mesh is smaller
 MAX_CONTACT_FINE = 60000      # and its later ones
 MAX_GROUP_FINE = 130000       # and its second. Measured here on one thread: 89 000 took 94 s and 3.5 GB, 144 000 took 296 s and 7.2 GB
@@ -43,7 +44,7 @@ PRESSED = 4                   # elements across half the width of a place where 
 SHARP = 25.0                  # degrees two faces turn at an inside corner before it counts as sharp
 FINER = 2.5                   # and its elements round the highest stresses are this many times smaller on each later mesh
 LEAST_AROUND = 6              # a group too large for that gets at least this many elements round a full circle, and says so
-MAX_FINE = 75000              # about 350 000 unknowns: about a minute and some GB with the direct solver
+MAX_FINE = 75000              # the second mesh may always be this large: about 350 000 unknowns, about a minute and some GB with the direct solver
 REFINE = 1.6                  # the second mesh: elements this many times smaller
 AROUND = (12, 20)             # elements round a full circle on the first and second mesh, so small radii get small elements
 BALANCE = 1e-3      # supports against loads, of the load
@@ -54,7 +55,7 @@ SETTLED = 0.05                # the peak stress has settled when the finer mesh 
 TIME_LIMIT = 600              # seconds for one run of either program
 LOOSE = 0.5                   # mm: a corner whose edges end further apart than this is made again before parts are joined
 HEAL = 0.05                   # mm: and nothing moves more than this
-MESH_TIME = 240               # seconds in all for the tries at one mesh of a group
+MESH_TIME = 240               # seconds in all for the tries at one mesh
 FACES = ((0, 2, 1, 6, 5, 4), (0, 1, 3, 4, 8, 7), (1, 2, 3, 5, 9, 8), (0, 3, 2, 7, 9, 6))   # the faces of a ten-node tetrahedron, outward, corners then mid-sides
 EDGES = ((0, 1, 4), (1, 2, 5), (0, 2, 6), (0, 3, 7), (1, 3, 8), (2, 3, 9))
 
@@ -122,12 +123,32 @@ def _run(command: list, folder, limit: float, name: str):
     threads = '1'      # CalculiX 2.24 for Windows on 6 threads gave a wrong answer in 11 of 60 runs of one input, and reported success; on 1 thread, none
     env = {**os.environ, 'OMP_NUM_THREADS': threads, 'CCX_NPROC_EQUATION_SOLVER': threads}
     try:
-        return subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=limit, env=env, stdin=subprocess.DEVNULL,
-                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    except subprocess.TimeoutExpired:
-        raise ValueError(f'{name} took longer than {limit / 60:.0f} minutes and was stopped. Give a larger element size.') from None
+        process = subprocess.Popen(command, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', env=env, stdin=subprocess.DEVNULL,
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     except OSError as error:
         raise MissingProgram(f'{name} could not start: {error}') from None
+    end = time.monotonic() + limit
+    while True:      # a run that is stopped (Optimise's Stop) ends the program it waits for
+        try:
+            out, err = process.communicate(timeout=min(0.5, max(end - time.monotonic(), 0.01)))
+            return subprocess.CompletedProcess(command, process.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            halted = stopped()
+            if halted or time.monotonic() >= end:
+                _end(process)
+                raise (BuildCancelled(f'{name} was stopped.') if halted else ValueError(f'{name} took longer than {limit / 60:.0f} minutes and was stopped. Give a larger element size.')) from None
+
+
+def _end(process):
+    """End a program and what it started (Gmsh runs as a script inside a second Python)."""
+    try:
+        import psutil
+        for child in psutil.Process(process.pid).children(recursive=True):
+            child.kill()
+    except Exception:   # noqa: BLE001  it ended by itself, or psutil is not here: the program itself is ended below
+        pass
+    process.kill()
+    process.communicate()
 
 
 # ---- the exact solid ---------------------------------------------------------------------------------------------------
@@ -447,6 +468,11 @@ class FittedResult:
     notes: list = field(default_factory=list)
     max_by_material: list = field(default_factory=list)
     peak_at_support: bool = False
+    peak_kind: str = ''                  # why the peak cannot be relied on: 'support' or 'corner' (no true value there), 'mesh' (too coarse); '' when it can
+    clear_peak: float | None = None      # Pa: the most stress away from supports and sharp inside corners, and where, and its change between the meshes
+    clear_at: list = field(default_factory=list)
+    clear_change: float = 0.0
+    clear_by_material: list = field(default_factory=list)
     by_part: list = field(default_factory=list)      # of a glued group: [{nodes, von_mises Pa, peak, at, near_glue, clear_peak, change, safety_factor}] for each row
     around: int = 0                      # of a group: elements round a full circle on the finer mesh
     free: dict | None = None             # a part held by nothing: {largest_force_n, force_error_n, moment_error_nm, hold_n}
@@ -457,7 +483,7 @@ class FittedResult:
 
     @property
     def settled(self) -> bool:
-        return abs(self.peak_change) <= SETTLED and not self.peak_at_support
+        return abs(self.peak_change) <= SETTLED and self.peak_kind not in ('support', 'corner')
 
 
 def _reach(mesh: Mesh) -> np.ndarray:
@@ -490,7 +516,7 @@ def _inside_corners(mesh: Mesh) -> np.ndarray:
 
 
 def _finest(first: int) -> int:
-    """The most elements of the second mesh of a group: twice the first where this computer can solve that."""
+    """The most elements of the second mesh: twice the first where this computer can solve that."""
     return max(MAX_FINE, min(MAX_GROUP_FINE, 2 * first))
 
 
@@ -534,6 +560,8 @@ class FittedModel:
         self.contacts, self.pressing = {}, []      # {(row, row): {'friction', 'point'}} the pairs that press instead of being glued; [(place mm, reach, element size)] where they press on a point or a line
         self.bolts = []      # [{'row', 'force' N, and where its shank is free}] the bolts that are tightened: each is two solids with a cut between
         self.at_holds = None
+        self.pieces = 1      # how many separate pieces the mesh is
+        self.ask = None      # called with (elements, seconds of meshing) of the first mesh before anything is solved: it may refuse a run that would take too long
         self.around, self.hot, self.zone = AROUND[0], [], None      # of a group: elements round a full circle; [(place mm, reach, element size)] round the peaks; the glue of the first mesh
         self.others = []      # [(place, ...)] of what another tool puts on the part (heat), so a small patch gets small elements too
 
@@ -846,7 +874,7 @@ class FittedModel:
         for attempt in range(16):
             if attempt >= tries:
                 break
-            left = MESH_TIME - (time.monotonic() - start) if self.group else TIME_LIMIT
+            left = MESH_TIME - (time.monotonic() - start)
             if left < 5:
                 raise ValueError(f'Gmsh found no mesh in {MESH_TIME / 60:.0f} minutes of trying ({problem or "it needs too many elements"}).')
             path = folder / 'part.msh'
@@ -855,7 +883,7 @@ class FittedModel:
             try:
                 done = _run([*command, 'part.geo', '-3', '-format', 'msh2', '-o', 'part.msh'], folder, left, 'Gmsh')
             except ValueError as late:
-                if self.group and 'took longer' in str(late):
+                if 'took longer' in str(late):
                     raise ValueError(f'Gmsh found no mesh in {MESH_TIME / 60:.0f} minutes of trying.') from None
                 raise
             found = _read_msh(path) if path.is_file() else None
@@ -1055,6 +1083,7 @@ class FittedModel:
         from scipy.sparse.csgraph import connected_components
         links = mesh.tets[:, :1].repeat(9, axis=1).ravel(), mesh.tets[:, 1:].ravel()
         count, piece = connected_components(coo_matrix((np.ones(len(links[0])), links), shape=(len(mesh.nodes),) * 2), directed=False)
+        self.pieces = count
         for number in range(count):
             mine = piece == number
             x = mesh.nodes[mine]
@@ -1069,6 +1098,20 @@ class FittedModel:
             if len(rows) < 6 or np.linalg.svd(rows, compute_uv=False)[-1] < 1e-4:
                 raise Unsupported('The supports leave the part free to move or turn: hold more of it.' if count == 1 else
                                   f'The model is {count} separate pieces and the supports leave one of them free to move: parts must touch, or each be held.')
+
+    def _no_true_value(self, mesh: Mesh, held: np.ndarray) -> tuple:
+        """(on or beside a support, on or beside a sharp inside corner, near enough to a support to be raised by it) for each node. Beside: within an element of the
+        first mesh, so both meshes leave out the same places. Near enough: at least the usual element size, because small elements at an edge do not make its reach smaller."""
+        from scipy.spatial import cKDTree
+        if self.zone is None:
+            here = _reach(mesh)
+            self.zone = [(cKDTree(mesh.nodes[marked]), reach[marked]) if marked.any() else None
+                         for marked, reach in ((held.any(axis=1), here), (_inside_corners(mesh), here), (held.any(axis=1), np.maximum(here, mesh.size)))]
+        out = []
+        for zone in self.zone:
+            far, which = zone[0].query(mesh.nodes) if zone else (np.full(len(mesh.nodes), np.inf), 0)
+            out.append(far <= zone[1][which] if zone else np.zeros(len(mesh.nodes), dtype=bool))
+        return tuple(out)
 
     def _by_part(self, mesh: Mesh, run: dict) -> list:
         """For each row its own stress in MPa. values: on every node, zero where the part is not. Near a glued boundary: on it, or in an element that touches it."""
@@ -1302,7 +1345,7 @@ class FittedModel:
             folder = Path(name)
             self._write_solid(folder)
             fine = MAX_CONTACT_FINE if self.contacts else MAX_GROUP_FINE
-            size, most = self.size, MAX_CONTACT if self.contacts else MAX_GROUP if self.group else MAX_COARSE
+            size, most = self.size, MAX_CONTACT if self.contacts else MAX_GROUP
             level, around, last, grown = 0, AROUND[0], 2, 0
             self.pressing = [(rule['point'][0], size / 4, size / 6) for rule in self.contacts.values() if rule['point']]
             while level < last or (level == 2 and self.hot):
@@ -1315,6 +1358,8 @@ class FittedModel:
                     notes.append(f'A third, finer mesh was not made: {late}')      # the answer of the second stands, with the change from the first
                     break
                 meshed = time.perf_counter()
+                if level == 0 and self.ask:
+                    self.ask(len(mesh.tets), meshed - began)
                 run = self._solve_once(folder, found['ccx'], mesh, gravity, modes if level == 0 else 0)
                 if self.pressing and self._beyond(mesh, run['pairs']):
                     grown += 1
@@ -1327,6 +1372,9 @@ class FittedModel:
                 if self.group:
                     run['parts'] = self._by_part(mesh, run)
                     von_mises = np.max([row['values'] for row in run['parts']], axis=0)
+                else:
+                    run['near'] = self._no_true_value(mesh, run['held'])
+                    run['clear'] = np.where(run['near'][1] | run['near'][2], 0.0, von_mises)
                 runs.append((mesh, run, von_mises))
                 levels.append({'size_m': mesh.size / MM, 'elements': len(mesh.tets), 'nodes': len(mesh.nodes), 'max_von_mises': float(von_mises.max()) * 1e6,
                                'max_displacement': float(np.linalg.norm(run['moves'], axis=1).max()) / MM, 'mesh_s': round(meshed - began, 1), 'solve_s': round(time.perf_counter() - meshed, 1)})
@@ -1342,7 +1390,7 @@ class FittedModel:
                     size, around, most = mesh.size, self.around, fine
                     self._heat_up(mesh, run['parts'])
                 else:
-                    size, around, most = mesh.size / REFINE, min(AROUND[1], math.ceil(self.around * REFINE)), fine if self.contacts else _finest(len(mesh.tets)) if self.group else MAX_FINE
+                    size, around, most = mesh.size / REFINE, min(AROUND[1], math.ceil(self.around * REFINE)), fine if self.contacts else _finest(len(mesh.tets))
         mesh, run, von_mises = runs[-1]
         if not self.hot and len(mesh.tets) < 1.3 * len(runs[0][0].tets):
             notes.append('The second mesh is hardly finer than the first, so the change in peak stress says little.')
@@ -1385,11 +1433,29 @@ class FittedModel:
             if run['hold'] > FREE * self.balance['largest_force_n']:
                 raise Unsupported(f"The holds that only stop this part from drifting carry {run['hold']:.3g} N of its largest force of {self.balance['largest_force_n']:.3g} N, more than {FREE * 100:.0f} %: its forces do not balance.")
         result.peak_at_support = not self.free and bool(run['held'][peak].any())
+        moving = abs(result.peak_change) > SETTLED
+        if not self.group:
+            support, corner, _wide = run['near']
+            result.peak_at_support |= bool(moving and support[peak])
+            result.peak_kind = 'support' if result.peak_at_support else 'corner' if corner[peak] and (moving or _inside_corners(mesh)[peak]) else 'mesh' if moving else ''
+            clear, before = run['clear'], runs[-2][1]['clear'].max()
+            top = int(clear.argmax())
+            if clear[top] > 0:
+                result.clear_peak, result.clear_at, result.clear_change = float(clear[top]) * 1e6, (mesh.nodes[top] / MM).tolist(), float(1 - before / clear[top])
+                result.clear_by_material = [(material, float(clear[np.unique(mesh.tets[np.isin(mesh.solid, [index for index, other in enumerate(materials) if other is material])])].max()) * 1e6)
+                                            for material, _ in by_material]
+            if self.pieces > 1:
+                result.notes.append(f'The model is {self.pieces} separate pieces that do not touch, each held by itself: no force goes from one to another.')
+            if sum(row[2] for row in self.overlaps) > 1e-3 * sum(self.volumes):
+                result.notes.append(f'Parts overlap by {sum(row[2] for row in self.overlaps):.3g} mm3 in all. Each such place is counted once and joins them.')
+            if abs(result.movement_change) > SETTLED:
+                result.notes.append(f'The movement has not settled either: it changed by {abs(result.movement_change) * 100:.0f} % between the two meshes.')
         if result.peak_at_support:     # said also when the two meshes happen to agree: there is nothing for them to agree on
             result.notes.insert(0, 'The peak stress is at a support. At the edge of a perfectly stiff hold it has no true value and grows with every finer mesh: read the stress a little away from it.')
         if abs(result.peak_change) > SETTLED:
             result.notes.insert(0, f'The peak stress has not settled: it changed by {abs(result.peak_change) * 100:.0f} % between the last two meshes (more than {SETTLED * 100:.0f} %).'
-                                + ('' if result.peak_at_support else ' Give a smaller element size. If it keeps growing it is at a sharp inside corner, which has no true peak without a fillet.'))
+                                + ('' if result.peak_at_support else ' It is at a sharp inside corner, which has no true peak without a fillet: round the corner in the model.' if result.peak_kind == 'corner'
+                                   else ' The mesh is too coarse there: give a smaller element size.' if result.peak_kind == 'mesh' else ' Give a smaller element size. If it keeps growing it is at a sharp inside corner, which has no true peak without a fillet.'))
         return result
 
 

@@ -158,6 +158,6 @@ def generate(study):
     doe = study['doe']
     if doe['method'] == 'full_factorial':
         return unique(study, [dict(zip((v['name'] for v in study['variables']), row))
-                              for row in itertools.product(*_axes(doe['samples'], study['variables']))])
+                              for row in itertools.product(*_axes(doe.get('asked') or doe['samples'], study['variables']))])
     unit = unit_samples(doe['method'], doe['samples'], len(study['variables']), doe['seed'])
     return unique(study, scale(unit, study['variables']))

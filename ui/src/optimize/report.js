@@ -1,5 +1,5 @@
 // A run report as one self-contained HTML page: what was asked, how it was searched, what was found. Print it to PDF from the browser.
-import { ALGORITHMS, CLASS_LABEL, DOE_METHODS, bestDesign, bestSoFar, designClass, extent, formatNumber, sensitivity, sourceLabel, trendText } from './optimizeModel.js';
+import { ALGORITHMS, CLASS_LABEL, DOE_METHODS, bestSoFar, designClass, extent, formatNumber, sensitivity, sourceLabel, trendText, QUICK_RUN, bestOf, fittedSaid, solvedBy, solvedText, usesQuick } from './optimizeModel.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const table = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -22,17 +22,28 @@ function historyChart(study, designs, objective) {
     <p class="note">Filled points are feasible designs, open points break a constraint. The dashed line is the best feasible ${esc(objective.response)} so far.</p>`;
 }
 
+const QUICK_TABLE_REPORT = 'The tables show Quick (cubes) for every design. The designs checked with Fitted are listed first, with both numbers.';
+/** The designs solved again with Fitted, beside Quick, and what that says of the winner. */
+function fittedPart(study, found) {
+  if (!found) return '';
+  const names = (study.responses || []).filter(name => name.startsWith('chk_structure_solid__')), pair = found.mode !== 'every';
+  const rows = [...found.rows].sort((a, b) => (found.order.indexOf(a.design) + 1 || 99) - (found.order.indexOf(b.design) + 1 || 99));
+  return `<h3>Checked with Fitted</h3><p>${esc(fittedSaid(found).join(' '))}</p>${rows.length ? table(['Design', ...names.flatMap(name => (pair ? [`${name} (Quick)`, `${name} (Fitted)`] : [`${name} (Fitted)`])), 'Limits'],
+    rows.map(row => [`${row.design}${row.start ? ' (start)' : ''}${row.design === found.winner ? ' <strong>winner</strong>' : ''}`, ...names.flatMap(name => (pair ? [num(row.quick?.[name]), num(row.fitted?.[name])] : [num(row.fitted?.[name])])),
+      row.status === 'ok' ? (row.feasible ? 'holds' : `breaks ${esc(row.broken.join(', '))}`) : esc(row.error)])) : ''}`;
+}
+
 /** run: a run snapshot ({id, state, study, designs, started, finished}); info: the model's parameters (for units); modelName: the file name. */
 export function runReport({ run, info, modelName, now = new Date() }) {
   const study = run.study, designs = run.designs || [];
   const unit = v => (info?.parameters || []).find(p => p.id === v.target)?.unit || '';
   const ok = designs.filter(d => d.status === 'ok'), failed = designs.length - ok.length, infeasible = ok.filter(d => !d.feasible).length;
-  const front = designs.filter(d => designClass(d) === 'front'), best = bestDesign(designs, study);
+  const front = designs.filter(d => designClass(d) === 'front'), { design: best, by } = bestOf(run), found = run.fitted;
   const responses = study.responses || [];
   const seconds = run.started && run.finished ? Math.round(run.finished - run.started) : null;
   const goalText = o => `${o.goal === 'max' ? 'Maximise' : 'Minimise'} ${o.response}`;
-  const designRow = d => [d.id, esc(sourceLabel(d)), ...study.variables.map(v => num(d.inputs[v.name])), ...responses.map(r => num(d.outputs?.[r]))];
-  const designHead = ['Design', 'Source', ...study.variables.map(v => v.name), ...responses];
+  const stress = usesQuick(study), designRow = d => [d.id, ...(stress ? [esc(solvedText(solvedBy(run, d.id)))] : []), esc(sourceLabel(d)), ...study.variables.map(v => num(d.inputs[v.name])), ...responses.map(r => num(d.outputs?.[r]))];
+  const designHead = ['Design', ...(stress ? ['Stress from'] : []), 'Source', ...study.variables.map(v => v.name), ...responses];
   const frontRows = [...front].sort((a, b) => a.objectives[0] - b.objectives[0]);
   const sections = [];
 
@@ -49,8 +60,10 @@ export function runReport({ run, info, modelName, now = new Date() }) {
     <p>Every design rebuilt the model geometry and measured it.${seconds !== null ? ` The run took ${seconds} s.` : ''}${run.state !== 'done' ? ` <strong>The run did not finish (${esc(run.state)}).</strong>` : ''}</p>`);
 
   sections.push(`<h2>3. Results</h2>
+    ${stress && found?.mode !== 'every' ? `<p><strong>${esc(found?.rows?.length ? QUICK_TABLE_REPORT : QUICK_RUN)}</strong></p>` : ''}
+    ${stress ? fittedPart(study, found) : ''}
     ${table(['Designs', 'Feasible', 'Break a constraint', 'Failed to build', 'On the Pareto front'], [[designs.length, ok.length - infeasible, infeasible, failed, front.length]])}
-    ${best ? `<h3>${study.objectives.length > 1 ? 'Best compromise (nearest to the ideal of all objectives)' : 'Best design'}: design ${best.id}</h3>${table(designHead, [designRow(best)])}` : '<p><strong>No feasible design was found.</strong></p>'}
+    ${best ? `<h3>${study.objectives.length > 1 ? 'Best compromise (nearest to the ideal of all objectives)' : 'Best design'}: design ${best.id}${by === 'fitted' ? ' (winner, checked with Fitted)' : by === 'quick' ? ' (Quick only, not checked)' : ''}</h3>${table(designHead, [designRow(best)])}` : `<p><strong>${by === 'none' ? esc(fittedSaid(found).join(' ')) : 'No feasible design was found.'}</strong></p>`}
     ${study.objectives.map(o => `<h3>${esc(goalText(o))}</h3>${historyChart(study, designs, o)}`).join('')}
     ${front.length > 1 ? `<h3>Pareto front (${front.length} designs${front.length > 30 ? ', first 30 shown' : ''})</h3>${table(designHead, frontRows.slice(0, 30).map(designRow))}` : ''}`);
 

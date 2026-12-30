@@ -121,18 +121,23 @@ def _prune():
 def _reused(root, study, folder, revision):
     """Outputs of designs earlier runs of the same model (same revision, same variables) already built, keyed as this study keys them (OPT-059)."""
     from mtstudio.optimization import doe
-    from mtstudio.optimization.mt_adapter import responses_needed
+    from mtstudio.optimization.mt_adapter import loads_revision, responses_needed
     if not revision:
         return {}
     targets = {v['target']: v['name'] for v in study['variables'] if v.get('target')}
     if len(targets) != len(study['variables']):
         return {}
     needed = responses_needed(study)
+    needs_loads, loads = any(str(name).startswith('chk_') for name in needed), loads_revision(root, study.get('model'))
+    if (study.get('fitted') or {}).get('mode') == 'every':
+        return {}
     rows = {}
     for path in sorted((folder / 'runs').glob('*.json')) if (folder / 'runs').is_dir() else []:
         data = read_run(path)
         if not data or data.get('revision') != revision:
             continue
+        if needs_loads and data.get('loads', '') != loads or ((data.get('study') or {}).get('fitted') or {}).get('mode') == 'every':
+            continue   # stresses under other load cases, or solved with Fitted: not what this run measures
         theirs = {v['name']: v.get('target') for v in (data.get('study') or {}).get('variables') or []}
         if sorted(theirs.values()) != sorted(targets):
             continue
@@ -146,14 +151,99 @@ def _reused(root, study, folder, revision):
     return rows
 
 
-def start(library_root, study, function=None, store=None):
-    """Start a run in the background. Only one run executes at a time."""
+LONG_RUN = 10.0      # minutes: a check with Fitted expected to take longer is asked about first
+_outlooks = {}       # (path, revision, loads, study ranges) -> what outlook() found, so Run after Check does not build again
+
+
+def fitted_outlook(library_root, study):
+    """What the check with Fitted means for this study, before it runs: None when no goal or limit is a stress. Else {'mode', 'count', 'most',
+    'minutes' and 'least' for the check, 'every_minutes', 'long', 'coarse' (where Quick's cubes are too large), 'missing' (why Fitted cannot
+    run)}. Builds the start, the design with every variable at its low end and the one at its high end, and makes one mesh."""
+    from mtstudio.optimization import fitted_check
+    from mtstudio.optimization.mt_adapter import loads_revision, make_evaluator, model_revision
+    if not fitted_check.solid_names(study) or study.get('purpose') == 'robust':
+        return None
+    chosen = fitted_check.options(study.get('fitted'))
+    path = study['model']
+    key = json.dumps([str(library_root), path, model_revision(library_root, path), loads_revision(library_root, path), study['variables'], study.get('fixed')], sort_keys=True)
+    if key not in _outlooks:
+        build = make_evaluator(library_root, study, pool=False).build
+        builds = []
+        for name in ('baseline', 'low', 'high'):
+            point = {v['name']: (v[name] if v['kind'] != 'choice' or name == 'baseline' else 0.0 if name == 'low' else float(len(v['options']) - 1)) for v in study['variables']}
+            try:
+                builds.append(({'baseline': 'start'}.get(name, name), build(point)))
+            except Exception as error:   # noqa: BLE001  a range end that does not build is the search's to report; the start must
+                if name == 'baseline':
+                    raise ValueError(f'The start design does not build: {error}') from error
+        found = fitted_check.outlook(library_root, path, builds)
+        while len(_outlooks) > 16:
+            _outlooks.pop(next(iter(_outlooks)))
+        _outlooks[key] = found
+    found, designs = _outlooks[key], study['doe']['samples'] + study['algorithm']['budget']
+    out = {**chosen, 'coarse': found['coarse'], 'missing': found.get('missing', ''), 'designs': designs}
+    if found.get('minutes') is not None:
+        times = {'best': chosen['count'] + 1, 'every': designs, 'off': 0}[chosen['mode']]
+        out.update(minutes=found['minutes'] * times, least=found['least'] * times, every_minutes=found['minutes'] * designs, every_least=found['least'] * designs,
+                   most_minutes=found['minutes'] * ({'best': chosen['most'] + 1}.get(chosen['mode'], times)))
+        out['long'] = out['minutes'] > LONG_RUN
+    return out
+
+
+def _agreed(library_root, clean, payload):
+    """Refuse a run whose Fitted part is expected to be long, unless the person said yes to it (`long`)."""
+    if payload.get('long') or (clean.get('fitted') or {}).get('mode') in (None, 'off'):
+        return
+    found = fitted_outlook(library_root, clean)
+    if found and found.get('long'):
+        raise ValueError(f"Solving with Fitted is expected to take about {found['least']:.0f} to {found['minutes']:.0f} minutes in this run. Confirm it first, check fewer designs, or turn the check off.")
+
+
+def check_fitted(library_root, payload, function=None, store=None):
+    """Check the best designs of a run that ended with Fitted (a run that was stopped, or one from before runs did this). payload: id, path, count,
+    most, long. The designs and their numbers stay as they were; the answer is added beside them."""
+    from mtstudio.optimization import fitted_check
+    from mtstudio.optimization.mt_adapter import make_evaluator
+    run_id, path = str(payload.get('id') or ''), str(payload.get('path') or '')
+    chosen = fitted_check.options({'count': payload.get('count'), 'most': payload.get('most')})
+    with _lock:
+        busy = _active()
+        if busy:
+            raise ValueError(f"A run is already in progress on {busy['model']}. Cancel it or wait for it to finish.")
+        snap = snapshot(run_id, path, store, library_root)
+        if not fitted_check.solid_names(snap['study']):
+            raise ValueError('No goal or limit of this run is a stress or a movement from Solid stress, so there is nothing to check with Fitted.')
+        function = function or make_evaluator(library_root, normalise_study(snap['study']))
+        current = getattr(function, 'revision', '')
+        if snap.get('revision') and current and current != snap['revision'] or snap.get('loads') and getattr(function, 'loads', '') != snap['loads']:
+            raise ValueError('The model or its load cases changed since this run, so its designs no longer describe it. Start a new run.')
+    if function is not None and not payload.get('long') and getattr(function, 'build', None):
+        _agreed(library_root, normalise_study({**snap['study'], 'fitted': chosen}), payload)
+    with _lock:
+        run = _runs.get(run_id)
+        if run is None:
+            run = Run.restore(snap, function, store=_dir(path, store, library_root) / 'runs')
+            _runs[run.id] = run
+        else:
+            run.evaluator.function = function
+        run.recheck(chosen)
+        _beat(run)
+    return {'id': run.id, 'state': run.state}
+
+
+def start(library_root, study, function=None, store=None, long=False):
+    """Start a run in the background. Only one run executes at a time. A study with a stress among its goals or limits has its best designs
+    checked with Fitted at the end; `long`: the person agreed to the time that is expected to take."""
+    from mtstudio.optimization import fitted_check
     from mtstudio.optimization.mt_adapter import make_evaluator
     clean = normalise_study(study)
+    if fitted_check.solid_names(clean) and not clean.get('fitted') and not clean.get('purpose'):
+        clean = normalise_study({**clean, 'fitted': {'mode': 'best'}})
     if function is None and clean.get('model'):
         problems = domain_problems(library_root, clean)
         if problems:
             raise ValueError('Fix the study first: ' + '; '.join(problems))
+        _agreed(library_root, clean, {'long': long})
     with _lock:
         busy = _active()
         if busy:
@@ -243,10 +333,10 @@ def snapshot(run_id, source_path=None, store=None, root=None, since=0):
 
 def run_status(library_root, run_id, source_path, since=0, store=None):
     """snapshot() for the page: also says whether the model changed since the run measured it (OPT-014)."""
-    from mtstudio.optimization.mt_adapter import model_revision
+    from mtstudio.optimization.mt_adapter import loads_revision, model_revision
     data = snapshot(run_id, source_path, store, library_root, since)
     if data.get('state') not in {'pending', 'running'} and data.get('revision'):
-        data['stale'] = model_revision(library_root, source_path) != data['revision']
+        data['stale'] = model_revision(library_root, source_path) != data['revision'] or bool(data.get('loads')) and loads_revision(library_root, source_path) != data['loads']
     return data
 
 
@@ -607,7 +697,7 @@ def robust(library_root, payload, function=None, store=None):
     if not variables:
         raise ValueError('No variable of this design can vary: give a tolerance to a variable with a range')
     robust_study = {**study, 'name': f"How sure: design {design['id']}", 'purpose': 'robust', 'about': {'run': snap['id'], 'design': design['id']},
-                    'variables': variables, 'fixed': fixed, 'doe': {'method': 'random', 'samples': samples, 'seed': int(payload.get('seed') or 7)},
+                    'fitted': None, 'variables': variables, 'fixed': fixed, 'doe': {'method': 'random', 'samples': samples, 'seed': int(payload.get('seed') or 7)},
                     'algorithm': {'method': 'none', 'budget': 0, 'population': 4, 'seed': 1}}
     return start(library_root, normalise_study(robust_study), function=function, store=store)
 
@@ -643,13 +733,14 @@ def check_study(library_root, payload):
     def work():
         from mtstudio.optimization.mt_adapter import make_evaluator
         try:
-            function = make_evaluator(library_root, study)
+            function = make_evaluator(library_root, {**study, 'fitted': None})   # one design of the search; the time Fitted takes comes below
             base = {v['name']: v['baseline'] for v in study['variables']}
             began = time.perf_counter()
             function(base)
             state['seconds'] = round(time.perf_counter() - began, 2)
             parallel = study['algorithm'].get('parallel', 1)
             state['estimate_seconds'] = round(state['seconds'] * state['designs'] / parallel, 1)
+            state['fitted'] = fitted_outlook(library_root, study)
             if payload.get('ends'):
                 for v in study['variables'][:8]:
                     for end in ('low', 'high'):
@@ -738,7 +829,7 @@ def handle_get(library_root, name, query):
     raise LookupError('Unknown endpoint')
 
 
-POST_ROUTES = ('study', 'start', 'example', 'preview', 'cancel', 'apply', 'surrogate', 'verify', 'resume', 'delete', 'check', 'robust', 'report')
+POST_ROUTES = ('study', 'start', 'example', 'preview', 'cancel', 'apply', 'surrogate', 'verify', 'resume', 'delete', 'check', 'robust', 'report', 'fitted', 'outlook')
 
 
 def handle_post(library_root, name, payload):
@@ -752,7 +843,11 @@ def handle_post(library_root, name, payload):
     if name == 'study':
         return {'study': save_study(payload['path'], payload['study'], root=library_root)}
     if name == 'start':
-        return start(library_root, payload['study'])
+        return start(library_root, payload['study'], long=bool(payload.get('long')))
+    if name == 'outlook':   # before a run: how long the check with Fitted takes, and whether Quick can be trusted here
+        return {'found': fitted_outlook(library_root, normalise_study(payload['study']))}
+    if name == 'fitted':   # the best designs of a run that ended, checked with Fitted
+        return check_fitted(library_root, payload)
     if name == 'preview':   # a design shown in 3D without being applied (and compared with the start)
         return preview_design(library_root, payload)
     if name == 'example':   # Try an example: its study, saved for its model unless that model has one

@@ -52,7 +52,7 @@ export function doeCount(study) {
   return samples;
 }
 export function totalDesigns(study) { return doeCount(study) + (study.algorithm.method === 'none' ? 0 : Number(study.algorithm.budget) || 0); }
-export function sourceLabel(d) { return d.kind === 'doe' ? 'DOE' : d.kind === 'verify' ? 'Check' : `Gen ${d.generation}`; }
+export function sourceLabel(d) { return d.kind === 'doe' ? 'DOE' : d.kind === 'verify' ? 'Check' : d.kind === 'start' ? 'Start' : `Gen ${d.generation}`; }
 
 /** A search range for a parameter: its own domain when that is narrow enough to search, else half to one and a half times the default, always
     inside the domain (OPT-010); a default of 0 or below uses a share of the domain around it, so it is not left out (OPT-011). */
@@ -105,6 +105,64 @@ export function responseGroups(study, info, designs = []) {
   ];
   return groups.filter(g => g.rows.length);
 }
+/** True when a goal or limit of the study is read from Solid stress: a run solves it on cubes (Quick) for every design, for the time. */
+export const usesQuick = study => [...(study?.objectives || []), ...(study?.constraints || []), ...(study?.responses || []).map(response => ({ response })), ...(study?.derived || []).map(row => ({ response: row.expression }))]
+  .some(row => String(row.response || '').includes('chk_structure_solid__'));
+export const QUICK_RUN = 'The stress here comes from Quick (cubes), because a run solves it for every design. Check the design you choose with Fitted mesh in Solid stress.';
+export const QUICK_TABLE = 'The table shows Quick for every design. The designs checked with Fitted are listed beside it with both numbers.';
+export const QUICK_ONLY = 'Quick only, not checked';
+export const CHECKED = 'Checked with Fitted';
+export const FITTED_USUAL = { mode: 'best', count: 3, most: 8 };
+
+/** How a design's stress is known: 'fitted', 'quick', 'failed' (Fitted could not solve it), or '' when the study asks for no stress. */
+export function solvedBy(run, id) {
+  if (!usesQuick(run?.study)) return '';
+  if (run?.fitted?.mode === 'every' || (run?.study?.fitted?.mode === 'every')) return 'fitted';
+  const row = (run?.fitted?.rows || []).find(item => item.design === id);
+  return row ? (row.status === 'ok' ? 'fitted' : 'failed') : 'quick';
+}
+export const solvedText = how => (how === 'fitted' ? t(CHECKED) : how === 'failed' ? t('Fitted could not solve it') : how === 'quick' ? t(QUICK_ONLY) : '');
+
+/** The checked designs with Fitted's numbers in place of Quick's, ranked by those (the same rules as the table's front). */
+export function checkedDesigns(run) {
+  const rows = (run?.fitted?.rows || []).filter(row => row.status === 'ok').map(row => ({ id: row.design, inputs: row.inputs, outputs: row.fitted, objectives: row.objectives, feasible: row.feasible, violation: row.violation, status: 'ok' }));
+  const beats = (a, b) => a.objectives.every((v, k) => v <= b.objectives[k]) && a.objectives.some((v, k) => v < b.objectives[k]);
+  return rows.map(row => ({ ...row, pareto_rank: row.feasible && !rows.some(other => other.feasible && beats(other, row)) ? 0 : 1 }));
+}
+
+/** The best design of a run and how sure that is: {design, by}. by: 'fitted' (named from Fitted), 'quick' (the best by Quick only), '' (no stress in
+    this study), 'none' (Fitted checked designs and none holds the limits: no winner). With several goals the weights choose among the checked. */
+export function bestOf(run, weights = null) {
+  const designs = run?.designs || [], study = run?.study, quick = bestDesign(designs, study, weights);
+  if (!usesQuick(study)) return { design: quick, by: '' };
+  const f = run.fitted;
+  if (!f || f.state === 'checking' || !(f.rows || []).some(row => row.status === 'ok')) return { design: quick, by: 'quick' };
+  let id = f.winner;
+  if (id !== null && weights && study.objectives.length > 1 && f.mode !== 'every') id = shortlist(checkedDesigns(run), study, weights)[0]?.design.id ?? id;
+  if (id !== null && weights && study.objectives.length > 1 && f.mode === 'every') id = quick?.id ?? id;
+  return id === null || id === undefined ? { design: null, by: 'none' } : { design: designs.find(d => d.id === id) || null, by: 'fitted' };
+}
+
+/** What the check with Fitted found, in words: the server's sentences in the language chosen. */
+export const fittedSaid = found => (found?.said || []).map(row => t(row.text, Object.fromEntries(Object.entries(row.values).map(([key, value]) => [key, value]))));
+
+/** What to say and ask before a run, from the check of the study: {lines, ask}. ask: the walls are too thin for Quick, or the time is long. */
+export function beforeRun(found) {
+  if (!found) return { lines: [], ask: false };
+  const lines = [], walls = (found.coarse || []).filter(row => row.kind === 'wall').sort((a, b) => a.wall / a.cube - b.wall / b.cube), filled = (found.coarse || []).filter(row => row.kind === 'filled').sort((a, b) => b.percent - a.percent);
+  if (found.mode !== 'every' && walls.length) lines.push(t('Quick cannot be trusted to judge these designs. The walls are about {wall} mm and its cubes {cube} mm, so stress and movement can be several times off.', walls[0]));
+  else if (found.mode !== 'every' && filled.length) lines.push(t(filled[0].more ? 'The cubes of Quick fill up to {percent} % more than the part, so its numbers are rough.' : 'The cubes of Quick fill up to {percent} % less than the part, so its numbers are rough.', filled[0]));
+  if (found.missing && found.mode !== 'off') lines.push(t('Fitted cannot run here, so no winner will be named: {why}', { why: found.missing }));
+  else if (found.mode === 'best') lines.push(t('Then the start and the best {n} designs are solved with Fitted: about {time}.', { n: found.count, time: minutesSpan(found.least, found.minutes) }));
+  else if (found.mode === 'every') lines.push(t('Every design is solved with Fitted: about {time}.', { time: minutesSpan(found.least, found.minutes) }));
+  else lines.push(t('The check with Fitted is off: the best design will be by Quick only.'));
+  return { lines, ask: Boolean(found.long) || (found.mode === 'best' && walls.length > 0) || Boolean(found.missing && found.mode !== 'off') };
+}
+export function minutesSpan(least, most) {
+  const low = Math.max(1, Math.round(least)), high = Math.max(1, Math.ceil(most));
+  return high <= 1 ? t('a minute') : low === high ? t('{n} minutes', { n: high }) : t('{a} to {b} minutes', { a: low, b: high });
+}
+
 export function responseInfo(info, name) {
   return [...(info?.responses || []), ...(info?.checks || [])].find(r => r.name === name) || null;
 }
@@ -343,12 +401,15 @@ const csvCell = value => {
 };
 
 /** The design table as CSV: every design, every input, every response the run recorded. Numbers keep full precision. */
-export function designsCsv(study, designs) {
+export function designsCsv(study, designs, fitted = null) {
   const inputs = study.variables.map(v => v.name);
   const outputs = [...new Set([...(study.responses || []), ...designs.flatMap(d => Object.keys(d.outputs || {}))])];
-  const head = ['design', 'source', 'generation', 'status', 'class', 'feasible', 'pareto_rank', ...inputs, ...outputs, 'error'];
+  const stress = usesQuick(study), run = { study, fitted }, again = fitted?.mode === 'every' ? [] : stress ? outputs.filter(name => (fitted?.rows || []).some(row => row.status === 'ok' && row.fitted[name] !== undefined && row.fitted[name] !== row.quick?.[name])) : [];
+  const head = ['design', 'source', 'generation', 'status', 'class', 'feasible', 'pareto_rank', ...inputs, ...outputs, ...(stress ? ['stress from', 'winner', 'meets the limits with Fitted'] : []), ...again.map(name => `${name} (Fitted)`), 'error'];
+  const more = d => { if (!stress) return []; const row = (fitted?.rows || []).find(item => item.design === d.id);
+    return [{ fitted: CHECKED, failed: 'Fitted could not solve it', quick: QUICK_ONLY }[solvedBy(run, d.id)], fitted?.winner === d.id ? 'yes' : '', row?.status === 'ok' ? (row.feasible ? 'yes' : 'no') : '', ...again.map(name => row?.fitted?.[name])]; };
   const lines = designs.map(d => [d.id, sourceLabel(d), d.generation, d.status, CLASS_LABEL[designClass(d)], d.feasible ? 'yes' : 'no', d.pareto_rank,
-    ...inputs.map(k => d.inputs[k]), ...outputs.map(k => d.outputs?.[k]), d.error || ''].map(csvCell).join(','));
+    ...inputs.map(k => d.inputs[k]), ...outputs.map(k => d.outputs?.[k]), ...more(d), d.error || ''].map(csvCell).join(','));
   return [head.map(csvCell).join(','), ...lines].join('\r\n') + '\r\n';
 }
 

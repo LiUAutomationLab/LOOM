@@ -57,7 +57,7 @@ test('ribbon: Flight is an optional group of the Dynamics tab, off until it is t
   assert.equal(panel.optional, 'layout.tool.flight');
   assert.ok(panel.commands.every(command => command.tip && (command.action || command.planned)));
   assert.deepEqual(panel.commands.map(command => command.action).filter(Boolean), ['flight:play']);
-  assert.deepEqual(WORKSPACES.find(item => item.id === 'simulation').tabs, ['sim_kinematics', 'sim_motion']);
+  assert.deepEqual(WORKSPACES.find(item => item.id === 'simulation').tabs, ['sim_kinematics', 'sim_motion', 'sim_flow']);
 });
 
 test('ribbon: an optional group shows only when its setting is on, and every one has a setting that is off by default', () => {

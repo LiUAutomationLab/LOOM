@@ -329,7 +329,9 @@ def solid_record(root: Path, source_path: str) -> dict:
             ('max_displacement', summary.get('max_displacement_m'), 'm', ''), ('element_size' if fitted else 'cube_size', summary.get('size_m'), 'm', ''),
             ('elements' if fitted else 'cubes', summary.get('cells'), 'count', solver)]
     if fitted:
-        rows.append(('peak_change_between_meshes', summary.get('peak_change'), 'ratio', 'settled' if summary.get('settled') else 'NOT settled: ' + ('the peak is at a support' if summary.get('peak_at_support') else 'above 0.05')))
+        rows.append(('peak_change_between_meshes', summary.get('peak_change'), 'ratio', 'settled' if summary.get('settled') else 'NOT settled: ' + ('the peak is at a support' if summary.get('peak_at_support') else 'the peak is at a sharp inside corner' if summary.get('peak_kind') == 'corner' else 'above 0.05')))
+        if summary.get('clear_mpa') is not None:
+            rows.append(('max_von_mises_away_from_supports_and_corners', summary['clear_mpa'], 'mpa', f"changed by {summary['clear_change'] * 100:.1f} % between meshes"))
     rows += [('frequency', value, 'hz', f'mode {number + 1}') for number, value in enumerate(summary.get('frequencies_hz') or [])]
     short = {key: summary.get(key) for key in ('case', 'safety_factor', 'max_von_mises_mpa')}
     short['solver'] = solver

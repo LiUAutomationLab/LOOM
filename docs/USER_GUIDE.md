@@ -99,7 +99,7 @@ The workspace menu (the button at the left of the ribbon) lists Agentic first, t
 | Design | Everything a part or assembly is modelled with: **Sketch** (lines, arcs, circles, splines, constraints, dimensions, trim, mirror and patterns that revolve, extrude or loft into solids), **Solid** (solids, holes, fillets and patterns), **Reference**, **Surface**, **Assemble** (mates, typed joints, exploded view) and **Insert**. The process tabs **Sheet** (flat pattern, DXF, bend table), **Weldments**, **Plastic**, **Threads**, **Drilling**, **Pipes** and **Cables** can be shown or hidden from the **+** beside the tabs. The material library is **Solid → Library**. |
 | Analysis | The model measured and checked: is it right, will it hold, how warm does it get. The **Checks** tab of the Browser keeps what each check found while the Studio is open; a click shows the parts, and a check from before a change says so. **Not run yet** lists the checks that fit the open model; the ribbon has them all. **Measure** (sections, mass properties, stability, colour by value), **Check** (interference with accepted pairs kept in the project, hole alignment between parts, thickness, draft, 3D print and sheet checks, tolerance stack-up, symmetry) **Surface** (zebra, curvature, continuity), **Strength** (**Solid stress**, **Bending and yielding**, **Buckling**, **Frame check**, **Fatigue**) and **Thermal** (**Temperature**: steady temperatures in solid parts; **Heat over time**: how fast a part warms up or cools down; **Thermal stress**: the movement and stress they cause). |
 | Review | **Model check** (the review checklist, build quality, watched values that warn you), the drawing check, **Make** (checks, flat patterns, cut lists, bills of materials), **Manage** (parameters, configurations, materials), **What if** (change parameters, sweep a range, compare configurations), **View** (named views, display, **Light**: looks, key light and fill, Render). |
-| Simulation | What the model does over time, on two tabs. **Kinematics** is how it moves, with no mass and no force. **By hand** takes the open model apart with one slider and moves its parts within their limits, without a rebuild or a change to the file; its controls are the **Motion** tab of the Browser, beside the tab of the assembly or part. **Over time** drives a joint out and back, or several on a timeline: **Graphs** gives the position, speed and acceleration of the joint, a picked point or a part's turn, with CSV; **Traced path** draws where a picked point goes; **Swept space** shows the room a part needs, its volume and what it runs into. **Interference** finds clashes across the motion. **Dynamics** is what mass and forces do. **Joint forces** gives the force and torque every joint carries over time, with motors, loads on a picked point, springs, dampers and joint friction, and saves them as CSV; what you do not give is zero, and closed loops are kept closed. **Send to Solid stress** there finds the stress in one part at one moment of the run, held by nothing: it suggests the hole or pin that carries each joint force, asks where the shapes do not say, and refuses forces that do not balance within 1 %. The part is taken as rigid while it moves. Parts that move together are sent as one group, glued where they touch: overlaps and gaps are named and stop it, a part can be left out with its mass kept, and each part gets its own stress and safety factor. A large group gets finer elements only round the highest stresses, and peaks at glued boundaries, contact edges and sharp inside corners are marked as unreliable. Each pair of parts that touch can be **Glued** or **Contact**: in contact they press, come apart and slide with a friction value you type (0 slides freely), and the answer gives the pressure, the area that presses, the force and the slip or gap. Parts that nothing would hold are named and stop it. A part that is a bolt or screw can be **tightened** with a force you type, or with a torque, a thread diameter and a friction factor K (force = T / (K d)): it is tightened first, then its length is locked and the forces come on, and the answer gives the force, bending and safety factor of each bolt and the clamping force left in each pair. The thread is glued; thread stress, loosening, fatigue and stripping are not checked, and nor are welds. A screw drawn larger than its threaded hole is listed with the overlap: confirm that it is its thread, and for the calculation only the hole is cut to the screw. A head in a plate, or a screw beside its hole, is still stopped as an overlap. It also drops the model, sweeps a joint and shows the torque it needs, and drives a joint with a motor of a given speed and torque limit (**Motor**). **Flight** is an optional tool here: turn it on with the **+** after the tabs. |
+| Simulation | What the model does over time, on two tabs, and how a fluid flows through or round it on a third, **Flow** (see [Flow](#flow)). **Kinematics** is how it moves, with no mass and no force. **By hand** takes the open model apart with one slider and moves its parts within their limits, without a rebuild or a change to the file; its controls are the **Motion** tab of the Browser, beside the tab of the assembly or part. **Over time** drives a joint out and back, or several on a timeline: **Graphs** gives the position, speed and acceleration of the joint, a picked point or a part's turn, with CSV; **Traced path** draws where a picked point goes; **Swept space** shows the room a part needs, its volume and what it runs into. **Interference** finds clashes across the motion. **Dynamics** is what mass and forces do. **Drop** shows whether the model stands or falls over; its peak floor force is a rough estimate that ignores how stiff the part and the floor are, so do not use it to judge strength. You give it a height and a start angle. **Impact** then finds the stress in the part while it hits the floor ([Impact](#impact)). **Joint forces** gives the force and torque every joint carries over time, with motors, loads on a picked point, springs, dampers and joint friction, and saves them as CSV; what you do not give is zero, and closed loops are kept closed. **Send to Solid stress** there finds the stress in one part at one moment of the run, held by nothing: it suggests the hole or pin that carries each joint force, asks where the shapes do not say, and refuses forces that do not balance within 1 %. The part is taken as rigid while it moves. Parts that move together are sent as one group, glued where they touch: overlaps and gaps are named and stop it, a part can be left out with its mass kept, and each part gets its own stress and safety factor. A large group gets finer elements only round the highest stresses, and peaks at glued boundaries, contact edges and sharp inside corners are marked as unreliable. Each pair of parts that touch can be **Glued** or **Contact**: in contact they press, come apart and slide with a friction value you type (0 slides freely), and the answer gives the pressure, the area that presses, the force and the slip or gap. Parts that nothing would hold are named and stop it. A part that is a bolt or screw can be **tightened** with a force you type, or with a torque, a thread diameter and a friction factor K (force = T / (K d)): it is tightened first, then its length is locked and the forces come on, and the answer gives the force, bending and safety factor of each bolt and the clamping force left in each pair. The thread is glued; thread stress, loosening, fatigue and stripping are not checked, and nor are welds. A screw drawn larger than its threaded hole is listed with the overlap: confirm that it is its thread, and for the calculation only the hole is cut to the screw. A head in a plate, or a screw beside its hole, is still stopped as an overlap. It also drops the model, sweeps a joint and shows the torque it needs, and drives a joint with a motor of a given speed and torque limit (**Motor**). **Flight** is an optional tool here: turn it on with the **+** after the tabs. |
 | Optimise | Parameter optimisation: set variables and goals in the **Study** tab of the Browser, run the study, read the results in the strip under the 3D view. The 3D view shows the chosen design; **Apply to model** writes it into the model as an unsaved change. Drag the top edge of the strip to make it taller. |
 | Robotics | A model set up as a robot: **Robot** (overview, tool point, joint limits, the scene, collision pairs, URDF/MJCF/SDF out, a robot brought in from URDF), **Kinematics** (jog joints, reach a point, poses, reach envelope), **Manipulation** (targets, paths around things, straight moves, pick and place, grasps), **Programs** (programs, timing, robot code in URScript, RAPID or KRL, base placement, safety distances), **Navigation** (floor map, floor routes, Nav2 map), **Control** (holding loads, tracking), **Sensing** (lidar, depth camera, IMU, the virtual camera, hand-eye calibration), **Digital twin** (the UR monitor, live link, ROS) and **Learning** (episode datasets, a Gymnasium training environment). |
 | Production | Getting it made: shop and batch, cost and route, cut, machine and print files, packaging and decals. |
@@ -114,7 +114,8 @@ The workspace menu (the button at the left of the ribbon) lists Agentic first, t
   **Notes**, what is written about the assembly. Each component ends in a mark: an anchor is fixed, a green dot is mated and cannot move,
   a ring holds how many ways it can still move (its DOF; "?" when the mates do not tell), a pin is placed by coordinates,
   a ruler follows the layout, a chain link is made from another part, a bolt sits in its hole, and a broken link is not
-  connected yet. Point at a mark to read it in words. **Favorites**, **Knowledge**, **Attachments** and **Configurations** appear when the
+  connected yet. Point at a mark to read it in words. To see it in the 3D view too, turn on **View options > How a part can move**: the
+  selected part gets an arrow for each way it can still slide and a ring for each axis it can turn about. It is off at first, and shows by itself while you add or edit a mate. **Favorites**, **Knowledge**, **Attachments** and **Configurations** appear when the
   model has them.
 - **Side panel** (right column): tabs **Chat**, **Inspect**, **Problems** and **History**; it opens on the Chat.
   **Inspect** has one line per parameter. Hover a box to see its allowed range; a value outside it is
@@ -250,17 +251,38 @@ SQLite knowledge indexes are rebuildable; chat history is local runtime data.
 
 For the MT language itself, see the [Architecture and MT guide](architecture/ARCHITECTURE_AND_MT_GUIDE.md).
 
-## Solid stress: Quick and Fitted
+## Solid stress: Fitted and Quick
 
-**Analysis → Strength → Solid stress** has two solvers. The supports, loads and materials are the same for both, and every result and saved study names the solver that made it.
+**Analysis → Strength → Solid stress** has two solvers and opens on Fitted. The supports, loads and materials are the same for both, and every result and saved study names the solver that made it. A study saved
+earlier keeps its solver and its result.
 
 | Solver | What it does | Use it for |
 |---|---|---|
-| Quick | Fills the part with equal cubes. Takes seconds and needs nothing extra. Holes and fillets become steps, so the peak stress there is rough: on a plate with a small hole it was 16 % too low. | A first look, movement, natural frequencies. |
-| Fitted mesh | Meshes the exact solid in curved ten-node tetrahedra, smaller at small radii (Gmsh), and solves it with CalculiX on two mesh sizes. Takes from about 20 seconds to a few minutes. | A stress you want to rely on. |
+| Fitted mesh | Meshes the exact solid in curved ten-node tetrahedra, smaller at small radii (Gmsh), and solves it with CalculiX on two mesh sizes. Takes from about 20 seconds to a few minutes. | The usual one: a stress you want to rely on. |
+| Quick | Fills the part with equal cubes. Takes seconds and needs nothing extra. Holes, fillets and curved faces become steps, so the peak stress there is rough: 16 % too low and 12 % too high in our tests. Walls thinner than two cubes come out much too stiff or too soft, and a held face can reach into them: the movement of a welded tube stand was more than four times too large, and that of a hinged lid five times too small. Quick warns when the walls are that thin. | A first look at a solid, blocky part. |
 
-A Fitted run shows how much the peak stress changed between the two meshes. Above 5 %, or when the peak is at a support, it warns that the peak has not settled. Give a smaller **Element size**, or read the
-stress a little away from the edge of a support or a sharp inside corner: there the true peak has no limit and no mesh settles it.
+Before a Fitted run the panel says about how long it takes, and asks first when that is more than ten minutes. When a program is missing or the part cannot be meshed (more than 70,000 elements on the first mesh, often because of many tiny faces), it says why
+and offers **Use Quick instead**; it never switches by itself.
+
+- **Fatigue** takes its stress from the same solver, so from Fitted. A small error in the stress is a large error in the life, so the result carries a warning with Quick, and also when the peak has not settled or sits at a
+  support or a sharp inside corner. In the last two cases it also gives the life at the highest stress away from such places.
+- **Optimise** searches with Quick, because it solves every design, and then solves the start and the best 3 designs with Fitted. The winner is named from the Fitted answers only, against your limits. Both numbers are shown side by side, and
+  every other design says **Quick only, not checked**. When a checked design breaks a limit, or none holds, the next ones are checked, up to 8; if still none holds, no winner is named. Change the numbers, solve every design with Fitted, or turn
+  the check off under **Optimiser** in the study. Before a run it warns when the walls are too thin for the cubes, says how long the check takes, and asks first above ten minutes. **Stop** keeps what is done. **Check the best designs with Fitted** does the same for an older or stopped run.
+- **Sweeps**, the **Gallery** and **Compare side by side** measure with Quick. **Check the best with Fitted** under the result does the same check there, against the limits of the Brief.
+- Stress is compared away from supports and sharp inside corners, so the support or corner itself is not checked. A winner whose stress has not settled between the two meshes carries a warning.
+- **Requirements, watched values and automations** saved before Fitted became the usual one keep Quick. New ones use Fitted, and both have the solver written down.
+- **Topology optimisation** and **Temperatures** have solvers of their own and are not affected. The shape a topology optimisation gives is one closed solid of many small flat facets. Flat faces of the design space that stand square to X, Y and Z
+  stay real flat faces where material is kept, so you can pick them as supports and loads and check the final shape with Fitted. Round and slanted faces become facets: a support or load there sits on one facet only, and the stress near it means little.
+  When the shape falls apart, or a loaded face keeps no material, the build stops, says why and names a larger **fraction** that holds together if it finds one. Loose crumbs (up to 2 % of the material) are left out, and the warning says how many and how much.
+
+A Fitted run shows how much the peak stress changed between the two meshes. Above 5 % it warns, and says which of these it is:
+
+- **At a support or a sharp inside corner:** the true peak has no limit there and no mesh settles it. Read **Away from supports and corners**, the highest stress more than about one element from such places. Round a
+  corner that matters in the model.
+- **The mesh is too coarse there:** give a smaller **Element size**.
+
+It also says so when the movement changed by more than 5 %, when parts of the model do not touch each other, and when parts overlap.
 
 If the supports do not push back what is applied, within 0.1 %, the run stops with an error and shows no result.
 
@@ -274,6 +296,63 @@ Fitted needs two free programs, which Studio does not include (both are GPL and 
    project folder. A `ccx` on PATH, or a path in the environment variable `MT_CALCULIX`, works too.
 
 `python tools/solid_stress_benchmarks.py` runs the known answers (a cantilever, a plate with a hole, NAFEMS LE10 and three parts with holes and fillets) on both solvers.
+
+## Impact
+
+**Simulation → Dynamics → Impact** finds the stress in one part, or in parts glued into one, from the moment it hits the floor until it leaves it again.
+
+1. Run **Drop** with a height and a start angle. It hands over how the model lies and how fast it moves just before the first touch.
+2. Open **Impact**. It says about how long the run takes, on the long side (stiff parts often need a third of it), and asks first when that is more than ten minutes. You can stop it at any time.
+3. Read the most stress and where it is, the safety factor against yield, the force of the floor over time, the contact time and the highest acceleration of the whole part. The slow playback shows the
+   part bending, drawn larger than it is.
+
+What it takes for granted:
+
+- The floor is perfectly stiff and has no friction. A real floor gives way, so the forces are usually lower.
+- Elastic only. When the stress passes the yield strength of a part, away from where it hits the floor, the run stops and gives no stress.
+- Where the part touches the floor, the peak depends on the mesh. It is given apart and marked as not reliable.
+- Only the first landing. Weight is left out during it, so a landing too slow for that is refused.
+- Parts are glued where they touch: no bolts, and no contact inside the group. A model with moving joints is refused, and so is a part without a material.
+
+Each run is solved on two meshes, and the panel says when the stress still changes by more than 5 % between them. Every run also checks itself: energy within 2 %, momentum within 1 %, added mass and hourglass
+energy under 1 %. When one fails, there is no result.
+
+Impact needs Gmsh (see above) and OpenCourant, a free program under the AGPL that Studio does not include and runs as a separate program. Unpack the Windows release from
+[opencourant.org](https://opencourant.org/) in a folder whose name starts with `opencourant` beside the project folder, or give its folder in the environment variable `MT_OPENCOURANT`. Nothing has to be installed or
+set for the whole computer. `python tools/impact_benchmarks.py --solver opencourant` runs the known answers, and `--new` the ones the contact setting was checked on.
+
+## Flow
+
+**Simulation → Flow** solves steady flow with OpenFOAM, on one core.
+
+**Flow inside** sends water, air or your own fluid through the channel of one part.
+
+1. Pick the flat face round the inlet, close to the edge of the opening, and then the same for each outlet.
+2. Choose the fluid and give the flow or the mean speed. Studio finds the inner volume and shows it. If a channel has an opening you did not pick, or is not closed, it says where.
+3. It shows the Reynolds number, the kind of flow and about how long the run takes, and asks first when that is more than ten minutes. You can stop it at any time.
+4. Read the pressure loss, the highest speed, how the flow divides over the outlets and the force on the walls. The view shows a speed map and streamlines, which you can play.
+
+**Flow outside** gives the drag of one part in slow, calm flow, and a picture of the flow round it.
+
+When it gives no number:
+
+- Inside, between a Reynolds number of 2,300 and 4,000 the flow is neither calm nor fully turbulent, and no answer is reliable.
+- Inside, turbulent flow in anything but a straight channel of one width with one outlet. Bends, branches and changes of width take laminar flow only: in our own test behind a sudden widening, too much of the wall
+  was outside what the wall model is good for.
+- Inside, turbulent flow in a channel so small or slow that the cells the wall model needs do not fit in it (up to about 17,000 in a round bore), or when more than 20 % of the wall ends up outside the range of the
+  wall model (y+ 30 to 300).
+- Outside, above a Reynolds number of about 90 for a compact part (at most 1.5 times as broad as it is wide across the flow) and 30 for a long one: beyond that the wake can turn lopsided or start to swing. Turbulent drag is not given: in our own test on a car body it was about 35 % wrong.
+- Above Mach 0.3, where air compresses.
+- When an opening is a ring round something that stands inside it.
+
+What it takes for granted: smooth walls, one temperature, and nothing that moves. Rough walls and heat are not included. Air bubbles, cavitation and leaks are not checked.
+
+Each run is solved on two meshes, and the panel says **Not settled** when the answer still changes by more than 5 % between them. What flows in must flow out within 0.1 %.
+
+Flow needs OpenFOAM, a free program under the GPL that Studio does not include and runs as a separate program. Download `OpenFOAM-v2606-windows-mingw.exe` from the OpenFOAM project on SourceForge and unpack it in a
+folder whose name starts with `openfoam` beside the project folder, or give its folder in the environment variable `MT_OPENFOAM`. It expects Microsoft MPI. To run it on one core without MPI, go to its `bin` folder
+under `platforms`, rename `libPstream.dll` to `libPstream.dll-msmpi`, and copy `libPstream.dll-dummy` to `libPstream.dll`. Nothing has to be set for the whole computer. `python tools/flow_benchmarks.py` and
+`python tools/flow_checks.py` run the known answers.
 
 ## Bending and yielding
 

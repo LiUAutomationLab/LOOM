@@ -7,6 +7,7 @@ import { snapshotValues } from '../configurations.js';
 import { briefBroken, compareRows, configurationRows, resultCsv, withBriefMeasures } from '../sweepValues.js';
 import { useBriefLimits } from '../briefLimits.js';
 import { useDisplayUnits } from '../documentSettings.js';
+import SweepFitted, { checkRows } from '../SweepFitted.jsx';
 import SweepMeasurePicker from '../SweepMeasurePicker.jsx';
 import { EXTRA_KINDS, checkRules, columnLabel, columnModules, configurationChangeRows, extraCell, mateModules, mateValues, renamedRows, ruleText, sameAsEarlier, setCell, setExtraCell, updatedRow, withRow } from './configTools.js';
 import { t } from '../i18n/index.js';
@@ -89,6 +90,8 @@ function Compare({ configs, tools, busy, guarded }) {
       {brief.limits.length > 0 && <tr className={shown.some(set => briefBroken(set, brief.limits).length) ? 'differs' : ''}><td title={brief.limits.map(limit => `${limit.id} ${limit.title}: ${limit.op} ${limit.limit}${limit.op === 'between' ? `–${limit.limit_high}` : ''} ${limit.unit}`).join('\n')}>{t('Brief ({length})', { length: brief.limits.length })}</td>{shown.map(set => { const misses = briefBroken(set, brief.limits); return <td key={set.name} title={misses.map(item => `${item.id} ${item.title}`).join('\n')}>{!set.ok ? '—' : misses.length ? <span className="pw-pill bad">misses {misses.map(item => item.id).join(', ')}</span> : <span className="pw-pill ok">meets</span>}</td>; })}</tr>}
       {shown.some(set => !set.ok) && <tr className="sweep-fail"><td>{t('Builds')}</td>{shown.map(set => <td key={set.name} title={set.error || ''}>{set.ok ? <Check size={13} /> : <X size={13} />}</td>)}</tr>}
     </tbody></table></div>}
+    {shown.length > 0 && !busy && <SweepFitted tools={tools} rows={checkRows(shown.map(set => ({ ...set, variant: { configuration: set.name, values: configs.find(config => config.name === set.name)?.values || {} } })))} names={shown.map(set => set.name)}
+      limits={brief.limits} measures={asked.map(item => item.id)} />}
   </section>;
 }
 

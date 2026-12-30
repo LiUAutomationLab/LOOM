@@ -2463,6 +2463,10 @@ def _mesh_made(spec, key, quality):
 
 def _loose_fact(spec, shape):
     """{'loose_corners': ...} of a fillet or chamfer whose blends do not meet at a corner of the outline (loose_corners.py); {} otherwise."""
+    if spec['op'] == 'p37_topology':      # what a topology shape left out or added is said beside it
+        from mtstudio.kernel.ops.topology import note_of
+        note = note_of(spec)
+        return {'topology_note': note} if note else {}
     if spec['op'] != 'edges':
         return {}
     from mtstudio.kernel.loose_corners import loose_corners

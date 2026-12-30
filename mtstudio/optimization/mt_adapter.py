@@ -144,8 +144,8 @@ def check_responses():
         for item in row['outputs']:
             if item['kind'] == 'number':
                 out.append({'name': check_name(row['id'], item['quantity']), 'evaluator': row['id'], 'quantity': item['quantity'],
-                            'label': f"{row['label']}: {item['quantity'].replace('_', ' ')}", 'unit': item['unit'], 'description': item['description'],
-                            'seconds': float(row['cost'].get('seconds', 1.0)), 'group': row['id'].split('.')[0]})
+                            'label': f"{evaluators.loop_label(row)}: {item['quantity'].replace('_', ' ')}", 'unit': item['unit'], 'description': item['description'],
+                            'seconds': evaluators.loop_seconds(row), 'group': row['id'].split('.')[0]})
     return out
 
 
@@ -155,6 +155,17 @@ def _checks_wanted(wanted):
     if missing:
         raise ValueError('Unknown check responses: ' + ', '.join(missing))
     return [known[n] for n in sorted(wanted) if n in known]
+
+
+def loads_revision(root, source_path):
+    """A short hash of the project's load cases: a stress measured under other loads is another number, although the model is the same."""
+    import hashlib
+    from pathlib import Path
+    parts = Path(str(source_path or '')).parts
+    try:
+        return hashlib.sha1((Path(root) / Path(*parts[:2]) / 'harness' / 'loadcases.json').read_bytes()).hexdigest()[:12] if len(parts) > 2 else ''
+    except OSError:
+        return ''
 
 
 def responses_from_checks(root, source_path, result, rows, source=None):
@@ -168,7 +179,7 @@ def responses_from_checks(root, source_path, result, rows, source=None):
     context = evaluators.Context(root, source_path, loader=load, source=source)
     out = {}
     for evaluator_id in dict.fromkeys(row['evaluator'] for row in rows):
-        found = {r['quantity']: r for r in evaluators.run(evaluator_id, context, {})}
+        found = {r['quantity']: r for r in evaluators.run(evaluator_id, context, evaluators.loop_args(evaluator_id))}
         for row in (r for r in rows if r['evaluator'] == evaluator_id):
             got = found.get(row['quantity']) or {}
             if got.get('status') != 'ok' or not isinstance(got.get('value'), (int, float)):
@@ -257,7 +268,12 @@ def make_evaluator(root, study, *, build_key=None, pool=True):
     revision = model_revision(root, source_path)
     key = build_key or f'optimise:{source_path}'
 
-    def evaluate(inputs):
+    from mtstudio.optimization import fitted_check
+    every = (study.get('fitted') or {}).get('mode') == 'every'
+    solid = [row['name'] for row in checks if fitted_check.quantity_of(row['name'])]
+    checks = [row for row in checks if not (every and row['name'] in solid)]
+
+    def build(inputs):
         values, configuration = design_values(study, inputs)
         source = None
         if configuration is not None:
@@ -276,11 +292,22 @@ def make_evaluator(root, study, *, build_key=None, pool=True):
             raise ValueError('; '.join(result.get('warnings') or ['model produced no geometry']))
         if configuration is None and source is None:
             _keep_meshes(values_key(source_path, revision, values), meshes)
+        return result, source, meshes
+
+    def evaluate(inputs):
+        result, source, meshes = build(inputs)
         out = {**model_outputs(result['wireframe']), **responses_from_meshes(mark_parts(meshes, root), wanted)}
         if checks:
             out.update(responses_from_checks(root, source_path, result, checks, source))
+        if every and solid:
+            found, evaluate.about = fitted_check.solve(root, source_path, meshes, solid, long=True)
+            out.update(found)
         return out
-    evaluate.revision = revision
+
+    evaluate.revision, evaluate.loads = revision, loads_revision(root, source_path) if checks or every else ''
+    evaluate.about = None      # what Fitted said of the design just solved, when every design is
+    evaluate.build = lambda inputs: build(inputs)[2]
+    evaluate.fitted = lambda inputs, long=False: fitted_check.solve(root, source_path, build(inputs)[2], solid, long=long)
     workers = int(study.get('algorithm', {}).get('parallel') or 1)
     if pool and workers > 1:   # designs side by side in worker processes, made the first time a batch comes (OPT-034)
         from mtstudio.optimization.workers import Builders

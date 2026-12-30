@@ -148,10 +148,10 @@ export function attachMotionViewport({ scene, getCamera, renderer, controls, wak
   const build = (key, value) => {
     const r = size() * 0.008;
     const layer = new THREE.Group();
-    if (key === 'contacts') contactMarkers(value).forEach(marker => { const ball = dot3(marker.at, marker.color, r * 1.6); ball.userData.label = marker.label; layer.add(ball); });
+    if (key === 'contacts') contactMarkers(value).forEach(marker => { const ball = dot3(marker.at, marker.color, r * 0.7); ball.userData.label = marker.label; layer.add(ball); });
     if (key === 'trace' && value?.length) {
       const line = onTop(new THREE.Line(new THREE.BufferGeometry().setFromPoints(value.map(p => new THREE.Vector3(...toScene(p)))), new THREE.LineBasicMaterial({ color: 0xe8710a })));
-      layer.add(line, dot3(value[0], 0x2e9e5b, r), dot3(value[value.length - 1], 0xe8710a, r));
+      layer.add(line, dot3(value[0], 0x2e9e5b, r * 0.55), dot3(value[value.length - 1], 0xe8710a, r * 0.55));
     }
     if (key === 'trails') for (const points of value) {      // the way each part of an exploded view went: a dashed line behind the parts in front of it
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points.map(p => new THREE.Vector3(...toScene(p)))), new THREE.LineDashedMaterial({ color: 0x6b7a88, dashSize: r * 1.2, gapSize: r * 0.8 }));
@@ -159,8 +159,8 @@ export function attachMotionViewport({ scene, getCamera, renderer, controls, wak
       layer.add(line);
     }
     if (key === 'target' && value) {
-      layer.add(dot3(value, 0x3d86dc, r * 1.4));
-      const s = r * 4, c = new THREE.Vector3(...toScene(value));
+      layer.add(dot3(value, 0x3d86dc, r * 0.6));
+      const s = r * 2.5, c = new THREE.Vector3(...toScene(value));
       const cross3 = [[s, 0, 0], [0, s, 0], [0, 0, s]].flatMap(([x, y, z]) => [c.clone().add(new THREE.Vector3(x, y, z)), c.clone().sub(new THREE.Vector3(x, y, z))]);
       layer.add(onTop(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cross3), new THREE.LineBasicMaterial({ color: 0x3d86dc }))));
     }
