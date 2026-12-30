@@ -3,6 +3,8 @@
 <p align="center">Build anything parametrically with AI agents, using your own local LLM.<br>
 Say what you need. The agent writes the model as a text file, LOOM builds it as a real solid, and every size stays a number you can change.</p>
 
+<p align="center"><img src="docs/images/loom-showcase.webp" alt="A 15-second film of models made in LOOM: a gas turbine, a folding scooter, a tool box, a chess set, a phone and a road bike taken apart, a drawing, a stress result, an optimised shape and two robots" width="100%"></p>
+
 <p align="center"><img src="docs/images/gas-turbine.jpg" alt="A gas turbine: its casing fades away over the compressor, the burners and the combustor" width="100%"><br>
 <sub>A gas turbine, about 4,200 parts, written as text by an AI agent under our direction: a study model of our own design. It took a large online model.
 <a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>.</sub></p>
