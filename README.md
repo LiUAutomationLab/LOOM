@@ -10,7 +10,7 @@ Say what you need. The agent writes the model as a text file, LOOM builds it as 
 <p align="center">
 <a href="#start-it-with-one-command"><b>Start it</b></a> ·
 <a href="#build-with-a-local-llm"><b>Build with a local LLM</b></a> ·
-<a href="#models-to-open">Models to open</a> ·
+<a href="model_library/User%20Library">Models to open</a> ·
 <a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
@@ -106,7 +106,7 @@ LOOM (Lab for Object-Oriented Modeling) runs on your own computer, in your brows
 
 <p align="center"><img src="docs/images/turbine-film.gif" alt="In the code of the gas turbine, closed becomes open: the upper casing lifts off and shows the rotor with its blades" width="100%"><br>
 <sub><code>casing</code> goes from closed to open. The wait is cut out: on a model this big a change takes a minute or two.<br>
-The gas turbine is a study model of our own design, about 4,200 parts, written as text by an AI agent under our direction. It took a large online model. <a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>.</sub></p>
+The gas turbine is a study model of our own design, about 4,200 parts, written as text by an AI agent under our direction. It took a large online model. <a href="model_library/User%20Library/GasTurbine/README.md">Open the model</a>: it is heavy, so read its page first.</sub></p>
 
 ## Try it
 
@@ -193,18 +193,7 @@ Try the table above yourself: **User Library → Table → TableAssembly**. Chan
 
 <p align="center"><img src="docs/images/scooter-film.gif" alt="The fold angle is typed in the code of the FoldingScooter and its column folds down to the rear wheel" width="100%"></p>
 
-## Models to open
-
-| Model | What it is |
-|---|---|
-| [GasTurbine](<model_library/User Library/GasTurbine/README.md>) | A 50 MW gas turbine, about 4,200 parts. Lift the casing off or turn the rotor. [Turn it on the web page](https://liuautomationlab.github.io/LOOM/#GasTurbine) first: in LOOM it is heavy. The first opening took 3 minutes and 8.5 GB of memory here, and changes up to 34 GB. |
-| [Road bike](<model_library/User Library/RoadBike/RoadBike.mt>) | A road bike built from its real parts: welded frame, wheels, gears, brakes, lights and cables. Change the stem length and the handlebar, hoses and cables follow. |
-| [ToolBox](<model_library/User Library/ToolBox/ToolBox.mt>) | A cantilever tool box with its tools. The trays open on a linkage. |
-| [FoldingScooter](<model_library/User Library/FoldingScooter/FoldingScooter.mt>) | An e-scooter that folds. Drop it or sweep its joints in Simulation → Motion. |
-| [ChessSet](<model_library/User Library/ChessSet/ChessSet.mt>) | A Staunton set with turned and sculpted pieces. |
-| [PaperPlane](<model_library/User Library/PaperPlane/PaperPlane.mt>) | A paper dart folded from one A4 sheet, for Simulation → Flight. |
-
-More are in the [user guide](docs/USER_GUIDE.md#examples-to-explore).
+**More models to open:** [the model library](model_library/User%20Library), from a paper plane to the gas turbine.
 
 ## Where it stands
 
