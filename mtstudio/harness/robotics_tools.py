@@ -242,7 +242,7 @@ def register_all():
                   (MODEL, Param('changes', 'object', 'The fields to keep, as described')), _station_save, access='act', returns='{saved, path, poses, targets, programs, things, sensors}',
                   example='robot_station_save(source_path="User Library/Robotics/UR10e.mt", changes={"set": {"poses": {"name": "ready", "values": {"q2": -90, "q3": 90}}}})'))
     register(Tool('robot.forward', 'Tool pose for joint values', 'Where the arm\'s tool point is for joint values, which way it points, joints outside their stops, what the arm runs into there, and '
-                  'how near a singularity the pose is.', (MODEL, VALUES, ARM), _forward, returns='{position, rpy, approach, values, outside_limits, collisions, dexterity}'))
+                  'how near a singularity the pose is.', (MODEL, VALUES, ARM), _forward, returns='{position, rpy, approach, values, outside_limits, collisions, dexterity}', example='robot_forward(source_path="User Library/Robotics/UR10e.mt")'))
     register(Tool('robot.solve', 'Joint values for a tool point', 'Inverse kinematics: joint values that put the tool at a point, pointing along `approach` or turned to `rpy` when given, inside '
                   'the stops and clear of the arm itself and the scene. When it cannot, `why` says what is in the way (out of reach by how much, a stop, a collision).',
                   (MODEL, Param('position', 'array', 'The point [x, y, z] in metres', False, default=[], items='number'), Param('rpy', 'array', 'Tool turn [roll, pitch, yaw] in degrees', False, default=[], items='number'),
@@ -252,12 +252,12 @@ def register_all():
     register(Tool('robot.reach', 'Reach', 'what="targets": every saved target solved, reached or why not. what="envelope": how far the tool reaches, the box it stays in, the share of poses that '
                   'collide or are near a singularity. what="plane": the area reached at one height with the tool pointing down.',
                   (MODEL, Param('what', 'string', 'targets, envelope or plane', False, ('targets', 'envelope', 'plane'), 'targets'), Param('height', 'number', 'The height for plane, metres', False, default=0.0), ARM),
-                  _reach, returns='targets: {targets: [{name, reached, why}], reached, of}; envelope: {reach, box, volume_m3, colliding_share}; plane: {reached, of, area_m2}'))
+                  _reach, returns='targets: {targets: [{name, reached, why}], reached, of}; envelope: {reach, box, volume_m3, colliding_share}; plane: {reached, of, area_m2}', example='robot_reach(source_path="User Library/Robotics/UR10e.mt", what="envelope")'))
     register(Tool('robot.plan', 'Plan a move', 'A way from the start pose to a goal. kind="around" (default) finds a path that runs into nothing (the arm, the scene, what it holds); '
                   'kind="linear" keeps the tool point on a straight line to a target.',
                   (MODEL, Param('goal', 'string', 'The name of a saved pose or target', False), Param('to', 'object', 'Or the goal itself: {"values": {joint: number}} or {"position": [x, y, z], "approach": [x, y, z]}', False, default={}),
                    Param('kind', 'string', 'around or linear', False, ('around', 'linear'), 'around'), VALUES,
-                   Param('clearance', 'number', 'Distance to keep from everything, metres', False, default=0.0), ARM), _plan, returns='{found, why, waypoint_count, last, duration, direct | length}'))
+                   Param('clearance', 'number', 'Distance to keep from everything, metres', False, default=0.0), ARM), _plan, returns='{found, why, waypoint_count, last, duration, direct | length}', example='robot_plan(source_path="User Library/Robotics/UR10e.mt", goal="home")'))
     register(Tool('robot.pick_place', 'Make a pick and place', 'Make the four targets and the program of one pick and one place (above, straight down, grip, back up, across, down, let go, back up) '
                   'and keep them in the station. `thing` is a thing in the scene to pick from above; or give `pick` as a target. `place` is {"position": [x, y, z], "approach": [0, 0, -1]}.',
                   (MODEL, Param('place', 'object', 'Where to put it down'), Param('thing', 'string', 'The thing in the scene to pick', False), Param('pick', 'object', 'Or the pick target', False, default={}),
@@ -265,54 +265,54 @@ def register_all():
                   _pick_place, access='act', returns='{program, targets, saved, next}'))
     register(Tool('robot.program_run', 'Run a program offline', 'Play a saved program without a robot: every move checked for reach, stops and collisions and timed inside the joint limits. Says '
                   'which step stops it and why, warnings (a singularity, a slowed line), the cycle time and how far the tool travels.',
-                  (MODEL, Param('program', 'string', 'The program (default: the only one)', False)), _program_run, returns='{ok, why, duration, steps: [{n, label, ok, seconds, why, warnings}], tool_travel}'))
+                  (MODEL, Param('program', 'string', 'The program (default: the only one)', False)), _program_run, returns='{ok, why, duration, steps: [{n, label, ok, seconds, why, warnings}], tool_travel}', example='robot_program_run(source_path="User Library/Robotics/UR10e.mt")'))
     register(Tool('robot.program_export', 'Robot code', 'A program that runs offline, written as robot code: urscript (Universal Robots), rapid (ABB), krl (KUKA), csv or json. The text says it '
                   'has not run on a controller. `signs` and `offsets` (one per axis) turn the model\'s joint values into the robot\'s when its axes count differently.',
                   (MODEL, Param('language', 'string', 'urscript, rapid, krl, csv or json', False, ('urscript', 'rapid', 'krl', 'csv', 'json'), 'urscript'), Param('program', 'string', 'The program', False),
                    Param('signs', 'array', '1 or -1 per axis', False, default=[], items='number'), Param('offsets', 'array', 'Added per axis, in the model\'s units', False, default=[], items='number')),
-                  _program_export, returns='{language, ran_offline, cycle_time, notes, files: [{name, text}]}'))
+                  _program_export, returns='{language, ran_offline, cycle_time, notes, files: [{name, text}]}', example='robot_program_export(source_path="User Library/Robotics/UR10e.mt", language="urscript")'))
     register(Tool('robot.grasps', 'Grasp candidates', 'Where a two-finger gripper can hold a thing (a thing in the scene, or a part of the model): pairs of opposite faces within the friction '
                   'cone, no wider than the gripper opens, that the arm reaches. Best first, as tool targets.',
                   (MODEL, Param('thing', 'string', 'The thing to hold'), Param('max_opening', 'number', 'How wide the gripper opens, metres', False, default=0.08),
                    Param('finger_length', 'number', 'Finger length, metres', False, default=0.04), Param('friction', 'number', 'Friction between finger and thing', False, default=0.5), ARM),
-                  _grasps, returns='{grasps: [{name, position, rpy, approach, closing, width, score, reached}], why}'))
+                  _grasps, returns='{grasps: [{name, position, rpy, approach, closing, width, score, reached}], why}', example='robot_grasps(source_path="User Library/Robotics/UR10e.mt", thing="box")'))
     register(Tool('robot.loads', 'Joint loads and tracking', 'what="holding": the torque each joint holds against gravity at a pose. "worst": the largest over many poses (to size a drive). '
                   '"track": follow a program with a computed-torque controller in MuJoCo: each joint\'s largest error and peak torque, and how far the tool strays.',
                   (MODEL, Param('what', 'string', 'holding, worst or track', False, ('holding', 'worst', 'track'), 'holding'), VALUES, Param('program', 'string', 'The program, for track', False),
                    Param('payload', 'number', 'What the arm carries, kg (default: the station\'s)', False, default=-1.0), Param('bandwidth', 'number', 'Controller stiffness, Hz', False, default=5.0)),
-                  _loads, returns='holding: {joints: [{joint, load, unit, limit, share}], over}; track: {joints: [{joint, max_error, peak_load, at_limit}], tool_error}'))
+                  _loads, returns='holding: {joints: [{joint, load, unit, limit, share}], over}; track: {joints: [{joint, max_error, peak_load, at_limit}], tool_error}', example='robot_loads(source_path="User Library/Robotics/UR10e.mt", what="holding")'))
     register(Tool('robot.cell', 'Cell layout', 'what="base": try the robot at a grid of places and count the saved targets it reaches from each; the best place is "move the robot by dx, dy". '
                   'what="safety": the least distance between a guard and the robot by ISO 13855 (S = K x T + C) and the radius to keep clear. A first figure, not a risk assessment.',
                   (MODEL, Param('what', 'string', 'base or safety', False, ('base', 'safety'), 'base'), Param('span', 'number', 'How far to try each way, metres', False, default=0.6),
                    Param('cells', 'integer', 'Places each way', False, default=7), Param('guard', 'string', 'light curtain, scanner or two-hand', False, ('light curtain', 'scanner', 'two-hand'), 'light curtain'),
                    Param('stopping_time', 'number', 'The robot\'s stopping time, s', False, default=0.5), Param('response_time', 'number', 'The guard\'s response time, s', False, default=0.03),
                    Param('resolution_mm', 'number', 'Light curtain resolution, mm', False, default=14.0), Param('field_height_mm', 'number', 'Scanner field height, mm', False, default=300.0), ARM),
-                  _cell, returns='base: {best, here, good_places, all_reached_places, tried}; safety: {S_mm, steps, reach, keep_clear_radius, note}'))
+                  _cell, returns='base: {best, here, good_places, all_reached_places, tried}; safety: {S_mm, steps, reach, keep_clear_radius, note}', example='robot_cell(source_path="User Library/Robotics/UR10e.mt", what="base")'))
     register(Tool('robot.navigate', 'Map and route', 'The floor map of a model (a hall, a cell: its parts and the scene between 0.05 and 1.5 m high, as a grid) and, with start and goal, the '
                   'shortest route for a round robot and a drive along it (time, how far it strays). `stops` [{name, at: [x, y]}] gives a tour in the best order.',
                   (MODEL, Param('start', 'array', '[x, y] in metres', False, default=[], items='number'), Param('goal', 'array', '[x, y] in metres', False, default=[], items='number'),
                    Param('stops', 'array', 'Stops of a tour, instead of goal', False, default=[], items='object'), Param('radius', 'number', 'The robot\'s radius, metres', False, default=0.25),
                    Param('cell', 'number', 'Map square size, metres', False, default=0.05), Param('speed', 'number', 'Drive speed, m/s', False, default=0.8),
                    Param('back', 'boolean', 'A tour ends where it started', False, default=False)),
-                  _navigate, returns='map: {rows, columns, cell, origin, size, taken_share}; route: {found, why, path, length, nearest_wall, drive: {duration, strayed, arrived}}'))
+                  _navigate, returns='map: {rows, columns, cell, origin, size, taken_share}; route: {found, why, path, length, nearest_wall, drive: {duration, strayed, arrived}}', example='robot_navigate(source_path="User Library/Robotics/UR10e.mt", start=[0, 0], goal=[2, 1])'))
     register(Tool('robot.sense', 'Sensor readings', 'What a sensor would read from the model: what="lidar" (ranges and what was hit), "camera" (the parts in view with their boxes in the '
                   'picture, and the pinhole numbers), "imu" (acceleration and turn rate along a program). what="hand_eye": the pose of a camera from samples [{tool: {position, rpy}, marker: {position, rpy}}].',
                   (MODEL, Param('what', 'string', 'lidar, camera, imu or hand_eye', False, ('lidar', 'camera', 'imu', 'hand_eye'), 'lidar'),
                    Param('sensor', 'string', 'A saved sensor\'s name', False), Param('sensor_def', 'object', 'Or the sensor itself: {"at": [x, y, z], "rpy": [r, p, y], ...}', False, default={}), VALUES,
                    Param('program', 'string', 'The program, for imu', False), Param('samples', 'array', 'Calibration samples, for hand_eye', False, default=[], items='object'),
                    Param('camera', 'string', 'on tool or fixed, for hand_eye', False, ('on tool', 'fixed'), 'on tool')), _sense,
-                  returns='lidar: {hits, of, nearest, farthest, hit}; camera: {intrinsics, seen, covered}; imu: {peak_accel, peak_g, peak_rate}; hand_eye: {position, rpy, turn_error_deg}'))
+                  returns='lidar: {hits, of, nearest, farthest, hit}; camera: {intrinsics, seen, covered}; imu: {peak_accel, peak_g, peak_rate}; hand_eye: {position, rpy, turn_error_deg}', example='robot_sense(source_path="User Library/Robotics/UR10e.mt", what="lidar")'))
     register(Tool('robot.episodes', 'Try a program many times', 'Play a program many times with the things in the scene misplaced a little each time: how often it still works, and what '
-                  'stops it when it does not. The tries are kept for robot_export(what="dataset").',
+                  'stops it when it does not. The tries are kept, for a person to export as a dataset.',
                   (MODEL, Param('program', 'string', 'The program', False), Param('count', 'integer', 'Tries', False, default=20), Param('shift', 'number', 'Misplaced by up to, metres', False, default=0.01),
-                   Param('turn', 'number', 'Turned by up to, degrees', False, default=0.0)), _episodes, returns='{succeeded, of, success_share, failures: [{why, count}]}'))
+                   Param('turn', 'number', 'Turned by up to, degrees', False, default=0.0)), _episodes, returns='{succeeded, of, success_share, failures: [{why, count}]}', example='robot_episodes(source_path="User Library/Robotics/UR10e.mt", count=20)'))
     register(Tool('robot.export', 'Write robot files', 'Write a zip into the project (Stations/exports): urdf, mjcf, sdf or ros2 (a ROS 2 description package with MoveIt 2 settings) from the '
                   'model\'s joints and masses; dataset (the tries robot_episodes recorded, laid out like LeRobotDataset v3.0); gym (a Gymnasium reach environment); map (the floor map for Nav2).',
                   (MODEL, Param('what', 'string', 'urdf, mjcf, sdf, ros2, dataset, gym or map', False, tuple(EXPORTS), 'urdf')), _export, access='act', returns='{written, bytes, holds, notes}'))
     register(Tool('robot.ros_message', 'ROS 2 trajectory message', 'A program that runs offline as a trajectory_msgs/JointTrajectory message (radians from the drawn pose, as the exported URDF '
                   'counts them). Built only: an agent cannot send it to a robot.',
                   (MODEL, Param('program', 'string', 'The program', False), Param('names', 'object', '{model joint: the robot\'s joint name}, when they differ', False, default={})), _ros_message,
-                  returns='{type, joint_names, points, duration, first, last, note}'))
+                  returns='{type, joint_names, points, duration, first, last, note}', example='robot_ros_message(source_path="User Library/Robotics/UR10e.mt")'))
     register(Tool('robot.import', 'Bring a robot in', 'Write a robot description as a new MT model: the text of a URDF, or of a MuJoCo (MJCF) file. Every moving joint becomes a parameter '
                   'with the file\'s stops, and every link its boxes, cylinders and spheres where the file draws them. Mesh files do not come with the text: such a link is drawn from its '
                   'collision shapes, or as a box with its mass and inertia. The model goes into the project\'s Imported folder and never over a file. `notes` says what was stood in for.',

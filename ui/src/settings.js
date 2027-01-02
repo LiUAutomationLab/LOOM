@@ -9,6 +9,7 @@ import { CODE_FONTS, DOC_FONTS, UI_FONTS, fontOptions } from './fontChoices.js';
 import { PRESETS, validGestures } from './mouseMapping.js';
 import { PERSONAS } from './help/personas.js';
 import { voiceChoices } from './help/phononVoices.js';
+import { LANGUAGES, SOURCE } from './i18n/languages.js';
 const KEY = 'mt-studio.settings.v1';
 const PROFILES_KEY = 'mt-studio.profiles.v1';
 
@@ -38,12 +39,12 @@ export const RIBBON_TAB_LABELS = { model: 'Solid', geometry: 'Reference', surfac
 
 export const SETTINGS = [
   // General
-  define('general.language', 'Language', 'Language', 'choice', 'en', { scope: 'computer', options: choice(['en', 'English'], ['sv', 'Svenska']), help: 'The language of the ribbon, menus, status bar, Start page and Preferences. It changes at once. A word not yet translated shows in English; the words inside a document follow its own language.' }),   // i18n/index.js
+  define('general.language', 'Language', 'Language', 'choice', SOURCE, { scope: 'computer', options: choice(...LANGUAGES.map(language => [language.id, language.label])), help: 'The language of the ribbon, menus, status bar, Start page and Preferences. It changes at once. A word not yet translated shows in English; the words inside a document follow its own language.' }),   // the list: i18n/languages.js
   define('general.name', 'You', 'Your name', 'text', '', { max: 80, placeholder: 'Your name', help: 'The Chat greets you by it, and versions you save from this window are recorded under it, so the history shows who saved what when several people work on a model. It is what you say it is: not a sign-in.' }),
   define('general.openIn', 'Start and save', 'Open models in', 'choice', 'three', { options: choice(['three', '3D'], ['recipe', 'Nodes'], ['source', 'Code'], ['split', 'Split (code and 3D)']), help: 'The view a model opens in when you pick it in the Library or on the Start page, or create or import one. You can switch view at any time from the bar at the top.' }),
   define('general.previewTabs', 'Start and save', 'Open models from the library as preview tabs', 'toggle', true, { scope: 'computer', help: 'A single click on a model in the library opens it in an italic preview tab that the next click replaces, so browsing does not fill the tab strip. Double-click the model or its tab, or change it, to keep the tab.' }),
   define('general.reopen', 'Start and save', 'Reopen the designs that were open last time', 'toggle', true, { scope: 'computer' }),
-  define('general.drafts', 'Start and save', 'Keep a recovery draft of unsaved edits', 'toggle', true, { scope: 'computer', help: 'Autosave of recovery drafts: kept in this browser a moment after each edit, so closing a tab or a crash does not lose work. Your .mt files are never written without Save.' }),
+  define('general.drafts', 'Start and save', 'Keep a recovery draft of unsaved edits', 'toggle', true, { scope: 'computer', help: 'Autosave of recovery drafts: kept in this browser and on this computer a moment after each edit, so closing a tab, a crash or cleared browser data does not lose work. Your .mt files are never written without Save.' }),
   // Appearance
   define('appearance.theme', 'Theme', 'Theme', 'choice', 'system', { options: choice(['system', 'System (follows the OS)'], ['light', 'Light'], ['dark', 'Dark'], ['warm', 'Warm dark (Claude colours)']) }),
   define('appearance.accent', 'Theme', 'The accent follows the active ribbon tab', 'toggle', true),

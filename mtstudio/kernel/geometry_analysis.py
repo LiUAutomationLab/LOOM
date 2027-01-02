@@ -7,7 +7,8 @@ says how many pairs that were. Parts marked Reference only are not counted.
 """
 import time
 
-TOLERANCE_VOLUME = 1e-9      # m3: overlaps smaller than this are numerical noise
+TOLERANCE_VOLUME = 1e-9      # m3 (1 mm3): an overlap smaller than this counts only when the two skins really cross
+LEAST_VOLUME = 1e-12         # m3 (0.001 mm3): less than this is numerical noise (geometry_contact.OVERLAP_VOLUME)
 SKIN = 1e-5                  # m: a mesh point this near the other part's skin is on it (two copies turned about an axis meet to 0.0004 mm, not exactly)
 MAX_CANDIDATES = 6000
 
@@ -148,6 +149,15 @@ def without_helices(parts):
     return out
 
 
+def _rod_in_plain_hole(drawn, parts, i, j) -> bool:
+    """One of two parts had its modelled thread taken off, and the other has no thread of any kind for it to go into."""
+    plain = [drawn[at][1] is not parts[at][1] for at in (i, j)]
+    if plain[0] == plain[1]:
+        return False
+    other = drawn[j if plain[0] else i][0]
+    return not (other.get('properties') or {}).get('Thread') and not any(hole.get('thread') for hole in other.get('holes') or () if isinstance(hole, dict))
+
+
 def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30.0, exclude=None, keep_shapes=False):
     """Pairs whose volumes overlap (and, if clearance > 0, pairs closer than that distance). `exclude`: pairs of part names never checked
     (a press fit, a thread engaged on purpose), either order; `time_budget` seconds caps the exact checks (the report says truncated).
@@ -157,7 +167,8 @@ def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30
     from mtstudio.kernel.kernel_options import tuned_boolean
     from mtstudio.kernel.true_distance import distance as true_distance
     given = len(parts)
-    parts = without_helices([row for row in parts if not row[0].get('reference_only')])
+    drawn = [row for row in parts if not row[0].get('reference_only')]
+    parts = without_helices(drawn)
     margin = max(clearance, 0.0)
     order = sorted(range(len(parts)), key=lambda i: parts[i][0]['bounds'][0])
     candidates, same_group = [], 0
@@ -183,27 +194,32 @@ def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30
             break
         checked += 1
         common = tuned_boolean(BRepAlgoAPI_Common, parts[i][1], parts[j][1])
-        volume, where, box = 0.0, None, None
+        volume, where, box, shared = 0.0, None, None, common.Shape() if common.IsDone() else None
         if common.IsDone() and not common.Shape().IsNull():
             if _has_solid(common.Shape()):
                 volume, where = part_properties(common.Shape())
-                box = _box_of(common.Shape()) if volume > TOLERANCE_VOLUME else None
+                box = _box_of(common.Shape()) if volume > LEAST_VOLUME else None
         a, b = _name(parts[i][0], i), _name(parts[j][0], j)
-        if volume <= TOLERANCE_VOLUME and overlap_without_volume(parts[i][1], parts[j][1]):
+        crossed = volume <= TOLERANCE_VOLUME and overlap_without_volume(parts[i][1], parts[j][1])
+        if volume <= TOLERANCE_VOLUME and not crossed and _rod_in_plain_hole(drawn, parts, i, j):      # the plain form of a rod is its core: in a bore a little too small it looked free
+            crossed = overlap_without_volume(drawn[i][1], drawn[j][1])
+        if crossed and volume <= LEAST_VOLUME:      # once more, leaving the parts' tolerances as they are: that cut succeeds on some pairs the quick one does not
+            volume, where, box, shared = _measured_again(parts[i][1], parts[j][1])
+        if crossed and volume <= LEAST_VOLUME:
             unmeasured += 1    # the boolean failed, the meshes say they cross: report it rather than pass it
             ba, bb = _box_of(parts[i][1]), _box_of(parts[j][1])
             box = [max(ba[k], bb[k]) for k in range(3)] + [min(ba[k + 3], bb[k + 3]) for k in range(3)]     # where the two parts' boxes overlap
             overlaps.append({'a': a, 'b': b, 'index': (i, j), 'overlap_m3': 0.0, 'unmeasured': True, 'centre_m': [(box[k] + box[k + 3]) / 2 for k in range(3)], 'box_m': box,
                              'note': 'overlap found on the meshes; the exact boolean could not measure its volume'})
             continue
-        if volume > TOLERANCE_VOLUME:
-            why = meant(parts[i], parts[j], common.Shape())
+        if volume > TOLERANCE_VOLUME or crossed:      # the parts of a watch share 0.65 mm3 and still cannot be put together (2027-01-02)
+            why = meant(parts[i], parts[j], shared)
             reach = None
             if why == WHY['thread']:
                 screw = next((part for part in (parts[i], parts[j]) if (part[0].get('properties') or {}).get('Thread')), None)
-                reach = engagement(*screw, common.Shape()) if screw else None
+                reach = engagement(*screw, shared) if screw else None
             overlaps.append({'a': a, 'b': b, 'index': (i, j), 'overlap_m3': volume, 'centre_m': list(where), 'box_m': box,   # where it is, so a fix can move the right way
-                             **({'meant': why} if why else {}), **({'engagement_m': reach} if reach else {}), **({'shape': common.Shape()} if keep_shapes else {})})
+                             **({'meant': why} if why else {}), **({'engagement_m': reach} if reach else {}), **({'shape': shared} if keep_shapes else {})})
         elif margin > 0:
             measure = true_distance(parts[i][1], parts[j][1])
             if measure.IsDone() and measure.Value() < clearance:
@@ -213,6 +229,19 @@ def interference(parts, *, ignore_same_group=None, clearance=0.0, time_budget=30
     return {'pairs_checked': checked, 'unmeasured_overlaps': unmeasured, 'candidate_pairs': len(candidates), 'truncated': truncated,
             'ignored_same_group': ignore_same_group is not False, 'same_group_pairs_left_out': same_group, 'reference_parts_left_out': given - len(parts), 'interferences': overlaps,
             **({'clearance_m': clearance, 'too_close': sorted(close, key=lambda r: r['distance_m'])} if margin else {})}
+
+
+def _measured_again(first, second):
+    """(volume, middle, box, shape) of what two shapes share by the cut that changes neither; the volume is 0 when that gives nothing either."""
+    from mtstudio.kernel.geometry_contact import shared_shape
+    try:
+        common = shared_shape(first, second)
+        if common is None or common.IsNull() or not _has_solid(common):
+            return 0.0, None, None, None
+        volume, where = part_properties(common)
+        return (volume, where, _box_of(common), common) if volume > LEAST_VOLUME else (0.0, None, None, None)
+    except Exception:   # noqa: BLE001  (Open CASCADE fails on some faces: the pair stays one that could not be measured)
+        return 0.0, None, None, None
 
 
 PROXIMITY_MESH = (0.0005, 0.2)   # 0.1 mm: a bolt in a clearance hole (0.5 mm all round) is cleared without the exact boolean

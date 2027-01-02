@@ -83,11 +83,11 @@ def _rules(context, source_path):
 def register_tools():
     path = Param('source_path', 'string', 'The model, relative to the library, such as User Library/Project/Model.mt')
     register(Tool('evidence.read', 'Read the evidence', 'What the project currently knows about a model: each measured, cited or asserted value with its unit, where it came from, and whether the model has changed since it was measured.',
-                  (path,), _evidence, access='read', returns='{known: [{id, kind, quantity, value, unit, stale, provenance}], chain}'))
+                  (path,), _evidence, access='read', returns='{known: [{id, kind, quantity, value, unit, stale, provenance}], chain}', example='evidence_read(source_path="User Library/Project/Model.mt")'))
     register(Tool('evidence.check_text', 'Check numbers in a text', 'Before writing a number into prose, check that every number in the text traces to a recorded or model value. Returns the numbers that do not.',
-                  (path, Param('text', 'string', 'The text you intend to write')), _check_text, access='read', returns='{untraced, ok}'))
+                  (path, Param('text', 'string', 'The text you intend to write')), _check_text, access='read', returns='{untraced, ok}', example='evidence_check_text(source_path="User Library/Project/Model.mt", text="The bracket weighs 1.2 kg.")'))
     register(Tool('project.rules', 'Read the project rules', 'The protected values, the allowed engagements (overlaps a person accepted) and the load cases of a project. They are a person\'s: read them, do not try to change them.',
-                  (path,), _rules, access='read', returns='{protected, allowed_engagements, load_cases}'))
+                  (path,), _rules, access='read', returns='{protected, allowed_engagements, load_cases}', example='project_rules(source_path="User Library/Project/Model.mt")'))
 
 
 register_tools()

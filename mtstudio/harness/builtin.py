@@ -34,6 +34,9 @@ def _mass(context):
             measurement('parts', props['parts'], 'count'), measurement('parts_without_material', props['parts_without_material'], 'count')]
 
 
+PAIRS_LISTED = 30      # as many as a result names findings
+
+
 def _interference(context, clearance):
     parts, _ = context.parts()
     if not parts:
@@ -44,8 +47,11 @@ def _interference(context, clearance):
     if found['truncated'] and not real:   # a search that stopped at its limit and found nothing has not shown there is nothing
         raise Unavailable('The overlap search stopped at its time or pair limit before it finished, so it cannot say there are no overlaps. Measure a smaller part of the model.')
     mm = lambda box: ' x '.join(f'{(box[i + 3] - box[i]) * 1000:.3g}' for i in range(3)) + ' mm'
-    named = '; '.join(f'{row["a"]} x {row["b"]}: {row["overlap_m3"] * 1e9:.3g} mm3, a box of {mm(row["box_m"])} at ({row["centre_m"][0] * 1000:.0f}, {row["centre_m"][1] * 1000:.0f}, {row["centre_m"][2] * 1000:.0f}) mm'
-                      for row in real[:4] if row.get('box_m')) or ('; '.join(f'{row["a"]} x {row["b"]}' for row in real[:4]))
+    size = lambda row: 'they overlap, the volume could not be measured' if row.get('unmeasured') else f'{row["overlap_m3"] * 1e9:.3g} mm3'
+    listed = sorted(real, key=lambda row: (bool(row.get('unmeasured')), -row['overlap_m3']))[:PAIRS_LISTED]      # every pair, the largest first: told of four "0 mm3" and a total, a model took the other 14 for press fits (2027-01-02)
+    named = '; '.join(f'{row["a"]} x {row["b"]}: {size(row)}, a box of {mm(row["box_m"])} at ({row["centre_m"][0] * 1000:.0f}, {row["centre_m"][1] * 1000:.0f}, {row["centre_m"][2] * 1000:.0f}) mm'
+                      for row in listed if row.get('box_m')) or ('; '.join(f'{row["a"]} x {row["b"]}' for row in listed))
+    named += f'; and {len(real) - len(listed)} more, smaller' if len(real) > len(listed) else ''
     note = ' '.join(part for part in (named, 'The search stopped at its time or pair limit, so there may be more.' if found['truncated'] else '',
         f'{found["same_group_pairs_left_out"]} pair(s) inside one part were not checked.' if found['same_group_pairs_left_out'] else '',
         f'{found["reference_parts_left_out"]} reference part(s) were left out.' if found['reference_parts_left_out'] else '', damaged) if part)

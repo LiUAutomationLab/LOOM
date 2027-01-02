@@ -13,7 +13,7 @@ export function paintableModules(modules = [], catalog = []) {
   });
 }
 
-export function paintBindings({ material, point, solid, choice, colour, opacity, density, custom, fromMaterial, maps = {} }) {
+export function paintBindings({ material, point, solid, choice, colour, opacity, density, custom, fromMaterial, maps = {}, finish = '', keepColour = false }) {
   const see = Number(opacity), through = Number.isFinite(see) && see > 0 && see < 1 ? { opacity: String(see) } : {};
   if (material) {
     const card = custom ? { ...(Number(density) > 0 ? { density: String(Number(density)) } : {}), colour: JSON.stringify(colour), ...through } : {};
@@ -21,7 +21,7 @@ export function paintBindings({ material, point, solid, choice, colour, opacity,
   }
   const paint = JSON.stringify(fromMaterial ? choice || 'Steel' : colour);
   for (const [key, path] of Object.entries(maps)) if (path.trim()) through[key] = JSON.stringify(path.trim());
-  if (point) return { class: 'Geometry.Operations.FaceAppearance', bindings: { solid, at: `[Pick(${point.map(mm).join(', ')})]`, colour: paint, ...through } };
+  if (point) return { class: 'Geometry.Operations.FaceAppearance', bindings: { solid, at: `[Pick(${point.map(mm).join(', ')})]`, colour: finish && keepColour ? '""' : paint, ...through, ...(finish ? { finish: JSON.stringify(finish) } : {}) } };
   return { class: 'Geometry.Operations.BodyAppearance', bindings: { solid, colour: paint, ...through } };
 }
 

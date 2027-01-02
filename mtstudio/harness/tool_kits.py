@@ -18,9 +18,9 @@ KITS: dict[str, tuple[str, list[str]]] = {
                'planes, flex, which side of a plane, material',
                ['part.sketch', 'part.extrude', 'part.cut', 'part.probe', 'sketch.solve', 'part.loft', 'part.from_form', 'part.pattern', 'part.mirror',
                 'part.join', 'part.offset_plane', 'draft.flex', 'plane.side', 'part.material']),
-    'assembly': ('put parts together: components, mates, place, attach, repeat, group, explode, fasten with screws and bolts',
+    'assembly': ('put parts together: components, mates, place, attach, repeat, group, explode, fasten with screws and bolts, work out a gear train',
                  ['part.component', 'part.mate', 'assembly.state', 'assembly.attach', 'assembly.place', 'assembly.repeat', 'assembly.explode',
-                  'assembly.group', 'assembly.ungroup', 'assembly.fasten', 'part.material']),
+                  'assembly.group', 'assembly.ungroup', 'assembly.fasten', 'part.material', 'calc.gear_train']),
     'view': ('look and point: move the view, pick a face or edge, light, select, what the person has selected, the window as they see it, '
              'compare with an outline',
              ['view.move', 'view.pick', 'view.light', 'view.select', 'view.from_window', 'view.person_selection', 'view.compare_outline']),
@@ -43,7 +43,7 @@ KITS: dict[str, tuple[str, list[str]]] = {
                 ['drawing.features', 'drawing.try_edit', 'view.drawing']),
     'makers': ('write a skill or a plugin for the person to keep', ['skill.draft', 'plugin.draft']),
 }
-HELD = {'draft.open', 'draft.proposal', 'spec.reread', 'studio.submit', 'studio.task'}   # one file, already open; nothing to hand in; the drawing loop adds its own
+HELD = {'draft.open', 'draft.proposal', 'spec.reread', 'studio.submit', 'studio.task', 'studio.continue'}   # one file, already open; nothing to hand in; the drawing loop adds its own
 OPEN = 'tools_open'
 CALL = 'tool_use'
 WIDE = ('read', 'propose')

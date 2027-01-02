@@ -350,11 +350,23 @@ def _look(context, name, given: dict) -> tuple[str, str]:
     return made, f'Later steps that need the part with it read {made}.solid.'
 
 
+def _finish_name(said: str) -> str:
+    """A finish as the library names it: "brushed" is brushed metal. Seven finishes were guessed and refused one by one (2027-01-02)."""
+    from mtstudio.kernel.ops.finish import FINISHES
+    low = said.lower().replace('anodized', 'anodised').replace('matt ', 'matte ').strip()
+    found = [name for name in FINISHES if name == low] or [name for name in FINISHES if low in name.split()] or [name for name in FINISHES if name.split()[0] in low.split()]
+    if len(found) != 1:
+        raise ToolError(f'There is no finish {said!r}.', hint='Finishes: ' + ', '.join(FINISHES) + '. Leave it out for the plain material.', suggestions=list(FINISHES))
+    return found[0]
+
+
 def _material(context, part, material='', colour='', finish=''):
     name = _part(context, part)
     given = {key: str(value).strip() for key, value in (('material', material), ('colour', colour), ('finish', finish)) if _said(value)}
     if not given:
         raise ToolError('Give the material, the colour or the finish.', hint='part_material(part="bracket", material="Aluminium 6061")')
+    if 'finish' in given:
+        given['finish'] = _finish_name(given['finish'])
     made, note = _look(context, name, given)
     return _answer(context, made, {'did': f'Set {", ".join(given)} on {name}', **({'note': note} if note else {})})
 

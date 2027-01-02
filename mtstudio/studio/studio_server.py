@@ -681,6 +681,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 from mtstudio.studio import studio_mcp
                 self.json_response(studio_mcp.settings(self.library_root, self.server.server_port))
                 return
+            if route.path == '/api/mcp/questions':     # what agents outside the Studio ask the person (harness/outside_questions.py)
+                from mtstudio.harness import outside_questions
+                self.json_response({'questions': outside_questions.listing(self.library_root)})
+                return
             if route.path == '/api/harness/web':     # may the Chat and the agents open web pages (harness/web_tools.py)
                 from mtstudio.harness import web_tools
                 self.json_response({'use': 'on' if web_tools.allowed(self.library_root) else 'off', 'set': web_tools._settings_path(self.library_root).is_file()})
@@ -926,6 +930,9 @@ class StudioHandler(BaseHTTPRequestHandler):
                                     'projects': library_projects(self.library_root),
                                     'folders': folders, 'files': library_files(self.library_root, folders), 'elsewhere': library_elsewhere(self.library_root, folders), 'tags': project_tags(self.library_root),
                                     'groups': project_groups(self.library_root), 'modified': library_modified(self.library_root), 'lazy': not whole})
+            elif route.path == '/api/library/unfinished':      # work an agent did not hand in, and unsaved changes of a page kept on disk
+                from mtstudio.harness import unfinished
+                self.json_response({'work': unfinished.listing(self.library_root), 'pages': unfinished.pages(self.library_root)})
             elif route.path == '/api/library/trash':
                 from mtstudio.studio import studio_trash
                 self.json_response({'trash': studio_trash.listing(self.library_root)})
@@ -1239,7 +1246,7 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def _post(self):
         route = urlparse(self.path).path
-        allowed = {'/api/library/analysis', '/api/library/face-makers', '/api/library/mark', '/api/library/cancel', '/api/library/preview-difference', '/api/library/input-ghost', '/api/library/sheet-measure', '/api/sketch/solve', '/api/library/command', '/api/library/edit', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/connect', '/api/library/graph/add', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/generator/propose', '/api/library/generator/keep', '/api/library/evaluate', '/api/library/delete', '/api/library/rename', '/api/library/folder/delete', '/api/library/folder/rename', '/api/library/projects/delete', '/api/library/trash/restore', '/api/library/trash/empty',
+        allowed = {'/api/library/analysis', '/api/library/face-makers', '/api/library/mark', '/api/library/cancel', '/api/library/preview-difference', '/api/library/input-ghost', '/api/library/sheet-measure', '/api/sketch/solve', '/api/library/command', '/api/library/edit', '/api/library/configuration', '/api/library/input', '/api/library/expression', '/api/library/module', '/api/library/connect', '/api/library/graph/add', '/api/library/collection', '/api/library/project', '/api/library/save', '/api/library/generator/propose', '/api/library/generator/keep', '/api/library/evaluate', '/api/library/delete', '/api/library/rename', '/api/library/folder/delete', '/api/library/folder/rename', '/api/library/projects/delete', '/api/library/trash/restore', '/api/library/trash/empty', '/api/library/unfinished',
                    '/api/library/create', '/api/library/open-file', '/api/library/new-model/discard', '/api/library/blank', '/api/library/blank/settle', '/api/library/open-files', '/api/library/move', '/api/library/projects', '/api/library/project/copy', '/api/library/tag', '/api/library/main', '/api/library/groups', '/api/library/convert/step', '/api/library/rebuild/step', '/api/library/reveal',
                    '/api/drawings/render', '/api/drawings/place', '/api/drawings/size-behind', '/api/drawings/size-change', '/api/drawings/new', '/api/drawings/revision', '/api/drawings/today', '/api/drawings/save', '/api/presentations/save', '/api/presentations/image', '/api/presentations/reveal', '/api/drawings/critique', '/api/drawings/bake', '/api/drawings/faces', '/api/drawings/propose', '/api/drawings/roundtrip',
                    '/api/model/expand-composite',
@@ -1396,6 +1403,16 @@ class StudioHandler(BaseHTTPRequestHandler):
                 if 'use' in asked or 'builders' not in asked:
                     opencode_acp.save_use(self.library_root, str(asked.get('use') or ''))
                 self.json_response(opencode_acp.status(self.library_root))
+            except ValueError as error:
+                self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
+            return
+        if route == '/api/mcp/questions':      # the person's answer to an outside agent: only from the Studio window
+            try:
+                from mtstudio.harness import outside_questions
+                if self.headers.get('X-MT-Transport') != 'shared-workspace-v1':
+                    raise ValueError('A question is only answered from the LOOM window')
+                payload = self.read_json()
+                self.json_response(outside_questions.answer(self.library_root, payload.get('id'), payload.get('answer')))
             except ValueError as error:
                 self.json_response({'error': str(error)}, HTTPStatus.BAD_REQUEST)
             return
@@ -1932,6 +1949,12 @@ class StudioHandler(BaseHTTPRequestHandler):
                 from mtstudio.studio import studio_trash
                 act = {'delete': studio_trash.delete_projects, 'restore': studio_trash.restore, 'empty': studio_trash.empty}[route.rsplit('/', 1)[1]]
                 result = act(self.library_root, payload)
+            elif route == '/api/library/unfinished':
+                from mtstudio.harness import unfinished
+                act = payload.get('act')
+                if act not in {'keep', 'bring_back', 'drop'}:
+                    raise ValueError('act is keep, bring_back or drop.')
+                result = unfinished.keep_page(self.library_root, payload) if act == 'keep' else (unfinished.bring_back if act == 'bring_back' else unfinished.drop)(self.library_root, payload.get('id'))
             elif route == '/api/library/tag':
                 result = set_project_tag(self.library_root, payload)
             elif route == '/api/library/main':   # the assembly shown first in its project

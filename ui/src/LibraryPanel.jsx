@@ -65,7 +65,7 @@ export const projectFacts = (tag, files, kind = '', all = 0) => `${tag === 'prod
 // A menu opened low in the list moves up by what would not fit: its last row is Delete.
 const keepInWindow = node => { const over = node ? node.getBoundingClientRect().bottom - (window.innerHeight - 4) : 0; if (over > 0) node.style.top = `${Math.max(4, node.offsetTop - over)}px`; };
 
-export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource, onDelete, onDeleteFolder, onDeleteProjects, onRestore, onEmptyTrash, onRename, onMove, onMoveInside, onDocument, collapsed, onToggle }) {
+export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource, onDelete, onDeleteFolder, onDeleteProjects, onRestore, onEmptyTrash, onRename, onMove, onMoveInside, onDocument, collapsed, onToggle, docked, onDocked }) {
   const [documents, setDocuments] = useState([]), [shownDocument, setShownDocument] = useState(() => { try { return localStorage.getItem('mt-docs.path') || ''; } catch { return ''; } });
   const [show, setShowState] = useState(() => { try { const kept = localStorage.getItem('mt-library-show'); return SHOWS.some(([id]) => id === kept) ? kept : 'all'; } catch { return 'all'; } });   // everything, only models, or only documents
   const setShow = next => { setShowState(next); try { localStorage.setItem('mt-library-show', next); } catch { /* not remembered */ } };
@@ -433,10 +433,11 @@ export default function LibraryPanel({ selectedPath, onSelect, onKeep, onSource,
       {open && <div className="library-group-body">{shown.length ? render(branch, 'User Library', 1, key) : <p className="library-group-empty">{t('Drag a project here')}</p>}</div>}
     </div>;
   };
-  return <aside ref={panelRef} className={`library-panel ${collapsed ? 'collapsed' : ''}${inserting ? ' inserting' : ''}`} aria-label={t('MT Library')}>
+  return <aside ref={panelRef} className={`library-panel ${collapsed ? 'collapsed' : ''}${!collapsed && !docked ? ' over' : ''}${inserting ? ' inserting' : ''}`} aria-label={t('MT Library')}>
     {viewed && <Suspense fallback={<div className="library-file-opening" role="status">{t('Opening')} {fileTitle(viewed)}…</div>}><LibraryFileView file={viewed} files={files} onOpen={setViewed} onClose={() => setViewed(null)} /></Suspense>}
     <div className="library-panel-heading"><Library size={17} />{!collapsed && <strong>{t('Library')}</strong>}
       {!collapsed && <span className="library-heading-actions">
+        <button type="button" className="icon-button library-pin" title={t(docked ? 'Unpin the Library: it opens over the model and closes when you click outside it' : 'Pin the Library: it stays open beside the model')} aria-label={t('Pin the Library')} aria-pressed={docked} onClick={() => onDocked(!docked)}><Pin size={15} fill={docked ? 'currentColor' : 'none'} /></button>
         <button type="button" className="icon-button" title={t('Collapse all folders')} aria-label={t('Collapse all folders')} onClick={() => setExpanded(new Set())}><ChevronsUp size={15} /></button>
 </span>}</div>   {/* the top bar's Library button opens and closes the panel: a second button here only repeated it */}
     {!collapsed && <><label className="library-search"><Search size={14} /><input aria-label={t('Search library')} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search library')} />

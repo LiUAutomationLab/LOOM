@@ -67,7 +67,7 @@ EXTENDS = {
     'explodeSolid': ({'dx': R, 'dy': R, 'dz': R, 'distance': L, 'step': I, 'progress': R, 'shown': B, 'trail': B, 'turn': A, 'turnNx': R, 'turnNy': R, 'turnNz': R},
                      _jo('explode_wrap')),
     'assignMaterial': ({'density': R, 'colour': STR, 'opacity': R}, _ao('material_wrap')),
-    'faceAppearance': ({'opacity': R, **MAPS}, _ao('face_appearance_wrap')),
+    'faceAppearance': ({'opacity': R, 'finish': STR, 'selector': STR, **MAPS}, _ao('face_appearance_wrap')),
     'placeSolid': ({'axis': 'Line', 'space': STR, 'moveGrounded': B}, _ao('place_wrap')),
     'setProperty': ({'when': B, 'skipEmpty': B}, _ao('property_wrap')),
 }

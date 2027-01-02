@@ -171,7 +171,7 @@ function Ribbon({ tools, home, initialTab, selectedModules = [], inFront = true 
   useEffect(() => {   // the view's resize handles start below the ribbon (--ribbon-height), so the Inspect divider does not run up through the tabs
     const ribbon = ribbonRef.current, view = ribbon?.closest('.library-view');
     if (!ribbon || !view || typeof ResizeObserver === 'undefined') return undefined;
-    const set = () => view.style.setProperty('--ribbon-height', `${Math.round(ribbon.getBoundingClientRect().bottom - view.getBoundingClientRect().top)}px`);
+    const set = () => { view.style.setProperty('--ribbon-height', `${Math.round(ribbon.getBoundingClientRect().bottom - view.getBoundingClientRect().top)}px`); window.dispatchEvent(new CustomEvent('mt-ribbon-size')); };   // the Library over the view follows it (useLibraryPin.js)
     const watch = new ResizeObserver(set); watch.observe(ribbon); set();
     return () => { watch.disconnect(); view.style.removeProperty('--ribbon-height'); };
   }, []);

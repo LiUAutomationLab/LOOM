@@ -3295,6 +3295,9 @@ def _transformed(solid, **fields):
     if result.get('face_marks'):   # and what its faces must be like (finish, datums, geometric tolerances)
         from mtstudio.kernel.geometry_face_marks import moved as moved_marks
         result['face_marks'] = moved_marks(result['face_marks'], _trsf_of(fields))
+    if result.get('face_colours'):   # and the faces that have a colour or finish of their own: their points find them
+        from mtstudio.kernel.ops.make import moved_face_colours
+        result['face_colours'] = moved_face_colours(result['face_colours'], _trsf_of(fields))
     if result.get('decals'):   # so do the decals printed on it
         from mtstudio.kernel.geometry_decal import moved as moved_decals
         result['decals'] = moved_decals(result['decals'], _trsf_of(fields))

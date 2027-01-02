@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Check, Link2, Plus, RotateCcw, Save, Trash2, Unlink
 import InfoTip from '../InfoTip.jsx';
 import { api } from '../model.js';
 import { solidNameOf } from '../solidName.js';
+import { FACE_FINISHES } from '../faceFinish.js';
 import { exportUrl } from '../actions.js';
 import { downloadFile } from '../downloadFile.js';
 import './p6.css';
@@ -324,25 +325,27 @@ function PaintDialog({ material, tools, target, onClose, fail, notify }) {
   const [module, setModule] = useState(target?.module || solids[solids.length - 1]?.name || ''), [colour, setColour] = useState('#d23c32');
   const [names, setNames] = useState([]), [choice, setChoice] = useState(''), [busy, setBusy] = useState(false);
   const [opacity, setOpacity] = useState(1), [density, setDensity] = useState(''), [custom, setCustom] = useState(false), [fromMaterial, setFromMaterial] = useState(false);
-  const [maps, setMaps] = useState({});
+  const [maps, setMaps] = useState({}), [finish, setFinish] = useState(''), [keepColour, setKeepColour] = useState(true);
   const point = target?.point && target.module === module ? target.point : null;
   useEffect(() => { api('/api/materials').then(result => { const list = (result.materials || []).map(row => row.name); setNames(list); setChoice(list[0] || ''); }).catch(() => {}); }, []);
   const ok = async () => {
     setBusy(true);
     try {
-      const { class: cls, bindings } = paintBindings({ material, point, solid: solidNameOf(tools.source, module), choice, colour, opacity, density, custom, fromMaterial, maps });
+      const { class: cls, bindings } = paintBindings({ material, point, solid: solidNameOf(tools.source, module), choice, colour, opacity, density, custom, fromMaterial, maps, finish, keepColour });
       await runAtMarker(tools, 'module.insert', { class: cls, bindings });
-      const shown = fromMaterial ? `${choice}'s colour` : colour;
+      const shown = point && finish && keepColour ? finish : fromMaterial ? `${choice}'s colour` : colour;
       notify(material ? `${module} is now ${choice}${custom ? ' (own card)' : ''}.` : point ? `The face of ${module} is now ${shown}.` : `${module} is now ${shown}.`);
       onClose();
     } catch (failure) { fail([failure.message]); } finally { setBusy(false); }
   };
   return <Frame title={material ? 'Physical material' : 'Appearance'} onClose={onClose}
-    info={material ? 'The material sets the part\'s density (its mass is its exact volume times the density), strength and colour. Own card overrides the density, colour and opacity for this part only.' : point ? 'The face you clicked takes this colour (FaceAppearance); STEP and 3MF files carry it per face. The 3D view draws the part in its material colour.' : 'The whole part takes this colour and opacity (BodyAppearance); its material, density and mass stay. Right-click a face in the 3D view to colour that face only.'}>
+    info={material ? 'The material sets the part\'s density (its mass is its exact volume times the density), strength and colour. Own card overrides the density, colour and opacity for this part only.' : point ? 'The face you clicked takes this colour (FaceAppearance); STEP and 3MF files carry it per face. A finish (polished, brushed) is how the face looks here and in a render; the roughness to make it to goes in Surface finish.' : 'The whole part takes this colour and opacity (BodyAppearance); its material, density and mass stay. Right-click a face in the 3D view to colour that face only.'}>
     <form className="p6-form" onSubmit={event => { event.preventDefault(); ok(); }}>
       <label>Part<select aria-label="Part" value={module} onChange={event => setModule(event.target.value)}>{solids.map(row => <option key={row.name} value={row.name}>{row.name}</option>)}</select></label>
       {point && <label>Face at<input aria-label="Face point" value={point.map(mm).join(', ')} readOnly /></label>}
       {!material && <label><input type="checkbox" aria-label="Colour from a material" checked={fromMaterial} onChange={event => setFromMaterial(event.target.checked)} /> Colour from a library material</label>}
+      {point && !material && <label>Finish<select aria-label="Finish" value={finish} onChange={event => setFinish(event.target.value)}><option value="">None, colour only</option>{FACE_FINISHES.map(name => <option key={name}>{name}</option>)}</select></label>}
+      {point && !material && finish && <label><input type="checkbox" aria-label="Keep the part's colour" checked={keepColour} onChange={event => setKeepColour(event.target.checked)} /> Keep the part's colour</label>}
       {!material && <details><summary>Texture maps</summary>{Object.entries({ baseColorMap: 'Base colour', normalMap: 'Normal', roughnessMap: 'Roughness', metalnessMap: 'Metalness' }).map(([key, label]) =>
         <label key={key}>{label} map<input value={maps[key] || ''} placeholder="Library image path" onChange={event => setMaps({ ...maps, [key]: event.target.value })} /></label>)}</details>}
       {(material || fromMaterial) && <label>Material<select aria-label="Material" value={choice} onChange={event => setChoice(event.target.value)}>{(names.length ? names : ['Steel']).map(name => <option key={name}>{name}</option>)}</select></label>}

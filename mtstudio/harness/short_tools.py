@@ -24,7 +24,8 @@ OPEN_CHARS = 8000          # what opening one group may add; the rest of a large
 
 CORE = ('draft.insert', 'draft.apply', 'draft.set_input', 'draft.set_parameter', 'draft.state', 'draft.measure', 'draft.read', 'draft.undo', 'mt.describe_class',
         'mt.find_class', 'skill.read', 'mt.grammar', 'agent.ask_person', 'view.look')
-FEATURE = ('part.sketch', 'part.extrude', 'part.probe', 'part.cut', 'part.join', 'part.offset_plane')
+SHAPE = ('part.sketch', 'part.extrude')      # before the rest of an assembly's tools: its parts are drawn first
+FEATURE = (*SHAPE, 'part.probe', 'part.cut', 'part.join', 'part.offset_plane')
 ASSEMBLY = ('part.component', 'part.mate', 'assembly.attach', 'assembly.place', 'assembly.state')
 FASTEN = ('assembly.fasten',)
 DOCUMENT = ('doc.find', 'doc.lookup', 'doc.bind')
@@ -45,6 +46,8 @@ LOOKED_UP = re.compile(r'\b(?:standard(?!\s+(?:planes?|library)\b)|specification
 # The two longest descriptions, with what nearly every call used; the rest of their parameters still work, and the full text comes with tools_open.
 FORMS = ('module.insert', 'module.edit', 'module.rename', 'module.delete', 'module.suppress', 'module.unsuppress', 'parameter.add', 'parameter.edit', 'parameter.set',
          'parameter.delete', 'module.mate')
+KINDS = {'file_kind': 'Say what the open file is, before the first feature: a part (one solid piece) or an assembly (separate pieces).',
+         'file_start_new': 'Build a new part or assembly in a new file, which opens in their window; the open file is left alone. Not for a change to the open model.'}
 LOOK = ('side', 'azimuth', 'elevation', 'fit', 'hide', 'only', 'highlight', 'section_axis', 'section_at_mm', 'marks')
 
 
@@ -88,6 +91,8 @@ def brief(row: dict) -> dict:
         return {**row, 'function': {**function, 'description': 'A picture of the model from a side or an angle, fitted to a body, with bodies hidden, shown alone or highlighted, or cut open. The '
                                     'reply says which bodies are in view and where. Changes nothing.',
                                     'parameters': {**shape, 'properties': {key: value for key, value in shape['properties'].items() if key in LOOK}}}}
+    if function['name'] in KINDS:      # the rule every build starts with says when to use them (file_kind.RULE)
+        return {**row, 'function': {**function, 'description': KINDS[function['name']]}}
     if function['name'] == 'calc_evaluate':
         return {**row, 'function': {**function, 'description': 'A calculator with units: use it for every sum. Named steps in order; a step may use the steps before it and the parameters of the '
                                     'draft. Has + - * / ^, sqrt, sin, cos, tan, asin, acos, atan2, min, max, hypot, pi, and circle_area, cylinder_volume, arc_length, chord, tangent_length.'}}
@@ -107,7 +112,7 @@ def wanted(task: str, *, kind: str = 'part', create: bool = False, feature: bool
     together = kind == 'assembly' or bool(TOGETHER.search(task))
     must = (['draft.validate', 'view.drawing', 'spec.reread', 'part.sources', 'spec.read'] if drawing else []) + (list(WEB) if web else []) + (list(PRODUCT) if product else [])
     order = [*must, *CORE, *(KIND if create else ()), *(WRITE if kind == 'document' or WRITTEN.search(task) else ()), *(DOCUMENT if kind == 'document' or LOOKED_UP.search(task) else ()), *(FASTEN if together and FASTENED.search(task) else ()),
-             *(ASSEMBLY if together else ()), *(FEATURE if (create or feature) and kind != 'document' else ()), *(() if create else CHANGE), *TAIL]
+             *(SHAPE if create and not product and kind != 'document' else ()), *(ASSEMBLY if together else ()), *(FEATURE if (create or feature) and kind != 'document' else ()), *(() if create else CHANGE), *TAIL]
     if create:   # nothing to read back or set by name yet: no saved run of a new part used them before its shape was there
         order = [name for name in order if name not in LATER] + list(LATER)
     return list(dict.fromkeys(order)), set(must)

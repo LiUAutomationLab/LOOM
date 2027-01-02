@@ -329,7 +329,7 @@ def evaluate(tree, names: dict) -> Value:
         if tree[1] in mt_math.CONSTANTS:
             return Value(mt_math.CONSTANTS[tree[1]])
         raise CalcError(f'{tree[1]} has no value yet.', (f'For the unit, put a number before it: 1 {tree[1]}. ' if tree[1] in UNITS else '')
-                        + 'Names given so far: ' + (', '.join(list(names)[:30]) or 'none') + '.')
+                        + 'Names given so far: ' + (', '.join(list(names)[:30]) or 'none') + '. A name from an earlier calc call is not kept: give its step again in this call.')
     if kind == 'neg':
         value = evaluate(tree[1], names)
         return Value(-value.si, value.dim)
@@ -418,6 +418,21 @@ def run_steps(steps, known: dict) -> tuple[list, dict]:
         if name:
             names[name] = value
     return rows, names
+
+
+def _without_value(steps, known: dict) -> list[str]:
+    """Every name the steps use before it has a value, in order: told together, not one per call."""
+    have, missing = dict(known), []
+    for text in steps:
+        try:
+            name, sum_, _unit = _split(text)
+            leaves = _leaves(Reader(sum_, have).all())
+        except CalcError:
+            continue
+        missing += sorted(leaf for leaf in leaves if leaf not in have and leaf not in mt_math.CONSTANTS and leaf not in missing)
+        if name:
+            have[name] = Value(1.0)
+    return missing
 
 
 def _given(steps) -> list[str]:
@@ -515,7 +530,8 @@ def _evaluate(context, steps):
     try:
         rows, _ = run_steps(given, sizes)
     except CalcError as error:
-        raise ToolError(str(error), hint=error.hint) from error
+        missing = _without_value(given, sizes) if 'has no value yet' in str(error) else []
+        raise ToolError(str(error), hint=(f'These need a value first: {", ".join(missing)}. ' if len(missing) > 1 else '') + error.hint) from error
     _formulas(context, rows, sizes)
     notes = []
     hidden = sorted({row['name'] for row in rows} & set(sizes))
@@ -667,7 +683,7 @@ def _roots(work, start, stop) -> tuple[list, str]:
 
 def register_all():
     register(Tool('calc.evaluate', 'Calculate', 'A calculator with units: use it for every sum instead of working it out yourself. Give named steps in order; a step may use the '
-                  'steps before it, and the parameters of the open draft by name. Numbers carry units (12 mm, 0.5 in, 30 deg, 7850 kg/m3, 5 kN) and the units are checked. "-> unit" '
+                  'steps before it, and the parameters of the open draft by name; names are not kept for the next call, so give the steps it needs again. Numbers carry units (12 mm, 0.5 in, 30 deg, 7850 kg/m3, 5 kN) and the units are checked. "-> unit" '
                   'at the end gives the answer in that unit. Has + - * / ^, sqrt, sin, cos, tan, asin, acos, atan2, min, max, hypot, round, floor, ceil, ln, log10, pi, and shapes from diameters: '
                   + ', '.join(SHAPES) + '. A step that follows a parameter also gives the formula to write into the model: write that, not the number.',
                   (Param('steps', 'array', 'The steps in order, each "name = sum" or "name = sum -> unit"'),), _evaluate,

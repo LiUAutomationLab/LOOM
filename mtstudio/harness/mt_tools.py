@@ -251,28 +251,28 @@ def register_tools():
     register(Tool('mt.find_class', 'Find a class', 'Search the MT library for classes by what they do. Use this when you do not know the exact class name. Returns the best matches with their summaries and input names.',
                   (Param('query', 'string', 'What the class should do, in a few words'), Param('limit', 'integer', 'How many matches to return', False, default=5),
                    Param('scope', 'string', 'standard, user, or all', False, enum=('all', 'standard', 'user'), default='all')),
-                  _find_class, returns='{matches: [{qualified_name, summary, kind, inputs, outputs}]}'))
+                  _find_class, returns='{matches: [{qualified_name, summary, kind, inputs, outputs}]}', example='mt_find_class(query="spur gear", limit=5)'))
     register(Tool('mt.describe_class', 'Describe a class', 'Get the exact declaration of one MT class: its summary, every input with type, unit, default and allowed range, and its outputs. Always use this before stating what a class takes or gives. Fails with suggestions if the name is not a real class.',
                   (Param('name', 'string', 'The class name, such as Geometry.Solids.Box or Box'),), _describe_class,
-                  returns='{qualified_name, summary, kind, inputs: [{name, type, unit, default, domain, required}], outputs}'))
+                  returns='{qualified_name, summary, kind, inputs: [{name, type, unit, default, domain, required}], outputs}', example='mt_describe_class(name="Geometry.Solids.Box")'))
     register(Tool('mt.find_usage', 'Show real usage', 'Get real MT code from the library that uses a class: the module line and the lines that set its inputs. Use this to show a correct example instead of writing one from memory.',
                   (Param('name', 'string', 'The class name'), Param('limit', 'integer', 'How many examples', False, default=3)), _find_usage,
-                  returns='{class, examples: [{source_path, instance, snippet}]}'))
+                  returns='{class, examples: [{source_path, instance, snippet}]}', example='mt_find_usage(name="Geometry.Solids.Box")'))
     register(Tool('mt.grammar', 'Look up the language', 'Search the MT language guides for how the language does something (modules, bindings, collections, algorithms, documents). Use this for questions about syntax and meaning, not about a particular class.',
                   (Param('topic', 'string', 'The construct or idea, in a few words'), Param('limit', 'integer', 'How many passages', False, default=3)), _grammar,
-                  returns='{passages: [{heading, ref, text}]}'))
+                  returns='{passages: [{heading, ref, text}]}', example='mt_grammar(topic="sketch linear pattern")'))
     register(Tool('mt.check', 'Check MT code', 'Check MT code before showing it to anyone. A whole class file is parsed and checked against the structure contract; a fragment of statements is checked against the library (do the classes, inputs and outputs exist?). Always check any MT you wrote.',
                   (Param('code', 'string', 'The MT text: a whole class file or a few statements'), Param('mode', 'string', 'auto, file or fragment', False, enum=('auto', 'file', 'fragment'), default='auto')),
-                  _check_mt, returns='{valid, mode, problems: [{level, message, line, suggestions}], classes}'))
+                  _check_mt, returns='{valid, mode, problems: [{level, message, line, suggestions}], classes}', example='mt_check(code="module Geometry.Points.PointXYZ p;", mode="fragment")'))
     register(Tool('app.where_in_ribbon', 'Find a command', 'Find where a command or class is in the app: workspace, tab, panel and button, and its keyboard shortcut. Use this for "where do I find X" and "how do I do X in the app".',
                   (Param('query', 'string', 'A command name, a class name, or what it does'), Param('limit', 'integer', 'How many locations', False, default=3)), _where,
-                  returns='{locations: [{workspace, tab, panel, label, class, key, button}]}'))
+                  returns='{locations: [{workspace, tab, panel, label, class, key, button}]}', example='app_where_in_ribbon(query="extrude")'))
 
     register(Tool('app.feature', 'Find a feature', 'Look a feature of LOOM up in the feature registry: a ribbon button, a setting, a key or gesture, a command, an agent tool, a library class, or what is still open (kind open). Gives where to find it, its keys and how far it is built. Use this for "does LOOM have X", "how do I do X with the keyboard" and "what is missing".',
                   (Param('query', 'string', 'What the feature does or is called, in a few words'),
                    Param('kind', 'string', 'any, ribbon, setting, behaviour, command, tool, class, open (the plans), or parity (a SolidCraft command and how LOOM does it)', False, enum=('any', 'ribbon', 'setting', 'behaviour', 'command', 'tool', 'class', 'open', 'parity'), default='any'),
                    Param('limit', 'integer', 'How many matches', False, default=5)), _feature,
-                  returns='{matches: [{id, kind, name, where, keys, status, summary}]}'))
+                  returns='{matches: [{id, kind, name, where, keys, status, summary}]}', example='app_feature(query="hole wizard")'))
 
 
 register_tools()

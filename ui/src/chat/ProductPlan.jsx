@@ -45,6 +45,7 @@ export default function ProductPlan({ plan, project }) {
             <span className="chat-plan-size">{row.size || (row.existing ? t('your file') : row.form && row.state === 'to build' ? t('outer shape') : WORD[row.state])}</span><ChevronRight size={12} className={wide ? 'is-open' : ''} aria-hidden="true" />
           </button>
           {wide && <p className="chat-plan-what">{row.form && 'The outer shape the parts are cut from; not a part itself. '}{row.what}{has.length > 0 && <> {t('With:')} {has.join(', ')}.</>}
+            {row.left_out && <> {t('Saved with this reason:')} {row.left_out}</>}
             {row.state === 'done' && <> <button type="button" className="mtc-link-btn" onClick={() => open(row)}>{t('Open its file')}</button></>}</p>}
         </li>;
       })}</ol>

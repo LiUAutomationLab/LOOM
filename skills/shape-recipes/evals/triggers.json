@@ -1,0 +1,17 @@
+{
+  "skill": "shape-recipes",
+  "pick": [
+    "A faceted pointer for a gauge, with a ridge along the middle.",
+    "A trim ring with a lip over the glass.",
+    "A leather strap with stitching along both sides.",
+    "The body looks too blocky, give it a polished bevel.",
+    "Make the body from two views, one from above and one from the side.",
+    "It looks like a toy: make it look finished."
+  ],
+  "skip": [
+    "A tray bent from sheet steel.",
+    "Round the edges of the box by 3 mm.",
+    "A plate with four M6 bolt holes.",
+    "Design a computer mouse that fits the hand."
+  ]
+}

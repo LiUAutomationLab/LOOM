@@ -57,12 +57,11 @@ def spread(raw):
     from mtstudio.kernel import sketch_blocks
     parts = [sketch_blocks.inside(row) if row[:1] == ['block'] else [row] for row in rows]      # a block holds statements of its own
     drawn = {row[1] for whole in [rows, *parts] for row in whole if len(row) > 1 and row[0] not in RULES}
+    _refuse_words([str(size['name']) for size in sizes], drawn)
     for size in sizes:
         name = str(size['name'])
         if name in texts:
             raise SketchError(f'Two sizes are called {name}. Give each its own name')
-        if name in keywords():
-            raise SketchError(f'A size cannot be called {name}: the sketch language uses that word')
         if name in drawn:
             raise SketchError(f'A size and a shape are both called {name}. Give one of them another name')
         texts[name] = in_words(size['kind'], size['value'])
@@ -90,6 +89,16 @@ def spread(raw):
         out['entities'].append(' '.join(row) if changed else text)
     _missing(rows, entities, tokens)
     return out, made
+
+
+def _refuse_words(names, drawn):
+    """Every size called by a word of the sketch language, in one answer, each with a name that is free: told one at a time they cost a failed build each (2027-01-02)."""
+    from mtstudio.kernel.sketch import SketchError
+    wrong = [name for name in dict.fromkeys(names) if name in keywords()]
+    if wrong:
+        free = lambda name: next(other for other in (f'{name}_size', *(f'{name}_size{number}' for number in range(2, 99))) if other not in names and other not in drawn)
+        one = len(wrong) == 1
+        raise SketchError(f'A size cannot be called {" or ".join(wrong)}: the sketch language uses {"that word" if one else "those words"}. Call {"it" if one else "them"} {", ".join(free(name) for name in wrong)}, in sizes and in the statements')
 
 
 def in_words(kind, value):

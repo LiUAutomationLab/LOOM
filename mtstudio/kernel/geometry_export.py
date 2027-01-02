@@ -794,7 +794,7 @@ def sheet_options(query):
     return options
 
 
-def export_model(root, source_path, fmt, density=None, ignore_same_group=None, clearance=0.0, sheet=None, only=None, module=None):
+def export_model(root, source_path, fmt, density=None, ignore_same_group=None, clearance=0.0, sheet=None, only=None, module=None, source=None):
     """Return (bytes, filename, content type, skipped labels, evaluation warnings)."""
     if fmt not in FORMATS:
         raise ValueError('Export format must be one of: ' + ', '.join(sorted(FORMATS)))
@@ -814,7 +814,7 @@ def export_model(root, source_path, fmt, density=None, ignore_same_group=None, c
         return thread_table(), 'iso_metric_threads' + FORMATS[fmt][1], FORMATS[fmt][0], [], []
     if fmt == 'sketchdxf':   # one sketch (or curve) module as DXF: the right-click Export DXF of a sketch
         return sketch_dxf(root, source_path, module)
-    meshes, warnings = evaluated_meshes(root, source_path)
+    meshes, warnings = evaluated_meshes(root, source_path, source)      # source: a draft that is not saved yet
     if only:   # some bodies only (a body's right-click Export / Save As Mesh): by mesh id, label or output port
         wanted = {str(item) for item in only}
         meshes = [mesh for mesh in meshes if {str(mesh.get('id')), str(mesh.get('label')), str(mesh.get('output_port'))} & wanted]

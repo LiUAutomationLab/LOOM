@@ -19,11 +19,11 @@ import secrets
 import threading
 import time
 
-from mtstudio.harness import design_agent, feedback_tools, loop_aids, part_spec, tool_kits, plugin_from_words, product_tools, run_activity, runs, skill_from_words, tools  # noqa: F401  (plugin_from_words, skill_from_words: skill.draft and plugin.draft)
+from mtstudio.harness import design_agent, feedback_tools, loop_aids, part_spec, tool_kits, plugin_from_words, product_tools, run_activity, runs, short_tools, skill_from_words, tools  # noqa: F401  (plugin_from_words, skill_from_words: skill.draft and plugin.draft)
 from mtstudio.harness.mcp_server import MAX_TEXT, PROTOCOL, SUPPORTED, VERSION, _schema
 from mtstudio.harness.opencode_acp import NO_PICTURES, PICTURE_LEFT_OUT, OpenCodeError, agent_name, mark_text_only, online, session_for, text_only
 
-KEPT_BACK = {'draft.open', 'spec.reread', 'draft.proposal', 'studio.submit', 'studio.task'} | set(design_agent.LIVE_DROPPED)   # one file, already open, and nothing to hand in
+KEPT_BACK = {'draft.open', 'spec.reread', 'draft.proposal', 'studio.submit', 'studio.task', 'studio.continue'} | set(design_agent.LIVE_DROPPED)   # one file, already open, and nothing to hand in
 _BRIDGES: dict[str, 'Bridge'] = {}
 _LOCK = threading.Lock()
 TOOLS_WAIT = 90.0   # seconds an agent gets to connect to Studio's tools before it is spoken to
@@ -142,10 +142,18 @@ class OpenCodeAgent(design_agent.DesignAgent):
     # -- the tools it gets ------------------------------------------------------------------------------------------------------
     CALL_THROUGH = tool_kits.CALL   # it reads its tool list once: an opened kit's tools are called through tool_use
 
+    def _roomy(self) -> bool:
+        """A model with room for every tool from the start: an online one, or one here that is loaded with a large context."""
+        return not self.client.url or loop_aids.context_of(self.client) >= short_tools.WHOLE_FROM
+
     def _offer(self, run: dict) -> None:
         """The run's own list, as Studio's own agent has it for this job, and the kits it opens when it needs more (tool_kits.py). It had every
-        read and propose tool, about 25,000 tokens of them in every request, 61 of 129 never called in a month of Chat runs (2026-12-22)."""
+        read and propose tool, about 25,000 tokens of them in every request, 61 of 129 never called in a month of Chat runs (2026-12-22).
+        A model with room has them all again, as in OpenCode's own app, where the same models built better (user, 2027-01-02: "why short list, it lacks here")."""
         self.closed = set(self.closed) | KEPT_BACK
+        if self.kits_on and self._roomy():
+            self.tools = list(dict.fromkeys([*self.tools, *(name for listed in tool_kits.kits().values() for name in listed)]))
+            self.tools = [name for name in self.tools if name not in self.closed]
         self.tools = [key for key in [*self.tools, *feedback_tools.IDS] if key not in KEPT_BACK]   # a bug report: drafted on the card, saved by the person
         if not part_spec.read(self.context.root, run['project']):      # every agent of a pen asked for it and was refused (2026-12-17)
             self.tools = [key for key in self.tools if key != 'spec.read']
@@ -199,7 +207,7 @@ class OpenCodeAgent(design_agent.DesignAgent):
         for row in messages:
             text = str(row.get('content') or '')
             if row.get('role') == 'tool':
-                failed = '"ok": false' in text[:60] or text.startswith('{"error": ')   # a refusal is told with or without ok
+                failed = ('"ok": false' in text[:60] or text.startswith('{"error": ')) and '"steer": true' not in text[-60_000:]   # a refusal is told with or without ok
             if len(text) > MAX_TEXT:
                 text = text[:MAX_TEXT] + f'\n... cut here: the first {MAX_TEXT:,} of {len(text):,} characters. Ask for a narrower part to read the rest.'
             content.append({'type': 'text', 'text': text})

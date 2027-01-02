@@ -30,29 +30,68 @@ def _inside(a, b):
     return all(b[i] <= a[i] + 1e-12 and a[i + 3] <= b[i + 3] + 1e-12 for i in range(3))
 
 
-def _skins_meet(first, second, clearance, meshed=None):
-    """`meshed(shape)` gives the shape's meshed copy; contacts() passes one that meshes each part once, not once per pair."""
+def skins_within(first, second, distance):
+    """Whether two meshed shapes come within `distance`; None when that cannot be told."""
     from OCP.BRepExtrema import BRepExtrema_ShapeProximity
-    from mtstudio.kernel.geometry_analysis import _meshed
-    meshed = meshed or _meshed
     try:
-        proximity = BRepExtrema_ShapeProximity(meshed(first), meshed(second), max(clearance, 0.0))
+        proximity = BRepExtrema_ShapeProximity(first, second, max(distance, 0.0))
         proximity.Perform()
-        if not proximity.IsDone():
-            return True     # could not tell: measure exactly
-        return proximity.OverlapSubShapes1().Size() > 0 or proximity.OverlapSubShapes2().Size() > 0
-    except Exception:
-        return True
+        if proximity.IsDone():
+            return proximity.OverlapSubShapes1().Size() > 0 or proximity.OverlapSubShapes2().Size() > 0
+        return False if _has_mesh(first) and _has_mesh(second) else None      # Open CASCADE says "not done" when no two triangles are near, not only when it failed
+    except Exception:   # noqa: BLE001
+        return None
 
 
-def _shared_volume(first, second):
-    """The volume two parts share and its middle. Non-destructive: a check only measures, so the parts' tolerances are left as they were (a
+def _has_mesh(shape):
+    """Every face of it is meshed."""
+    from OCP.BRep import BRep_Tool
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopLoc import TopLoc_Location
+    from mtstudio.kernel.occ_compat import occ_face
+    faces, count = TopExp_Explorer(shape, TopAbs_FACE), 0
+    while faces.More():
+        if BRep_Tool.Triangulation_s(occ_face(faces.Current()), TopLoc_Location()) is None:
+            return False
+        count += 1
+        faces.Next()
+    return count > 0
+
+
+def _skins_meet(first, second, clearance, meshed=None):
+    """Whether two skins may come within `clearance`: each mesh may stand off its skin, so a little further counts as well.
+    `meshed(shape)` gives the shape's meshed copy; contacts() passes one that meshes each part once, not once per pair."""
+    from mtstudio.kernel.geometry_analysis import PROXIMITY_MESH, _meshed
+    meshed = meshed or _meshed
+    return skins_within(meshed(first), meshed(second), max(clearance, 0.0) + 2 * PROXIMITY_MESH[0]) is not False      # could not tell: measure exactly
+
+
+def holds(outer, inner):
+    """Whether a body of `inner` lies in the material of `outer`, for two parts whose skins do not meet: one point of each body then tells."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.TopAbs import TopAbs_IN, TopAbs_SOLID, TopAbs_VERTEX
+    from OCP.TopExp import TopExp_Explorer
+    from mtstudio.kernel.occ_compat import occ_vertex
+    classifier, bodies = BRepClass3d_SolidClassifier(outer), TopExp_Explorer(inner, TopAbs_SOLID)
+    while bodies.More():
+        corner = TopExp_Explorer(bodies.Current(), TopAbs_VERTEX)
+        if not corner.More():
+            return True      # no point to ask about: measure exactly
+        classifier.Perform(BRep_Tool.Pnt_s(occ_vertex(corner.Current())), 1e-7)
+        if classifier.State() == TopAbs_IN:
+            return True
+        bodies.Next()
+    return False
+
+
+def shared_shape(first, second):
+    """What two parts share, or None when the cut fails. Non-destructive: a check only measures, so the parts' tolerances are left as they were (a
     destructive Common grows them, and the same pair checked again then measured a slightly different volume)."""
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from mtstudio.kernel.kernel_options import tune
     from mtstudio.kernel.occ_compat import list_of_shape
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
     common = BRepAlgoAPI_Common()
     arguments, tools = list_of_shape(), list_of_shape()
     arguments.Append(first)
@@ -62,11 +101,18 @@ def _shared_volume(first, second):
     tune(common)
     common.SetNonDestructive(True)
     common.Build()
-    if not common.IsDone():
+    return common.Shape() if common.IsDone() else None
+
+
+def _shared_volume(first, second):
+    """The volume two parts share and its middle."""
+    from OCP.GProp import GProp_GProps
+    from mtstudio.kernel.occ_compat import volume_properties
+    shared = shared_shape(first, second)
+    if shared is None:
         return None, None
     props = GProp_GProps()
-    from mtstudio.kernel.occ_compat import volume_properties
-    volume_properties(common.Shape(), props)
+    volume_properties(shared, props)
     centre = props.CentreOfMass()
     return abs(props.Mass()), [centre.X(), centre.Y(), centre.Z()]
 
@@ -114,7 +160,7 @@ APART = 'apart'     # a pair whose boxes meet but whose skins stay further apart
 
 def _pair(first, second, box_a, box_b, clearance, meshed):
     """(contact row without the names, or None; the gap this pair adds to the smallest gap, None, or APART) for two parts whose boxes meet."""
-    if not (_skins_meet(first, second, clearance, meshed) or _inside(box_a, box_b) or _inside(box_b, box_a)):
+    if not (_skins_meet(first, second, clearance, meshed) or _inside(box_a, box_b) and holds(second, first) or _inside(box_b, box_a) and holds(first, second)):
         return None, APART
     volume, at = _shared_volume(first, second)
     volume = volume or 0.0

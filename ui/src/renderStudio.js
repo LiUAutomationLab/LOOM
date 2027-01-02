@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { shapeEdgesGeometry } from './shapeEdges.js';
+import { setStudio } from './faceFinish.js';
 import { resolveLighting, viewDirection, DEFAULTS as LIGHT_DEFAULTS } from './lighting.js';
 import { fetchRetrying } from './networkRetry.js';   // the materials list waits for a server still starting (HP-06)
 
@@ -92,6 +93,7 @@ export const FINISH_LOOKS = {
   'metallic paint': { metalness: 0.55, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.05 },
   'matte paint': { metalness: 0, roughness: 0.92, clearcoat: 0, clearcoatRoughness: 0 },
   satin: { metalness: 0, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.4 },
+  polished: { metalness: 1, roughness: 0.07, clearcoat: 0, clearcoatRoughness: 0 },
   chrome: { metalness: 1, roughness: 0.04, clearcoat: 0, clearcoatRoughness: 0 },
   'brushed metal': { metalness: 1, roughness: 0.28, anisotropy: 0.8, clearcoat: 0, clearcoatRoughness: 0 },
   anodised: { metalness: 0.75, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.25 },
@@ -146,6 +148,8 @@ export function applyPattern(material, pattern) {
   return material;
 }
 
+const CLEAR_GLASS = 0.25;   // a body this see-through is clear glass, not tinted or frosted
+
 // The physical material settings for one body: { metalness, roughness, clearcoat, clearcoatRoughness, transmission, ior, sheen }.
 // See-through bodies (opacity below 1, the material library's glass) become transmissive.
 export function physicalLook({ category = 'default', opacity = 1, closed = true, finish = '' } = {}) {
@@ -163,6 +167,7 @@ export function physicalLook({ category = 'default', opacity = 1, closed = true,
   const { pattern, ...finished } = FINISH_LOOKS[finish] || {};
   const look = { ...(looks[category] || looks.default), ...finished, ior: category === 'liquid' ? 1.33 : 1.5 };
   if (closed && opacity < 1 && !look.transmission) Object.assign(look, looks.glass);
+  if (closed && opacity <= CLEAR_GLASS && look.transmission) Object.assign(look, { roughness: 0, transmission: 1 });   // a polished crystal or lens: what is behind it stays sharp and has no veil
   return look;
 }
 
@@ -174,6 +179,14 @@ const halton = (index, base) => { let f = 1, r = 0; while (index > 0) { f /= bas
 export function keyLightFor(center, radius, light = {}) {
   const lit = resolveLighting({ ...LIGHT_DEFAULTS, ...(light || {}) }), [dx, dy, dz] = viewDirection(lit.direction), reach = radius * Math.hypot(1.6, 3.2, 2.2);
   return { position: [center[0] + dx * reach, center[1] + dy * reach, center[2] + dz * reach], colour: lit.keyColour, intensity: 1.8 * lit.key, fill: lit.ambient / LIGHT_DEFAULTS['lighting.ambient'] };
+}
+// How thick a see-through body bends the light: 5% of the scene, but never more than the body's own thinnest side. A 2 mm watch crystal drawn
+// as 10 mm of glass showed a dial bent out of shape.
+export function glassThickness(scene, geometry) {
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  const own = geometry.boundingBox.getSize(new THREE.Vector3()), thinnest = Math.min(own.x, own.y, own.z);
+  const usual = Math.max(scene.length() * 0.05, 0.001);
+  return thinnest > 0 ? Math.min(usual, thinnest) : usual;
 }
 export const jitterOf = index => index === 0 ? [0, 0] : [halton(index, 2) - 0.5, halton(index, 3) - 0.5];
 
@@ -263,6 +276,15 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     try { const generator = new THREE.PMREMGenerator(renderer); environment = generator.fromScene(new RoomEnvironment(), 0.04).texture; generator.dispose(); } catch (error) { console.warn('Environment light not available', error); }
     return environment;
   };
+  // faces with a finish of their own (sceneGeometry syncFaceTints): real metal in this light, the view's look again after it
+  const faceFinishes = (mesh, studio) => {
+    for (const tint of mesh.userData.tints || []) {
+      const finish = tint.material.userData.finish;
+      if (!finish) continue;
+      tint.visible = studio || !specFor(mesh);   // a slide look (X-ray, flat) draws the whole body its own way
+      if (finish.uniforms.finishStudio.value !== (studio ? 1 : 0)) { setStudio(tint.material, studio); tint.receiveShadow = !studio; }
+    }
+  };
   const solids = () => meshes().filter(mesh => mesh?.isMesh && mesh.userData?.objectId);
   const specFor = mesh => lookSpec(settings.look, settings.tone, (settings.highlight || []).includes(mesh.userData.objectId));
   const physicalFor = (mesh, original) => {
@@ -280,7 +302,7 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     const look = physicalLook({ category: materialCategory(row.material, known), opacity: row.opacity ?? 1, closed: row.closed !== false, finish });
     const material = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(mesh.userData.baseColor ?? original.color?.getHex?.() ?? 0x9aa4ab), side: original.side,
       polygonOffset: original.polygonOffset, polygonOffsetFactor: original.polygonOffsetFactor, polygonOffsetUnits: original.polygonOffsetUnits, ...look,
-      thickness: Math.max(box.getSize(new THREE.Vector3()).length() * 0.05, 0.001) });
+      thickness: glassThickness(box.getSize(new THREE.Vector3()), mesh.geometry) });
     if (row.ghost || (!look.transmission && original.transparent)) { material.transparent = true; material.opacity = original.opacity; material.depthWrite = original.depthWrite; }
     if (FINISH_LOOKS[finish]?.pattern) applyPattern(material, FINISH_LOOKS[finish].pattern);
     material.userData.renderStudio = true;
@@ -318,6 +340,7 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     for (const [mesh, entry] of swapped) if (!live.has(mesh)) { dropLookEdges(entry); if (entry.original !== mesh.material) entry.original.dispose?.(); swapped.delete(mesh); }
     fit(list);
     for (const mesh of list) {
+      faceFinishes(mesh, false);
       const entry = swapped.get(mesh), ours = entry && mesh.material === entry.physical;
       if (ours && entry.preview === mesh.userData.preview && entry.shape === mesh.geometry) {   // the view sets roughness and opacity on whatever material a solid wears: keep the look
         for (const name of entry.keys) if (entry.physical[name] !== entry.look[name]) entry.physical[name] = entry.look[name];
@@ -383,6 +406,7 @@ export function attachRenderStudio({ scene, getCamera, renderer, wake = () => {}
     if (!on) return;
     on = false;
     updateGuide();
+    solids().forEach(mesh => faceFinishes(mesh, true));
     for (const [mesh, entry] of swapped) {
       if (mesh.material === entry.physical) { if (!entry.lookEdges) entry.original.color?.copy?.(entry.physical.color); mesh.material = entry.original; }   // a colour set while the mode was on stays (not a look's tone)
       entry.physical.dispose(); dropLookEdges(entry);

@@ -121,8 +121,10 @@ def _make_file(context, source_path, format, options=None, *, into='Production',
     model_path(context, source_path)
     from mtstudio.kernel.geometry_export import export_model
     query = {str(k): str(v) for k, v in (options or {}).items()} if isinstance(options, dict) else {}
+    draft = next((row for key in ('draft', 'product_home') if (row := context.state.get(key)) is not None and row.source_path == source_path), None)      # the open file is written as it is now: an agent's unsaved assembly came out of its empty file as "no solids" (2027-01-02)
+    text = draft.source if draft is not None else None
     try:
-        data, filename, _, skipped, warnings = export_model(Path(context.root), source_path, format, sheet=query)
+        data, filename, _, skipped, warnings = export_model(Path(context.root), source_path, format, sheet=query, source=text)
     except ValueError as error:
         raise ToolError(str(error)) from error
     parts = source_path.split('/')
@@ -138,24 +140,24 @@ def register_tools():
     path = Param('source_path', 'string', 'The model, relative to the library, such as User Library/Project/Model.mt')
     register(Tool('table.read', 'Read a table of the model', 'One of the tables the workspaces export, computed from the model (or the open draft): ' + ', '.join(sorted(TABLES)) + '. Rows as the workspace writes them; quote them, never estimate.',
                   (path, Param('table', 'string', 'The table name, such as bom or cutlist', enum=tuple(sorted(TABLES))), Param('limit', 'integer', 'Most rows to return (default 60)', False, default=ROWS)),
-                  _table, access='read', returns='{table, columns, rows, total_rows}'))
+                  _table, access='read', returns='{table, columns, rows, total_rows}', example='table_read(source_path="User Library/Project/Model.mt", table="bom")'))
     register(Tool('make.file', 'Write a production file', 'Write a production file of the model into its project folder Production/: ' + ', '.join(MAKE_FILES)
                   + '. options are the export query, such as {"quantity": "20", "shop": "default"} or {"tool": "6", "post": "grbl"} for G-code. The person takes it to the shop.',
                   (path, Param('format', 'string', 'The file to write', enum=MAKE_FILES), Param('options', 'object', 'Export options (strings)', False, default={})),
-                  _make_file, access='propose', returns='{file, bytes, left_out, warnings}'))
+                  _make_file, access='propose', returns='{file, bytes, left_out, warnings}', example='make_file(source_path="User Library/Project/Model.mt", format="dxf")'))
     register(Tool('file.export', 'Export the model for another program', 'Write the model as File > Export does, into its project folder Exports/: '
                   + ', '.join(EXPORT_FILES) + '. STEP keeps the assembly, names and colours; STL takes {"unit": "mm"}; {"frame": "<coordinate system>"} '
                   'writes it relative to a Coordinate system of the model; {"only": "<body>,<body>"} is not taken here, the whole model is written. '
                   'Tell the person where the file is; do not send it anywhere.',
                   (path, Param('format', 'string', 'The format to write', enum=EXPORT_FILES), Param('options', 'object', 'Export options (strings)', False, default={})),
                   lambda context, source_path, format, options=None: _make_file(context, source_path, format, options, into='Exports', formats=EXPORT_FILES, tool='file.export'),
-                  access='propose', returns='{file, bytes, left_out, warnings}'))
+                  access='propose', returns='{file, bytes, left_out, warnings}', example='file_export(source_path="User Library/Project/Model.mt", format="step")'))
     register(Tool('table.threads', 'Read the thread table', 'The standard thread table (reference data), for one size such as M5 or for all sizes.', (Param('size', 'string', 'A size such as M5; empty for all', False, default=''),),
-                  _threads, access='read', returns='{columns, rows}'))
+                  _threads, access='read', returns='{columns, rows}', example='table_threads(size="M5")'))
     register(Tool('drawing.features', 'List what a drawing must size', 'The features of the model a drawing has to size and locate: coordinates, holes, circles, arcs and notes for each, and what could not be checked. Use it before editing a drawing.',
-                  (path,), _features, access='read', returns='{features, datum, extent, needs_attention}'))
+                  (path,), _features, access='read', returns='{features, datum, extent, needs_attention}', example='drawing_features(source_path="User Library/Project/Model.mt")'))
     register(Tool('plane.side', 'Where does an offset plane land', 'Where a plane at a distance along x, y or z lands against the model: below, inside or above it, and which solids it crosses. Distance in metres with its sign.',
-                  (path, Param('axis', 'string', 'x, y or z', enum=('x', 'y', 'z')), Param('distance', 'number', 'The plane position along the axis, metres')), _plane_side, access='read', returns='{side, model_range_m, solids_crossed}'))
+                  (path, Param('axis', 'string', 'x, y or z', enum=('x', 'y', 'z')), Param('distance', 'number', 'The plane position along the axis, metres')), _plane_side, access='read', returns='{side, model_range_m, solids_crossed}', example='plane_side(source_path="User Library/Project/Model.mt", axis="z", distance=0.02)'))
 
 
 register_tools()

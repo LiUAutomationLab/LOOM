@@ -11,8 +11,8 @@
 //   setting:<id>          toggle a true/false setting;  projection / style:<name> change Graphics settings
 import { getSetting, getValues, setValues, updateSetting } from './settings.js';
 import { lightAction } from './lighting.js';
-import { actionId, record } from './help/recorder.js';
 import { startLightAim } from './lightAim.js';
+import { actionId, record } from './help/recorder.js';
 
 const fire = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 
@@ -59,9 +59,9 @@ export function runAction(action, target) {   // target: what a ribbon button na
     fire('mt-workspace-change', { space: 'documents' }); fire('mt-docs', { page, command, at: Date.now() }); return;
   }
   if (action.startsWith('agent:')) { const [, mode, ...rest] = action.split(':'); fire('mt-chat-command', { mode, text: rest.join(':'), at: Date.now() }); return; }   // the Agentic workspace: open the chat, ask, or draft
+  if (action === 'light:aim') { startLightAim(); return; }   // pick a face, the key light aims a highlight at it (lightAim.js)
   if (action.startsWith('light:')) { const change = lightAction(getValues(), action.slice(6)); if (change) setValues({ ...getValues(), ...change }); return; }   // Review > View > Light (lighting.js)
   if (action.startsWith('run:')) { const [, command, ...rest] = action.split(':'); fire('mt-run-command', { command, params: rest.length ? JSON.parse(rest.join(':')) : {} }); return; }   // an engine command on the open model
-  if (action === 'light:aim') { startLightAim(); return; }   // pick a face, the key light aims a highlight at it (lightAim.js)
   if (action.startsWith('module:')) { fire('mt-module-key', { action: action.slice(7) }); return; }   // edit / delete the feature selected in the Browser
   if (action.startsWith('file:')) { fire('mt-file-action', { action: action.slice(5) }); return; }   // reload (rebuild) the open MT file
   if (action.startsWith('browser:')) { fire('mt-browser-section', { section: action.slice(8) }); return; }   // open a Browser section

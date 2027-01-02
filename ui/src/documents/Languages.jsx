@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { unitParts } from './tableLayout.js';
+import { languageOf } from '../i18n/languages.js';
 
 // A document that is read in more than one language (mtstudio/documents/languages.py; docs/architecture/MT_DOCUMENT_LANGUAGES.md).
 //
@@ -7,8 +8,8 @@ import { unitParts } from './tableLayout.js';
 // say a label in the chosen language. A document without the section never reaches any of it: no switch, and `label` gives the text back unchanged.
 
 const LanguageContext = createContext(null);
-const NAMES = { en: 'English', sv: 'Svenska', de: 'Deutsch', fr: 'Français', nb: 'Norsk', da: 'Dansk', fi: 'Suomi', es: 'Español', it: 'Italiano', nl: 'Nederlands' };
-export const languageName = code => NAMES[code] || code.toUpperCase();
+const NAMES = { de: 'Deutsch', fr: 'Français', nb: 'Norsk', da: 'Dansk', fi: 'Suomi', es: 'Español', it: 'Italiano', nl: 'Nederlands' };
+export const languageName = code => languageOf(code)?.label || NAMES[code] || code.toUpperCase();
 
 const bareName = text => String(text ?? '').replace(/\s*(\[[^\][]*\]|\([^()]*\))\s*$/, '').trim();   // "Measured [mA]" -> "Measured"
 const storeKey = path => `mt-doc-language:${path}`;

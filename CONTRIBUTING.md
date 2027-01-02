@@ -50,6 +50,7 @@ Then open the models you touched and look at them. A passing check does not show
 | A kernel operation | `mtstudio/kernel/geometry_kernel.py`, and an MT class that calls it |
 | A ribbon command | `ui/src/commandMap.js` (with a `tip`), wired through `ui/src/actions.js` |
 | A skill for agents | `skills/`, see [skills/README.md](skills/README.md) |
+| An interface language | One row in `ui/src/i18n/languages.js` and a file with its words, see [ui/src/i18n](ui/src/i18n/README.md) |
 | Buttons and classes without code | a plugin, see [plugins/brackets](plugins/brackets/README.md) |
 
 ## Style

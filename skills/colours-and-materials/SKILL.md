@@ -38,8 +38,18 @@ Later cuts and fillets keep the colour; a union keeps the first part's colour, s
 
 An operation that has its own `material` and `colour` inputs (a fastener, a tube, a frame member) takes them there: no extra step.
 
-`Geometry.Operations.FaceAppearance` (a point `at` each face) colours faces for STEP and 3MF files; the 3D view still shows the part's own
-colour. Use it only when the file that is handed on needs it.
+## Some faces polished, others brushed
+
+What makes a metal product look made, not modelled, is the contrast between its faces: a thin polished bevel beside a brushed side, a sunray
+dial under a polished ring. `Geometry.Operations.FaceAppearance` gives chosen faces a `finish`, after the material:
+- `polished`; `brushed metal` (lines along the face, or round it on a round part); `sunray brushed` (rays from the middle: a dial, a knob's
+  top); `circular brushed` (rings: a turned face).
+- Choose the faces with `selector` ("all", "planar", "cylindrical", "vertical", "top", "normal:+z" ..., several with commas): it still finds
+  them when a size changes. `at` (a point on each face) is for one face no word names.
+- Leave `colour = ""` and the faces keep the part's colour. A `colour` alone paints them.
+- The later step wins: first `selector = "all"; finish = "polished"`, then `selector = "vertical, cylindrical"; finish = "brushed metal"`.
+It shows in the 3D view and in a render. STEP and 3MF carry the colour of a face, not its finish, and the roughness a maker must reach is a
+separate thing: `Geometry.Operations.SurfaceFinish`. Wire the next step to the last of these.
 
 ## Asked for a colour only
 

@@ -452,7 +452,7 @@ def register_lints():
                        args={'feature': {'type': 'text', 'description': 'The output or solid name, for example hammerHead'}}))
     register_tool(Tool('sketch.solve', 'Solve a sketch', 'Solve one sketch of a model (or of the open draft) and report whether it solves, whether it closes, the degrees of freedom left, which points are loose and every solved point in metres. Use it to verify a sketch instead of trusting the screen.',
                        (Param('sketch', 'string', 'The sketch module name, such as sketch1'), Param('source_path', 'string', 'Another model, relative to the library; leave it out for the open draft', required=False)), _sketch_tool, access='read',
-                       returns='{solved, closed, dof, loose_points, failed, message, points}'))
+                       returns='{solved, closed, dof, loose_points, failed, message, points}', example='sketch_solve(sketch="sketch1")'))
 
 
 register_lints()

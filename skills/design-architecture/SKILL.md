@@ -3,10 +3,10 @@ name: design-architecture
 description: Plan a product of many parts before anything is drawn: turn a short request into a parts list with real detail, find where the request contradicts itself, lay a skeleton of shared sizes and places, say what joins what, agree the plan with the person, then build each part in its own file and put it in the assembly. Use when the task is a whole product or machine of more than about four different parts (an aircraft, a vehicle, landing gear, a gearbox, a robot arm, furniture with fittings), or asks for all the parts, a skeleton, or what to build first. Not for one part (part-modelling), a few simple parts (assembly-structure) or how two parts touch (assembly-mating).
 when: [design architecture, product architecture, skeleton, parts breakdown, build order, all the parts, every part, all its parts, landing gear, fighter jet, jet fighter, gearbox, robot arm, whole machine, whole product]
 says: [what to build first, what should I build first, whole aircraft, complete aircraft, complete vehicle, whole vehicle, with all the parts, parts first, then assemble]
-tools: [product.plan, product.part, product.finish, product.state, calc.evaluate, part.sketch, part.extrude, part.cut, part.join, assembly.state, assembly.attach, assembly.repeat, draft.measure, view.look, skill.read]
-checks: [model.builds, assembly.mates, geometry.interference]
+tools: [product.plan, product.part, product.finish, product.state, calc.evaluate, calc.gear_train, part.sketch, part.extrude, part.cut, part.join, assembly.state, assembly.attach, assembly.repeat, draft.measure, view.look, skill.read]
+checks: [model.builds, assembly.mates, geometry.interference, assembly.order]
 kinds: [assembly]
-uses: [assembly-structure, part-modelling]
+uses: [assembly-structure, part-modelling, shape-recipes]
 ---
 # Planning a product, then building it part by part
 
@@ -32,11 +32,19 @@ part the whole of your attention in a file of its own.
 3. **The skeleton.** `sizes`: only the sizes that two parts share, later ones worked out from earlier ones. `places`: the named points
    where parts stand, worked out from those sizes and never typed twice. Look at the walls the sizes leave: a cap of 11 mm over a pen of 10 mm has
    a wall of 0.5 mm at most, too thin to mould. The parts hang on these, so changing one size moves everything together.
+   **One table of heights.** For parts that stack (a dial, a gear train, a battery, a circuit board) give every level a size before any part is
+   drawn, from the base up, each from the one below: "plate_top = 3 mm", "dial_z = plate_top + 0.5 mm", "hand_z = dial_z + 1.2 mm". Axes the same:
+   every distance between two shafts is a size. Each part takes its places from there, so moving one level later is one line. Gaps between parts
+   that meet are sizes too: `skill_read tolerances-and-fits` with `reference=starting-sizes`.
+   **Gears?** `calc_gear_train(ratio="1/12", module="0.5 mm", one_axis=true)` gives the teeth, distances, profile shifts and the way it turns. Never
+   choose teeth yourself. Put the teeth in `joins` ("Pinion (12) meshes with Wheel (48)") and what has to turn how in `motion`
+   ("HourHand = MinuteHand / 12"): a wrong ratio, or a hand that runs backwards, is then found before anything is drawn.
+   **Bought parts first.** Look up the seal, bearing, spring or screw and build round its real size.
 4. **What joins what.** One line per joint, with the way it is joined: bolted, welded, pressed, turns on, slides in. Every part reaches
    the first one (the base) through these. A part you cannot join is a part you have not understood yet.
 5. **`product_plan`.** It checks the plan, shows it to the person and waits. They may change it: send the whole plan again.
 6. **One part at a time**, in the order it gives: `product_part(name)`, draw it at its own origin with its shared sizes
-   (`parameters.name`), everything on its list, look at it, `product_finish()`. Never draw the next part in the same file.
+   (`parameters.name`), everything on its list (a plain block where the real one is not: `skill_read shape-recipes`), look at it, `product_finish()`. Never draw the next part in the same file.
 7. **Put it together.** Every part is held for you on the part it joins, the way the join is written ("Shade fixed to Arm" holds the
    Shade on the Arm), whatever order they are finished in; write each join from the part that is held. A part that turns or slides is
    held fixed at first: change that joint to its hinge or slide (`assembly_attach`, or the joint's kind and axis), make the other
@@ -84,5 +92,7 @@ that is the level of detail meant by `has`.
 
 Run each with `draft_measure`; a person can rerun them with `/mates` and `/clash`.
 - `product_state`: nothing left. `assembly.mates`: one base, nothing placed and forgotten.
-- `geometry.interference`: no parts inside each other, except a press fit you meant. `view_look`: it looks like the product.
+- `geometry.interference`: no parts inside each other, except a press fit you meant. `view_look`: it looks like the product,
+  beside photos of two real ones (skill check-by-looking).
+- `assembly.order`: it can be put together. A part with no straight way in is a seal that stretches or a spring bar, or a mistake.
 - Change one shared size and see every part follow.

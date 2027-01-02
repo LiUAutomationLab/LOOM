@@ -1483,10 +1483,10 @@ ${sentNote.text}`.slice(0, 7900) : message;
     const next = state?.start_new;
     if (!next || live.path !== sourcePath || !firstTime(live.id)) return;
     try {
-      const path = await createPartFile(api, live.project, next.name, next.kind);
+      const path = await createPartFile(api, next.project || live.project, next.name, next.kind, Boolean(next.new_project));
       leaveHandoff({ path, kind: next.kind, task: onwardTask(live.task, path, next.kind), question: turn.question || live.task, attachments: next.attachments || [], pictures: turn.pictures || [],
         ...(live.agent ? { agent: live.agent, model: turn.slash?.model || state.model, agent_session: state.agent_session || '' } : {}) });
-      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_source_path: path } }));
+      window.dispatchEvent(new CustomEvent('mt-library-changed', { detail: { created_source_path: path, ...(next.new_project ? { created_project: next.project } : {}) } }));
       window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path, created: true, view: 'split' } }));
     } catch (failure) { setError(`The new file could not be made: ${failure.message}`); }
   };

@@ -54,6 +54,12 @@ def _apply_hint(reason: str) -> str:
     low = reason.lower()
     if reason.startswith('Only ') and ' may change, and ' in reason:   # "change only this" (change_only.py)
         return change_only.HINT
+    if 'sketch statement' in low:      # what is wrong is in the statement, not in a class or a module name (2027-01-02)
+        if 'point o already exists' in low:
+            return 'Nothing was changed. O is the sketch\'s own origin and is always there: leave that statement out and use O.'
+        if 'fillet of that radius does not fit' in low:
+            return 'Nothing was changed. Make the radius smaller: a rounded rectangle takes at most half its shorter side.'
+        return 'Nothing was changed. Correct that statement and send the sketch again; mt_grammar gives the form of each statement.'
     if 'used by' in low or 'depends on' in low or 'still uses' in low:
         return 'Nothing was changed. Something else uses it: change or delete that first (draft_read users_of=<name> lists them), or use module.delete with bridge: true.'
     if 'library' in low and ('outside' in low or 'not in' in low or 'read-only' in low or 'standard library' in low):
@@ -520,7 +526,7 @@ COMMAND_HELP = {}   # drawing commands describe themselves in drawing_draft.COMM
 def register_tools():
     register(Tool('draft.open', 'Open a draft', 'Open a model as a draft to change. Nothing is saved: the draft lives only in this conversation. Call this before any other draft tool.',
                   (Param('source_path', 'string', 'The model, relative to the library, such as User Library/Project/Model.mt'),), _open, access='propose',
-                  returns='{source_path, revision, steps, modules, parameters}'))
+                  returns='{source_path, revision, steps, modules, parameters}', example='draft_open(source_path="User Library/Project/Model.mt")'))
     register(Tool('draft.insert', 'Add a module', 'Add a module (one use of a library class) to the draft, setting its inputs. Values are MT expressions: 2 m, 45 deg, inputs.width, or another module output such as base.solid. The compiler checks the result; if it fails nothing changes and you get the reason.',
                   (Param('class', 'string', 'The full class name, such as Geometry.Solids.Box'), Param('bindings', 'object', 'Input name to MT expression, for example {"sizeX": "2 m"}', False, default={}),
                    Param('name', 'string', 'A name for the new module (optional)', False), Param('after', 'string', 'Place it after this module (optional)', False)),
@@ -544,10 +550,10 @@ def register_tools():
                   aliases=(('parameter', 'name'), ('param', 'name')), example='draft_set_parameter(name="width", value="80 mm")'))
     register(Tool('draft.try_input', 'Try a module input change', 'Find out what changing one input of one module would do to every requirement, without keeping it: the draft stays as it was. Use it to choose between values, then make the change you want with draft_set_input.',
                   (Param('module', 'string', 'The module name, such as base'), Param('input', 'string', 'The input name, such as sizeZ'), Param('value', 'string', 'An MT expression with a unit, such as 15 mm')),
-                  lambda context, module, input, value: _try(context, 'module.edit', {'name': module, 'bindings': {input: value}}), access='propose', returns='{tried, improves, breaks, verdicts, advice}'))
+                  lambda context, module, input, value: _try(context, 'module.edit', {'name': module, 'bindings': {input: value}}), access='propose', returns='{tried, improves, breaks, verdicts, advice}', example='draft_try_input(module="base", input="sizeZ", value="15 mm")'))
     register(Tool('draft.try_parameter', 'Try a parameter change', 'Find out what changing a named model parameter would do to every requirement, without keeping it: the draft stays as it was. Then make the change you want with draft_set_parameter.',
                   (Param('name', 'string', 'The parameter name, such as width'), Param('value', 'string', 'An MT expression with a unit, such as 80 mm')),
-                  lambda context, name, value: _try(context, 'parameter.set', {'values': {name: value}}), access='propose', returns='{tried, improves, breaks, verdicts, advice}'))
+                  lambda context, name, value: _try(context, 'parameter.set', {'values': {name: value}}), access='propose', returns='{tried, improves, breaks, verdicts, advice}', example='draft_try_parameter(name="width", value="80 mm")'))
     register(Tool('draft.flex', 'Flex a parameter', 'The flex check: set a parameter to nearby values (10 % down and up, or the values given), rebuild each on a copy and compare with the draft: it holds when the model still builds with the same bodies, holes, faces and edges. The draft is not changed. Use it after a sketch or feature to see that it keeps its intent when a size changes.',
                   (Param('name', 'string', 'The parameter name, such as width'), Param('values', 'array', 'Values to try instead of 10 % either way, such as ["45 mm", "60 mm"] (optional)', False, default=[])),
                   lambda context, name, values=None: _flex(context, name, values), access='propose', returns='{holds, tries: [{value, holds, note, volume}], advice, restored}',
@@ -565,9 +571,9 @@ def register_tools():
     register(Tool('draft.verify', 'Check the draft against the brief', 'Measure the draft against its project brief and return a verdict for every requirement. Use it after changes to see whether they helped.',
                   (), _verify, access='propose', returns='{summary, verdicts}'))
     register(Tool('eval.list', 'List the measurements', 'The evaluators that can measure a model (mass and size, interference, stability, fastener fit, material cost...), what each reports, how much to trust it and roughly how long it takes. With a draft open: the few that fit it first, with why, and the rest by name. Start with the cheapest that can answer.',
-                  (Param('all', 'boolean', 'Every evaluator in full, also with a draft open', False, default=False),), _eval_list, returns='{open, fits: [{evaluator, why}], does_not_fit, others} or {evaluators: [{id, reports, fidelity, seconds, args}]}'))
+                  (Param('all', 'boolean', 'Every evaluator in full, also with a draft open', False, default=False),), _eval_list, returns='{open, fits: [{evaluator, why}], does_not_fit, others} or {evaluators: [{id, reports, fidelity, seconds, args}]}', example='eval_list(all=true)'))
     register(Tool('draft.measure', 'Measure the draft', 'Measure the draft with one evaluator and get values with units, uncertainty and status. A failed or unavailable measurement gives no number. Use eval_list to choose.',
-                  (Param('evaluator', 'string', 'The evaluator id, such as geometry.mass'), Param('args', 'object', 'Its arguments (optional)', False, default={})), _measure, access='propose', returns='{results: [{quantity, value, unit, low, high, status}]}'))
+                  (Param('evaluator', 'string', 'The evaluator id, such as geometry.mass'), Param('args', 'object', 'Its arguments (optional)', False, default={})), _measure, access='propose', returns='{results: [{quantity, value, unit, low, high, status}]}', example='draft_measure(evaluator="geometry.mass")'))
     register(Tool('draft.validate', 'Check against the drawing', 'Measure the draft against the drawing dimension by dimension, with no model: every size of the project\'s part spec '
                   '(a slot\'s width, a block\'s length, a hole\'s diameter and depth, the overall size) and any dimensions you list. Returns "N of M dimensions match", '
                   'each mismatch with the drawing\'s value and the part\'s, and what could not be checked. Call it before finishing a part built from a drawing.',

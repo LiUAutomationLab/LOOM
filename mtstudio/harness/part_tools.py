@@ -102,6 +102,13 @@ def _solid_of(context, name: str) -> str:
     return f'{name}.{"solid" if "solid" in ports or not ports else ports[0]}'
 
 
+def _list_of(context, name: str) -> str:
+    """The output that holds a step's bodies when it gives several and no single one (a pattern of bodies: `solids`), else ''."""
+    item, _ = context.get('library').resolve((_module(context, name) or {}).get('class') or '')
+    types = {port['name']: str(port.get('type', '')).replace(' ', '') for port in (item.outputs if item is not None else [])}
+    return '' if 'Solid' in types.values() else next((port for port, kind in types.items() if kind == 'List<Solid>'), '')
+
+
 def _report(context, made: str, extra: dict | None = None) -> dict:
     draft = _draft(context)
     data = {'made': made, 'modules': [row['name'] + ': ' + _short(row) for row in _modules(context)], **(extra or {})}
@@ -349,9 +356,65 @@ def redrawn(context, bindings: dict, value) -> dict | None:
     return {'entities': entities, **({'sizes': f'[{", ".join(sizes)}]'} if sizes or given else {})}
 
 
-def _part_sketch(context, plane, entities, dimensions, name, sizes=None, offset=None):
+ORIGIN_AGAIN = re.compile(r'\s*point\s+O\s+[+-]?0(\.0*)?\s*(mm|cm|m)?\s+[+-]?0(\.0*)?\s*(mm|cm|m)?(\s+fixed)?\s*')      # O is there already, at 0 0: saying it again changes nothing
+
+
+CORNER_WORD = re.compile(r'\s+(round|chamfer)\s+(.+)$')
+
+
+def _top_commas(text: str) -> list[str]:
+    """A text cut at the commas that stand outside brackets: "max(a, b), 0" is two."""
+    out, depth, start = [], 0, 0
+    for at, letter in enumerate(text):
+        depth += (letter == '(') - (letter == ')')
+        if letter == ',' and depth == 0:
+            out.append(text[start:at])
+            start = at + 1
+    return [piece.strip() for piece in [*out, text[start:]]]
+
+
+def _corner_statements(corners, turn=None) -> list[str]:
+    """The sketch statements of an outline given by its corners, in order round it: points, straight sides, roundings, and with `turn` its centre line. Each corner took
+    a point, a side and two dimensions, and most of what an agent wrote for a watch was that (the rebuild, 2027-01-02)."""
+    if isinstance(corners, str):
+        corners = [line for line in re.split(r'[;\n]', corners) if line.strip()]
+    rows, rounds, form = [], [], 'Each corner is "u, v", each a length or a sum of sizes, such as corners=["0, 0", "length, 0", "length, height - 2 mm round 3 mm", "0, height"].'
+    for number, corner in enumerate(corners, 1):
+        text = ', '.join(str(value) for value in corner) if isinstance(corner, (list, tuple)) else str(corner)
+        text = re.sub(r'^\s*\((.*)\)\s*$', r'\1', text) if _top_commas(text)[1:] == [] else text
+        ending = CORNER_WORD.search(text)
+        place = _top_commas(text[:ending.start()] if ending else text)
+        if len(place) != 2 or not all(place):
+            raise ToolError(f'Corner {number} is {text!r}, which is not two places.', hint=form)
+        bare = [value for value in (*place, *([ending[2]] if ending else [])) if re.fullmatch(r'[-+]?\d*\.?\d+', value.strip()) and float(value)]
+        if bare:
+            raise ToolError(f'Corner {number}, {text!r}, has {", ".join(bare)} without a unit.', hint='Write the unit on every number: 12 mm. Nothing was added.')
+        u, v = (re.sub(r'\s+', '', value) for value in place)
+        rows.append(f'point p{number} {u} {v}')
+        if ending:
+            rounds.append(f'{"fillet f" if ending[1] == "round" else "chamfer f"}{number} p{number} {re.sub(r"\s+", "", ending[2])}')
+    count = len(corners)
+    if count < 3:
+        raise ToolError(f'An outline has three corners or more; this one has {count}.', hint=form)
+    if rows[0].split()[2:] == rows[-1].split()[2:]:      # closed by naming the first again
+        rows.pop()
+        count -= 1
+    rows += [f'line s{number} p{number} p{number % count + 1}' for number in range(1, count + 1)] + rounds
+    way = str(turn or '').strip().lower()
+    if way:
+        if way not in ('u', 'v'):
+            raise ToolError(f'turn is u or v, the sketch axis the outline is turned round; got {turn!r}.', hint='On XZ, turn="v" is the vertical z axis.')
+        rows += ['point spin_end 0 10mm fixed' if way == 'v' else 'point spin_end 10mm 0 fixed', 'axis spin O spin_end']
+    return rows
+
+
+def _part_sketch(context, plane, entities=None, dimensions=None, name=None, sizes=None, offset=None, corners=None, turn=None):
     if isinstance(entities, str):   # one statement per line, as a model often writes them
         entities = [line.strip().rstrip(',') for line in entities.splitlines() if line.strip()]
+    if corners:
+        entities = [*_corner_statements(corners, turn), *(entities or [])]
+    if isinstance(entities, list):
+        entities = [item for item in entities if not ORIGIN_AGAIN.fullmatch(str(item))]
     if not isinstance(entities, list) or not entities:
         raise ToolError('part_sketch needs entities: a list of sketch statements.', hint='Example: ["point c 0 0", "rectangle r centre c 100mm 60mm", "circle hole c 10mm"]. See the part-modelling skill for the statements.')
     from mtstudio.kernel import sketch_grammar
@@ -528,12 +591,19 @@ def _part_join(context, bodies, name):
     if missing:
         raise ToolError(f'There is no body {missing[0]!r}.', hint='Bodies: ' + ', '.join(_bodies(context)) + '.')
     before = {row['name'] for row in _modules(context)}
-    bindings = {'target': _solid_of(context, bodies[0]), 'tool': _solid_of(context, bodies[1])}
-    if len(bodies) > 2:
-        bindings['tools'] = [_solid_of(context, item) for item in bodies[2:]]
+    lists = [f'{item}.{port}' for item in bodies if (port := _list_of(context, item))]      # a pattern of bodies: all its copies are joined (the watch dial's minute ticks, 2027-01-02)
+    single = [_solid_of(context, item) for item in bodies if not _list_of(context, item)] or [f'{lists[0]}[0]']
+    unions = [{'target': single[0], 'tool': single[1], **({'tools': single[2:]} if len(single) > 2 else {})}] if len(single) > 1 else []
+    unions += [{'target': single[0], 'tool': f'{many}[0]', 'tools': many} for many in lists]      # a union takes one list, so each pattern has a step of its own
+    steps = len(_draft(context).script)
     try:
-        _insert(context, 'Geometry.Boolean.BooleanUnion', bindings, _free(context, name), None)
+        for index, bindings in enumerate(unions):
+            if index:
+                bindings['target'] = f'{_added(context, before)}.solid'
+            _insert(context, 'Geometry.Boolean.BooleanUnion', bindings, _free(context, name if index == len(unions) - 1 else None), None)
     except ToolError as error:
+        while len(_draft(context).script) > steps:      # all of it or nothing
+            _draft(context).undo()
         if re.search(r'do not (?:all )?touch', str(error)):      # separate by design (bricks with a fit gap, a lintel): a component, not a union
             raise ToolError(str(error), hint='If the gap is a mistake, move or lengthen a body so they touch. If they are separate pieces on purpose (a fit gap, '
                                              'bricks, boards), keep them separate and group them as one part: part_component(bodies=[...], name="wall").') from error
@@ -795,9 +865,16 @@ def _part_component(context, bodies, name, colour, material, grounded, on):
     return _report(context, made, extra)
 
 
+def _dressed(context, name: str) -> str:
+    """The step that gives a part its material or look, when one stands after it: mated without it, the part was there twice, bare and dressed (2027-01-02)."""
+    last = _finished_from(context, name)
+    row = _module(context, last) if last and last != name else None
+    return last if row is not None and _short(row) in ('AssignMaterial', 'BodyAppearance') else name
+
+
 def _hold(context, part: str, to: str) -> str:
     """A rigid mate that keeps `part` where it is drawn and makes it follow `to`: -> the mate's module."""
-    solids, parent = _solid_ports(context, part), _solid_ports(context, to)[0]
+    solids, parent = _solid_ports(context, _dressed(context, part)), _solid_ports(context, _dressed(context, to))[0]
     if part == to:
         raise ToolError('A part is held by another part, not by itself.')
     before, parent, rest = {row['name'] for row in _modules(context)}, *_parent_pose(context, to, parent)
@@ -1006,7 +1083,9 @@ NAME = Param('name', 'string', 'A name for what is made (optional)', False)
 
 def register_tools():
     register(Tool('part.sketch', 'Sketch on a plane', 'Start a sketch on a plane in one step: XY, XZ or YZ (added if the draft has none) or a plane module. Give the sketch statements (rectangle, circle, line, arc, tangent, fillet...; repeats: pattern ROW linear DU DV COUNT ITEM or pattern RING circular CENTRE COUNT ITEM, not one statement per copy). The answer says whether the outline closes and what is left free.',
-                  (Param('plane', 'string', 'XY, XZ, YZ, or a plane module name such as plane1'), Param('entities', 'array', 'The sketch statements: a list of strings, or one statement per line. A length may be a sum of the part\'s parameters: circle rim c strut_d/2'),
+                  (Param('plane', 'string', 'XY, XZ, YZ, or a plane module name such as plane1'), Param('entities', 'array', 'The sketch statements: a list of strings, or one statement per line. O is the origin, already there. A length may be a sum of the part\'s parameters: circle rim c strut_d/2', False, default=[]),
+                   Param('corners', 'array', 'The short way for an outline of straight sides: its corners in order, from sizes. Points p1..., sides s1... and dimensions are written for you; entities may add holes: ["0, 0", "length, 0", "length, height round 3 mm", "0, height"]', False, default=[]),
+                   Param('turn', 'string', 'With corners, a turned part: v or u, the axis it is turned round; the corners are half the section, for RevolveProfile', False),
                    Param('dimensions', 'array', 'Dimension values for #0, #1... in the statements (optional), such as ["100 mm", "60 mm"]', False, default=[]), NAME,
                    Param('sizes', 'array', 'Named sizes the statements use by name (optional), such as ["width = 100 mm", "corner = width / 10"]', False, default=[]),
                    Param('offset', 'string', 'How far to move the sketch along the plane\'s normal, such as 40 mm or inputs.height (optional): no offset plane is needed', False)),
@@ -1052,7 +1131,7 @@ def register_tools():
                   aliases=(('body', 'form'), ('outline', 'entities'), ('thickness', 'wall'), ('clearance', 'gap'), ('housing', 'cut_from')),
                   example='part_from_form(form="mouse_form", plane="XY", offset="40 mm", entities=["point a 20mm 0", "point b 40mm 0", "slot s a b 12mm"], wall="1.5 mm", gap="0.3 mm", cut_from="top_shell", name="button")'))
     register(Tool('part.join', 'Join bodies', 'Join two or more bodies into one, the main body first. Use it after making bodies that touch or overlap. Pieces that stay separate (a fit gap, bricks, boards) are grouped with part_component instead.',
-                  (Param('bodies', 'array', 'The bodies to join, main body first: a list such as ["base", "boss"]'), NAME),
+                  (Param('bodies', 'array', 'The bodies to join, main body first: a list such as ["base", "boss"]. A pattern joins all its copies'), NAME),
                   _part_join, access='propose', returns='{made, joined, modules}',
                   aliases=(('solids', 'bodies'), ('parts', 'bodies')), example='part_join(bodies=["base", "boss"], name="body")'))
     register(Tool('part.component', 'Group bodies as a part', 'Group bodies into one named part of an assembly in one step, with one colour and one material for all of them. '

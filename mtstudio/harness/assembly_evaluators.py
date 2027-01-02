@@ -4,6 +4,7 @@ Asked for by the folding-scooter workspace (docs/harness/needs/scooter-weldments
 Here they are generic, so any model can be measured and an agent can see the effect of an edit.
 
   assembly.connected   parts that touch nothing, and parts held by one neighbour only (contact within a tolerance)
+  assembly.order       whether the parts can be put together along straight ways, and in what order (assembly_order.py)
   weld.coverage        pairs of welded parts (members of a frame, plates a bead joins) that touch with no weld bead touching both
   faces.coplanar       pairs of parts with a flat face each lying in one plane, facing the same way, overlapping: they flicker when drawn
 
@@ -34,6 +35,7 @@ def _neighbours(context, tolerance, seconds=120.0):
         try:
             from mtstudio.kernel.true_distance import distance as true_distance
             from mtstudio.kernel.geometry_analysis import _boxes_overlap
+            from mtstudio.kernel.geometry_contact import holds, skins_within
         except ImportError as error:
             raise Unavailable(f'Open CASCADE is not available in this Python: {error}') from error
         margin = max(float(tolerance), 0.0)
@@ -49,13 +51,32 @@ def _neighbours(context, tolerance, seconds=120.0):
                 if _boxes_overlap(first, second, margin):
                     candidates.append((i, j))
         touching = {label: set() for label in labels}
+        skin = max(min(margin / 20, 0.0005), 0.00002)      # how far a mesh may stand off its part
+        copies = {}
+
+        def meshed(index):
+            if index not in copies:
+                from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+                from mtstudio.kernel.kernel_options import triangulate
+                copies[index] = BRepBuilderAPI_Copy(parts[index][1], True, False).Shape()
+                triangulate(copies[index], skin, 0.2)
+            return copies[index]
+
+        def meet(i, j) -> bool:
+            """On the meshes where they settle it, each up to twice `skin` off; only what is left is measured exactly, which took 86 s for one pair of a watch."""
+            far = skins_within(meshed(i), meshed(j), margin + 4 * skin)
+            if far is False:
+                return holds(parts[i][1], parts[j][1]) or holds(parts[j][1], parts[i][1])
+            if margin > 4 * skin and skins_within(meshed(i), meshed(j), margin - 4 * skin):
+                return True
+            distance = true_distance(parts[i][1], parts[j][1])
+            return distance.IsDone() and distance.Value() <= margin
         started = time.monotonic()
         for done, (i, j) in enumerate(candidates):
             if time.monotonic() - started > seconds:
                 raise Unavailable(f'Contact between {len(candidates)} pairs of parts could not be measured in {seconds:g} s (stopped after {done}). '
                                   'Without every pair a part could look as if it floats, so no number is given; raise seconds.')
-            distance = true_distance(parts[i][1], parts[j][1])
-            if distance.IsDone() and distance.Value() <= margin:
+            if meet(i, j):
                 touching[labels[i]].add(labels[j])
                 touching[labels[j]].add(labels[i])
         return parts, labels, touching, list(skipped or [])
@@ -119,6 +140,27 @@ def _connected(context, tolerance, seconds):
                         findings=[finding(label, 'touches nothing in the main assembly', place[label]) for label in floating]),
             measurement('dangling_parts', len(dangling), 'count', note=(shown(dangling) + ' are held by one neighbour only.') if dangling else '',
                         findings=[finding(label, 'is held by one neighbour only', place[label]) for label in dangling])]
+
+
+def _order(context, seconds):
+    from mtstudio.harness import assembly_order, part_overlaps
+    parts, skipped = context.parts()
+    groups = {}
+    for mesh, _ in parts:
+        groups.setdefault(part_overlaps._step(mesh), []).append(mesh)
+    if len(groups) < 2:
+        raise NotApplicable('There is one part: nothing to put together.')
+    if len(groups) > assembly_order.MOST:
+        raise NotApplicable(f'{len(groups)} parts are more than the {assembly_order.MOST} this looks at in one go: measure a subassembly.')
+    found = assembly_order.plan(groups, seconds=min(max(float(seconds), 1.0), 90.0))
+    if not found['done']:
+        raise Unavailable(f'The order of {len(groups)} parts was not worked out in {seconds:g} s; raise seconds or measure a subassembly.')
+    cut = f' {len(skipped)} solid(s) could not be rebuilt as exact shapes and are not considered.' if skipped else ''
+    place = {name: solid_at(name, meshes[0].get('id')) for name, meshes in groups.items()}
+    return [measurement('parts', len(groups), 'count'),
+            measurement('no_straight_way', len(found['stuck']), 'count', note=assembly_order.held_text(found) + cut,
+                        findings=[finding(name, f'no straight way in past {", ".join(held[:4])}', place[name]) for name, held in found['stuck'].items()]),
+            measurement('steps', len(found['steps']), 'count', note=assembly_order.order_text(found))]
 
 
 def _is_bead(mesh):
@@ -282,6 +324,11 @@ def register_assembly():
                        _connected, requires=('model', 'solids'), fidelity=0, cost={'seconds': 20.0, 'money': 0.0},
                        args={'tolerance': {'type': 'number', 'default': 0.0005, 'description': 'Contact distance in metres (0.0005 = 0.5 mm)'},
                              'seconds': {'type': 'number', 'default': 120.0, 'description': 'The most time to spend measuring contact'}}))
+    register(Evaluator('assembly.order', 'Order of assembly', 'Whether the parts can be put together and in what order: each is taken off along a straight way out, and the order turned round is how they go in. Names the parts no straight way reaches: '
+                       'they need a turn, a stretch or a spring, or a part around them in two pieces. Strips thinner than about a fiftieth of a part are not seen.',
+                       (Output('parts', 'count', 'number', 'Parts examined'), Output('no_straight_way', 'count', 'number', 'Parts no straight way puts in place'), Output('steps', 'count', 'number', 'Steps, in order')),
+                       _order, requires=('model', 'solids'), fidelity=0, cost={'seconds': 25.0, 'money': 0.0},
+                       args={'seconds': {'type': 'number', 'default': 60.0, 'description': 'The most time to spend'}}))
     register(Evaluator('weld.coverage', 'Weld coverage', 'Pairs of welded parts (members of a frame, and plates that a bead joins to another part) that touch with no weld bead touching both: the joints that are missing a weld. A part with no Stock profile and no bead at all is not looked at.',
                        (Output('joints', 'count', 'number', 'Touching pairs of welded parts'), Output('welded_joints', 'count', 'number', 'Pairs with a bead touching both'),
                         Output('unwelded_joints', 'count', 'number', 'Pairs with no bead'), Output('weld_beads', 'count', 'number', 'Weld beads in the model')),

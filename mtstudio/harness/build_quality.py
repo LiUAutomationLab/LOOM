@@ -46,6 +46,9 @@ KINDS = {
     'mates': ('medium', 'A part is not held', 'Parts stay behind when the one they sit on moves.', 'Attach each one to the part it sits on (Assemble > Mate; an agent: assembly_attach), and fix one base part.'),
     'overlap': ('high', 'Parts run into each other', 'Two parts cannot be in the same place, so it cannot be put together.', 'Move one of them, make it shorter, or cut room for it in the other. If it is meant, as in a press fit, '
                 'a person accepts it in Analysis > Check > Interference. An agent looks again with draft_measure(evaluator="geometry.interference").'),
+    'bearing': ('high', 'A part that turns has nothing to turn on', 'It has a place in the model and would fall out of the real thing.', 'Give it a shaft in a hole, with a little play, and a second support where it needs one.'),
+    'mesh': ('high', 'Gears that do not fit each other', 'They jam, or slip past each other.', 'Work out the centre distance from the teeth, the module and the profile shifts (Geometry.Hardware.GearPair does), and move one.'),
+    'swing': ('high', 'A part that turns hits another', 'It cannot make a whole turn.', 'Move one of them, or make it shorter. If it never turns that far, say so.'),
     'uneven-grid': ('low', 'A grid whose cells are not the same size', 'Equal slots that cross make cells, and a person expects them equal.',
                     'Put the slots where the cells come out equal (for n cells across a span s with slots w wide: centres (s + w) / n apart), or say why they differ.'),
     'half-used-parameter': ('medium', 'A parameter that sets a size in some sections and not the others',
@@ -439,7 +442,7 @@ def review(root, source_path: str, source: str, *, seconds: float = 60.0, resize
     began = time.monotonic()
     draft = Draft(root, source_path, source)
     parameters = draft.parameters
-    faults, done, left, overlaps, in_parts = from_text(root, source_path, source, parameters), [], [], None, []
+    faults, done, left, overlaps, in_parts, unturned, held = from_text(root, source_path, source, parameters), [], [], None, [], [], {}
     context = draft.context()
     state = flex.measure(context)
     until = time.monotonic() + max(float(seconds), 0.0)      # the first build is not counted: what is left is for trying sizes
@@ -464,6 +467,9 @@ def review(root, source_path: str, source: str, *, seconds: float = 60.0, resize
         overlaps = part_overlaps.of(context, seconds=min(part_overlaps.SECONDS, max(float(seconds), 0.0) / 2), used_up=_used_up(root, source_path, source))      # at most half the time: the sizes are tried in the rest
         if overlaps and overlaps['pairs']:
             faults.append(_overlap(overlaps['pairs']))
+        joined, unturned = _joins(root, source_path, source, context, base)
+        faults += joined
+        held = _held(root, source_path, source, context, base)
         if resized:
             names = [row['name'] for row in _resizable(parameters) if not any(f['kind'] == 'unused-parameter' and row['name'] in f['where'] for f in faults)]
             found, done, left = resize(draft, names, until=until, stop=stop)
@@ -480,8 +486,45 @@ def review(root, source_path: str, source: str, *, seconds: float = 60.0, resize
         _mark_old(root, source_path, base, faults, until=until, stop=stop)
     faults.sort(key=lambda row: -OFF[row['level']])
     return {'score': score([row for row in faults if not row.get('old')]), 'builds': state['builds'], 'faults': faults, 'resized': done, 'not_tried': left, 'resized_in_parts': in_parts,
+            **({'no_way_in': held} if held else {}),      # told, not a fault: a seal stretches, a spring bar is pressed in
+            **({'unturned': unturned[:12]} if unturned else {}),      # what turns and was not taken all the way round past these, for want of time
             'overlaps': {key: value for key, value in overlaps.items() if key != 'pairs'} if overlaps else None,
             'seconds': round(time.monotonic() - began, 1)}
+
+
+def _joins(root, source_path: str, source: str, context, base: str | None) -> tuple[list[dict], list[str]]:
+    """What the plan of a product says of its joins and the shapes do not do (join_checks.py), one fault for each kind. Those that were in `base` are old."""
+    from mtstudio.harness import evaluators, join_checks
+    try:
+        found = join_checks.for_draft(root, source_path, source, context)
+        if not found['faults']:
+            return [], found['unseen']
+        was = set()
+        if base and base.strip() != source.strip():
+            was = {(row['kind'], tuple(row['where'])) for row in join_checks.for_draft(root, source_path, base, evaluators.Context(root, source_path, source=base))['faults']}
+    except Exception:   # noqa: BLE001  (a check that fails must not cost the card)
+        return [], []
+    out = []
+    for old in (False, True):
+        for kind in ('bearing', 'mesh', 'swing'):
+            rows = [row for row in found['faults'] if row['kind'] == kind and ((kind, tuple(row['where'])) in was) is old]
+            if rows:
+                more = f'. And {len(rows) - 8} more' if len(rows) > 8 else ''
+                out.append({**fault(kind, [name for row in rows for name in row['where'][:1]], '. '.join(row['detail'] for row in rows[:8]) + more), **({'old': True} if old else {})})
+    return out, found['unseen']
+
+
+def _held(root, source_path: str, source: str, context, base: str | None) -> dict:
+    """The parts of a planned product that no straight way puts in place, past those of `base`."""
+    from mtstudio.harness import evaluators, join_checks
+    try:
+        found = join_checks.order_for(root, source_path, source, context)
+        if found and base and base.strip() != source.strip():
+            was = join_checks.order_for(root, source_path, base, evaluators.Context(root, source_path, source=base))
+            found = {name: held for name, held in found.items() if name not in was}
+        return found
+    except Exception:   # noqa: BLE001  (a check that fails must not cost the card)
+        return {}
 
 
 def _used_up(root, source_path: str, source: str) -> list[tuple]:
@@ -576,13 +619,21 @@ def round_text(card: dict, ending: str = SAY_AGAIN) -> str:
     """What the agent is told, once, when it says it is done; '' when there is nothing worth a round."""
     rows = new_faults(card, ('high', 'medium'))
     small, unseen = new_faults(card, ('low',)), overlaps_said(card)
+    if card.get('unturned'):
+        unseen = ' '.join([text for text in (unseen, f'Not turned all the way round, for want of time: {", ".join(card["unturned"][:4])}.') if text])
+    way = ''
+    if card.get('no_way_in'):
+        from mtstudio.harness import assembly_order
+        way = 'Can it be put together? ' + assembly_order.held_text({'stuck': card['no_way_in']}) + ' draft_measure(evaluator="assembly.order") gives the whole order.'
+    if not rows and way and not unseen:
+        return f'Before you finish: {way} ' + ending
     if not rows and unseen:   # nothing else wrong, but interference was not (fully) checked: say so, never a silent clean card (HB-014)
         return (f'Before you finish: {unseen} Look with draft_measure(evaluator="geometry.interference"), and mend parts that run into each other '
                 'without changing their sizes. ' + ending)
     if not rows:
         return ''
     clash = any(row['kind'] == 'overlap' for row in rows)
-    return ('Before you finish: LOOM looked at how the model is built, not at what it is. These would make it hard to change later, worst first:\n'
+    return (f'{way}\n' if way else '') + ('Before you finish: LOOM looked at how the model is built, not at what it is. These would make it hard to change later, worst first:\n'
             + '\n'.join(f'{number}. {line(row)}' for number, row in enumerate(rows[:6], 1))
             + ('\nSmaller, while you are there:\n' + '\n'.join(f'- {line(row)}' for row in small[:4]) if small else '')
             + (f'\n{unseen} Look with draft_measure(evaluator="geometry.interference").' if unseen else '')

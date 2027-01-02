@@ -470,7 +470,7 @@ def register_tools():
     register(Tool('skill.read', 'Read a skill', 'Read one skill: its how-to (syntax, steps, checks) and its worked examples, complete MT models that build. Use it before writing MT for a task a skill covers, and copy the example\'s patterns.',
                   (Param('name', 'string', 'The skill name, such as part-modelling'), Param('examples', 'integer', 'How many examples to include (-1 for all)', False, default=-1),
                    Param('reference', 'string', 'One of the skill\'s reference files to read instead of its body (the detail its body points to), such as joints', False, default='')),
-                  _skill_read, returns='{name, description, body, tools, checks, references, examples: [{name, expected_volume_mm3, source}]}, or {name, reference, text}'))
+                  _skill_read, returns='{name, description, body, tools, checks, references, examples: [{name, expected_volume_mm3, source}]}, or {name, reference, text}', example='skill_read(name="part-modelling", examples=1)'))
 
 
 register_tools()

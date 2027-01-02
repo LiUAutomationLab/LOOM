@@ -4,7 +4,10 @@ default, leaves the part as it was (the render then works the look out from the 
 """
 from __future__ import annotations
 
-FINISHES = ('gloss paint', 'metallic paint', 'matte paint', 'satin', 'chrome', 'brushed metal', 'anodised', 'wood', 'marble', 'granite')
+# Finishes that follow a direction or are made per face (FaceAppearance): polished, and the three ways metal is brushed
+FACE_ONLY = ('sunray brushed', 'circular brushed')
+FACE_FINISHES = ('polished', 'brushed metal', *FACE_ONLY)
+FINISHES = ('gloss paint', 'metallic paint', 'matte paint', 'satin', 'chrome', 'brushed metal', 'anodised', 'wood', 'marble', 'granite', 'polished')
 
 
 def _finish_wrap(impl):
@@ -13,6 +16,8 @@ def _finish_wrap(impl):
         text = str(raw.get('finish') or '').strip().lower()
         if not text:
             return result
+        if text in FACE_ONLY:
+            raise ValueError(f'{text} runs round the middle of one face: give it to that face with FaceAppearance')
         if text not in FINISHES:
             raise ValueError(f"finish must be one of: {', '.join(FINISHES)} (or empty)")
         return {**result, 'finish': text} if isinstance(result, dict) else result

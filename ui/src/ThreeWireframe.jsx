@@ -28,7 +28,8 @@ import './viewBars.css';
 import { modelKind } from './modelKind.js';
 import { t } from './i18n/index.js';
 import { forget as forgetPreview } from './previewDifference.js';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useSteadyProps } from './keptCallbacks.js';
 import ModelLoading from './loading/ModelLoading.jsx';
 import HiddenEdgesIcon from './HiddenEdgesIcon.jsx';
 import { createPortal, flushSync } from 'react-dom';
@@ -44,10 +45,12 @@ import { subAssemblyParts } from './assemblyPartsPort.js';
 import { isNeighbour, neighboursOf, useInPlace, withNeighbours } from './inPlace.js';   // the other parts behind one edited in its assembly
 import { attachAltDragMate } from './altDragMate.js';   // AS-012 Alt-drag mate hook
 import { attachContextFade } from './contextFade.js';   // AS-025 edit in context hook
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+// The ambient occlusion passes are fetched the first time Preferences > Graphics > Ambient occlusion is on, not with the first page.
+let aoPasses = null, aoPassesLoading = null;
+const loadAoPasses = () => aoPassesLoading ||= Promise.all([
+  import('three/examples/jsm/postprocessing/EffectComposer.js'), import('three/examples/jsm/postprocessing/RenderPass.js'),
+  import('three/examples/jsm/postprocessing/GTAOPass.js'), import('three/examples/jsm/postprocessing/OutputPass.js'),
+]).then(([a, b, c, d]) => { aoPasses = { EffectComposer: a.EffectComposer, RenderPass: b.RenderPass, GTAOPass: c.GTAOPass, OutputPass: d.OutputPass }; return aoPasses; });
 import { partOfBody } from './partOfOutput.js';
 import { notePick } from './help/recorder.js';
 import { convertStepPart, convertible, onePartImport } from './convertPart.js';
@@ -142,15 +145,16 @@ import { attachSketchInView } from './sketch/sketchInViewScene.js';   // SK-019 
 import { curveSamples } from './guideHandles.js';   // F-h: the kernel's own guide curve
 import ViewerPanels from './ViewerPanels.jsx';   // SC216 / SC289 / CM052 panels over the 3D view
 import { attachMotionViewport } from './motionViewport.js';   // P4 motion viewport hook
+import { attachRoboticsViewport } from './robotics/roboticsViewport.js';   // Robotics: the scene, targets, reach cloud, floor map and safety ring drawn over the model
 import { attachFaceMakers } from './faceMakerScene.js';   // which step made each face: tree rows light their faces, Colour by feature
 import { ROUND_WALLS } from './instant3d.js';
 import { faceIndexOf, setFaceMakerSource, makersOf, makerOfFace } from './faceMakers.js';
-import { attachRoboticsViewport } from './robotics/roboticsViewport.js';   // Robotics: the scene, targets, reach cloud, floor map and safety ring drawn over the model
 import { lastStep, partStepOf, publishStep } from './selectedStep.js';   // a pick here is the selected step, which the code view in Split marks
 import { shapeEdgesGeometry } from './shapeEdges.js';   // the lines between faces, never inside one
 import { askedAbout } from './partOfOutput.js';   // what "Ask about this" names
 import FaceMakerTag, { FeatureLegend } from './FaceMakerTag.jsx';
 import { ARC_SNAP_DEGREES, arcDegrees, snapDegrees } from './arcHandle.js';   // tool guide TG-109: Place's rotate handle
+const SteadyBrowserTree = memo(BrowserTree);   // drawn again only when its props change (useSteadyProps in ThreeWireframe)
 
 // The outputs hidden in each model for this session: the 3D view is torn down when the user switches to Code and back.
 const NOTICE_TOP_MIN=164;   // the updating note never rises above the view cube and the view button under it (they end ~150px down)
@@ -318,6 +322,7 @@ function Scene3D({
   }, []);
   const [error, setError] = useState('');
   const [hover, setHover] = useState(null);
+  const tooltipRef = useRef(null), tooltipAt = useRef({ x: 0, y: 0 });   // the hover tooltip follows the pointer through its style, not a render per move (SPD-033)
   const current = useRef({}),
     repaint = useRef(null),
     view = useRef(null),
@@ -1004,12 +1009,9 @@ function Scene3D({
       const rect = renderer.domElement.getBoundingClientRect(),
         hit = current.current.selectionInfo[hoveredId];
       const info = current.current.selectionInfo[hit?.hoverInstanceId] || hit;
-      setHover(info ? {
-        ...info,
-        hit,
-        x: Math.max(8, Math.min(event.clientX - rect.left + 14, rect.width - 250)),
-        y: Math.max(8, Math.min(event.clientY - rect.top + 14, rect.height - 160))
-      } : null);
+      tooltipAt.current = { x: Math.max(8, Math.min(event.clientX - rect.left + 14, rect.width - 250)), y: Math.max(8, Math.min(event.clientY - rect.top + 14, rect.height - 160)) };
+      if (tooltipRef.current) { tooltipRef.current.style.left = `${tooltipAt.current.x}px`; tooltipRef.current.style.top = `${tooltipAt.current.y}px`; }
+      setHover(old => !info ? null : old && old.hit === hit && old.id === info.id ? old : { ...info, hit });   // a new state only when another object is under the pointer
       // the pointer says what a click does: a body (add to the selection with Shift/Ctrl: the plus pointer), a plane, or nothing (Shift: a box can be dragged)
       const adding = event.shiftKey || event.ctrlKey || event.metaKey;
       renderer.domElement.style.cursor = event.buttons ? 'grabbing' : hoveredId ? (adding ? 'copy' : 'pointer') : hoverPlane ? 'cell' : event.shiftKey ? 'crosshair' : 'grab';
@@ -2441,9 +2443,9 @@ function Scene3D({
     const sketchInView=attachSketchInView({scene,getCamera:()=>camera,controls,container,wake,ortho:half=>{useCamera(orthographic);orthoHalf=half;camera.zoom=1;applyAspect();},ownCamera:()=>useCamera(getValues()['graphics.projection']==='orthographic'?orthographic:perspective),hidden:()=>[grid,...gridLabels.map(label=>label.sprite)],box:()=>currentBox,animateTo:(...args)=>animateTo(...args),stopTween:()=>{tween=null;},active:()=>current.current.active!==false});   // SK-019 sketch in the 3D view hook
     const renderStudio=attachRenderStudio({scene,getCamera:()=>camera,renderer,wake,meshes:()=>surfaceMeshes,active:()=>current.current.active!==false,controls,selected:()=>current.current.selectedObjectIds||[],hide:()=>[grid,rig.group,shadow,...gridLabels.map(label=>label.sprite)]});   // SC216 render mode hook
     const motionViewport=attachMotionViewport({scene,getCamera:()=>camera,renderer,controls,wake,meshes:()=>nativeMeshes});   // P4 motion viewport hook
+    const roboticsViewport=attachRoboticsViewport({scene,wake,meshes:()=>nativeMeshes});   // Robotics overlay hook
     const partTriad=attachPartTriad({scene,getCamera:()=>camera,renderer,controls,container,wake,meshes:()=>nativeMeshes});   // AS-017 part triad hook
     const dofTriad=attachDofTriad({scene,meshes:()=>nativeMeshes,chainOf:id=>current.current.selectionInfo?.[id]?.callChain,viewKey:()=>current.current.viewKey,wake});   // AS-013 DOF triad hook
-    const roboticsViewport=attachRoboticsViewport({scene,wake,meshes:()=>nativeMeshes});   // Robotics overlay hook
     const altMate=attachAltDragMate({dom:renderer.domElement,controls,pick:event=>{const saved=entityMode;entityMode='mate';try{const found=pickWith(event),entity=found&&entityOf(found);return entity&&entity.kind!=='vertex'&&entity.at?{kind:entity.kind,facts:entity.facts,at:entity.at,way:entity.way,...partOf(entity.mesh||entity.lines?.parent)}:null;}finally{entityMode=saved;}}});   // AS-012 Alt-drag mate hook
     const contextFade=attachContextFade({meshes:()=>nativeMeshes,wake});   // AS-025 edit in context hook
     faceScene=attachFaceMakers({THREE,meshes:()=>nativeMeshes,wake:()=>{highlight();wake();},getValues,chainOf:id=>current.current.selectionInfo?.[id]?.callChain});
@@ -2774,6 +2776,8 @@ function Scene3D({
     let composer = null, renderPass = null, aoPass = null, aoBroken = false, aoRadius = 0;
     const ensureComposer = () => {
       if (composer || aoBroken) return composer;
+      if (!aoPasses) { loadAoPasses().then(wake, error => { aoBroken = true; console.warn('Ambient occlusion is not available here', error); }); return null; }   // plain frames until the passes land
+      const { EffectComposer, RenderPass, GTAOPass, OutputPass } = aoPasses;
       try {
         const width = Math.max(container.clientWidth, 1), height = Math.max(container.clientHeight, 1), ratio = renderer.getPixelRatio();
         const target = new THREE.WebGLRenderTarget(width * ratio, height * ratio, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true });   // multisampled, so edges stay smooth
@@ -2912,11 +2916,11 @@ function Scene3D({
       sketch3d.dispose();   // SC289 3D sketch editor hook
       sketchInView.dispose();   // SK-019
       motionViewport.dispose();   // P4 motion viewport hook
+      roboticsViewport.dispose();   // Robotics overlay hook
       partTriad.dispose();   // AS-017 part triad hook
       dofTriad.dispose();   // AS-013 DOF triad hook
       altMate.dispose();   // AS-012 Alt-drag mate hook
       contextFade.dispose();   // AS-025 edit in context hook
-      roboticsViewport.dispose();   // Robotics overlay hook
       faceScene.dispose(); faceScene = null;
       renderer.domElement.removeEventListener('pointermove', move);
       window.removeEventListener('mt-entity-mode', onEntityMode); window.removeEventListener('mt-entity-command', onEntityCommand); window.removeEventListener('keydown', onEntityKey);
@@ -3088,9 +3092,9 @@ function Scene3D({
         {anglesOpen && <ViewAngles pose={pose} onClose={() => setAnglesOpen(false)} />}
         <button type="button" className="gizmo-home" title="Isometric view (4). Opens the spin and tilt control; press again at isometric to close it" aria-label="Isometric view" aria-expanded={anglesOpen} onClick={() => { const now = pose.current?.get(), seen = now && anglesOf(now.position, now.target); if (anglesOpen && seen && atIsometric(seen)) setAnglesOpen(false); else { pose.current?.preset('iso'); setAnglesOpen(true); } }}><Orbit size={16}/></button>
       </div>
-      {hover && <div className="three-object-tooltip" data-object-id={hover.hit.id} data-instance-id={hover.id} data-highlighted-object-ids={hover.hit.hoverObjectIds.join(',')} style={{
-      left: hover.x,
-      top: hover.y
+      {hover && <div ref={tooltipRef} className="three-object-tooltip" data-object-id={hover.hit.id} data-instance-id={hover.id} data-highlighted-object-ids={hover.hit.hoverObjectIds.join(',')} style={{
+      left: tooltipAt.current.x,
+      top: tooltipAt.current.y
     }}>
         <strong>{hover.label}</strong><code>{hover.id}</code><small>{hover.method || hover.type}</small>
         {hover.id !== hover.hit.id && <small className="three-tooltip-member">{hover.hit.label}<br />{hover.hit.method || hover.hit.type}</small>}
@@ -3292,7 +3296,10 @@ export default function ThreeWireframe({
   // Browser -> 3D: the features under the pointer (mt-tree-hover) and selected (mt-tree-focus) in the Browser light their bodies
   const [treeHover, setTreeHover] = useState([]), [treeFocus, setTreeFocus] = useState([]);
   useEffect(() => {
-    const hover = event => setTreeHover(event.detail?.modules || []), focus = event => setTreeFocus(event.detail?.modules || []);
+    // a new state only when the names changed: moving within one row, or between rows of nothing, draws nothing again (SPD-033)
+    const same = (a, b) => a.length === b.length && a.every((name, at) => name === b[at]);
+    const hover = event => { const next = event.detail?.modules || []; setTreeHover(old => same(old, next) ? old : next); };
+    const focus = event => { const next = event.detail?.modules || []; setTreeFocus(old => same(old, next) ? old : next); };
     window.addEventListener('mt-tree-hover', hover); window.addEventListener('mt-tree-focus', focus);
     return () => { window.removeEventListener('mt-tree-hover', hover); window.removeEventListener('mt-tree-focus', focus); };
   }, []);
@@ -3305,9 +3312,13 @@ export default function ThreeWireframe({
   const construction = useMemo(() => constructionItems(evaluated?.wireframe?.program_trace, moduleTools?.modules || [],
     new Set((moduleTools?.modules || []).filter(row => row.exposed).map(row => row.name)), datumModules(evaluated?.wireframe), { fresh: Boolean(librarySource) && librarySource !== sourceWorkspace?.saved_source }), [evaluated, moduleTools?.modules, librarySource, sourceWorkspace?.saved_source]);
   const place = useInPlace();
+  // only the picked rows that are construction geometry change what is drawn (withConstruction's `also`): a pick of any other row keeps the render data (SPD-033)
+  const constructionModules = useMemo(() => new Set(construction.map(item => item.module)), [construction]);
+  const constructionFocusKey = treeFocus.filter(name => constructionModules.has(name)).join('\n');
+  const constructionFocus = useMemo(() => constructionFocusKey ? constructionFocusKey.split('\n') : [], [constructionFocusKey]);
   const completeRenderData = useMemo(() => geometrySegments({
-    wireframe: withNeighbours(withConstruction(evaluated?.wireframe, construction, constructionDisplay, treeFocus), place, libraryPreviewPath)
-  }), [evaluated, construction, constructionDisplay, treeFocus, place, libraryPreviewPath]);
+    wireframe: withNeighbours(withConstruction(evaluated?.wireframe, construction, constructionDisplay, constructionFocus), place, libraryPreviewPath)
+  }), [evaluated, construction, constructionDisplay, constructionFocus, place, libraryPreviewPath]);
   const outputGroups=useMemo(()=>previewOutputGroups(evaluated?.wireframe),[evaluated]),spools=useMemo(()=>spoolsOf(evaluated?.wireframe),[evaluated]);
   const selectIds=ids=>{selectedIdsRef.current=ids;setSelectedObjectIds(ids);emittedSelection.current=ids.at(-1)||null;onObjectSelect?.(emittedSelection.current);};   // Browser > Spools
   const steps=useMemo(()=>timelineSteps(evaluated?.wireframe),[evaluated]);
@@ -3486,6 +3497,14 @@ export default function ThreeWireframe({
       .concat([...renderData.points.keys()].filter(id => String(id).startsWith('construction:') && own.has(String(id).split(':')[1]))) }; };
   const treeHoverIds = useMemo(() => { const wire = constructionIds(treeHover); return [...wire.ids, ...idsOfModules(treeHover.filter(name => !wire.own.has(name)), renderData.meshes || [], bodyLinks.keysById, selectionInfo, libraryPreviewPath, moduleTools?.modules || [])]; }, [treeHover, renderData, construction, bodyLinks, selectionInfo, libraryPreviewPath, moduleTools?.modules]);   // eslint-disable-line react-hooks/exhaustive-deps
   const treeFocusIds = useMemo(() => { const wire = constructionIds(treeFocus); return [...wire.ids, ...idsOfModules(treeFocus.filter(name => !wire.own.has(name)), renderData.meshes || [], bodyLinks.keysById, selectionInfo, libraryPreviewPath, moduleTools?.modules || [])]; }, [treeFocus, renderData, construction, bodyLinks, selectionInfo, libraryPreviewPath, moduleTools?.modules]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // The Browser's props, steady across renders: a hover or a pick in the 3D view does not draw the whole tree again (SPD-032/033)
+  const treeSketchStates = useMemo(() => sketchStatesOf(evaluated?.wireframe), [evaluated?.wireframe]);
+  const treeProps = useSteadyProps({ home: workspace, spools, onSelectIds: selectIds, construction: { items: construction, display: constructionDisplay }, onFeatureSelection: setTreeSelection, name: libraryPreviewPath ? libraryPreviewPath.split('/').pop().replace(/\.mt$/, '') : '', groups: outputGroups, hidden: hiddenOutputs, steps, position: timelineAt,
+    parameters: configurationParameters, viewKey: libraryPreviewPath || designId || '', moduleTools, warnings: evaluated?.warnings, moduleStates: evaluated?.module_states, sketchStates: treeSketchStates, moduleBlockedBy: evaluated?.module_blocked_by, source: librarySource, onError: onModuleError, onNotice: onModuleNotice,
+    onToggleBody: (key, visible) => { const group = outputGroups.find(row => row.key === key); if (group) toggleOutput(group, visible); },
+    onFeature: setTimelinePosition, bodyTarget, onSceneRun: runSceneItem, lockedBodies,
+    onView: id => window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: `view:${id}` } })),
+    onSavedView: view => window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: 'pose', pose: view } })) });
   // A part just inserted is the one selected (Ribbon's mt-select-feature with `part`): the old selection goes at once, and the new part's bodies
   // are selected when its build has drawn them, so the selection bar names it, not the part picked before (hands-on HA-10, 2026-12-08)
   const [insertedPart, setInsertedPart] = useState('');
@@ -3500,6 +3519,7 @@ export default function ThreeWireframe({
     setInsertedPart(''); selectedIdsRef.current = ids; setSelectedObjectIds(ids); emittedSelection.current = ids.at(-1); onObjectSelect?.(ids.at(-1));
   }, [insertedPart, renderData, bodyLinks]);   // eslint-disable-line react-hooks/exhaustive-deps
   const selectedModules = useMemo(() => selectedObjectIds.map(id => (bodyLinks.keysById.get(id) || []).map(key => /^body:algorithm\.(\w+)$/.exec(key)?.[1]).find(Boolean)).filter(Boolean), [selectedObjectIds, bodyLinks]);
+  const ribbonSelection = useMemo(() => treeSelection.length ? treeSelection : featureFocus ? [featureFocus] : selectedModules, [treeSelection, featureFocus, selectedModules]);
   const sceneKey = selectedModules.join('\n'), sceneSent = useRef(null);
   // 2026-12-09: the face clicked on a body ({ meshId, face }, from the pick bar's entities). Once its maker is known, the Browser selects the step
   // that made that face (block), not only the step that makes the body's output (plastic, an Assign material that made no face).
@@ -3590,7 +3610,7 @@ export default function ThreeWireframe({
   const editingLocked = lockedByEdit || parameterBusy;
   const canGroup = Boolean(onCreateGroup && selectedObjectIds.length >= 2 && !editingLocked && !saving && !groupBusy);
   return <section className="three-workspace">
-      {showRibbon && (moduleTools || ribbonTools) && (moduleTools || ribbonTools).catalog.length > 0 && <Ribbon tools={moduleTools || ribbonTools} inFront={Boolean(moduleTools)} selectedModules={treeSelection.length ? treeSelection : featureFocus ? [featureFocus] : selectedModules} />}
+      {showRibbon && (moduleTools || ribbonTools) && (moduleTools || ribbonTools).catalog.length > 0 && <Ribbon tools={moduleTools || ribbonTools} inFront={Boolean(moduleTools)} selectedModules={ribbonSelection} />}
       {workspaceActive && slots.status
         ? createPortal(<span className="three-stats status-stats">
           {loadingRecipe && <span><RefreshCw className="spin" size={13} />Loading node model</span>}
@@ -3621,12 +3641,7 @@ export default function ThreeWireframe({
             </div>}
           {untold && (renderData.points.size > 0 || renderData.meshes?.length > 0) && <KernelError className="three-message" joined text={untold} />}
           {planFocus && <div className={`three-plan-status plan-${planFocus.effect}`} role="status">{planFocus.title}</div>}
-          <BrowserTree home={workspace} spools={spools} onSelectIds={selectIds} construction={{ items: construction, display: constructionDisplay }} onFeatureSelection={setTreeSelection} name={libraryPreviewPath ? libraryPreviewPath.split('/').pop().replace(/\.mt$/, '') : ''} groups={outputGroups} hidden={hiddenOutputs} steps={steps} position={timelineAt}
-            parameters={configurationParameters} viewKey={libraryPreviewPath || designId || ''} moduleTools={moduleTools} warnings={evaluated?.warnings} moduleStates={evaluated?.module_states} sketchStates={sketchStatesOf(evaluated?.wireframe)} moduleBlockedBy={evaluated?.module_blocked_by} source={librarySource} onError={onModuleError} onNotice={onModuleNotice}
-            onToggleBody={(key, visible) => { const group = outputGroups.find(row => row.key === key); if (group) toggleOutput(group, visible); }}
-            onFeature={setTimelinePosition} bodyTarget={bodyTarget} onSceneRun={runSceneItem} lockedBodies={lockedBodies}
-            onView={id => window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: `view:${id}` } }))}
-            onSavedView={view => window.dispatchEvent(new CustomEvent('mt-view-command', { detail: { action: 'pose', pose: view } }))} />
+          <SteadyBrowserTree {...treeProps} />
           <ViewerPanels active={active} moduleTools={moduleTools} path={libraryPreviewPath || designId || ''} wireframe={evaluated?.wireframe} />
           {workspace !== 'optimise' && <HistoryTimeline steps={steps} position={timelineAt} onChange={setTimelinePosition} path={libraryPreviewPath} replay={moduleTools ? replay : null} evaluation={evaluated} source={librarySource} modules={(moduleTools?.modules || []).filter(module => !/^Geometry\.(Points|Planes)\./.test(module.class || ''))} />}
           {parameterBusy && !lockedByEdit && <div className="three-edit-status" role="status" style={noticeTop === null ? undefined : { top: noticeTop }}>Updating the model…<BuildProgress path={libraryPreviewPath} /></div>}

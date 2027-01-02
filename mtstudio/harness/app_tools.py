@@ -23,4 +23,4 @@ def _how_to(context, question, limit):
 
 register(Tool('app.how_to', 'How to use the app', 'Search what the app already teaches: the FAQ, the Learn tutorials, the MT guide and solved reports. Use this for how-do-I questions and for what MT and LOOM are. Quote what it returns; do not add steps it does not contain.',
               (Param('question', 'string', 'The question, in the user\'s words'), Param('limit', 'integer', 'How many passages', False, default=3)), _how_to,
-              returns='{passages: [{title, text, where}]}'))
+              returns='{passages: [{title, text, where}]}', example='app_how_to(question="How do I make a drawing?")'))

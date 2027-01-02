@@ -3083,6 +3083,13 @@ body:has(.modal-backdrop:not(.module-dock)) .code-editor { isolation: isolate; }
 .mt-workspace.studio-body.library-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
 .library-panel.collapsed { display: none; }
 .studio-body.library-home .library-panel-heading .icon-button { display: none; }
+/* Not pinned: the Library lies over the view, under the ribbon, and the model keeps its width (useLibraryPin.js). Above the view's own panels (31), below the menus (40); a dialog goes over it. */
+@media (min-width: 681px) {
+  .library-panel.over { position: absolute; top: var(--library-top, 0px); bottom: 0; left: 0; width: var(--library-width, 238px); z-index: 32; box-shadow: 6px 0 18px rgba(0, 0, 0, .28); }
+  body:has(.modal-backdrop) .library-panel.over { z-index: 15; }
+  .library-over > .library-handle { top: var(--library-top, 0px); z-index: 33; }
+}
+.library-panel .library-pin[aria-pressed="true"] svg { color: var(--sc-accent); }
 .library-toggle.active { background: var(--ce8f1f2); color: var(--c125e4c); }
 @media (max-width: 680px) { .mt-workspace.studio-body.library-collapsed { grid-template-columns: 0 minmax(0, 1fr); } .mt-workspace .library-panel.collapsed { width: 0; } }
 
