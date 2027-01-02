@@ -44,7 +44,7 @@ export async function startStudio({ retired = true } = {}) {
   const port = await freePort();
   const python = process.env.PYTHON_PATH || path.join(repo, '.venv', 'Scripts', 'python.exe');
   const server = spawn(python, ['-m', 'mtstudio.studio.studio_server', '--port', String(port), '--library-root', library,
-    '--static', path.join(repo, 'ui', 'dist')], { cwd: repo, windowsHide: true, stdio: 'ignore' });
+    '--static', process.env.UI_DIST || path.join(repo, 'ui', 'dist')], { cwd: repo, windowsHide: true, stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}/`;
   for (let attempt = 0; attempt < 240; attempt += 1) {
     try { if ((await fetch(base + 'api/chat/status')).ok) break; } catch { /* not up yet */ }

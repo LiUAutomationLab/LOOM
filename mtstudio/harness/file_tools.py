@@ -13,6 +13,7 @@ The open drafts live in context.state['drafts'] (path -> Draft); context.state['
 from __future__ import annotations
 
 import re
+from difflib import get_close_matches
 from pathlib import Path
 
 from mtstudio.harness import draft_tools  # noqa: F401  (the file tools work on the draft tools' drafts)
@@ -38,28 +39,51 @@ def created(context: ToolContext) -> dict:
     return context.state.setdefault('created', {})
 
 
-def _project(context: ToolContext, project: str) -> str:
+def _project(context: ToolContext, project: str, new: bool = False, pinned: bool = True) -> str:
+    """The project a file goes in. One that does not exist is refused with the names close to it, so a mistyped name never makes a stray
+    project; with `new` it is let through, and _new makes it. `pinned` false: a run in the person's own window may name another project (file_kind.py)."""
     from mtstudio.harness.outside_agent import project_of
     name = str(project or '').strip()
     if not name:
         current = context.state.get('draft')
         name = project_of(current.source_path) if current is not None else ''
     if not name:
-        raise ToolError('Say which project the file goes in.', hint='project: a folder under User Library (studio_projects lists them), or open a model of it first.')
+        raise ToolError('Say which project the file goes in.', hint='project: a folder under User Library (studio_projects lists them), or a new name with new_project=true in file_new, or open a model of it first.')
     if not re.fullmatch(r'[^\\/:*?"<>|]+', name) or name in ('.', '..'):   # a plain folder name: no '..' or path into another project (TL-002)
         raise ToolError(f'{name!r} is not a project name.', hint='The name of a folder under User Library (studio_projects lists them).')
-    if not (Path(context.root) / 'User Library' / name).is_dir():
-        raise ToolError(f'There is no project {name!r}.', hint='studio_projects lists the projects.')
-    pinned = context.state.get('pinned_project') or ''
+    pinned = pinned and context.state.get('pinned_project') or ''
     if pinned and name != pinned:
         raise ToolError(f'This agent works in {pinned} only, so no file is made in {name}.', hint=f'Make it in {pinned}.')
+    library = Path(context.root) / 'User Library'
+    if not new and not (library / name).is_dir():
+        have = {item.name.lower(): item.name for item in library.iterdir() if item.is_dir() and not item.name.startswith('.')} if library.is_dir() else {}
+        close = [have[key] for key in get_close_matches(name.lower(), have, n=3, cutoff=0.7)]
+        raise ToolError(f'There is no project {name!r}.', hint=(f'Did you mean {" or ".join(close)}? ' if close else '')
+                        + f'For a new design, file_new with project="{name}" and new_project=true makes the project with the file. studio_projects lists the projects there are.',
+                        corrected=None if close or not re.fullmatch(r'[A-Za-z_]\w*', name) else {'new_project': True})
     return name
+
+
+def _make_project(context: ToolContext, name: str) -> bool:
+    """Make the project unless it is there already: True when this call made it."""
+    from mtstudio.studio.studio_server import create_project
+    if (Path(context.root) / 'User Library' / name).is_dir():
+        return False
+    try:
+        create_project(Path(context.root), name)
+    except (ValueError, OSError) as error:
+        raise ToolError(str(error), hint='Choose another project name: nothing was written.') from error
+    return True
 
 
 def _name(name: str) -> str:
     text = str(name or '').strip()
     if not NAME.match(text):
-        raise ToolError(f'{text!r} is not a file name MT can use.', hint='A class name: a capital letter first, then letters, digits or _ (RackAssembly, Bracket_2).')
+        words = [word for word in re.split(r'[^A-Za-z0-9_]+', text) if word]
+        better = ''.join(word[0].upper() + word[1:] for word in words).lstrip('_0123456789')
+        better = better[:1].upper() + better[1:]
+        raise ToolError(f'{text!r} is not a file name MT can use.', hint='A class name: a capital letter first, then letters, digits or _ (RackAssembly, Bracket_2).',
+                        corrected={'name': better} if NAME.match(better) else None)
     return text
 
 
@@ -136,13 +160,24 @@ def others(context: ToolContext, main) -> list:
 
 
 # ---- the tools ---------------------------------------------------------------------------------------------------------------------
-def _new(context: ToolContext, kind, name, project='', subject=''):
+def _new(context: ToolContext, kind, name, project='', subject='', new_project=False):
     kind = str(kind or '').strip().lower()
     if kind not in KINDS:
         raise ToolError(f'kind is one of {", ".join(KINDS)}.')
     if kind == 'drawing':
         return _new_drawing(context, subject or (context.state['draft'].source_path if context.state.get('draft') is not None else ''), name)
-    name, project = _name(name), _project(context, project)
+    name, project = _name(name), _project(context, project, bool(new_project))
+    if new_project and _make_project(context, project):
+        try:
+            return _new_in(context, kind, name, project)
+        except Exception:      # a refused file leaves no empty project behind
+            from mtstudio.studio.studio_drafts import _remove_empty
+            _remove_empty(Path(context.root) / 'User Library' / project)
+            raise
+    return _new_in(context, kind, name, project)
+
+
+def _new_in(context: ToolContext, kind: str, name: str, project: str):
     from mtstudio.studio.blank_files import home
     try:
         project = home(context.root, project, name)      # a named file is a real one: never inside the blank draft that is open
@@ -342,30 +377,31 @@ def register_tools():
     register(Tool('file.reads', 'Every file a model reads', 'The classes, STEP and picture files, rules and materials a model reads, followed through its '
                   'parts, with what is missing. Use it before a model is shared, or to see which parts an assembly is made of.',
                   (where, Param('drawings', 'boolean', 'Also the drawings and documents that show its parts', False, default=False)),
-                  _reads, returns='{files: [{path, kind, bytes, read_by}], missing, standard}'))
+                  _reads, returns='{files: [{path, kind, bytes, read_by}], missing, standard}', example='file_reads(source_path="User Library/Project/Model.mt")'))
     register(Tool('file.used_in', 'Where a part is used', 'The assemblies, drawings and documents that use a file, and what uses those in turn. Use it before changing a shared part.',
-                  (where,), _used_in, returns='{used_in: [{path, name, kind, project, times}], through}'))
+                  (where,), _used_in, returns='{used_in: [{path, name, kind, project, times}], through}', example='file_used_in(source_path="User Library/Project/Part.mt")'))
     register(Tool('file.copy_design', 'Copy a design', 'Copy an assembly under a new name where the parts you list become new files and the others stay shared with '
                   'the original. A sub-assembly that holds a listed part is copied too. The geometry stays the same.',
-                  (Param('name', 'string', 'The new assembly\'s name; the new parts are named after it'), Param('parts', 'value', 'Paths of the parts that become new files (file_reads lists them); none: only the assembly', False, default=''),
+                  (Param('name', 'string', 'The new assembly\'s name; the new parts are named after it', pattern=NAME.pattern), Param('parts', 'value', 'Paths of the parts that become new files (file_reads lists them); none: only the assembly', False, default=''),
                    where, Param('project', 'string', 'The project the copy goes in; default: the assembly\'s own', False, default='')),
-                  _copy_design, access='propose', returns='{source_path, created, added, shared}'))
+                  _copy_design, access='propose', returns='{source_path, created, added, shared}', example='file_copy_design(name="RackLong", parts=["User Library/Project/Parts/Made/Shelf.mt"], source_path="User Library/Project/Rack.mt")'))
     register(Tool('file.new', 'Make a new file', 'Make a new part, assembly, document or drawing in a project, from the same starter as File > New, and '
                   'open it as the draft (other open files stay open: file_switch goes back). A part goes in the project\'s folder for parts, the first assembly at its top. Use it when the work needs another file: an assembly to '
                   'put parts together, a part of its own, a document. Nothing is overwritten; a proposal that is rejected takes an untouched new file back.',
                   (Param('kind', 'string', 'part, assembly, document or drawing', enum=KINDS),
-                   Param('name', 'string', 'The file and class name, such as RackAssembly (a capital letter first)'),
+                   Param('name', 'string', 'The file and class name, such as RackAssembly (a capital letter first)', pattern=NAME.pattern),
                    Param('project', 'string', 'The project folder under User Library; default: the open draft\'s project', False, default=''),
+                   Param('new_project', 'boolean', 'Make the project too, when it does not exist yet: for a new design that gets a project of its own', False, default=False),
                    Param('subject', 'string', 'For a drawing: the part or assembly it shows; default: the open draft', False, default='')),
-                  _new, access='propose', returns='{source_path, modules, parameters, created, open_files}'))
+                  _new, access='propose', returns='{source_path, modules, parameters, created, open_files}', example='file_new(kind="assembly", name="WatchAssembly", project="Watch", new_project=true)'))
     register(Tool('file.save_as', 'Save as a new file', 'Copy the open draft\'s file under a new name in the same folder and open the copy as the draft, '
                   'with the draft\'s changes moved onto it (keep_changes). The original stays as it is on disk. Use it to start a variant or a second part '
                   'from one that exists.',
-                  (Param('name', 'string', 'The new file and class name'), Param('keep_changes', 'boolean', 'Move the draft\'s changes to the copy (default true)', False, default=True)),
-                  _save_as, access='propose', returns='{source_path, created, from, steps_moved, steps_failed, open_files}'))
+                  (Param('name', 'string', 'The new file and class name', pattern=NAME.pattern), Param('keep_changes', 'boolean', 'Move the draft\'s changes to the copy (default true)', False, default=True)),
+                  _save_as, access='propose', returns='{source_path, created, from, steps_moved, steps_failed, open_files}', example='file_save_as(name="BracketWide")'))
     register(Tool('file.switch', 'Switch to another file', 'Make another file the draft the draft tools act on: one already open (its changes are kept) or '
                   'any model of the library, opened now.', (Param('source_path', 'string', 'The file, such as User Library/Project/Part.mt'),),
-                  _switch, access='propose', returns='{source_path, modules, parameters, open_files}'))
+                  _switch, access='propose', returns='{source_path, modules, parameters, open_files}', example='file_switch(source_path="User Library/Project/Part.mt")'))
     register(Tool('file.close', 'Close a file', 'Close an open file so studio_submit no longer hands it in. A file with changes is closed only with '
                   'discard=true, which throws its changes away; the current file passes to another open one.',
                   (Param('source_path', 'string', 'The open file (default: the current one)', False), Param('discard', 'boolean', 'Throw its changes away', False, default=False)),
@@ -378,8 +414,8 @@ def register_tools():
     register(Tool('file.extract_part', 'Move modules into a part of their own', 'Move modules of the open draft into a new reusable part (in the '
                   'project\'s folder for parts) and put one instance of it where they were, so the part can be used again or placed in an assembly. '
                   'Refused if the geometry would change.',
-                  (Param('modules', 'value', 'The modules to move, as a list or comma separated'), Param('name', 'string', 'The new part\'s class name')),
-                  _extract, access='propose', returns='{created, applied, modules}'))
+                  (Param('modules', 'value', 'The modules to move, as a list or comma separated'), Param('name', 'string', 'The new part\'s class name', pattern=NAME.pattern)),
+                  _extract, access='propose', returns='{created, applied, modules}', example='file_extract_part(modules=["boss", "boss_hole"], name="BossBlock")'))
 
 
 register_tools()

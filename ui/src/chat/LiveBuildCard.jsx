@@ -220,7 +220,7 @@ export default function LiveBuildCard({ live, sourcePath, onStep, onDone, onUndo
     {done && <QualityLine card={state.quality} path={live.path} className="chat-live-facts" />}
     {done && state.documents?.length > 0 && <p className="chat-live-facts"><span>{t('Written:')} {state.documents.map((row, i) => <span key={row.path}>{i > 0 && ', '}<button type="button" className="mtc-link-btn"
       title={t('Open {value}', { value: row.path.split('/').pop() })} onClick={() => window.dispatchEvent(new CustomEvent('mt-open-model', { detail: { path: row.path, created: true } }))}>{row.title}</button></span>)}</span></p>}
-    {done && state.start_new && <p className="chat-live-facts"><span>{t('Goes on in a new {kind} file, {name}', { kind: state.start_new.kind, name: state.start_new.name })}</span></p>}
+    {done && state.start_new && <p className="chat-live-facts"><span>{t('Goes on in a new {kind} file, {name}', { kind: state.start_new.kind, name: state.start_new.name })}</span>{state.start_new.project && <span>{t(state.start_new.new_project ? 'In the new project {project}' : 'In the project {project}', { project: state.start_new.project })}</span>}</p>}
     {done && state.bug_report && <BugReportCard draft={state.bug_report} />}
     {done && state.maker_draft && <MakerDraftCard draft={state.maker_draft} />}
     {done && state.web_pages?.length > 0 && <p className="chat-live-facts chat-live-pages" title={t('The web pages the agent opened for sizes')}><span>{t('Looked up:')} {state.web_pages.map((page, i) => <span key={page.url}>{i > 0 && ', '}<a href={page.url} target="_blank" rel="noreferrer noopener">{page.title || page.url}</a></span>)}</span></p>}

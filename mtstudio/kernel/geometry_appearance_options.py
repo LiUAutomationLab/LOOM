@@ -1,7 +1,7 @@
 """Work package P13: SolidCraft's Manage > Materials and Assemble > Position options (tools/feature_gaps/options_gaps.py).
 
 - AssignMaterial: a custom card from the command: density (kg/m3; 0 keeps the library's), colour ('' keeps the library's) and opacity (1 keeps it)
-- FaceAppearance: opacity, and the colour may name a material (its colour is used: a library entry put on faces)
+- FaceAppearance: finish (polished, brushed metal, sunray brushed, circular brushed; an empty colour then keeps the part's own), opacity, and the colour may name a material (its colour is used: a library entry put on faces)
 - BodyAppearance (new): a colour and an opacity on a whole part or component, the material staying
 - PlaceSolid: axis, a line to turn about instead of the vertical axis through the origin
 """
@@ -62,10 +62,20 @@ def _maps(raw):
     return maps
 
 
+def _face_finish(raw):
+    from mtstudio.kernel.ops.finish import FACE_FINISHES
+    text = str(raw.get('finish') or '').strip().lower()
+    if text and text not in FACE_FINISHES:
+        raise ValueError(f"finish of a face must be one of: {', '.join(FACE_FINISHES)} (or empty)")
+    return text
+
+
 def face_appearance_wrap(impl):
     def run(raw):
-        opacity = _opacity(raw)
+        opacity, finish = _opacity(raw), _face_finish(raw)
         colour = raw.get('colour')
+        if finish and not str(colour or '').strip():   # a finish alone: the face keeps the colour the part has now
+            colour = raw['solid'].get('color') or '#c0c4c8'
         try:
             from mtstudio.kernel.ops.make import colour_hex
             colour_hex(colour)
@@ -73,10 +83,10 @@ def face_appearance_wrap(impl):
             colour = _colour(colour)
         result = impl({**raw, 'colour': colour})
         maps = _maps(raw)
-        if opacity < 1.0 or maps:
+        if opacity < 1.0 or maps or finish:
             records = list(result.get('face_colours') or [])
-            count = len(raw.get('at') or [])
-            result = {**result, 'face_colours': [*records[:len(records) - count], *({**row, 'opacity': opacity, 'maps': maps} for row in records[len(records) - count:])]}
+            count = len(records) - len(raw['solid'].get('face_colours') or [])
+            result = {**result, 'face_colours': [*records[:len(records) - count], *({**row, 'opacity': opacity, 'maps': maps, **({'finish': finish} if finish else {})} for row in records[len(records) - count:])]}
         return result
     return run
 

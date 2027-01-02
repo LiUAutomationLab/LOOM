@@ -31,8 +31,53 @@ KERNEL_OPS = {
 }
 
 
+def face_grain(face):
+    """What the brushing of a face follows, in metres: its middle, the axis through it, the way straight brushing runs (`along`, None on a round
+    face: there it runs round the axis) and the face's size. The middle of a round flat face is that of its outer circle, so holes do not shift it."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepGProp import BRepGProp
+    from OCP.BRepTools import BRepTools
+    from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_SurfaceOfRevolution, GeomAbs_Torus
+    from OCP.GProp import GProp_GProps
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    from mtstudio.kernel.occ_compat import occ_edge
+    xyz = lambda item: [item.X(), item.Y(), item.Z()]
+    surface, props, box = BRepAdaptor_Surface(face), GProp_GProps(), Bnd_Box()
+    BRepGProp.SurfaceProperties_s(face, props)
+    BRepBndLib.AddOptimal_s(face, box, False, False)
+    low, high = box.CornerMin(), box.CornerMax()
+    size, kind, principal = low.Distance(high), surface.GetType(), props.PrincipalProperties()
+    round_faces = {GeomAbs_Cylinder: 'Cylinder', GeomAbs_Cone: 'Cone', GeomAbs_Torus: 'Torus'}
+    if kind in round_faces:
+        axis = getattr(surface, round_faces[kind])().Axis()
+        return {'centre': xyz(axis.Location()), 'axis': xyz(axis.Direction()), 'along': None, 'size': size}
+    if kind == GeomAbs_SurfaceOfRevolution:
+        axis = surface.AxeOfRevolution()
+        return {'centre': xyz(axis.Location()), 'axis': xyz(axis.Direction()), 'along': None, 'size': size}
+    if kind == GeomAbs_Sphere:
+        position = surface.Sphere().Position()
+        return {'centre': xyz(position.Location()), 'axis': xyz(position.Direction()), 'along': None, 'size': size}
+    centre = xyz(props.CentreOfMass())
+    # the least moment of a flat face is about its long direction, the largest about its normal
+    moments = sorted(zip(principal.Moments(), (principal.FirstAxisOfInertia(), principal.SecondAxisOfInertia(), principal.ThirdAxisOfInertia())), key=lambda row: row[0])
+    along, axis = xyz(moments[0][1]), xyz(moments[2][1])
+    if kind == GeomAbs_Plane:
+        axis = xyz(surface.Plane().Axis().Direction())
+        explorer = TopExp_Explorer(BRepTools.OuterWire_s(face), TopAbs_EDGE)
+        while explorer.More():
+            curve = BRepAdaptor_Curve(occ_edge(explorer.Current()))
+            if curve.GetType() == GeomAbs_Circle and abs(curve.LastParameter() - curve.FirstParameter()) > 3.0:
+                centre = xyz(curve.Circle().Location())
+                break
+            explorer.Next()
+    return {'centre': centre, 'axis': axis, 'along': along, 'size': size}
+
+
 def face_tints(mesh):
-    """[[face index in the preview mesh (face_ends order), '#rrggbb']] for a solid with face appearances (Manage > Appearance on a face),
+    """[[face index in the preview mesh (face_ends order), '#rrggbb', texture maps, finish]] (the last two only when given) for a solid with face appearances (Manage > Appearance on a face),
     so the 3D view draws those faces in their own colour. The preview mesh lists faces in TopExp order, skipping faces with no triangles."""
     from OCP.BRep import BRep_Tool
     from OCP.TopAbs import TopAbs_FACE
@@ -64,7 +109,9 @@ def face_tints(mesh):
         colour = next((c for f, c in painted if f.IsSame(face)), None)
         if colour:
             row = [index, colour['colour']]
-            if colour.get('maps'):
-                row.append(colour['maps'])
+            if colour.get('maps') or colour.get('finish'):
+                row.append(colour.get('maps') or {})
+            if colour.get('finish'):   # with the line or centre its brushing follows
+                row.append({'finish': colour['finish'], **face_grain(face)})
             tints.append(row)
     return tints

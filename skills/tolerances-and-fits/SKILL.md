@@ -9,6 +9,9 @@ uses: [working-with-the-designer]
 ---
 # Tolerances and fits
 
+Drawing two parts that meet, and nobody gave the gap? `skill_read tolerances-and-fits` with `reference=starting-sizes`: gaps by how the parts are made,
+seals, gears, with their sources.
+
 Model every size at nominal and tolerance by function. A
 tight tolerance costs at every part made, so each one must name the job it does.
 

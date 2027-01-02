@@ -1,6 +1,7 @@
 // Derived preview reconciliation by public geometry ID, never a modelling store.
 import * as THREE from 'three';
 import { syncDecals } from './decals.js';
+import { faceFinishMaterial } from './faceFinish.js';
 import { GHOST_OPACITY } from './bodyVisibility.js';
 import { getValues } from './settings.js';
 
@@ -204,12 +205,25 @@ export function syncFaceTints(mesh,row){
   mesh.userData.tints=[];mesh.userData.tintKey=key;
   const ends=row.face_ends||[],index=mesh.geometry.index;
   if(!index)return;
-  for(const [face,colour,maps] of row.face_tints||[]){
+  const polished=new Map();   // the polished faces of one colour are one drawing: a part with a hundred of them stays quick
+  for(const [face,colour,maps,look] of row.face_tints||[]){
     const start=face===0?0:ends[face-1],end=ends[face];
     if(!(end>start))continue;
+    if(look?.finish==='polished'&&!Object.keys(maps||{}).length){
+      if(!polished.has(colour))polished.set(colour,{look,parts:[]});
+      polished.get(colour).parts.push(index.array.subarray(start*3,end*3));continue;
+    }
+    add(index.array.slice(start*3,end*3),colour,maps,look);
+  }
+  for(const [colour,{look,parts}] of polished){
+    const all=new index.array.constructor(parts.reduce((sum,part)=>sum+part.length,0));let at=0;
+    for(const part of parts){all.set(part,at);at+=part.length;}
+    add(all,colour,null,look);
+  }
+  function add(corners,colour,maps,look){
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',mesh.geometry.attributes.position);geometry.setAttribute('normal',mesh.geometry.attributes.normal);
-    geometry.setIndex(new THREE.BufferAttribute(index.array.slice(start*3,end*3),1));
-    const tint=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:new THREE.Color(colour),side:THREE.DoubleSide,roughness:.6,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+    geometry.setIndex(new THREE.BufferAttribute(corners,1));
+    const tint=new THREE.Mesh(geometry,look?.finish?faceFinishMaterial(colour,look):new THREE.MeshStandardMaterial({color:new THREE.Color(colour),side:THREE.DoubleSide,roughness:.6,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
     syncMaps(tint, maps);
     tint.raycast=()=>{};tint.renderOrder=2;mesh.add(tint);mesh.userData.tints.push(tint);
   }

@@ -107,7 +107,7 @@ class DocumentServer:
                 if tools.REGISTRY[key].access in self.allow and key.partition('.')[0] in self.groups]
 
     def listing(self) -> list[dict]:
-        return [{'name': tool.id.replace('.', '_'), 'title': tool.label, 'description': f'{tool.description} (access: {tool.access})', 'inputSchema': _schema(tool),
+        return [{'name': tool.id.replace('.', '_'), 'title': tool.label, 'description': f'{tool.description}{" Example: " + tool.example if tool.example else ""} (access: {tool.access})', 'inputSchema': _schema(tool),
                  'annotations': _annotations(tool)} for tool in self.offered()]
 
     # ----- the protocol -----
@@ -194,6 +194,8 @@ STUDIO_INSTRUCTIONS = ('LOOM, a parametric CAD app whose models are written in t
                        'START with studio_task (the model and your task in a sentence): it gives what Studio\'s own agents are handed before they start, '
                        'the brief your hand-in is measured against, the skill for the task with a worked example that builds, how to build (the tools in order) '
                        'and the project\'s drawing as a picture. Follow that skill: it decides how the part is built. '
+                       'A new design has no model yet: make it first with file_new (project: its name, new_project true makes that project), then call studio_task on it. '
+                       'If the person wants to go on with earlier work, studio_continue lists what was not handed in and takes it up. '
                        'Find models with studio_projects, read one with studio_read_mt, see it with studio_build and studio_screenshot. '
                        'To change one: draft_open it (its answer says whether the file is a part, an assembly or a document and names the skills for that: read those first), then for a part from nothing the one-step part tools (part_sketch, part_extrude, part_cut, part_join, part_pattern, '
                        'part_mirror, and part_component to make bodies a part of an assembly), for an assembly the one-step assembly tools (assembly_attach moves a part onto a face of another and '
@@ -208,8 +210,8 @@ STUDIO_INSTRUCTIONS = ('LOOM, a parametric CAD app whose models are written in t
                        'draft_validate (a part from a drawing) and studio_screenshot, and hand in with studio_submit (with the name of your model, so a person can tell proposals from several agents apart). A person then reviews it in Studio '
                        '(Orchestrate > Proposals) and decides. The person can watch your work live there: give a tool call a short `note` when you '
                        'start something new, so they can follow why.')
-NOTE_HELP = ('Optional: one short line on what you are doing and why ("reading the Sketch inputs before the base outline"). '
-             'It is shown live to the person watching in Studio, between your tool calls.')
+CHECK_NOTE = 'A check, not a failed call: error says what was found, hint what to do. Nothing was saved or handed in yet.'
+NOTE_HELP = 'Optional: one short line on what you are doing and why, shown live to the person.'      # repeated in every tool, so kept short
 RESOURCES = {   # read-only text an outside assistant may read as context: the feature registry's map and what it still lacks
     'registry://map': ('Capability map', 'What LOOM can do, grouped (the feature registry).', 'docs/feature_registry/CAPABILITY_MAP.md'),
     'registry://coverage': ('Registry coverage', 'What the feature records still lack.', 'docs/feature_registry/COVERAGE.md'),
@@ -408,7 +410,7 @@ class StudioServer(DocumentServer):
         if outside_agent.project_of(named):   # a call about a model of a project goes in that project's log (one MCP session may serve many runs)
             log.located(outside_agent.project_of(named), named)
         index = log.call(tool.id, arguments, note)
-        envelope = self._call_tool(tool, arguments)
+        envelope = self._helped(tool, arguments, self._call_tool(tool, arguments))
         if tool.id == 'draft.open' and envelope['ok']:
             draft = self.context.state.get('draft')
             if draft is not None:
@@ -417,6 +419,21 @@ class StudioServer(DocumentServer):
         if tool.id == 'studio.submit' and envelope['ok'] and isinstance(envelope.get('data'), dict) and envelope['data'].get('run'):
             log.hand_in({'project': envelope['data'].get('project'), 'id': envelope['data']['run']})
         return self._reply(identifier, envelope)
+
+    def _helped(self, tool, arguments: dict, envelope: dict) -> dict:
+        """An outside agent that gets nowhere is told what it tried and what to do instead, as an agent in the Chat is (unstick.py). It is never stopped: its loop is its own."""
+        from mtstudio.harness import unstick
+        waiting = tool.access == 'read' and envelope['ok'] or 'has not answered yet' in str(envelope.get('error') or '')      # reading again, or waiting for the person, is not being stuck
+        if waiting:
+            return envelope
+        state, draft = self.context.state.setdefault('helped', unstick.fresh()), self.context.state.get('draft')
+        unstick.note(state, tool.id, arguments, envelope['ok'], envelope.get('error') or '', getattr(draft, 'revision', None), envelope['ok'] and tool.access == 'propose')
+        if why := unstick.reason(state):
+            said, over = unstick.help_on(state, why, self.context)
+            envelope['help'] = said.replace('Stop now and reply with what blocks you.', 'Stop here: tell the person in your own chat what blocks you, and ask how to go on.')
+            if over:
+                state.update(unstick.fresh())
+        return envelope
 
     def _call_tool(self, tool, arguments: dict) -> dict:
         from mtstudio.harness import outside_agent
@@ -450,11 +467,14 @@ class StudioServer(DocumentServer):
             image = data['image']
             content.append({'type': 'image', 'data': image['base64'], 'mimeType': image.get('mime', 'image/png')})
             envelope = {**envelope, 'data': {key: value for key, value in data.items() if key != 'image'}}
+        check = bool(envelope.get('steer'))      # the design was looked at and the work goes on (two parts collide): no error, or a client stops its script there
+        if check:
+            envelope = {**envelope, 'note': CHECK_NOTE}
         text = json.dumps(envelope, ensure_ascii=False, default=str)
         if len(text) > MAX_TEXT:
             envelope = {**envelope, 'data': None, 'sources': [], 'ok': False, 'error': f'The answer is {len(text):,} characters, more than this server sends in one reply. Ask for less.'}
             text, content = json.dumps(envelope, ensure_ascii=False), []
-        return self._result(identifier, {'content': content + [{'type': 'text', 'text': text}], 'isError': not envelope['ok']})
+        return self._result(identifier, {'content': content + [{'type': 'text', 'text': text}], 'isError': not envelope['ok'] and not check})
 
     def _text(self, identifier, envelope: dict, *, error: bool) -> dict:
         return self._result(identifier, {'content': [{'type': 'text', 'text': json.dumps(envelope, ensure_ascii=False)}], 'isError': error})
@@ -488,12 +508,17 @@ class HttpSessions:
             self._sweep()
             identifier = secrets.token_urlsafe(18)
             server = StudioServer(self.root, allow=('read', 'propose'), settings_root=self.root, groups=groups or None)   # ?groups=studio,draft: a leaner tool list (TL-009)
+            server.context.state['session_id'] = identifier
             self.sessions[identifier] = (server, threading.Lock(), now)
             return identifier, server, self.sessions[identifier][1]
 
     def _find(self, identifier):
         import time
+        from mtstudio.harness import unfinished
         with self.guard:
+            if self._kept(identifier) is not None and unfinished.taken(self.root, identifier):      # another session went on with its work (studio_continue)
+                self._end(identifier, self.sessions.pop(identifier, None))
+                return None
             entry = self.sessions.get(identifier or '')
             if entry is None:
                 entry = self._restore(identifier)   # the Studio restarted (an update) while an agent worked: its draft comes back
@@ -507,29 +532,38 @@ class HttpSessions:
     KEPT = ('client_name', 'trace', 'seen', 'size_sources', 'drawing_task', 'validated', 'bindings', 'live_key', 'created', 'handed_in')
 
     def _end(self, identifier, entry) -> None:
-        """A session is over: files it made and never handed in go (outside_agent.drop_unclaimed), and its kept copy with them (TL-003)."""
-        from mtstudio.harness import outside_agent
-        if entry is not None:
-            try:
-                outside_agent.drop_unclaimed(self.root, entry[0].context.state)
-            except Exception:   # noqa: BLE001  cleaning up never fails a request
-                pass
+        """A session is over: files it made and never handed in go (outside_agent.drop_unclaimed), and its kept copy with them (TL-003). What it
+        had is put away first (unfinished.py), so closing an agent's app loses nothing."""
+        from mtstudio.harness import unfinished
         path = self._kept(identifier)
+        if entry is not None and not (path is not None and unfinished.taken(self.root, identifier)):
+            self._clear(entry[0].context.state)
         if path is not None:
             path.unlink(missing_ok=True)
+
+    def _clear(self, state: dict, record: dict | None = None) -> bool:
+        """Put the unfinished work away, then take its files out of the project. Work that could not be put away stays where it is."""
+        from mtstudio.harness import outside_agent, outside_questions, unfinished
+        try:
+            outside_questions.drop(state)
+            unfinished.put_away(self.root, state, record)
+            outside_agent.drop_unclaimed(self.root, state)
+        except Exception as error:   # noqa: BLE001  cleaning up never fails a request
+            print(f'Unfinished work of an outside agent was not put away: {error}', file=sys.stderr)
+            return False
+        return True
 
     def _sweep(self) -> None:
         """Kept sessions of an earlier Studio that were never taken up again: once past IDLE, their unclaimed files go too."""
         import time
-        from mtstudio.harness import outside_agent
         folder = self.root / '.mcp-sessions'
         for path in folder.glob('*.json') if folder.is_dir() else []:
             try:
                 if time.time() - path.stat().st_mtime <= self.IDLE or path.stem in self.sessions:
                     continue
-                state = (json.loads(path.read_text(encoding='utf-8')).get('state') or {})
-                outside_agent.drop_unclaimed(self.root, state)
-                path.unlink(missing_ok=True)
+                record = json.loads(path.read_text(encoding='utf-8'))
+                if record.get('taken') or self._clear(record.get('state') or {}, record):
+                    path.unlink(missing_ok=True)
             except (OSError, ValueError, AttributeError):
                 continue
 
@@ -544,10 +578,10 @@ class HttpSessions:
         if path is None:
             return
         state = server.context.state
-        draft = state.get('draft')
-        record = {'state': {key: state[key] for key in self.KEPT if key in state},
-                  'draft': {'kind': getattr(draft, 'kind', 'model'), 'source_path': draft.source_path, 'base': draft.base,
-                            'script': [{key: step[key] for key in ('command', 'params', 'summary') if key in step} for step in draft.script]} if draft is not None else None}
+        from mtstudio.harness import unfinished
+        if unfinished.taken(self.root, identifier):
+            return
+        record = {'state': {key: state[key] for key in self.KEPT if key in state}, **unfinished.freeze(state)}
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             temporary = path.with_suffix('.tmp')
@@ -566,19 +600,13 @@ class HttpSessions:
             record = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
             return None
+        if record.get('taken'):
+            return None
         server = StudioServer(self.root, allow=('read', 'propose'), settings_root=self.root)
         server.context.state.update(record.get('state') or {})
-        kept = record.get('draft')
-        if kept:
-            from mtstudio.harness.draft import Draft
-            from mtstudio.harness.drawing_draft import DrawingDraft
-            cls = DrawingDraft if kept.get('kind') == 'drawing' else Draft
-            try:
-                draft, failed = cls.replay(self.root, kept['source_path'], kept['base'], kept['script'])
-            except (OSError, ValueError, KeyError):
-                draft, failed = None, True
-            if draft is not None and not failed:
-                server.context.state['draft'] = draft
+        server.context.state['session_id'] = identifier
+        from mtstudio.harness import unfinished
+        unfinished.thaw(self.root, server.context.state, record)
         return server, threading.Lock(), time.monotonic()
 
     def close(self, identifier) -> bool:

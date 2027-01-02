@@ -14,6 +14,7 @@ built over the first, and a document could not be made at all. Three tools, only
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from mtstudio.harness.tools import Param, Tool, ToolContext, ToolError, register, result, source
 
@@ -28,7 +29,8 @@ RULE = ('\n\nFirst decide what the person asks for: a part (one solid piece, how
         'the open file is the one to work in, call file_kind when its kind is not right yet; if it already holds another model, leave that '
         'alone and call file_start_new. A document: write it with document_write; the open model stays as it is. A change to the open model '
         'or a question needs none of these. An open file called Untitled is a blank draft in no project yet: say what it is with file_kind and '
-        'give it a name; it is put in the project under that name when you are done. When the words fit two kinds and it matters, ask with ask_person.')
+        'give it a name; it is put in the project under that name when you are done. When the person wants it in another project, or in one of its own, give '
+        'project to file_kind (a blank draft) or file_start_new, with new_project=true for one that is not there yet. When the words fit two kinds and it matters, ask with ask_person.')
 
 
 def grant(context: ToolContext) -> tuple:
@@ -109,24 +111,55 @@ def _is_model(draft) -> bool:
     return getattr(draft, 'kind', 'model') == 'model' and role_of(draft.source) != 'Document'
 
 
-def _filed(context: ToolContext, draft, kind: str, name) -> dict:
+def _into(context: ToolContext, project, new_project) -> dict:
+    """The project the person wants the file in: one that is there, or a new one. {} when none was named. Nothing is made here."""
+    from mtstudio.harness import file_tools
+    from mtstudio.studio.blank_files import reserved
+    from mtstudio.studio.studio_server import project_folder
+    name = str(project or '').strip()
+    if not name:
+        if new_project:
+            raise ToolError('Say what the new project is called.', hint='project="Watch", new_project=true.')
+        return {}
+    name = file_tools._project(context, name, bool(new_project), pinned=False)
+    there = (Path(context.root) / 'User Library' / name).is_dir()
+    if reserved(name):
+        raise ToolError(f'{name} is what a blank draft is called, not a project.', hint='Give the project a name of its own.')
+    if not there:
+        try:
+            project_folder(Path(context.root), name, existing=False)
+        except ValueError as error:
+            raise ToolError(str(error), hint='Choose another project name: nothing was written.') from error
+    return {'project': name, **({} if there else {'new_project': True})}
+
+
+def _filed(context: ToolContext, draft, kind: str, name, into: dict) -> dict:
     """A blank draft (blank_files.py) becomes a real file once its kind is said. Its window does that when the run ends: until then the run works on it."""
     from mtstudio.harness.file_tools import _name
     from mtstudio.studio.blank_files import draft_of, reserved
-    if not draft_of(context.root, draft.source_path):
+    blank = draft_of(context.root, draft.source_path)
+    if not blank:
+        if into and into['project'] != _project(context):
+            raise ToolError(f'The open file is in the project {_project(context)} already, so it stays there.',
+                            hint=f'file_start_new(kind="{kind}", name="...", project="{into["project"]}"{", new_project=true" if into.get("new_project") else ""}) goes on in a new file of that project.')
         return {}
     called = _name(name) if str(name or '').strip() else (context.state.get('filed') or {}).get('name') or ''
     if reserved(called):
         raise ToolError(f'{called} is what a blank file is called.', hint='Name it after what it is, such as WallHook.')
+    if into:      # made now: the parts a product gets while it is built go there too (blank_files.home)
+        from mtstudio.harness.file_tools import _make_project
+        from mtstudio.studio.blank_files import _remember
+        _make_project(context, into['project'])
+        _remember(Path(context.root).resolve(), blank, into['project'])
     context.state['filed'] = {'kind': kind, 'name': called}
-    return {'filed_as': called or 'a name from the request'}
+    return {'filed_as': called or 'a name from the request', **into}
 
 
-def _kind(context: ToolContext, kind: str, name: str = '') -> dict:
+def _kind(context: ToolContext, kind: str, name: str = '', project: str = '', new_project: bool = False) -> dict:
     draft = _open(context)
     if not _is_model(draft):
         raise ToolError('The open file is a document, and stays one.', hint=f'file_start_new(kind="{kind}", name="...") opens a new file for it.')
-    filed = _filed(context, draft, kind, name)
+    filed = _filed(context, draft, kind, name, _into(context, project, new_project))
     was = role_of(draft.source)
     if was != ROLES[kind]:
         try:
@@ -138,15 +171,18 @@ def _kind(context: ToolContext, kind: str, name: str = '') -> dict:
     return result({'kind': kind, 'was': was or 'not said', 'changed': was != ROLES[kind], **filed, **pointer(context, kind), 'next': note}, [source('model', draft.source_path)])
 
 
-def _start_new(context: ToolContext, kind: str, name: str) -> dict:
+def _start_new(context: ToolContext, kind: str, name: str, project: str = '', new_project: bool = False) -> dict:
     from mtstudio.harness import design_agent
     from mtstudio.harness.file_tools import _name
     draft = _open(context)
     if draft.script:
         raise ToolError('You have changed the open file already, so the build stays here.', hint='Take your changes back with draft_undo first if they belong in another file.')
-    if _is_model(draft) and design_agent._empty(draft):
+    into = _into(context, project, new_project)
+    if into.get('project') == _project(context):
+        into = {}
+    if _is_model(draft) and design_agent._empty(draft) and not into:
         raise ToolError('The open file is empty: build here.', hint=f'file_kind(kind="{kind}") sets what it is.')
-    context.state['start_new'] = {'kind': kind, 'name': _name(name)}
+    context.state['start_new'] = {'kind': kind, 'name': _name(name), **into}
     return result({**context.state['start_new'], 'next': 'The new file opens in the person\'s window when you stop, and the build goes on there with the same request. '
                    'Make no more calls: reply with one short sentence that says it goes in a new file.'})
 
@@ -206,12 +242,14 @@ EXAMPLE = ('MT BracketSpec { descriptor { role Document; id "BR-SPEC-1"; title "
 
 def register_tools() -> None:
     kind = Param('kind', 'string', 'part or assembly', enum=tuple(ROLES))
+    PLACE = (Param('project', 'string', 'Only for another project, or a new one', False, default=''),
+             Param('new_project', 'boolean', 'The project is new', False, default=False))
     register(Tool('file.kind', 'Set the kind of this file', 'Say what the open file is: a part (one solid piece) or an assembly (separate pieces that fit, fasten or '
                   'move together). Call it before the first feature when the kind is not right yet. The label above the person\'s code follows it.',
-                  (kind, Param('name', 'string', 'Only for a blank file called Untitled: the name it gets, such as WallHook (a capital letter first)', required=False)), _kind, access='screen', returns='{kind, was, changed, skills, next}', example='file_kind(kind="assembly")'))
+                  (kind, Param('name', 'string', 'Only for a blank file called Untitled: the name it gets, such as WallHook (a capital letter first)', required=False), *PLACE), _kind, access='screen', returns='{kind, was, changed, skills, next}', example='file_kind(kind="assembly")'))
     register(Tool('file.start_new', 'Build it in a new file', 'The person asks for a new part or assembly and the open file already holds a different model (or is a document): '
                   'a new file of that kind opens in their window and the build goes on there. The open file is left alone. Not for a change to the open model.',
-                  (kind, Param('name', 'string', 'The new file and class name, such as WallHook (a capital letter first)')), _start_new, access='screen',
+                  (kind, Param('name', 'string', 'The new file and class name, such as WallHook (a capital letter first)'), *PLACE), _start_new, access='screen',
                   returns='{kind, name, next}', example='file_start_new(kind="part", name="WallHook")'))
     register(Tool('document.write', 'Write a document', 'Write a document of this project (a specification, a report, instructions, a table of values) as MT text, and save it '
                   'under Documents. The open model is not touched. A file that exists is never replaced, except one you wrote in this build (send it again to correct it). '

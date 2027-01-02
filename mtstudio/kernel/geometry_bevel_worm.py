@@ -8,12 +8,7 @@ from __future__ import annotations
 
 import math
 
-from mtstudio.kernel.geometry_gears import ISO_54, _frame, _turned, _values, half_angle, least_shift
-
-
-def _module_words(module):
-    mm = 1000 * module
-    return [] if any(abs(mm - item) < 1e-9 for item in ISO_54) else [f'Module {mm:g} is not in ISO 54: the nearest standard one is {min(ISO_54, key=lambda item: abs(item - mm)):g}']
+from mtstudio.kernel.geometry_gears import _frame, _turned, _values, half_angle, least_shift, module_words
 
 
 def _made(spec, properties, material, said):
@@ -48,7 +43,7 @@ def op_bevel_gears(raw):
     cone = module * teeth[0] / 2 / math.sin(lean[0])
     if width >= 0.6 * cone:
         raise ValueError(f'The face is too wide: the teeth run to a point {1000 * cone:.4g} mm from their outside. Usual is a third of that, {1000 * cone / 3:.3g} mm')
-    said = _module_words(module)
+    said = module_words(module)
     if width > cone / 3 + 1e-9:
         said.append(f'The face is wider than a third of the cone distance ({1000 * cone / 3:.3g} mm): the inner ends of the teeth get thin')
     for z, d in zip(teeth, lean):
@@ -178,7 +173,7 @@ def op_worm_gear(raw):
         raise ValueError('The worm is too steep: take a larger worm diameter or fewer starts')
     if width > 0.8 * diameter:
         raise ValueError(f'The wheel is too wide for this worm: give {800 * diameter:.3g} mm or less')
-    said = _module_words(module)
+    said = module_words(module)
     reach = 2 * module * math.sqrt(teeth + 1)      # the chord of the wheel's tip circle on the worm's pitch line
     if length < reach - 1e-9:
         said.append(f'The worm is shorter than the teeth it meets: {1000 * reach:.3g} mm or more')

@@ -116,7 +116,7 @@ def register_tools():
     from mtstudio.harness.tools import Param, Tool, register as register_tool
     register_tool(Tool('drawing.try_edit', 'Try sheet settings', 'Try sheet settings (size, scale, spacing, projection, hidden lines, orientation) on a copy of a drawing and see the redraw test and the layout score before and after. Nothing is saved.',
                        (Param('source_path', 'string', 'The drawing, such as User Library/Project/Drawings/Name.mt'), Param('key', 'string', 'The setting: size, orientation, projection, scale, spacing, hidden or iso'), Param('value', 'string', 'Its value, such as A3, 1:2 or 1.4')),
-                       _try_edit, access='propose', returns='{before, after, layout_better, redraw_holds, edited_source}'))
+                       _try_edit, access='propose', returns='{before, after, layout_better, redraw_holds, edited_source}', example='drawing_try_edit(source_path="User Library/Project/Drawings/Sheet.mt", key="scale", value="1:2")'))
 
 
 register_drawing()

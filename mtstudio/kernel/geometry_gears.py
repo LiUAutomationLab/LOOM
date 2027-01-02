@@ -11,6 +11,14 @@ import math
 ISO_54 = (0.5, 0.6, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 1.125, 1.375, 1.75, 2.25, 2.75, 3.5, 4.5, 5.5, 7, 9, 11, 14, 18)      # modules, series 1 then 2
 
 
+def module_words(module) -> list[str]:
+    """What to say of a module that is in no series. Under 0.5 nothing: ISO 54 is for general and heavy engineering, and a watch's 0.2 was told to become 0.5 (2027-01-02)."""
+    mm = 1000 * module
+    if mm < min(ISO_54) - 1e-9 or any(abs(mm - item) < 1e-9 for item in ISO_54):
+        return []
+    return [f'Module {mm:g} is not in ISO 54: the nearest standard one is {min(ISO_54, key=lambda item: abs(item - mm)):g}']
+
+
 def involute(angle):
     return math.tan(angle) - angle
 
@@ -117,6 +125,11 @@ def _turned(along, way, angle):
     return [math.cos(angle) * a + math.sin(angle) * b for a, b in zip(along, side)]
 
 
+def tip_width(circles, pressure) -> float:
+    """How wide a tooth is at its tip, in metres; 0 or less when it comes to a point."""
+    return 2 * circles['tip'] * half_angle(circles, pressure, circles['tip'])
+
+
 def _gear(module, teeth, pressure, shift, play, width, bore, origin, way, along, material):
     from mtstudio.kernel.geometry_kernel import native_solid, op_assign_material
     circles = sizes(module, teeth, pressure, shift, play)
@@ -130,9 +143,12 @@ def _gear(module, teeth, pressure, shift, play, width, bore, origin, way, along,
                            **({'Profile shift': f'{shift:g}'} if shift else {})}
     said = []
     if shift < least_shift(teeth, pressure) - 1e-9:
-        said.append(f'A gear with {teeth} teeth is cut away at the foot of its teeth: give a profile shift of {least_shift(teeth, pressure):.2f} or more, or take more teeth')
-    if not any(abs(mm - item) < 1e-9 for item in ISO_54):
-        said.append(f'Module {mm:g} is not in ISO 54: the nearest standard one is {min(ISO_54, key=lambda item: abs(item - mm)):g}')
+        said.append(f'A gear with {teeth} teeth is cut away at the foot of its teeth: give a profile shift of {least_shift(teeth, pressure):.2f} or more, or take more teeth. '
+                    f'A shifted gear stands further from its partner, up to {mm * least_shift(teeth, pressure):.3g} mm here: move one of the two as well, or they jam (GearPair gives the distance)')
+    said += module_words(module)
+    tip = tip_width(circles, pressure)
+    if tip < 0.2 * module:
+        said.append(f'The teeth end {1000 * tip:.3g} mm wide at the tip, under a fifth of the module: they wear or break there. Take less profile shift, or more teeth')
     solid = op_assign_material({'solid': solid, 'material': str(material or 'Steel')})
     return {**solid, 'warnings': said} if said else solid
 

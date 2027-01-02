@@ -22,7 +22,7 @@ import re
 import time
 from pathlib import Path
 
-from mtstudio.harness import calc_tools, runs
+from mtstudio.harness import calc_tools, gear_trains, runs
 from mtstudio.harness.draft import Draft
 from mtstudio.harness.tools import Param, Tool, ToolContext, ToolError, register, result, source
 from mtstudio.studio import project_places
@@ -36,6 +36,7 @@ FIT_SECONDS = 25.0      # the longest the gaps between joined parts may take
 GAP_MM = 1.0            # parts that join and stand further apart than this do not touch
 YES = 'Build it like this'
 NO = 'Stop here, I want to change it'
+MEND, KEEP = 'No, mend it', 'Yes, leave it so'
 MOVES = re.compile(r'\b(turn|rotat|hing|pivot|swivel|slid|telescop|roll|spin|swing|mov)', re.I)      # joins that leave a motion
 WORD = re.compile(r'^[a-z][A-Za-z0-9_]*$')
 TYPES = {calc_tools.LENGTH: 'Length', calc_tools.ANGLE: 'Angle'}
@@ -174,6 +175,7 @@ def view(root, home, plan: dict, working='') -> dict:
         placed = used.count(_class(root, project, row['name']))
         rows.append({**{key: row.get(key) for key in ('name', 'what', 'has', 'group', 'existing')}, **({'form': True} if row.get('form') else {}), **({'made': PROCESSES[row['made']][0]} if row.get('made') in PROCESSES else {}), 'count': max(1, len(row.get('at') or [])), 'placed': placed,
                      'size': (plan.get('built') or {}).get(row['name'], {}).get('size', ''),
+                     **({'left_out': said} if (said := (plan.get('built') or {}).get(row['name'], {}).get('left_out')) else {}),      # why it was saved with a fault
                      'path': _path(root, project, row['name']), 'state': 'building' if row['name'] in working else 'done' if there and (placed or row.get('form')) else 'built' if there else 'to build'})
     return {'product': plan['product'], 'approved': bool(plan.get('approved')), 'parts': rows, 'sizes': [{key: row[key] for key in ('name', 'text')} for row in plan['sizes']],
             'places': [{'name': row['name'], 'text': row['text']} for row in plan['places']], 'joins': plan['joins'], 'checks': plan['checks'],
@@ -183,7 +185,22 @@ def view(root, home, plan: dict, working='') -> dict:
 def left(root, home) -> list[str]:
     """The parts of an agreed plan that are not in the assembly yet, in build order."""
     plan = load(root, home.source_path)
-    return [row['name'] for row in view(root, home, plan)['parts'] if row['state'] != 'done'] if plan and plan.get('approved') else []
+    later = (plan or {}).get('aside') or {}
+    return sorted((row['name'] for row in view(root, home, plan)['parts'] if row['state'] != 'done'), key=lambda name: name in later) if plan and plan.get('approved') else []      # what was set aside comes last
+
+
+def set_aside(context: ToolContext, why: str) -> str:
+    """The open part is left for now, with its steps kept in the plan, so one part nobody gets right does not stop the other twenty. -> the part to go on with,
+    or '' (and nothing done) when there is no other, or the others wait for this one."""
+    plan, home, name = _plan(context), _home(context), open_part(context)
+    later = plan.get('aside') or {}
+    others = [other for other in left(context.root, home) if other != name and other not in later and name not in (_row(plan, other).get('cut_from') or [])]
+    if not name or not others:
+        return ''
+    with changing(context.root, home.source_path) as plan:
+        plan.setdefault('aside', {})[name] = str(why)[:300]
+    close(context)
+    return others[0]
 
 
 # ---- reading a plan ------------------------------------------------------------------------------------------------------------------
@@ -458,8 +475,11 @@ def _read_joins(given, parts: list[dict], notes: list) -> list[dict]:
             notes.append(f'Join "{text[:80]}" {seen}. ' + ('Write one line for each two of them' if ends[2:] else 'It needs two, spelled as in parts') + ': Wheel turns on Axle.'
                           + ('' if ends[2:] or any(fault.startswith('Join ') and 'The parts are' in fault for fault in notes) else f' The parts are {", ".join(names.values())}.'))
             continue
+        teeth = gear_trains.teeth_in(text, ends) if gear_trains.MESHES.search(text) else None
+        if teeth:      # "Pinion (12) meshes with Wheel (36)"
+            text = re.sub(r'\(?\b\d+\s*(?:t\b|teeth)?\)?', ' ', text, flags=re.I)
         how = re.sub(r'\s+', ' ', re.sub(rf'\b({re.escape(ends[0])}|{re.escape(ends[1])})\b', ' ', text, flags=re.I)).strip(' :,-')
-        rows.append({'part': ends[0], 'how': how[:80] or 'on', 'to': ends[1]})
+        rows.append({'part': ends[0], 'how': how[:80] or 'on', 'to': ends[1], **({'teeth': teeth} if teeth else {})})
     return rows
 
 
@@ -546,7 +566,8 @@ def _sources_read(context: ToolContext) -> list[dict]:
     return out[:12]
 
 
-def _make(context: ToolContext, product='', parts=(), sizes=(), places=(), joins=(), checks=(), questions=(), assumed=(), use=''):
+def _make(context: ToolContext, product='', parts=(), sizes=(), places=(), joins=(), checks=(), questions=(), assumed=(), use='', motion=()):
+    given = {'motion': motion, 'product': product, 'parts': parts, 'sizes': sizes, 'places': places, 'joins': joins, 'checks': checks, 'questions': questions, 'assumed': assumed, 'use': use}
     if open_part(context):
         raise ToolError(f'The part {open_part(context)} is open.', hint='product_finish first, then change the plan.')
     team = context.state.get('team')
@@ -564,6 +585,11 @@ def _make(context: ToolContext, product='', parts=(), sizes=(), places=(), joins
         faults.append(f'{Path(home.source_path).stem} is the assembly itself: give the part another name.')
     join_rows = _read_joins(joins, rows, loose := [])
     check_rows = _read_checks(checks, names, unread := [])
+    wrong, proved = gear_trains.turning(join_rows, _lines(motion), {row['name'].lower(): row['name'] for row in rows})
+    faults += wrong      # a train that gives another ratio, or turns the hour hand backwards, is a fault of the plan: found after the gears were drawn it costs them all
+    notes += proved
+    if not _lines(motion) and sum(bool(gear_trains.MESHES.search(row['how'])) for row in join_rows) > 1:
+        notes.append(f'Gears mesh in this plan and it does not say what has to turn how. Give the teeth in joins ("Pinion (12) meshes with Wheel (36)") and the motion, {gear_trains.MOTION_FORM}: the ratio and the direction are then checked before anything is drawn.')
     stood = {spot for row in rows for spot in row['at']}
     idle = [row['name'] for row in place_rows if row['name'] not in stood]
     unplaced = [row['name'] for row in rows if not row['at'] and not row.get('form') and not row.get('cut_from') and not row.get('existing')]
@@ -604,21 +630,26 @@ def _make(context: ToolContext, product='', parts=(), sizes=(), places=(), joins
     if apart and not asked:
         raise ToolError('What was asked for does not agree with itself: ' + '; '.join(f'{row["text"]}: {row["one"]} against {row["other"]}' for row in apart) + '.',
                         hint='If you misread it, correct the sizes. If the request itself says both, put it to the person in questions, with the choices.')
-    ask = context.state.get('ask_person')
+    ask = _asker(context, again='Call product_state() to wait for the answer.')
+    asked += [] if earlier or context.state.get('product_works') else _what_works(context, product, use, asked)
     if asked and ask is not None and not context.state.get('product_asked'):
-        context.state['product_asked'] = True
-        said = ask(asked)
+        context.state['product_pending'] = given      # product_state waits with these words: an outside agent need not write the plan again
+        said = ask(asked[:3])
+        context.state.update(product_asked=True, product_works=True)
+        context.state.pop('product_pending', None)
         if said is not None:
             return result({'agreed': False, 'answers': said, 'next': 'Put these answers into the plan and send the whole plan again, without the questions.'}, [source('model', home.source_path)])
     plan = {'product': ' '.join(str(product or Path(home.source_path).stem).split())[:120], 'approved': False, 'parts': rows, 'sizes': size_rows, 'places': place_rows, 'joins': join_rows,
-            'checks': check_rows, 'use': ' '.join(str(use or '').split())[:500], 'assumed': [text[:200] for text in _lines(assumed)][:12] + [f'{row["text"]}: {row["one"]} against {row["other"]}, not settled' for row in apart],
+            'checks': check_rows, **({'motion': _lines(motion)[:12]} if _lines(motion) else {}), 'use': ' '.join(str(use or '').split())[:500], 'assumed': [text[:200] for text in _lines(assumed)][:12] + [f'{row["text"]}: {row["one"]} against {row["other"]}, not settled' for row in apart],
             'built': (earlier or {}).get('built') or {}, 'sources': _sources_read(context) or (earlier or {}).get('sources') or []}
     _keep(context, plan)
     same = bool(earlier and earlier.get('approved') and {row['name'] for row in earlier['parts']} == {row['name'] for row in rows})   # agreed already: a size or a note changed
     real = [row for row in rows if not row['form']]
     count = sum(max(1, len(row['at'])) for row in real)
     if ask is not None and not same:
-        said = ask([{'text': f'This is the plan for {plan["product"]}: {len(real)} different parts, {count} in all, each in its own file{", cut from one shared outer shape" if len(real) < len(rows) else ""}. Build it?', 'options': [YES, NO]}])
+        context.state['product_pending'] = given
+        said = ask([{'text': f'This is the plan for {plan["product"]}: {len(real)} different parts, {count} in all, each in its own file{", cut from one shared outer shape" if len(real) < len(rows) else ""}. Build it?', 'options': [YES, NO]}], view(context.root, home, plan))
+        context.state.pop('product_pending', None)
         if said is not None and YES.lower() not in said.lower():
             return result({'agreed': False, 'answers': said, 'next': 'The person did not agree to this plan. If they said what to change, change it and send the whole plan again; '
                            'if they only stopped it, make no more calls and ask in one sentence what they want changed.'}, [source('model', home.source_path)])
@@ -633,6 +664,28 @@ def _make(context: ToolContext, product='', parts=(), sizes=(), places=(), joins
                    **({'checks_left_out': unread + ['These are words, not sums of the sizes, so nothing was worked out. The plan stands without them.']} if unread else {}),
                    'next': 'The sizes and places are in the assembly. ' + ((team.how(plan) if team is not None else '') or f'Build the parts one at a time in this order: product_part(name="{rows[0]["name"]}"), draw it, product_finish().')},
                   [source('model', home.source_path)])
+
+
+def _asker(context: ToolContext, again: str = ''):
+    """How the person is asked here: on the card of a build in the Chat, in the Studio window for an agent outside it; None where nobody is there to ask."""
+    if (ask := context.state.get('ask_person')) is not None:
+        return lambda rows, product=None: ask(rows)
+    if not context.state.get('outside_rules'):
+        return None
+    from mtstudio.harness import outside_questions
+    return lambda rows, product=None: outside_questions.ask(context, rows, product, **({'again': again} if again else {}))
+
+
+WORKS = re.compile(r'(?i)\b(working|works|functional|functioning|fully|precis\w*|accura\w*|high[- ]quality|realistic)\b')
+WORKS_ASKS = [{'text': 'What should it do when it is finished?', 'options': ['Move like the real thing in the model', 'Look right, nothing has to move', 'Be made and work as a real object']},
+              {'text': 'How closely must its parts fit?', 'options': ['3D printed, about 0.2 mm play', 'Machined, 0.01 to 0.05 mm play', 'Only the looks matter']}]
+
+
+def _what_works(context: ToolContext, product, use, asked: list) -> list[dict]:
+    """A request for a "working" or "precise" product is asked what that means before anything is planned on a guess: "a working watch, 1 mm precision" was built as a
+    watch to look at, and every wheel jammed (2027-01-02)."""
+    words = ' '.join(str(text or '') for text in (context.state.get('request'), product, use))
+    return [] if asked or not WORKS.search(words) else [dict(row) for row in WORKS_ASKS]
 
 
 BLOCK = re.compile(r'(?i)^\s*(?:(?:a|an|one|two|three|four|\d+|the|outer|main|flat|plain|simple|small|thin|rectangular)\s+)*(?:box|block|plate|slab|cuboid|rectangle|cylinder|disc|disk)(?:es|s)?\b')
@@ -770,11 +823,13 @@ def _put_back(context: ToolContext, home, plan: dict) -> None:
 
 
 # ---- one part at a time ---------------------------------------------------------------------------------------------------------------
-def _part(context: ToolContext, name: str):
+def _part(context: ToolContext, name: str, aside: str = ''):
     from mtstudio.harness.file_kind import pointer
     from mtstudio.harness.file_tools import _starter
+    if open_part(context) and str(aside or '').strip() and open_part(context) != name:
+        set_aside(context, aside)
     if open_part(context):
-        raise ToolError(f'The part {open_part(context)} is still open.', hint='product_finish() checks and saves it; then open the next one.')
+        raise ToolError(f'The part {open_part(context)} is still open.', hint='product_finish() checks and saves it; then open the next one. Cannot get it right? product_part(name="...", aside="why") leaves it for later.')
     plan, home = _plan(context), _home(context)
     row, project, team = _row(plan, name), _project(home), context.state.get('team')
     if team is not None:
@@ -923,23 +978,30 @@ def _finish(context: ToolContext, left_out='', pieces=1):
         raise ToolError(f'{name} has no body yet.', hint='Draw it with part_sketch and part_extrude (or a revolve, loft, sweep), then finish it.') from error
     except Exception as error:   # noqa: BLE001  (a build error is the agent's to mend)
         raise ToolError(f'{name} does not build: {error}', hint='Mend that step, then product_finish() again.') from error
-    if warnings and (name, *warnings) not in context.state.setdefault('product_warned', set()):      # said once: a spring was refused for "it can buckle without a rod" with its rod in the plan (2026-12-17)
+    refused = context.state.setdefault('product_refused', {})      # part -> (its source, left_out) when it was last sent back
+    same, reason = refused.get(name, ('',))[0] == draft.source, str(left_out or '').strip()
+    again = same and (not reason or reason == refused[name][1])      # sent again with nothing mended and nothing said: all of it stands. 8 parts of the watch were saved that way, one 169 mm3 inside another (user, 2027-01-02)
+    checks = []      # (what was found, what to do): told together in one answer, where each used to cost a call of its own (23 of 49 finishes of the watch, 2027-01-02)
+    if warnings and ((name, *warnings) not in context.state.setdefault('product_warned', set()) or (again and not reason)):      # said once: a spring was refused for "it can buckle without a rod" with its rod in the plan (2026-12-17)
         context.state['product_warned'].add((name, *warnings))
-        raise ToolError(f'{name} builds with a remark: ' + ' '.join(warnings[:3]), hint='Mend it if it is a fault. If it is as it should be, call product_finish() again: the remark is then kept with the part.')
+        checks.append((f'{name} builds with a remark: ' + ' '.join(warnings[:3]), 'Mend the remark if it is a fault; if it is as it should be, it is kept with the part.'))
     try:
         pieces = max(1, int(str(pieces or 1).strip()))
     except ValueError:
         pieces = 1
+    loose = False
     grouped = any(str(item.get('class') or '') == 'Geometry.Assembly.Component' for item in draft.modules)
     if len(solids) > 1 and not grouped:      # pieces=4 saved an Arm of four loose bodies, two of them touching nothing (floor lamp, 2026-12-19)
         apart = ('ask the lead with product_ask to plan them as a part of their own' if context.state.get('crew') is not None
                  else 'make them a part of their own in the plan, or group them with part_component and then product_finish(pieces=N)')
-        raise ToolError(f'{name} is {len(solids)} separate solids.', hint='Join them with part_join so it is one part: bodies that should touch must overlap a little first. '
-                        f'Pieces that really stay loose (a pair of washers, pieces with a fit gap): {apart}.')
-    if len(solids) != pieces:
-        raise ToolError(f'{name} is {len(solids)} separate solids, and pieces says {pieces}.', hint=f'Say pieces={len(solids)} if every piece is meant, or join the ones that belong together with part_join.')
+        checks.append((f'{name} is {len(solids)} separate solids.', 'Join them with part_join so it is one part: bodies that should touch must overlap a little first. '
+                        f'Pieces that really stay loose (a pair of washers, pieces with a fit gap): {apart}. It is not saved until then.'))
+        loose = True
+    elif len(solids) != pieces:
+        checks.append((f'{name} is {len(solids)} separate solids, and pieces says {pieces}.', f'Say pieces={len(solids)} if every piece is meant, or join the ones that belong together with part_join. It is not saved until then.'))
+        loose = True
     told = context.state.setdefault('product_told', set())
-    if name not in told:      # once: what the plan lists against what was made, and how it is built
+    if (name not in told or again) and not loose:      # once: what the plan lists against what was made, and how it is built
         told.add(name)
         steps, words = _shape_steps(draft), []
         found = process_of(row)
@@ -953,28 +1015,47 @@ def _finish(context: ToolContext, left_out='', pieces=1):
         if dead:      # the height of a mouse's form was typed, so the smaller copy that hollowed the shell was as tall as the shell: an open palm nobody saw (2026-12-17)
             words.append(f'{", ".join(dead)} of {name} changes nothing: its shape has that number typed in. Parts make a smaller copy of {name} to hollow themselves, so every size must drive it: '
                          f'write parameters.{dead[0]} where the number stands.')
+        idle = [] if row.get('form') else [size for item in build_quality.new_faults(card, ('medium',)) if item['kind'] == 'unused-parameter' for size in item['where']]
+        if idle:      # seven parts of a watch had sizes nothing read, and nobody was told: changing one in the assembly did nothing (2027-01-02)
+            words.append(f'Nothing in {name} uses {", ".join(idle[:6])}: changing {"it" if len(idle) == 1 else "one"} does nothing. Write parameters.{idle[0]} where its number stands, or take it out.')
         if grave:
             words.append('Mend this first: ' + ' '.join(build_quality.line(row) for row in grave[:3]))
         if words:
-            raise ToolError(' '.join(words), hint='This is said once for each part; the next product_finish() saves it.')
+            checks.append((' '.join(words), ''))
     box, crew = [round(value * 1000, 3) for value in part_grade._box(solids)], context.state.get('crew')      # crew: one of several agents that draw the parts (product_team.py)
     relative, text = _path(context.root, project, name), draft.source
     now = _plan(context)
     now.setdefault('built', {})[name] = {'box_mm': box}
+    context.state.pop('product_large', None)
     beside = _beside(context, now, row, solids)      # against the parts that are built, on their real shapes, while this one is still open
-    if f'{name} gaps' not in told:      # said once: the next product_finish() saves it as it is
-        told.add(f'{name} gaps')
-        if found := beside or (_gaps(now, row) if crew is not None else []):
-            raise ToolError(' '.join(text if text.endswith('.') else text + '.' for text in found) if beside else '; '.join(found) + '.',
-                            hint='Those parts are built and stand where the plan puts them; what you need to know of them is in this message, so do not open or study them. '
-                                 'If this part is turned, too long, too short or stands wrong, mend it now, in a few steps, without starting again. If the other part or a place in the plan is wrong, leave it'
-                                                         + (' and say so in your closing words: the lead is told.' if crew is not None else ': mend that one after this is saved.') + ' The next product_finish() saves it.')
     joined = {join['to'] if join['part'] == name else join['part'] for join in plan['joins'] if name in (join['part'], join['to'])}      # a pin through a bore, a press fit: meant
+    large = context.state.get('product_large') or {}
     unnamed = [other for other in re.findall(rf'{re.escape(name)} and (\w+) run into each other', ' '.join(beside))
-               if other not in joined and other.lower() not in str(left_out or '').lower()]
-    if unnamed and crew is None:      # a part agent's clash goes to the lead as did_not_fit_when_saved; one agent drawing all must say why. A clash saved without a word: Bulb went in 13,100 mm3 inside the Arm on its second finish (floor lamp, 2026-12-19)
-        raise ToolError(f'{name} still runs into {", ".join(unnamed)}.', hint=f'Mend it, or say in left_out which part is wrong and why, naming {unnamed[0]}: '
-                        'product_finish(left_out="... runs into ' + unnamed[0] + ' because ..."). The clash is then kept with the part and the lead is told.')
+               if (other not in joined or other in large) and other.lower() not in str(left_out or '').lower()]
+    every = {(name, re.sub(r'-?\d[\d.e+-]*', '#', text.split(' Seen from')[0])): text for text in beside or (_gaps(now, row) if crew is not None else [])}
+    parts = [other['name'] for other in now['parts'] if other['name'] != name]
+    explained = {key for key, text in every.items() if any(re.search(rf'\b{re.escape(other)}\b', text.split(' Seen from')[0]) and re.search(rf'\b{re.escape(other)}\b', reason, re.I) for other in parts)}
+    found = [text for key, text in every.items() if key not in told or (again and key not in explained)]      # each fault is said once; one that came with the mending is new, and said too
+    told.update(every)
+    if found:
+        checks.append((' '.join(text if text.endswith('.') else text + '.' for text in found) if beside else '; '.join(found) + '.',
+                       'Those parts are built and stand where the plan puts them; what you need to know of them is in this message, so do not open or study them. '
+                       'If this part is turned, too long, too short or stands wrong, mend it now, in a few steps, without starting again. If the other part or a place in the plan is wrong, leave it'
+                       + (' and say so in left_out: the lead is told.' if crew is not None else ': mend that one after this is saved.')))
+    clash = bool(unnamed) and crew is None      # a part agent's clash goes to the lead as did_not_fit_when_saved; one agent drawing all must say why. A clash saved without a word: Bulb went in 13,100 mm3 inside the Arm on its second finish (floor lamp, 2026-12-19)
+    if clash:
+        why = (f'To save it with a clash left in, say in left_out which part is wrong and why, naming {" and ".join(unnamed)}: '
+               'product_finish(left_out="... runs into ' + unnamed[0] + ' because ..."). The clash is then kept with the part and the lead is told.')
+        still = [other for other in unnamed if f'{name} and {other} run into' not in ' '.join(found)]
+        checks.append((f'{name} still runs into {", ".join(still)}.' if still else '', why))
+    if checks:
+        refused[name] = (draft.source, reason)
+        keep = [] if loose or clash else ['Mend it, or keep it as it is with the reason: product_finish(left_out="... is right as it is because ..."). Sent again with no change and no reason, it is not saved.']
+        raise ToolError((f'{name} has not changed since it was sent back, and no reason was given. ' if again else '') + ' '.join(text for text, _ in checks if text), steer=True,
+                        hint=' '.join([*(hint for _, hint in checks if hint), *keep]))
+    unsettled = _large_kept(context, name, draft.source, large, reason) if large and crew is None else ''
+    warnings += [unsettled] if unsettled else []
+    refused.pop(name, None)
     text = _mark_made(draft, row) or text      # the parts list says how each part is made
     with changing(context.root, home.source_path) as plan:
         _save(context, relative, text, plan, name)
@@ -992,18 +1073,36 @@ def _finish(context: ToolContext, left_out='', pieces=1):
     team = context.state.get('team')
     fits, mend = ({}, '') if waiting else fit(context, home, plan)
     context.state.setdefault('part_files', {})[relative] = name
-    return result({'saved': relative, 'size_mm': size, 'in_the_assembly': placed, **({'held': held} if held else {}), **({'does_not_reach': gaps} if gaps else {}), **fits, 'left': waiting,
+    return result({'saved': relative, 'size_mm': size, **({'tell_the_person': unsettled} if unsettled else {}), 'in_the_assembly': placed, **({'held': held} if held else {}), **({'does_not_reach': gaps} if gaps else {}), **fits, 'left': waiting,
                    'next': ((f'Mend the gaps first: move its place in the plan, or open the part again with product_part(name="{name}"). ' if gaps else '')
                             + ((team.how(plan) if team is not None else '') or f'Next: product_part(name="{waiting[0]}").' if waiting else 'Every part is in. ' + mend + _outside(plan) + _moving(plan) + _story(plan) + 'assembly_repeat(kind="mirror") makes the other side of a part. assembly_state shows how each part is held. Then check with draft_measure '
                                'geometry.interference and look at it with view_look.'))},
                   [source('model', relative)])
 
 
+def _large_kept(context: ToolContext, name: str, text: str, large: dict, reason: str) -> str:
+    """A large clash the agent keeps with a reason: the person decides. The buckle of a watch went in with 169 mm3 of its strap inside it, because "fixes to" was reason
+    enough (2027-01-02). -> what stays on the plan when nobody was there to say; raises when the person wants it mended."""
+    said = ', '.join(f'{volume:.3g} mm3 inside {other} ({share:.0%} of the smaller part)' for other, (volume, share) in large.items())
+    settled = context.state.setdefault('product_clash_agreed', {})
+    key = (name, _hash(text), *sorted(large))
+    if key in settled:
+        return settled[key]
+    ask, answer = _asker(context, again='Send the same product_finish again to wait for the answer.'), None
+    if ask is not None:
+        answer = ask([{'text': f'{name} stands {said}. The agent wants to leave it so: "{reason[:160]}". Is that right?', 'options': [MEND, KEEP]}])
+    if answer is not None and KEEP.lower() not in answer.lower():
+        raise ToolError(f'The person does not want {name} saved like this: {answer[:300]}', steer=True, hint=f'{name} stands {said}. Make room for one in the other, or move one, then product_finish() again.')
+    settled[key] = '' if answer is not None else f'{name} stands {said}, and nobody has agreed to it yet.'
+    return settled[key]
+
+
 def _built(root, plan: dict, name: str, relative: str, box: list, left_out='', remarks=()) -> None:
     plan.setdefault('built', {})[name] = {'hash': _hash(_on_disk(root, relative)), 'box_mm': box, 'size': ' x '.join(f'{box[i + 3] - box[i]:.4g}' for i in range(3)) + ' mm',
                                           **({'left_out': str(left_out)[:300]} if str(left_out or '').strip() else {}),
                                           **({'remarks': [str(text)[:200] for text in remarks[:3]]} if remarks else {})}
-    (plan.get('begun') or {}).pop(name, None)
+    for kept in ('begun', 'aside'):
+        (plan.get(kept) or {}).pop(name, None)
 
 
 def _seat(context: ToolContext, home, plan: dict, row: dict, part) -> tuple[list[str], list[str], list[str]]:
@@ -1155,8 +1254,17 @@ def _gaps(plan: dict, row: dict) -> list[str]:
 
 
 BESIDE_SECONDS = 20.0
-SHARED_MM3 = 1.0      # less than this in common is two faces that touch
+SHARED_MM3 = 1.0      # less than this in common is two faces that touch; in small parts less than SHARED_PART of the smaller one (a pallet fork of 30 mm3 stood 0.65 mm3 in a wheel, 2027-01-02)
+SHARED_PART = 0.002
+LARGE_PART = 0.02       # more than this share of the smaller part inside the other is no fit: the person decides whether it stays, whatever the agent says of it
+THREADED = re.compile(r'\b(thread|screw|bolt|weld)', re.I)      # a screw is drawn in its hole without the thread, a welded tube is drawn into the one it meets
 BESIDE_FACES = 120    # two parts with more faces than this between them are left to the check at the end: Open CASCADE holds the whole Studio while it cuts curved skins
+
+
+def _touch_mm3(a, b) -> float:
+    """The most two parts may have in common and still only touch."""
+    from mtstudio.harness.part_grade import _volume
+    return max(0.01, min(SHARED_MM3, SHARED_PART * min(_volume(a), _volume(b)) * 1e9))
 
 
 def _moved(shape, at_mm):
@@ -1179,10 +1287,12 @@ def _beside(context: ToolContext, plan: dict, row: dict, solids: list) -> list[s
     parts do not touch. Three agents drew a tape dispenser 191 s slower than one: the blade was turned into its holder and the axle head was longer than
     its counterbore, and nobody knew until every part was in (2026-12-18). A fault of the measuring says nothing."""
     try:
+        from mtstudio.harness.part_grade import _volume
         from mtstudio.harness.part_tools import _draft_solids
         from mtstudio.kernel.geometry_contact import _gap, _shared_volume
         from mtstudio.kernel.geometry_kernel import _face_count
         home, out, end = _home(context), [], time.monotonic() + BESIDE_SECONDS
+        large = context.state['product_large'] = {}
         own_faces = sum(_face_count(solid) for solid in solids)
         project, kept = _project(home), context.state.setdefault('product_beside', {})
         joined = {(join['to'] if join['part'] == row['name'] else join['part']): join['how'] for join in plan['joins'] if row['name'] in (join['part'], join['to'])}
@@ -1202,12 +1312,15 @@ def _beside(context: ToolContext, plan: dict, row: dict, solids: list) -> list[s
             theirs = kept[name][1]
             if own_faces + sum(_face_count(solid) for solid in theirs) > BESIDE_FACES:
                 continue
-            shared = [(volume * 1e9, centre) for a in mine for b in theirs for volume, centre in [_shared_volume(a, b)] if volume and volume * 1e9 > SHARED_MM3] if near else []
+            shared = [(volume * 1e9, centre) for a in mine for b in theirs for volume, centre in [_shared_volume(a, b)] if volume and volume * 1e9 > _touch_mm3(a, b)] if near else []
             here = _spots(plan, row)[0]
             reach = '; '.join(', '.join(f'{axis} {box[k] - here[k]:.4g} to {box[k + 3] - here[k]:.4g}' for k, axis in enumerate('xyz')) for box in _boxes(plan, other)[:2])
             seen = f' Seen from the origin of {row["name"]}, {name} reaches {reach} mm' if reach else ''      # so nobody has to open the other part to find it: one agent spent ten minutes on that (2026-12-19)
             if shared:
                 volume, centre = max(shared, key=lambda item: item[0])
+                share = volume / max(min(sum(_volume(solid) for solid in bodies) * 1e9 / max(1, len(_spots(plan, owner))) for bodies, owner in ((mine, row), (theirs, other))), 1e-9)
+                if share > LARGE_PART and volume > 0.1 and not THREADED.search(joined.get(name, '')):
+                    large[name] = (volume, share)
                 out.append(f'{row["name"]} and {name} run into each other: they share {sum(item[0] for item in shared):.3g} mm3, most of it round '
                            f'{", ".join(f"{axis} {value * 1000 - at:.4g}" for axis, value, at in zip("xyz", centre, here))} mm from the origin of {row["name"]}.{seen}')
             elif name in joined:
@@ -1307,6 +1420,8 @@ def close(context: ToolContext, keep: bool = True):
 
 
 def _state(context: ToolContext):
+    if context.state.get('product_pending'):
+        return _make(context, **context.state['product_pending'])      # the plan stands before the person: wait for what they say
     home = _home(context)
     plan = load(context.root, home.source_path)
     if plan is None:
@@ -1336,7 +1451,24 @@ def round_text(context: ToolContext) -> str:
     team = context.state.get('team')
     how = waiting and team is not None and team.how(load(context.root, draft.source_path)) or ''
     return (f'The plan the person agreed to has {len(waiting)} part{"" if len(waiting) == 1 else "s"} left: {", ".join(waiting)}. {how or f"Go on with product_part(name={chr(34)}{waiting[0]}{chr(34)})."} '
-            'If one cannot be built with these tools, say so in your summary and go on with the next.') if waiting else _motion_once(context, draft)
+            'If one cannot be built with these tools, say so in your summary and go on with the next.') if waiting else _motion_once(context, draft) or compare_once(context, draft)
+
+
+def compare_once(context: ToolContext, draft) -> str:
+    """Once, when every part of the agreed plan is in: put the picture beside real products. The watch of 2027-01-02 passed every check and looked like a school project; eight
+    things that made it a watch were found this way, and by no check."""
+    if draft is None or getattr(draft, 'kind', 'model') != 'model' or not context.state.get('product_used') or context.state.get('compared_told') == draft.source_path:
+        return ''
+    plan = load(context.root, draft.source_path)
+    if not plan or not plan.get('approved') or left(context.root, draft):
+        return ''
+    context.state['compared_told'] = draft.source_path
+    what = str(plan.get('product') or 'product')[:80]
+    return (f'Every part is in. Before you hand it in, put it beside the real thing. 1. view_look from iso, from the side people see first, and close up on a joint. 2. Look at photos of two real ones: '
+            f'web_search(query="{what} product photo") and web_open with look=true, or pictures the person gave. No web here: go by what you know of real ones, and say that you did. '
+            '3. Write down every difference that shows, by this list: the outline from above and from the side; edges that catch light; joints, seals and screws left open to view; parts that are one flat '
+            'plate; proportions, and parts that stop short; gaps of uneven width; one colour and finish all over; what is printed, sewn or engraved. 4. Mend what you can (skill_read shape-recipes has '
+            'the shapes, product_part opens a part again) and name the rest in your summary. Copy no maker\'s name, logo or protected design.')
 
 
 def _motion_once(context: ToolContext, draft) -> str:
@@ -1361,16 +1493,17 @@ def register_tools() -> None:
                    Param('places', 'array', 'The skeleton: named points the parts stand on, name: x, y, z, from the sizes: ["axle_left: 0, half, tyre_d / 2", "sensor: length - 15 mm, 0, 8 mm"]. A number without a unit is mm.', False, default=[]),
                    Param('joins', 'array', 'What joins what: ["Wheel turns on Axle", "Axle pressed into Piston"]. Every part reaches the base through these.'),
                    Param('checks', 'array', 'Only when the request gives one thing twice: a sum of names from sizes on each side, no words in it: ["wing sweep: atan(tip_back / half_span) = 45 deg"]. Leave it out otherwise.', False, default=[]),
+                   Param('motion', 'array', 'For a product with gears: what has to turn how, a part and the part that drives it: ["HourHand = MinuteHand / 12", "Screw = -Motor / 20"] (a minus sign: the other way). Give the teeth in joins, "Pinion (12) meshes with Wheel (36)"; the ratio and the direction are checked before anything is drawn. calc_gear_train works the teeth out.', False, default=[]),
                    Param('questions', 'value', 'Only where the request contradicts itself or a size that shapes the product is missing: "Sweep 45 or 51 degrees? | 45 deg | 51 deg". At most 3.', False, default=[]),
                    Param('use', 'string', 'In two or three sentences: how a person uses the product from picking it up to putting it away, and which part does each thing. A part this story does not need is left out '
                          'of the plan, unless the request asks for it (a click pen hides its own point, so it has no cap); one it needs and nobody listed is added.', False, default=''),
                    Param('assumed', 'array', 'What you decided yourself, one line each', False, default=[])),
                   lambda context, **given: _make(context, **given), access='screen', returns='{agreed, build_order, first, answers, next}'))
     register(Tool('product.part', 'Open a part of the plan', 'Open one part of the agreed plan in a file of its own. From then on the part and draft tools work on that file, until product_finish. Its shared sizes are there as parameters.',
-                  (Param('name', 'string', 'The part, as in the plan'),), _part, access='screen', returns='{part, file, must_have, sizes, stands_at, joins, next}', example='product_part(name="MainStrut")'))
+                  (Param('name', 'string', 'The part, as in the plan'), Param('aside', 'string', 'Only when a part is open that you cannot get right: why. It is kept as it is for later, and this one is opened', False, default='')), _part, access='screen', returns='{part, file, must_have, sizes, stands_at, joins, next}', example='product_part(name="MainStrut")'))
     register(Tool('product.finish', 'Finish the open part', 'Check the open part by itself (it builds, it is one solid, it has what the plan lists), save its file in the project\'s library and put it in the assembly at its places. '
                   'Then the assembly is open again.',
-                  (Param('left_out', 'string', 'What the plan lists and you left out, and why', False, default=''), Param('pieces', 'integer', 'How many loose solids it is made of, grouped with part_component first (default 1: a part is one solid)', False, default=1)),
+                  (Param('left_out', 'string', 'What the plan lists and you left out, or a fault you keep, and why', False, default=''), Param('pieces', 'integer', 'How many loose solids it is made of, grouped with part_component first (default 1: a part is one solid)', False, default=1)),
                   _finish, access='screen', returns='{saved, size_mm, in_the_assembly, does_not_reach, left, next}', example='product_finish()'))
     register(Tool('product.state', 'How far the product is', 'The agreed plan, each part with where it stands (to build, built, done), and what is next.', (), _state, access='screen', returns='{parts, sizes, places, joins, left, next}'))
 

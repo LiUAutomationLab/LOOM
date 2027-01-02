@@ -16,6 +16,7 @@ import { Check, Boxes, Frame, History, FileText, Square, Minimize2, GraduationCa
 import NewDocument from './documents/NewDocument.jsx';
 import { changedPaths as changedDocuments } from './documents/documentDraft.js';
 import LibraryPanel, { MT_CLASS_DRAG } from './LibraryPanel.jsx';
+import useLibraryPin, { useLibraryTop } from './useLibraryPin.js';
 import LibraryWorkspace from './LibraryWorkspace.jsx';
 import { api, apiLibrary, apiShared } from './model.js';
 import { flightLaunch, setPendingStudy } from './studyOpen.js';
@@ -24,6 +25,7 @@ import { fromStudy as fromForces } from './motion/dynamicsModel.js';
 import { setOptimiseTarget } from './optimize/optimizeTarget.js';
 import usePopoutWindows from './usePopoutWindows.js';
 import StartScreen from './StartScreen.jsx';
+import OutsideQuestions from './OutsideQuestions.jsx';
 import CommandPalette from './CommandPalette.jsx';
 import ShortcutBar from './ShortcutBar.jsx';
 import Logo from './Logo.jsx';
@@ -151,7 +153,8 @@ export default function App() {
     return () => window.removeEventListener('mt-workspace-change', opened);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const setDockHidden = hide => { setDockHiddenState(hide); try { localStorage.setItem('mt-dock-hidden', hide ? '1' : '0'); } catch { /* private window */ } };
-  const [pinned, setPinned] = useState(false), [homeHidden, setHomeHidden] = useState(true);   // homeHidden: the library is put away even on Home. Starts true: the app opens with the library closed (user, 2026-12-07); the books button opens it
+  const [libraryDocked, setLibraryDocked] = useLibraryPin();   // the pin in the Library's header
+  const [pinned, setPinned] = useState(() => libraryDocked && window.innerWidth >= 680), [homeHidden, setHomeHidden] = useState(true);   // homeHidden: the library is put away even on Home. Starts true: the app opens with the library closed (user, 2026-12-07) unless it is pinned; the books button opens it
   const [sheetTools, setSheetTools] = useState(false);   // Sheet > Tool catalogue: the forming-tools drawer
   useEffect(() => {
     const open = () => setSheetTools(true);
@@ -212,14 +215,16 @@ export default function App() {
   const [fileKinds, setFileKinds] = useState({});   // path: Part, Assembly or Document, told by each open workspace
   const noteKind = useCallback((path, kind) => setFileKinds(now => (!kind || now[path] === kind ? now : { ...now, [path]: kind })), []);
   // The Model Library is hidden while you work. It shows on Home, or when the library button is pinned open.
-  const collapsed = !((startOpen && window.innerWidth >= 680 && !homeHidden) || pinned), setCollapsed = hide => setPinned(!hide);
-  const toggleLibrary = () => { if (collapsed) { setPinned(true); setHomeHidden(false); } else { setPinned(false); setHomeHidden(true); } };
-  // A part opened from the library: the library puts itself away at the next click outside it, so it does not keep the space (user, 2026-12-08).
+  const collapsed = !((startOpen && window.innerWidth >= 680 && !homeHidden) || pinned), setCollapsed = hide => { libraryLeave.current = !hide; setPinned(!hide); };
+  const toggleLibrary = () => { if (collapsed) { libraryLeave.current = true; setPinned(true); setHomeHidden(false); } else { setPinned(false); setHomeHidden(true); } };
+  // Not pinned, the library lies over the view and puts itself away at the next click outside it (user, 2026-12-08 and 2027-01-02). Pinned, it stays beside the model.
+  // Opened by Insert design it stays until a part is opened or the books button is pressed: several parts go in, with clicks in the view between them.
   // Browsing (clicks inside the library) and choosing a workspace (the big Design button, 2026-12-12) keep it open; the books button opens it again.
   const libraryLeave = useRef(false);
   const openedFromLibrary = () => { libraryLeave.current = true; };
   useEffect(() => {
     if (collapsed) { libraryLeave.current = false; return undefined; }
+    if (libraryDocked) return undefined;
     const away = event => {
       if (!libraryLeave.current || event.target?.closest?.('.library-panel, .library-toggle, .library-handle, .ribbon-space, [role="dialog"], [role="menu"]')) return;
       // after the click, not at the press: the page moves when the library goes, and the button pressed had moved from under the pointer, so its click was lost (GAP-044)
@@ -228,7 +233,9 @@ export default function App() {
     };
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
-  }, [collapsed]);
+  }, [collapsed, libraryDocked]);
+  const libraryOver = !collapsed && !libraryDocked;
+  useLibraryTop(libraryOver, startOpen, sourcePath, tab);
   const [restore, setRestore] = useState(null);
   const [openTabs, setOpenTabs] = useState([]), [unsavedPaths, setDirtyPaths] = useState({}), [closing, setClosing] = useState(null);
   const openWork = useOpenWork(), dirtyPaths = useMemo(() => withOpenWork(unsavedPaths, openWork), [unsavedPaths, openWork]);   // an open sketch with changes counts as unsaved
@@ -1158,14 +1165,14 @@ export default function App() {
         <button className={`icon-button dock-toggle ${!dockHidden && sourcePath && !startOpen ? 'active' : ''}`} title={t(dockHidden ? 'Show the side panel (Inspect, Chat ...)' : 'Hide the side panel')} aria-label={t('Side panel')} aria-pressed={!dockHidden} disabled={!sourcePath || startOpen} onClick={() => setDockHidden(!dockHidden)}>{dockHidden ? <PanelRightOpen size={17} /> : <PanelRightClose size={17} />}</button>
       </div>
     </header>
-    <div className={`studio-body mt-workspace ${collapsed ? 'library-collapsed' : ''} ${startOpen && !pinned ? 'library-home' : ''} ${learnPage ? 'learn-open' : ''}`} style={{ '--library-width': `${libraryWidth.size}px`, '--learn-width': `${learnWidth.size}px` }}>
+    <div className={`studio-body mt-workspace ${collapsed || libraryOver ? 'library-collapsed' : ''} ${libraryOver ? 'library-over' : ''} ${startOpen && !pinned ? 'library-home' : ''} ${learnPage ? 'learn-open' : ''}`} style={{ '--library-width': `${libraryWidth.size}px`, '--learn-width': `${learnWidth.size}px` }}>
       {learnPage && <PanelHandle panel={learnWidth} direction={-1} label="Resize the Learn panel" className="learn-handle" />}
       {learnPage && <LearnPanel page={learnPage} step={learnStep} openPath={sourcePath || ''} onPage={setLearnPage} onClose={() => setLearnPage(null)} libraryPaths={libraryPaths} notify={setNotice} problems={setProblems}
         onOpen={(path, mode) => open(path, mode)} onView={mode => { if (sourcePath) { setStartOpen(false); activateTab(mode); } else setNotice('Open a model first: the views show the model that is open.'); }}
         onNewProject={() => { setStartOpen(false); setProjectOpen(true); }}
         onNewFile={() => { if (projects.includes('FuselageTutorial')) setFileProject('FuselageTutorial'); setCreateOpen(true); }} />}
       {!collapsed && <PanelHandle panel={libraryWidth} direction={1} label="Resize the Model Library" className="library-handle" />}
-      <LibraryPanel selectedPath={sourcePath} collapsed={collapsed} onToggle={toggleLibrary}
+      <LibraryPanel selectedPath={sourcePath} collapsed={collapsed} onToggle={toggleLibrary} docked={libraryDocked} onDocked={on => { libraryLeave.current = true; setLibraryDocked(on); }}
         onSelect={entry => { openedFromLibrary(); open(entry.source_path, undefined, { preview: true }); }} onKeep={keepTab} onSource={path => { openedFromLibrary(); open(path, 'source'); }} onDelete={requestDelete} onDeleteFolder={requestDeleteFolder} onDeleteProjects={requestDeleteProjects} onRestore={restoreDeleted} onEmptyTrash={setEmptying} onRename={path => askRelocate(path, setRenaming)} onMove={(path, folders) => askRelocate(path, row => setMoving(folders ? { ...row, folders } : row))} onMoveInside={(path, folder) => askRelocate(path, () => moveInside(path, folder).catch(error => setProblems([error.message])))}
         onDocument={path => { if (!showDocument(path, 'read')) setNotice('Open a model first: documents are shown beside a model. This document opens with it when you go to the Documents workspace.'); }} />
       <div className="studio-content">
@@ -1277,6 +1284,7 @@ export default function App() {
         {deleteError && <p role="alert" className="three-group-error">{deleteError}</p>}</div>
       <div className="modal-actions"><button type="button" className="button" disabled={deleting} onClick={() => setDeleteDialog(null)}>Cancel</button><button className="button primary" autoFocus disabled={deleting}><Trash2 size={15} />{deleting ? 'Deleting...' : `Delete ${deleteDialog.kind}`}</button></div>
     </form></div>}
+    <OutsideQuestions />   {/* what an agent outside the Studio asks the person */}
     {frameCheck === 'thermal' && <ThermalCheck path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
     {frameCheck === 'heat-over-time' && <HeatOverTime path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}
     {frameCheck && !['thermal', 'heat-over-time'].includes(frameCheck) && <FrameCheck key={frameCheck} kind={frameCheck} path={startOpen ? '' : sourcePath} onClose={() => setFrameCheck(null)} />}

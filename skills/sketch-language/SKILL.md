@@ -23,6 +23,8 @@ Its outputs are `profile` (the closed outline, for extrudes and cuts), `plane` (
 
 `entities` and `dimensions` are MT lists: square brackets, entries separated by commas, each entity a double-quoted string
 (`["point a 0 0", "line l1 a b"]`, not a JSON object or bare words), each size a name and a value with its unit (`[length = 80 mm, thick = 10 mm]`).
+With the part tools an outline of straight sides is quicker as a list of corners: `part_sketch(corners=["0, 0", "length, 0", "length, height round 3 mm", "0, height"])`;
+`turn="v"` adds the centre line to turn it about. It writes the points, lines and sizes for you.
 A name is one word, not a word of the sketch language or the name of a shape; a later size may use an earlier one (`half = length / 2`).
 Older sketches have a `dimensions` list instead, read by number (`#0`, `#1`): keep that form when you edit one.
 A plane's `orientation` is a quoted string too: `front.orientation = "XZ";`.

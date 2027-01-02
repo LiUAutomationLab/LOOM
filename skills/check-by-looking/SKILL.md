@@ -4,7 +4,7 @@ description: Look at what you built before calling it done: turn, zoom and cut t
 when: [check by looking, look at the model, look inside, orbit, zoom in, which way round, wrong side, path direction, route direction, take picture, rotate model, screenshot]
 says: [the right way, take a picture, see whether, look at it]
 unless: [take a picture of the drawing]
-tools: [view.look, view.move, view.pick, view.from_window]
+tools: [web.search, web.open, view.look, view.move, view.pick, view.from_window]
 checks: [model.builds]
 ---
 # Check it by looking
@@ -35,6 +35,16 @@ wrong face, a hole that misses the part, a rib inside where it should be outside
 4. For anything inside (a pocket, a bore, a channel): `section_axis` through it.
 5. Before you change a face, `view_pick` it: use the body and face the reply names, not a guess from the picture.
 6. Say what you saw in numbers the tools gave (`point_mm`, `length_mm`, `in_view`), not in impressions.
+
+## Beside the real thing
+
+A product can pass every check and still look like a toy. When it is a whole product, before you call it done:
+1. `view_look` it from iso, from the side people see first, and close up on one joint.
+2. Look at photos of two real ones of that kind: `web_search`, then `web_open` with `look=true`, or the pictures the person gave. Without the web,
+   go by what you know of real ones and say so.
+3. Write down what differs: the outline from above and from the side; edges that catch light; seals, gaps and screws left open to view; parts that are
+   one flat plate; proportions, and parts that stop short; gaps of uneven width; one finish all over; what is printed, sewn or engraved.
+4. Mend it (`skill_read shape-recipes` has the shapes), look again, and name what you left. Copy no name, logo or protected design.
 
 ## When it looks wrong
 - A body missing from `in_view`: it is hidden by another (orbit or `only` it) or it was not made (build the model and read its warnings).

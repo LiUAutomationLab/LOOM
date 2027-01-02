@@ -676,8 +676,9 @@ def _consumed_results(found, name, method, bindings):
     # axisSolid is only ever the body an axis was clicked on, whatever the tool (a Torus round a shaft, a pattern along a plate's edge): never consumed
     reference = REFERENCE_SOLID_PORTS.get(method.get('qualified_class'), set()) | {'axisSolid', 'parent', 'parentRest', 'fitTo'}      # nor the part a joint holds this one on (AsBuiltJoint took its parent out of the drawing)
     read = [value for port, value in bindings.items() if port not in reference]
-    return [m for m in found if m.group(2) in types and m.group(4) != name and
-            any(re.search(r'(?<![\w.])' + re.escape(m.group(4) + '.' + m.group(5)) + r'\b', str(value))
+    whole = {'List<Solid>'} - types if method.get('qualified_class') == 'Geometry.Boolean.BooleanUnion' else set()      # a union takes in every body of a list it reads whole (a pattern's copies), not of one it reads items of
+    return [m for m in found if m.group(2) in types | whole and m.group(4) != name and
+            any(re.search(r'(?<![\w.])' + re.escape(m.group(4) + '.' + m.group(5)) + (r'(?![\w\[])' if m.group(2) in whole else r'\b'), str(value))
                 for value in read)]
 
 

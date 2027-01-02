@@ -34,7 +34,7 @@ from mtstudio.harness.draft import Draft, fingerprint
 from mtstudio.harness.guards import rule_guards
 from mtstudio.harness.drawing_draft import COMMANDS as DRAWING_COMMANDS, open_draft
 from mtstudio.harness.model_answerer import _trim
-from mtstudio.harness import file_kind, loop_aids, outside_agent, product_tools, short_tools, size_check
+from mtstudio.harness import file_kind, loop_aids, outside_agent, product_tools, short_tools, size_check, unstick
 from mtstudio.harness import spec_loop  # noqa: F401  (registers view.drawing and spec.reread)
 
 TOOLS = ['draft.try_input', 'draft.try_parameter', 'draft.set_input', 'draft.set_parameter', 'draft.insert', 'draft.apply', 'draft.undo', 'draft.state', 'draft.read', 'draft.verify', 'draft.measure', 'draft.flex', 'eval.list', 'mt.describe_class', 'mt.find_class', 'mt.find_usage', 'mt.grammar', 'doc.find', 'doc.lookup', 'doc.cite', 'doc.bind', 'project.rules', 'table.read', 'plane.side', 'drawing.features', 'sketch.solve', 'skill.list', 'skill.read', 'spec.read',
@@ -84,7 +84,7 @@ DELEGATE = {'type': 'function', 'function': {'name': 'agent_delegate', 'descript
     'parameters': {'type': 'object', 'properties': {'task': {'type': 'string', 'description': 'The question, in one or two sentences'},
                                                     'names': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Modules, faces or parameters it is about (optional)'}},
                    'required': ['task']}}}
-SAME_CALL_LIMIT = 3   # the same call on the same draft this many times: the run is stuck (with no fixed cap, this ends it)
+SAME_CALL_LIMIT = unstick.SAME   # the same call on the same draft this many times: the run is stuck (with no fixed cap, this ends it)
 MAX_DELEGATIONS = 3   # helpers one run may ask: each costs up to a minute of the run's model
 CREATE_SKILL_READS = 3   # skill_read calls a create run may make: round 1 spent 14 of 57 calls re-reading skills before building
 CREATE_SKILL_CAP = 8000   # a part from nothing: the method and one example, so the model builds instead of reading (eval round 1, 2026-12-07)
@@ -730,6 +730,8 @@ class DesignAgent:
                 self.schemas = self.schemas + [loop_aids.BUILD_PIECE, loop_aids.KEEP_PIECE]
             if live is not None and self.short_list and not self.CALL_THROUGH and not safe and draft.kind != 'drawing' and not getattr(self, 'narrowed', False):
                 self._shorten(root, run, draft)      # the tools this task most likely needs; the rest one call away (short_tools.py)
+            if self.aside is None and 'product.plan' in self.tools:      # a list with room: the plan is where a train of gears is worked out
+                self._bring_back(['calc.gear_train'])
             self.job = job
             opening = self._opening(run, draft, briefs.for_agent(brief), before)   # an answer key (hidden requirement) is measured, never shown   # before the system message: it says whether a skill leads a create run
             system = DRAWING_SYSTEM if draft.kind == 'drawing' else SAFE_SYSTEM if safe else PRODUCT_SYSTEM if create and self._is_product(run) else (CREATE_SYSTEM + (CREATE_SKILL_RULE if self.skill_led else '')) if create else SYSTEM
@@ -880,7 +882,7 @@ class DesignAgent:
         for name in names:
             if name in offered or name in self.closed:
                 continue
-            row = self.aside.pop(name, None) or next(iter(tools.schemas([name], access=('read', 'propose'))), None)
+            row = (self.aside or {}).pop(name, None) or next(iter(tools.schemas([name], access=('read', 'propose'))), None)
             if row is not None:
                 self.schemas = self.schemas + [row]
                 self.tools = self.tools if name in self.tools or name not in tools.REGISTRY else [*self.tools, name]
@@ -1559,23 +1561,29 @@ class DesignAgent:
     @staticmethod
     def _watch() -> dict:
         """The state of the watch: repeated calls, drafts seen, calls since the last edit, and whether the run is told to stop."""
-        return {'repeats': {}, 'visited': {}, 'idle': 0, 'warned': False, 'nudged': False, 'closing': False}
+        return {'help': unstick.fresh(), 'visited': {}, 'idle': 0, 'warned': False, 'nudged': False, 'closing': False}
 
     def _after_calls(self, run: dict, calls: list, before_edits: int, watch: dict, messages: list) -> str:
         """After the model's calls: what it is told ('' for nothing). The stuck detector, the calls without an edit, and after an edit whether the
         guards pass or it is going round in circles (that one is told through `messages`). Sets watch['closing'] when it should stop."""
         usage = run['usage']
-        looping = self._same_call(calls, watch['repeats'])
-        if looping and not watch['closing']:   # with no fixed cap, this (with the idle count below and the circles check) is what ends a stuck run
-            watch['closing'] = True
-            return f'You have made the same call ({looping}) {SAME_CALL_LIMIT} times on the same draft and it changes nothing. Stop now and reply with what blocks you.'
+        why = self._note_calls(calls, messages, watch['help'])
+        if why and not watch['closing']:   # with no fixed cap, this (with the idle count below and the circles check) is what ends a stuck run, when no help gets it on (unstick.py)
+            return self._help_on(run, watch, why)
         watch['idle'] = 0 if usage['edit_steps'] > before_edits else watch['idle'] + len(calls)   # reading and measuring without ever changing anything
         if usage['edit_steps'] > before_edits:
             undid = all(str(call.get('function', {}).get('name', '')).replace('.', '_') == 'draft_undo' for call in calls)
+            told = len(messages)
             watch['closing'] = self._should_stop(run, messages, watch['visited'], undid=undid)
+            if watch['closing'] and not self.met:      # round in circles: helped on, not stopped
+                del messages[told:]
+                watch['closing'] = False
+                return self._help_on(run, watch, 'You are back at a state you already tried: your last steps undid each other.')
         elif watch['idle'] >= 30:
-            watch['closing'] = True
-            return 'You have looked things up many times and changed nothing. Stop now and reply with what blocks you.'
+            if self.ANSWERS and not usage['edit_steps']:      # a question: what it found so far is the answer
+                watch['closing'] = True
+                return 'You have looked things up many times and changed nothing. Stop now and reply with what you found and what blocks you.'
+            return self._help_on(run, watch, 'You have looked things up many times and changed nothing.')
         elif watch['idle'] >= 14 and not watch['warned']:
             watch['warned'] = True
             return f'You have made {watch["idle"]} calls without editing the draft. You have what you need: make an edit now, or say plainly that it cannot be done.'
@@ -1602,17 +1610,39 @@ class DesignAgent:
             return self._unkept()
         return ''
 
-    def _same_call(self, calls: list, repeats: dict) -> str:
-        """The stuck detector (plan phase 4): count each call by its name, its arguments and the draft it was made on; the name of one made
-        SAME_CALL_LIMIT times, else ''. An edit changes the draft, so the same edit on a new draft is not a repeat."""
-        draft = self.context.state.get('draft')
-        for call in calls:
+    def _help_on(self, run: dict, watch: dict, why: str) -> str:
+        """It gets nowhere: what helps it on (unstick.py), and the counts start again; or, when nothing does, the word to stop."""
+        def undo(count: int) -> None:
+            for _ in range(count):
+                self._call({'function': {'name': 'draft_undo', 'arguments': {}}}, time.monotonic(), [], run['usage'])
+
+        def ask(rows: list) -> str | None:
+            got = self._ask_person(self.context.root, {'questions': rows})
+            return got['data']['answers'] if got['ok'] else None
+        if run.get('mode') == 'safe':      # a closed list of moves: there is no other way to take
+            watch['closing'] = True
+            return f'{why} Stop now and reply with what blocks you.'
+        said, watch['closing'] = unstick.help_on(watch['help'], why, self.context, undo=undo, ask=ask if getattr(self, 'live_source', None) is not None else None)
+        watch.update(idle=0, warned=False)
+        if getattr(self, 'activity', None) is not None:
+            self.activity.note('Helped on: ' + said[:300])
+        return said
+
+    def _note_calls(self, calls: list, messages: list, state: dict) -> str:
+        """Each call and how it went, for the stuck detector (plan phase 4): -> why it gets nowhere, or ''."""
+        answers = [row for row in messages if row.get('role') == 'tool'][-len(calls):] if calls else []
+        revision = getattr(self.context.state.get('draft'), 'revision', None)
+        for at, call in enumerate(calls):
             function = call.get('function', {})
-            arguments = function.get('arguments') or {}
-            key = (function.get('name', ''), json.dumps(arguments, sort_keys=True, default=str) if not isinstance(arguments, str) else arguments, getattr(draft, 'revision', None))
-            repeats[key] = repeats.get(key, 0) + 1
-            if repeats[key] >= SAME_CALL_LIMIT:
-                return key[0]
+            try:
+                said = json.loads((answers[at] if at < len(answers) else {}).get('content') or '{}')
+            except ValueError:      # cut to fit, or words
+                said = {}
+            ok = not (isinstance(said, dict) and (said.get('ok') is False or said.get('error')))
+            name = tools.resolve_name(function.get('name', ''))
+            unstick.note(state, function.get('name', ''), function.get('arguments') or {}, ok, said.get('error') if isinstance(said, dict) else '', revision, ok and (name in EDITS or name == 'draft.undo'))
+            if why := unstick.reason(state):
+                return why
         return ''
 
     def _whole_part(self, run: dict) -> bool:

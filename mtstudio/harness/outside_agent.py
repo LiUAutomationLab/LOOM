@@ -237,12 +237,16 @@ def drop_unclaimed(root, state: dict) -> list[str]:
     exactly as made and nothing else uses it, the rule a rejected proposal follows (runs.drop_created). Returns the paths removed (TL-003)."""
     from mtstudio.harness import runs
     handed, removed = set(state.get('handed_in') or []), []
-    for path, text in list((state.get('created') or {}).items()):
-        project = project_of(path)
-        if path in handed or not project:
-            continue
-        try:
-            removed += runs.drop_created(root, {'project': project, 'made_files': [{'path': path, 'text': text}]}, record=False)
-        except (OSError, ValueError):
-            continue
+    waiting = [{'path': path, 'text': text} for path, text in (state.get('created') or {}).items() if path not in handed and project_of(path)]
+    while waiting:      # a file another one names goes after it: again until a round takes none
+        gone = []
+        for row in waiting:
+            try:
+                gone += runs.drop_created(root, {'project': project_of(row['path']), 'made_files': [row]}, record=False)
+            except (OSError, ValueError):
+                continue
+        if not gone:
+            break
+        removed += gone
+        waiting = [row for row in waiting if row['path'] not in gone]
     return removed

@@ -70,23 +70,73 @@ def colour_hex(text):
 def op_face_appearance(raw):
     from mtstudio.kernel.geometry_kernel import _facing_of, _point, _select_faces, shape_of
     colour = colour_hex(raw.get('colour'))
-    points = [list(_point(p, 'at')) for p in raw.get('at') or []]
-    if not points:
-        raise ValueError('Appearance needs a point on each face to colour (at)')
+    points, selector = [list(_point(p, 'at')) for p in raw.get('at') or []], str(raw.get('selector') or '').strip()
+    if not points and not selector:
+        raise ValueError('Appearance needs a point on each face to colour (at), or words that choose the faces (selector, such as all, planar or normal:+z)')
     ways = _facing_of(raw.get('at')) or [None] * len(points)
-    _select_faces(shape_of(raw['solid']), '', near=points, facing=ways)   # every point must name a face of this solid
+    chosen = _select_faces(shape_of(raw['solid']), selector, near=points, facing=ways)   # every point must name a face of this solid
+    if selector:      # kept as a point inside each chosen face: it stays with the face when the part is turned
+        points = [inside_face(face) for face in chosen]
+        ways = [None] * len(points)
     result = _copy(raw['solid'])
-    result['face_colours'] = [*(raw['solid'].get('face_colours') or []), *({'point': p, 'colour': colour, **({'facing': way} if way else {})} for p, way in zip(points, ways))]
+    result['face_colours'] = [*(raw['solid'].get('face_colours') or []), *({'point': p, 'colour': colour, **({'facing': way} if way else {}), **({'inside': True} if selector else {})} for p, way in zip(points, ways))]
     return result
+
+
+def inside_face(face):
+    """A point of the face away from its edges, in metres (on a ring too, whose middle is not on it)."""
+    from OCP.BOPTools import BOPTools_AlgoTools3D
+    from OCP.gp import gp_Pnt, gp_Pnt2d
+    from OCP.IntTools import IntTools_Context
+    point = gp_Pnt()
+    if BOPTools_AlgoTools3D.PointInFace_s(face, point, gp_Pnt2d(), IntTools_Context()) != 0:
+        raise ValueError('A chosen face is too small or broken to colour. Name the others with points (at)')
+    return [point.X(), point.Y(), point.Z()]
+
+
+def moved_face_colours(records, trsf):
+    """Face appearance records moved with their part: each point, and the way its face looks."""
+    from OCP.gp import gp_Pnt, gp_Vec
+    xyz = lambda item: [item.X(), item.Y(), item.Z()]
+    unit = lambda vector: xyz(vector.Normalized()) if vector.Magnitude() > 1e-12 else xyz(vector)      # a scale must not stretch a direction
+    return [{**record, 'point': xyz(gp_Pnt(*record['point'][:3]).Transformed(trsf)),
+             **({'facing': unit(gp_Vec(*record['facing'][:3]).Transformed(trsf))} if record.get('facing') else {})} for record in records]
+
+
+def _face_finder(faces):
+    """point -> the face it lies on, or None. Only the faces whose box holds the point are measured: a part with a hundred finished faces is drawn at once."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.gp import gp_Pnt
+    boxes = []
+    for face in faces:
+        box = Bnd_Box()
+        BRepBndLib.Add_s(face, box)
+        box.Enlarge(5e-6)
+        boxes.append((box, face))
+
+    def find(point):
+        at = gp_Pnt(*point)
+        vertex, best = BRepBuilderAPI_MakeVertex(at).Vertex(), (5e-6, None)      # a crumb of a face is looser than the rest
+        for box, face in boxes:
+            if not box.IsOut(at):
+                measure = BRepExtrema_DistShapeShape(vertex, face)
+                if measure.IsDone() and measure.Value() < best[0]:
+                    best = (measure.Value(), face)
+        return best[1]
+    return find
 
 
 def face_colour_map(shape, records, *, appearances=False):
     """[(face, '#rrggbb')] for an appearance record list: the face nearest each point, the last record winning."""
-    from mtstudio.kernel.geometry_kernel import _select_faces
-    found = []
+    from mtstudio.kernel.geometry_kernel import _nearest_shapes, _unique_faces
+    found, faces = [], _unique_faces(shape) if records else []
+    on_face = _face_finder(faces) if any(record.get('inside') for record in records or []) else None
     for record in records or []:
         try:
-            face = _select_faces(shape, '', near=[record['point']], facing=[record['facing']] if record.get('facing') else None)[0]
+            face = (on_face(record['point']) if record.get('inside') else None) or _nearest_shapes(shape, faces, [record['point']], 'face', [record['facing']] if record.get('facing') else None)[0]
         except (ValueError, IndexError):
             continue
         found = [(f, c) for f, c in found if not f.IsSame(face)] + [(face, record if appearances else record['colour'])]
@@ -770,7 +820,7 @@ KERNEL_OPS = {
     'assignPlasticRule': ({'solid': 'Solid', 'rule': 'String'}, {'solid': 'Solid'}, _routing('solid', 'rule'), op_assign_plastic_rule,
                           'Names the plastic rule (wall band, draft, sink and rib ratios) a part is judged by in the mould check'),
     'faceAppearance': ({'solid': 'Solid', 'at': 'List<Point>', 'colour': 'String'}, {'solid': 'Solid'}, _routing('solid', 'at', 'colour'), op_face_appearance,
-                       'A colour on the faces nearest the points; STEP (XCAF) and 3MF carry it per face'),
+                       'A colour or a finish on the faces nearest the points, or those a selector names; STEP (XCAF) and 3MF carry it per face'),
     'stockSize': ({'solid': 'Solid', 'kind': 'String', 'margin': 'Length'}, {'solid': 'Solid'}, _routing('solid', 'kind', 'margin'), op_stock_size,
                   'The stock a part is cut from (its oriented bounding box) as Stock size and Stock thickness properties, for the cost estimate and nesting'),
     'revolvedRib': ({'solid': 'Solid', 'axis': 'Line', 'points': 'List<Point>', 'thickness': 'Length'}, {'solid': 'Solid'}, _routing('solid', 'axis', 'points', 'thickness'),

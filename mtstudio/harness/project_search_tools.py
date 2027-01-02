@@ -129,7 +129,7 @@ def register_tools():
                   'with their paths: read one with view_drawing, or compare one with the model with view_compare_outline.',
                   (Param('project', 'string', 'The project (default: the pinned project, or the run\'s)', False, default=''),
                    Param('kind', 'string', 'Which files', False, enum=('all', 'picture', 'drawing', 'document', 'model3d'), default='all')),
-                  _list_files, returns='{files: [{path, kind, size_kb}], more}'))
+                  _list_files, returns='{files: [{path, kind, size_kb}], more}', example='project_files(kind="picture")'))
 
 
 register_tools()

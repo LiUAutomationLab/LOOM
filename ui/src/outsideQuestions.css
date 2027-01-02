@@ -1,0 +1,6 @@
+/* A question of an agent outside the Studio (OutsideQuestions.jsx): over the window, bottom right, clear of the status bar. */
+.outside-question { position: fixed; right: 16px; bottom: 44px; z-index: 950; width: min(420px, calc(100vw - 32px)); max-height: min(70vh, 640px); overflow: auto; box-sizing: border-box;
+  padding: 12px 14px; border: 1px solid var(--cc9d1d4); border-radius: 10px; background: var(--cffffff); color: var(--c20282c); box-shadow: 0 10px 32px rgb(0 0 0 / .22); font-size: 13px; }
+.outside-question > header { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.outside-question > header span { color: var(--c657177); font-size: 12px; }
+.outside-question .chat-hint { margin: 8px 0 0; }

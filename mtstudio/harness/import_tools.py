@@ -188,4 +188,4 @@ register(Tool('file.import_status', 'Follow a STEP import', 'Wait for an import 
               'runs, the parts and where each instance stands when it is done.',
               (Param('job', 'string', 'The job id file_import_step answered with'),
                Param('wait', 'number', 'Seconds to wait (default 90, at most 600)', False, default=WAIT)),
-              _status, access='propose', returns='as file_import_step'))
+              _status, access='propose', returns='as file_import_step', example='file_import_status(job="<job from file_import_step>")'))

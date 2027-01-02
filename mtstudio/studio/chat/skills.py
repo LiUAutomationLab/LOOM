@@ -20,7 +20,7 @@ from mtstudio.studio.chat.completion import trace_geometry_completion
 # the harness evaluators (mtstudio/harness/builtin.py) the Chat's measure tool may run: every one that measures a model (the
 # drawing ones measure a drawing). tests/test_chat_measure.py keeps this list equal to the registry.
 MEASURE_EVALUATORS = (
-    'part.topology', 'part.shape', 'geometry.mass', 'model.builds', 'geometry.interference', 'geometry.stability', 'assembly.connected',
+    'part.topology', 'part.shape', 'geometry.mass', 'model.builds', 'geometry.interference', 'geometry.stability', 'assembly.connected', 'assembly.order',
     'assembly.mates', 'assembly.holes', 'cost.material', 'fabrication.cost', 'sketch.validity', 'model.tree_style', 'model.lint', 'model.quality', 'model.feature_volume',
     'model.parameter', 'faces.coplanar', 'sheet.bends', 'sheet.manufacturability', 'nesting.yield', 'fasteners.fit', 'routing.connections',
     'weld.coverage', 'strength.hand_checks', 'structure.frame', 'flight.glide', 'motion.tip_margin', 'motion.stands', 'motion.joint_reach', 'motion.sweep_clear',
@@ -175,7 +175,7 @@ SKILLS = {
         'description': ('Build the open model (the draft as it is now) and measure one thing with a Studio evaluator: values with units; a failed '
                         'measurement gives no number. Asked to check or analyse it without saying what for -> model.fitting_checks, then the ones it names. Choose by the question: faces, edges, vertices, holes, flat or cylindrical faces, circle edges -> '
                         'part.topology; separate bodies and bounding-box sides -> part.shape; mass, volume, size -> geometry.mass; does it build, '
-                        'warnings -> model.builds; parts that overlap -> geometry.interference; is the assembly connected -> assembly.connected; '
+                        'warnings -> model.builds; parts that overlap -> geometry.interference; is the assembly connected -> assembly.connected; can it be put together, in what order -> assembly.order; '
                         'mates -> assembly.mates; holes of two parts in line -> assembly.holes; shortest distance between two named parts -> geometry.gap; '
                         'thinnest wall -> geometry.wall; is the form smooth, do faces meet without a crease, G1, G2 -> surface.joints; tightest curve, smallest radius -> surface.radius; '
                         'draft, undercut, does it leave the mould -> surface.draft; how far two shapes differ -> surface.distance; is a curve or section fair, curvature comb -> surface.comb; wall band, sink, ribs, side actions of a moulded part -> plastic.mould; open skin, faces that cross, strips -> surface.faults; heaviest parts, parts without a material -> bodies.values; beam section, second moment, '

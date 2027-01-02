@@ -209,7 +209,7 @@ def _leaf(product):
     return product, place
 
 
-_DRESS = ('material', 'color', 'density', 'face_colours', 'properties', 'note', 'summary', 'layer', 'attributes')
+_DRESS = ('material', 'color', 'density', 'properties', 'note', 'summary', 'layer', 'attributes')
 
 
 def _dress(mesh):
@@ -232,7 +232,10 @@ def _part(mesh, shape, name, at, made, names, group):
         made['bodies', hash(plain)].append(plain)
     from mtstudio.kernel.geometry_face_marks import moved as moved_marks
     marks = moved_marks(mesh['face_marks'], trsf_of(_inverse(at))) if mesh.get('face_marks') else []      # on the part's own place, so copies stay one product
-    key = (name, hash(plain), number, tuple((row['text'], *(round(c, 7) + 0.0 for c in row['point'])) for row in marks), tuple(numpy.round(inside, 8).ravel() + 0.0),
+    painted = [{**record, 'point': (_inverse(at) @ numpy.array([*record['point'][:3], 1.0]))[:3].tolist(),
+                **({'facing': (_inverse(at)[:3, :3] @ numpy.array(record['facing'][:3], dtype=float)).tolist()} if record.get('facing') else {})}
+               for record in mesh.get('face_colours') or []]      # also on the part's own place: two copies of a painted part are one product
+    key = (name, hash(plain), number, tuple((record.get('colour'), record.get('finish'), *(round(c, 7) + 0.0 for c in record['point'])) for record in painted), tuple((row['text'], *(round(c, 7) + 0.0 for c in row['point'])) for row in marks), tuple(numpy.round(inside, 8).ravel() + 0.0),
            _dress(mesh))
     if key not in made:
         body = plain if _is(inside) else BRepBuilderAPI_Transform(plain, trsf_of(inside), True).Shape()
@@ -244,10 +247,8 @@ def _part(mesh, shape, name, at, made, names, group):
             row['holes'] = moved(mesh['holes'], trsf_of(_inverse(at)))
         if marks:
             row['face_marks'] = marks
-        if mesh.get('face_colours'):
-            row['face_colours'] = [{**record, 'point': (_inverse(at) @ numpy.array([*record['point'][:3], 1.0]))[:3].tolist(),
-                                    **({'facing': (_inverse(at)[:3, :3] @ numpy.array(record['facing'][:3], dtype=float)).tolist()} if record.get('facing') else {})}
-                                   for record in mesh['face_colours']]
+        if painted:
+            row['face_colours'] = painted
         made[key] = Product(_free(name, names), row, body, group)
     return made[key], at
 

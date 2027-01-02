@@ -71,6 +71,8 @@ def take_place(source, name, method, bindings):
     if len(items) != 1:      # two items of a list made one (a union): the list cannot say that
         return None
     base, number = items[0].group(1), int(items[0].group(2))
+    if any(re.search(r'(?<![\w.])' + re.escape(base) + r'(?![\w\[])', value) for value in values):      # it reads the whole list too (a union of all the copies): nothing of the list is left to show
+        return None
     row = next((row for row in shown_lists(source) if row['base'] == base), None)
     if row:
         if number in row['changed']:      # the item is already changed by another step: this one is a second version of it, shown beside

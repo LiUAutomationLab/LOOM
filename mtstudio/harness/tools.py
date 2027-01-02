@@ -16,8 +16,11 @@ an evaluator as a tool; the envelope is the same on purpose.
 """
 from __future__ import annotations
 
+import json
+import re
 import time
 from dataclasses import dataclass, field
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Callable
 
@@ -37,6 +40,7 @@ class Param:
     enum: tuple = ()
     default: object = None
     items: str = 'string'   # what an array holds, as the model is told
+    pattern: str = ''       # the form a text must have (a regular expression), told in the schema; the tool still checks it and says why
 
 
 @dataclass(frozen=True)
@@ -55,11 +59,12 @@ class Tool:
 
 class ToolError(Exception):
     """A request a tool cannot satisfy. `hint` says what to try, so a model can correct itself. `steer`: nothing went wrong, the harness sends the
-    agent another way (plan a product before drawing it): shown as a turn in the build, not as a failure in red."""
+    agent another way (plan a product before drawing it): shown as a turn in the build, not as a failure in red. `corrected`: the arguments to change
+    when there is only one sensible correction; the hint then ends with the whole call, ready to send. Never a guess that could change the geometry."""
 
-    def __init__(self, message: str, hint: str = '', suggestions: list | None = None, steer: bool = False):
+    def __init__(self, message: str, hint: str = '', suggestions: list | None = None, steer: bool = False, corrected: dict | None = None):
         super().__init__(message)
-        self.hint, self.suggestions, self.steer = hint, suggestions or [], steer
+        self.hint, self.suggestions, self.steer, self.corrected = hint, suggestions or [], steer, corrected
 
 
 def source(kind: str, ref: str, title: str = '', **extra) -> dict:
@@ -134,6 +139,8 @@ def param_schema(param: Param) -> dict:
         spec['items'] = {'type': param.items}
     if param.enum:
         spec['enum'] = list(param.enum)
+    if param.pattern:
+        spec['pattern'] = param.pattern
     return spec
 
 
@@ -218,6 +225,15 @@ def _usage(tool: Tool) -> str:
     return takes + (f' Example: {tool.example}' if tool.example else '')
 
 
+def _ready(tool: Tool, args: dict, corrected: dict) -> str:
+    """The refused call with its correction, to send as it is. None takes an argument out. A long call is not repeated: only what changes is said."""
+    whole = {key: value for key, value in {**args, **corrected}.items() if value is not None}
+    text, gone = json.dumps(whole, ensure_ascii=False), [key for key, value in corrected.items() if value is None]
+    if len(text) > 600:
+        return 'Send the same call with ' + json.dumps({key: value for key, value in corrected.items() if value is not None}, ensure_ascii=False) + (f', without {", ".join(gone)}.' if gone else '.')
+    return f'Send this: {tool.id.replace(".", "_")} {text}'
+
+
 def _better_tool(tool: Tool, names: set) -> Tool | None:
     """Another tool whose parameters the call's arguments fit better: the model reached for the wrong tool (set_input with class and
     name is an insert). Only tools in the same group, so the hint stays on the same kind of work."""
@@ -255,6 +271,23 @@ def _unquoted(value, fixed: list):
     return value
 
 
+def _plain(param: Param, value):
+    """The value as the parameter's type when its meaning is beyond doubt: "true" for true, "3" or 3.0 for 3, Part for part. Else as it was sent."""
+    if param.type == 'string' and isinstance(value, (int, float)) and not isinstance(value, bool):      # section_at_mm: 0 is as good as "0"
+        value = repr(value)
+    if isinstance(value, str):
+        text = value.strip()
+        if param.enum and value not in param.enum:
+            value = next((item for item in param.enum if isinstance(item, str) and item.lower() == text.lower()), value)
+        if param.type == 'boolean' and text.lower() in ('true', 'false'):
+            return text.lower() == 'true'
+        if param.type in ('integer', 'number') and re.fullmatch(r'[+-]?\d+(\.\d+)?', text):
+            value = float(text) if '.' in text else int(text)
+    if param.type == 'integer' and isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return value
+
+
 def _arguments(tool: Tool, given, fixed: list | None = None) -> dict:
     if given is None:
         given = {}
@@ -268,27 +301,32 @@ def _arguments(tool: Tool, given, fixed: list | None = None) -> dict:
     for wrong, right in tool.aliases:   # the name a model often sends for a parameter, taken as the right one when that one is not also given
         if wrong in given and wrong not in names and right not in given:
             given[right] = given.pop(wrong)
+    called, usage, wrong, renamed, other, values = tool.id.replace('.', '_'), _usage(tool), [], {}, None, {}      # every problem is told at once, not one per call
     unknown = sorted(set(given) - names)
     if unknown:
         other = _better_tool(tool, sent)
-        hint = _usage(tool) + (f' These arguments fit {other.id.replace(".", "_")} instead: {_usage(other)}' if other else '')
-        raise ToolError(f'{tool.id.replace(".", "_")} does not take {", ".join(unknown)}.', hint=hint)
-    values = {}
+        wrong.append(f'{called} does not take {", ".join(unknown)}.')
+        for name in unknown:      # a slip of spelling (projct), when nothing else could be meant
+            near = get_close_matches(name, [item for item in names if item not in given], n=2, cutoff=0.8)
+            if len(near) == 1 and near[0] not in renamed.values():
+                renamed[name] = near[0]
     for param in tool.params:
         value = given.get(param.name, UNSET)
         if value is UNSET or value is None:
-            if param.required:
-                raise ToolError(f'{tool.id.replace(".", "_")} needs {param.name}: {param.description}'.strip().rstrip(':'), hint=_usage(tool))
+            if param.required and param.name not in renamed.values():
+                wrong.append(f'{called} needs {param.name}: {param.description}'.strip().rstrip(':'))
             values[param.name] = param.default
             continue
-        wanted = PARAM_TYPES[param.type]
-        if param.type == 'string' and isinstance(value, (int, float)) and not isinstance(value, bool):      # section_at_mm: 0 is as good as "0"
-            value = repr(value)
-        if not isinstance(value, wanted) or (param.type in {'integer', 'number'} and isinstance(value, bool)):
-            raise ToolError(f'{tool.id.replace(".", "_")}: {param.name} must be {_A.get(param.type, "a " + param.type)}.', hint=_usage(tool))   # the name the model called, and how (TL-017)
-        if param.enum and value not in param.enum:
-            raise ToolError(f'{tool.id.replace(".", "_")}: {param.name} must be one of {", ".join(map(str, param.enum))}.', hint=_usage(tool))
+        value = _plain(param, value)
+        if not isinstance(value, PARAM_TYPES[param.type]) or (param.type in {'integer', 'number'} and isinstance(value, bool)):
+            wrong.append(f'{called}: {param.name} must be {_A.get(param.type, "a " + param.type)}.')   # the name the model called, and how (TL-017)
+        elif param.enum and value not in param.enum:
+            wrong.append(f'{called}: {param.name} must be one of {", ".join(map(str, param.enum))}.')
         values[param.name] = value
+    if wrong:
+        ready = len(wrong) == 1 and unknown and set(renamed) == set(unknown)
+        raise ToolError(' '.join(wrong), hint=usage + (f' These arguments fit {other.id.replace(".", "_")} instead: {_usage(other)}' if other else ''),
+                        corrected={**{name: None for name in unknown}, **{right: given[name] for name, right in renamed.items()}} if ready and other is None else None)
     return values
 
 
@@ -314,6 +352,8 @@ def call(tool_id: str, context: ToolContext, args: dict | None = None) -> dict:
     except ToolError as error:   # every refusal says what to do: one with no hint of its own gets the tool's usage (TL-017)
         known = REGISTRY.get(envelope['tool'])
         envelope.update(error=str(error), hint=error.hint or (_usage(known) if known is not None else ''), suggestions=error.suggestions)
+        if known is not None and getattr(error, 'corrected', None) and isinstance(args, dict):
+            envelope['hint'] = f'{envelope["hint"]} {_ready(known, args, error.corrected)}'.strip()
         if getattr(error, 'steer', False):
             envelope['steer'] = True
     except ValueError as error:   # an unknown tool id

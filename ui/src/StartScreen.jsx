@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import HomeHero from './HomeHero.jsx';
 import FeaturedStrip from './FeaturedStrip.jsx';
 import Walkthrough from './Walkthrough.jsx';
 import { FileCode2, FileInput, FilePlus2, FolderPlus, Info, X } from 'lucide-react';
 import { clearDraft, forgetRecent, listDrafts, readRecent } from './workspaceMemory.js';
-import { RECENT_SHOWN, projectOf, workRows } from './startWork.js';
+import { RECENT_SHOWN, fileName, projectOf, workRows } from './startWork.js';
 import { shownName } from './blankFile.js';
+import { bringBack, dropUnfinished, readUnfinished } from './unfinishedWork.js';
 import { t, useLanguage } from './i18n/index.js';
 
 // Friendly names for supplied examples when they appear in Recent.
@@ -75,6 +76,32 @@ function WorkList({ recent, drafts, onOpen, onRestore, onChanged }) {
   </>;
 }
 
+// What an agent made and never handed in: its app closed, or the Studio restarted. Kept 30 days.
+function UnfinishedList({ rows, onDone }) {
+  const [asking, setAsking] = useState(''), [problem, setProblem] = useState('');
+  const act = (work, done) => work.then(done).catch(error => setProblem(error.message));
+  if (!rows.length) return null;
+  return <>
+    <h2>{t('Unfinished agent work')}</h2>
+    {problem && <p className="start-note" role="alert">{problem}</p>}
+    <ul className="start-work" aria-label={t('Unfinished agent work')}>{rows.map(row => {
+      const steps = row.drafts.reduce((sum, draft) => sum + draft.steps, 0), name = row.drafts.length ? fileName(row.drafts.at(-1).source_path) : row.project;
+      return <li key={row.id} className="unsaved">
+        <span className="start-work-open" title={t('{client}, {when}: {files} files made, {steps} changes not handed in', { client: row.client, when: ago(row.at * 1000), files: row.files, steps })}>
+          <strong>{name}</strong><span className="start-work-project">{row.project}</span><span className="start-work-badge">{t('{files} files, {steps} changes', { files: row.files, steps })}</span>
+        </span>
+        {asking === row.id
+          ? <span className="start-work-actions" role="group" aria-label={t('Discard this work?')}><span>{t('Discard this work?')}</span>
+            <button type="button" className="danger" onClick={() => act(dropUnfinished(row.id), () => onDone(''))}>{t('Yes')}</button>
+            <button type="button" onClick={() => setAsking('')}>{t('No')}</button></span>
+          : <span className="start-work-actions">
+            <button type="button" className="go" title={t('Put its files back in the Library and open its changes as unsaved edits')} onClick={() => act(bringBack(row.id), found => onDone(found.open))}>{t('Bring back')}</button>
+            <button type="button" onClick={() => setAsking(row.id)}>{t('Discard')}</button></span>}
+      </li>;
+    })}</ul>
+  </>;
+}
+
 export default function StartScreen({ walkthrough = null, onLearn, onOpen, onRestore, onNewFile, onNewProject, onImportStep, onAbout, onClose, library = [] }) {
   useLanguage();   // a switch of the interface language shows at once
   const [version, setVersion] = useState(0);
@@ -82,6 +109,13 @@ export default function StartScreen({ walkthrough = null, onLearn, onOpen, onRes
   const exists = path => !library.length || known.has(path);
   const recent = useMemo(() => readRecent().filter(row => exists(row.path)), [version, known]);
   const drafts = useMemo(() => listDrafts(), [version]);
+  const [unfinished, setUnfinished] = useState([]);
+  useEffect(() => {
+    let gone = false;
+    readUnfinished().then(rows => { if (!gone) { setUnfinished(rows); setVersion(v => v + 1); } }).catch(() => {});      // an older server has no such route
+    return () => { gone = true; };
+  }, []);
+  const unfinishedDone = path => { readUnfinished().then(setUnfinished).catch(() => {}); setVersion(v => v + 1); if (path) onRestore(path); };
   const featured = FEATURED.filter(([path]) => exists(path));
   return <main className="start-screen" aria-label={t('Start')}>
     {onAbout && <button type="button" className={`icon-button start-about ${onClose ? 'with-close' : ''}`} title={t('About LOOM: what it is, who makes it, the research behind it')} aria-label={t('About LOOM')} onClick={onAbout}><Info size={16} /></button>}
@@ -95,6 +129,7 @@ export default function StartScreen({ walkthrough = null, onLearn, onOpen, onRes
       <button type="button" className="start-action" onClick={onImportStep}><FileInput size={22} /><span><strong>{t('Import STEP')}</strong><small>{t('A part or assembly from CATIA, SolidWorks, NX')}</small></span></button>
     </div>
     {featured.length > 0 && <><h2>{t('Featured')}</h2><FeaturedStrip items={featured} onOpen={onOpen} /></>}
+    <UnfinishedList rows={unfinished} onDone={unfinishedDone} />
     <h2>{t('Recent')}</h2>
     <WorkList recent={recent} drafts={drafts} onOpen={onOpen} onRestore={onRestore} onChanged={() => setVersion(v => v + 1)} />
   </main>;

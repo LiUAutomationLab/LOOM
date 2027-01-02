@@ -8,6 +8,7 @@ when one is open, else it needs `source_path`.
 from __future__ import annotations
 
 import base64
+import time
 from pathlib import Path
 
 from mtstudio.harness import outside_agent
@@ -156,7 +157,7 @@ def _submit(context: ToolContext, task, summary, model=''):
         except ToolError as error:
             said.append((str(error), error.hint))
     if said:
-        raise ToolError('\n\n'.join(text for text, _ in said), hint=said[0][1])
+        raise ToolError('\n\n'.join(text for text, _ in said), hint=said[0][1], steer=True)
     handed = []
     for draft in pending:
         context.state['draft'] = draft
@@ -175,7 +176,7 @@ def _submit(context: ToolContext, task, summary, model=''):
 def _look_at_build(context: ToolContext) -> None:
     """The round Studio's own agents get (design_agent._quality_round), for an outside one: its first hand-in comes back once with what makes
     the model hard to change. Handing in again goes through, mended or not."""
-    from mtstudio.harness import build_quality
+    from mtstudio.harness import build_quality, product_tools
     draft = context.state.get('draft')
     told = context.state.setdefault('quality_told', {})
     if draft is None or draft.source_path in told:
@@ -183,8 +184,11 @@ def _look_at_build(context: ToolContext) -> None:
     card = build_quality.of_draft(draft, edits=len(draft.script), created=not draft.base.strip())
     told[draft.source_path] = build_quality.new_faults(card)
     text = build_quality.round_text(card, build_quality.HAND_IN_AGAIN) if card else ''
+    compare = product_tools.compare_once(context, draft)
+    if compare:
+        raise ToolError('\n\n'.join(said for said in (text, compare) if said), hint='Mend with the draft tools, then studio_submit again: it goes through then.', steer=True)
     if text:
-        raise ToolError(text, hint='Mend with the draft tools, check with draft_measure model.quality, then studio_submit again.')
+        raise ToolError(text, hint='Mend with the draft tools, check with draft_measure model.quality, then studio_submit again.', steer=True)
 
 
 def _submit_one(context: ToolContext, task, summary, model=''):
@@ -208,7 +212,8 @@ def _task(context: ToolContext, source_path='', task=''):
     the part spec if there is one, and the project's drawing as a picture."""
     from mtstudio.harness import brief as briefs, design_agent, part_spec
     if not source_path and context.state.get('draft') is None:
-        raise ToolError('Name the model (source_path), or open it with draft_open first.', hint='studio_projects lists the models of each project.')
+        raise ToolError('Name the model (source_path), or open it with draft_open first.', hint='A new design: make its file first with file_new (kind, name, project, and new_project=true '
+                        'for a project of its own), then call studio_task again. A model there is: studio_projects lists them.')
     path, draft = _target(context, source_path)
     project = outside_agent.project_of(path)
     if not project:
@@ -246,6 +251,33 @@ def _task(context: ToolContext, source_path='', task=''):
     return result(data, [source('model', path)])
 
 
+def _continue(context: ToolContext, id=''):
+    """Go on with work that was never handed in: the agent's app closed, the session ran out or the Studio restarted (unfinished.py)."""
+    from mtstudio.harness import file_tools, unfinished
+    rows = unfinished.waiting(context)
+    shown = [{'id': row['id'], 'project': row['project'], 'by': row['client'], 'minutes_ago': round((time.time() - (row['at'] or 0)) / 60), 'files_made': row['files'], 'drafts': row['drafts'][:12]} for row in rows[:10]]
+    if not str(id or '').strip():
+        return result({'unfinished': shown, 'next': 'studio_continue(id="...") opens one as it was left. Take up only what the person asked you to go on with.' if shown else 'Nothing was left unfinished.'}, [source('unfinished', str(len(shown)))])
+    mine = [draft.source_path for draft in file_tools.drafts(context).values() if draft.script]
+    if mine:
+        raise ToolError(f'You have changes of your own open in {", ".join(mine[:3])}.', hint='Hand them in with studio_submit, or close them with file_close, then go on with the earlier work.')
+    try:
+        told = unfinished.take_up(context, str(id).strip())
+    except ValueError as error:
+        raise ToolError(str(error), hint='studio_continue() lists what there is.') from error
+    draft, part = context.state.get('draft'), product_part(context)
+    if draft is None:
+        return result({**told, 'next': 'Its files are back. Open one with draft_open.'}, [source('unfinished', str(id))])
+    return result({**told, 'current': draft.source_path, 'steps': len(draft.script), **({'open_part': part} if part else {}),
+                   'open_files': [{'source_path': path, 'steps': len(row.script)} for path, row in sorted(file_tools.drafts(context).items())],
+                   'next': f'product_state() shows the plan; {part} is still open.' if part else 'draft_state shows the model as it was left; product_state the plan, when it has one. Go on from there.'}, [source('model', draft.source_path)])
+
+
+def product_part(context: ToolContext) -> str:
+    from mtstudio.harness import product_tools
+    return product_tools.open_part(context)
+
+
 def _feature_record(context: ToolContext, id):
     from mtstudio.studio import feature_registry
     row = feature_registry.get(id)
@@ -257,7 +289,7 @@ def _feature_record(context: ToolContext, id):
 
 def register_all() -> None:
     register(Tool('studio.projects', 'List projects and models', 'The User Library projects an agent may open here, with their .mt models (paths relative to the library); main is the project\'s main model, the one the Library shows first. Start here to find the model to work on.',
-                  (Param('project', 'string', 'Only this project (optional)', False),), _projects, returns='{projects: [{project, main, models}], pinned}'))
+                  (Param('project', 'string', 'Only this project (optional)', False),), _projects, returns='{projects: [{project, main, models}], pinned}', example='studio_projects(project="Watch")'))
     register(Tool('studio.read_mt', 'Read a model\'s MT', 'The MT source of a model: of the open draft (as changed so far) when no path is given or the path is the draft\'s, else of the file on disk.',
                   (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),), _read_mt, returns='{source_path, from, mt, cut}',
                   example='studio_read_mt(source_path="User Library/Table/TableAssembly.mt")'))
@@ -267,17 +299,20 @@ def register_all() -> None:
                    Param('args', 'object', 'Its arguments (optional)', False, default={})),
                   _studio_measure, returns='{evaluator, revision, results: [{quantity, value, unit, low, high, status}]}', example='studio_measure(evaluator="geometry.mass", source_path="User Library/Demo/Plate.mt")'))
     register(Tool('studio.build', 'Build a model', 'Build a model (the open draft, or a file) with the kernel and report what it made: the bodies with material, volume and bounds in metres, warnings, and the outputs the model publishes. Changes nothing.',
-                  (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),), _build, returns='{builds, solids, bodies, warnings, outputs}'))
+                  (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),), _build, returns='{builds, solids, bodies, warnings, outputs}', example='studio_build(source_path="User Library/Project/Model.mt")'))
     register(Tool('studio.screenshot', 'Picture of a model', 'A shaded picture (PNG) of a model, the open draft or a file, from one side: iso, front, back, left, right, top or bottom. Use it to check that a change looks right.',
                   (Param('source_path', 'string', 'The model, relative to the library (optional when a draft is open)', False),
                    Param('view', 'string', 'Where to look from', False, enum=('iso', 'front', 'back', 'left', 'right', 'top', 'bottom'), default='iso'),
                    Param('width', 'integer', 'Picture width in pixels (64 to 1600)', False, default=800), Param('height', 'integer', 'Picture height in pixels (64 to 1600)', False, default=600),
                    Param('side', 'string', 'The same as view, in view_look\'s word', False, enum=('', 'iso', 'front', 'back', 'left', 'right', 'top', 'bottom'), default='')),
-                  _screenshot, returns='{image, view, size_m, bodies}'))
+                  _screenshot, returns='{image, view, size_m, bodies}', example='studio_screenshot(view="iso")'))
     register(Tool('studio.submit', 'Hand the draft in', 'Hand the changed draft in for a person to review: it is measured against the project brief and checked by the same guards as Studio\'s own agents, then shows in Studio under Agents > Proposals, where only a person can Apply or Reject it. Nothing is saved before that.',
                   (Param('task', 'string', 'What the change is for, in a sentence (the person reads this first)'), Param('summary', 'string', 'What you changed and why, briefly. Numbers you quote must be ones the tools showed you.'),
                    Param('model', 'string', 'The name of your model, such as "muse-ember-1.1": a person comparing proposals from several agents on one model tells them apart by it', False, default='')),
                   _submit, access='propose', returns='{run, status, guards, next}', example='studio_submit(task="Make the table 900 mm wide", summary="Set width to 900 mm; it builds and the legs still meet the top.")'))
+    register(Tool('studio.continue', 'Go on with unfinished work', 'Work an agent made here and never handed in (its app closed, or the Studio restarted). Without id: what there is. '
+                  'With id: its files and drafts are open again as they were left, in this session.', (Param('id', 'string', 'The id from the list', False, default=''),),
+                  _continue, access='propose', returns='{unfinished: [{id, project, by, minutes_ago, files_made, drafts}]}, or {current, steps, open_part, open_files, next}', example='studio_continue()'))
     register(Tool('studio.task', 'Start here: the task, its skill and its drawing', 'What Studio\'s own agents are handed before they start, for the model you will change: '
                   'the project brief (the requirements the hand-in is measured against), the skill that fits your task with a worked example that builds, '
                   'how to build (the tools in order), the part spec if there is one, and the project\'s drawing as a picture. Call it first, with your task in a sentence.',
@@ -286,7 +321,7 @@ def register_all() -> None:
                   _task, returns='{requirements, how_to_build, skills, drawings, part_spec, image, next}',
                   example='studio_task(source_path="User Library/CloudTest/Part.mt", task="build the part in the drawing")'))
     register(Tool('app.feature_record', 'Read a feature record', 'The whole record of one feature from the feature registry (by the id app_feature returned): what it does, its inputs, where it is in the ribbon, examples.',
-                  (Param('id', 'string', 'The record id, from app_feature'),), _feature_record, returns='{id, kind, name, where, ...}'))
+                  (Param('id', 'string', 'The record id, from app_feature'),), _feature_record, returns='{id, kind, name, where, ...}', example='app_feature_record(id="<id from app_feature>")'))
 
 
 register_all()

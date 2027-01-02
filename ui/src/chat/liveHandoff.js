@@ -48,17 +48,18 @@ export const onwardTask = (task, path, kind) => `${String(task || '').slice(0, 1
 export const partSource = (name, kind = 'part') => (STARTERS.find(row => row.id === kind) || STARTERS.find(row => row.id === 'part')).source.replace(/^(\s*MT\s+)[A-Za-z_]\w*/, `$1${name}`);
 
 // Make the new part's (or assembly's) file in `project`, named after the part ("wall hook" is WallHook.mt), or with the next free name when the words give
-// none or that name is taken. Returns its path.
-export async function createPartFile(api, project, words = '', kind = 'part') {
+// none or that name is taken. `fresh`: the project is made with it. Returns its path.
+export async function createPartFile(api, project, words = '', kind = 'part', fresh = false) {
   const make = async name => {
     const path = modelPath(project, name);
-    const created = await api('/api/library/create', { method: 'POST', body: JSON.stringify({ source_path: path, source: partSource(name, kind) }) });
+    const created = await api('/api/library/create', { method: 'POST', body: JSON.stringify({ source_path: path, source: partSource(name, kind), ...(fresh ? { create_project: true } : {}) }) });
     return created.entry?.source_path || path;
   };
   const named = camelName(String(words).split(/,|\b(?:with|for|that|having|which)\b/i)[0]);   // what it is, not its features: WallHookPlate
   if (named) {
     try { return await make(named); }
     catch (failure) { if (!/exist|taken|already/i.test(failure.message || '')) throw failure; }
+    if (fresh) return createPartFile(api, project, words, kind);   // the project was made meanwhile: the file goes in it
   }
   const free = await api(`/api/library/new-model?project=${encodeURIComponent(project)}`);
   return make(free.name);

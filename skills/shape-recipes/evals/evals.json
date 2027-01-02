@@ -1,0 +1,25 @@
+{
+  "skill": "shape-recipes",
+  "tasks": [
+    {
+      "id": "ridged-marker",
+      "prompt": "A faceted pointer 30 mm long: 3 mm wide at the root, 1 mm at the tip, with a ridge along the middle 0.9 mm high and edges 0.3 mm high at the root.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [41.0, 6]
+      },
+      "why": "A tapered blank under a roof-shaped prism, keeping what both share: 41.0 mm3 (example ridged_bar); a flat bar of that outline is 54 mm3"
+    },
+    {
+      "id": "trim-ring",
+      "prompt": "A turned trim ring with a lip over the glass: outside 48 mm, seat 40 mm, opening in the lip 36 mm, 6 mm high, lip 2 mm thick, the outside upright for 3 mm and then sloping in 3 mm to the top.",
+      "expect": {
+        "builds": true,
+        "bodies": 1,
+        "volume_mm3": [3144.7, 1]
+      },
+      "why": "Revolved section: pi*24^2*3 + the cone pi*3/3*(24^2+24*21+21^2) - pi*20^2*4 - pi*18^2*2 = 3144.7 mm3"
+    }
+  ]
+}

@@ -485,7 +485,7 @@ def register_all() -> None:
                   'and the bodies they selected. Use it when they say "this", "here" or "the selected face". Then view_move and view_pick work from that view. '
                   'Needs Follow agent turned on in their 3D view toolbar (it shares the window view). Changes nothing.',
                   (Param('width', 'integer', 'Picture width in pixels (64 to 1600)', False, default=800), Param('height', 'integer', 'Picture height in pixels (64 to 1600)', False, default=600)),
-                  _from_window, returns='{image, camera, selected, in_view, paths}'))
+                  _from_window, returns='{image, camera, selected, in_view, paths}', example='view_from_window(width=800, height=600)'))
 
 
 register_all()

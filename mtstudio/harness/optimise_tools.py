@@ -234,22 +234,22 @@ def register_all() -> None:
     register(Tool('optimise.check', 'Check a study before running it', 'Build the start design of the saved study (and, with ends, each variable at both ends of '
                   'its range): says whether it builds, how long a design takes and how long the whole run would take. Call it before optimise_start.',
                   (model, Param('ends', 'boolean', 'Also build each range end (slower)', False, default=False)), _check,
-                  returns='{state, problems, seconds, designs, estimate_seconds, ends}'))
+                  returns='{state, problems, seconds, designs, estimate_seconds, ends}', example='optimise_check(source_path="User Library/Table/TableAssembly.mt")'))
     register(Tool('optimise.start', 'Run the study', 'Start the saved study of a model in the background. One run at a time in a Studio. It builds copies of '
                   'the model: the model itself is not changed. With a stress among the goals or limits, the start and the best designs are solved with Fitted at the end and the winner is named from those. '
-                  'Follow it with optimise_status.', (model, Param('long', 'boolean', 'The person agreed to a run expected to take more than about 10 minutes', False, default=False)), _start, access='propose', returns='{id, state}'))
+                  'Follow it with optimise_status.', (model, Param('long', 'boolean', 'The person agreed to a run expected to take more than about 10 minutes', False, default=False)), _start, access='propose', returns='{id, state}', example='optimise_start(source_path="User Library/Table/TableAssembly.mt")'))
     register(Tool('optimise.status', 'How a run is going', 'State, designs made of the budget, how many built and met every limit, time per design and time left. '
                   'With wait (seconds, up to 60) it waits for progress first.', (model, run, Param('wait', 'integer', 'Seconds to wait for progress', False, default=0)),
-                  _status, returns='{run, state, made, budget, built, feasible, seconds_per_design, seconds_left}'))
+                  _status, returns='{run, state, made, budget, built, feasible, seconds_per_design, seconds_left}', example='optimise_status(source_path="User Library/Table/TableAssembly.mt", wait=30)'))
     register(Tool('optimise.results', 'The best designs of a run', 'The best designs nearest the ideal first: their values, goals, each limit with its margin, '
                   'and notes such as a variable at the end of its range (a wider range may do better). weights {response: number} make a goal count more.',
                   (model, run, Param('count', 'integer', 'How many designs (default 5)', False, default=5),
                    Param('weights', 'object', 'How much each goal counts, {response: weight}', False, default={})), _results,
-                  returns='{run, best: [{design, values, parameters, goals, feasible, limits, notes}], next}'))
+                  returns='{run, best: [{design, values, parameters, goals, feasible, limits, notes}], next}', example='optimise_results(source_path="User Library/Table/TableAssembly.mt", count=5)'))
     register(Tool('optimise.stop', 'Stop a run', 'Stop the run (the design being built stops too). Every design it made is kept.', (model, run), _stop,
-                  access='propose', returns='{id, state}'))
+                  access='propose', returns='{id, state}', example='optimise_stop(source_path="User Library/Table/TableAssembly.mt")'))
     register(Tool('optimise.sensitivity', 'Which variables matter', 'From a response surface fitted to a run: for each response, how much of its spread each '
-                  'variable causes alone (first) and with its interactions (total).', (model, run), _sensitivity, returns='{indices: {response: {variable: {first, total}}}, fit}'))
+                  'variable causes alone (first) and with its interactions (total).', (model, run), _sensitivity, returns='{indices: {response: {variable: {first, total}}}, fit}', example='optimise_sensitivity(source_path="User Library/Table/TableAssembly.mt")'))
 
 
 register_all()

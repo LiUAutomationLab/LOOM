@@ -119,7 +119,7 @@ def _thermal_check(context, source_path: str, heat_case: dict, size: float = 0, 
 def register_all():
     register(Tool('loads.list', 'List load cases', 'The load cases of the project: supports, loads, self-weight, factors and combinations. Use them by name in structure_check '
                   'and in a structure.frame requirement.', (Param('source_path', 'string', 'A model of the project, such as User Library/Frames/Rack.mt', False),), _list,
-                  returns='{project, cases: [{name, supports, loads, line_loads, gravity, factor, combine}], fixity}'))
+                  returns='{project, cases: [{name, supports, loads, line_loads, gravity, factor, combine}], fixity}', example='loads_list(source_path="User Library/Frames/Rack.mt")'))
     register(Tool('loads.save', 'Keep a load case', 'Keep a load case in the project, under a name, for the frame check. Points in metres on member centre lines, forces in newtons. '
                   'fixity is fixed, pinned, roller_x, roller_y or roller_z (the roller moves along that axis). Self-weight: "gravity": true, or a factor. "factor" scales the case; '
                   '"combine" {name: factor} adds saved cases.',
@@ -129,8 +129,8 @@ def register_all():
                   example='loads_save(name="lift", source_path="User Library/Frames/Rack.mt", case={"supports": [{"at": [0, 0, 0], "fixity": "fixed"}], "loads": [{"at": [0.4, 0.3, 0], "force": [0, 0, -500]}], "gravity": true})'))
     register(Tool('structure.ready', 'Ready to run?', 'Before a frame check: does the model build, are members found, has every member a material, is every support and load on a member. '
                   'Runs no solve.', (Param('source_path', 'string', 'The model, a weldment frame'), Param('case', 'string', 'A saved case name', False),
-                                     Param('case_def', 'object', 'A case not saved, as loads_save takes', False, default={})), _ready,
-                  returns='{ready, checks: [{label, ok, detail}]}'))
+                                     Param('case_def', 'object', 'A case not saved: supports and loads, as loads_list shows them', False, default={})), _ready,
+                  returns='{ready, checks: [{label, ok, detail}]}', example='structure_ready(source_path="User Library/Frames/Rack.mt")'))
     register(Tool('structure.check', 'Frame check', 'Run the frame check of a weldment frame under a load case: the safety factor (the smaller of yield and buckling) and what sets it, '
                   'the buckling factor, the most stress and movement, the mass, the most used members, reactions, and checks a person can make by hand.',
                   (Param('source_path', 'string', 'The model, a weldment frame'), Param('case', 'string', 'A saved case name', False),
@@ -153,7 +153,7 @@ def register_all():
                   example='thermal_check(source_path="User Library/Brackets/Bracket.mt", heat_case={"heat": [{"at": [0.1, 0, 0.01], "normal": [1, 0, 0], "watts": 5}], "convection": [{"h": 10, "ambient": 20}]})'))
     solver_param = Param('solver', 'string', 'fitted (the usual one): the exact shape in curved tetrahedra on two mesh sizes, about a minute; quick: equal cubes, seconds, rough at holes, fillets and curved faces. When fitted cannot run, say why and ask the person before using quick', False, default='fitted')
     register(Tool('solid.ready', 'Ready to run Solid stress?', 'Before Solid stress: does the model build, is the solver on this computer, is the part held and loaded. Runs no solve.',
-                  (*case_params, solver_param), _solid_ready, returns='{ready, checks: [{label, ok, detail}], size}'))
+                  (*case_params, solver_param), _solid_ready, returns='{ready, checks: [{label, ok, detail}], size}', example='solid_ready(source_path="User Library/Project/Model.mt")'))
     register(Tool('solid.check', 'Solid stress', 'Linear stress of solid parts, on a fitted mesh (the usual one: also how much the peak moved between two meshes) or on cubes (quick): the most von Mises stress and where, the safety factor against yield, the most '
                   'movement, the lowest natural frequencies, and whether the reactions carry the loads. Peaks at sharp corners and support edges grow with finer cubes.',
                   (*case_params, solver_param, Param('modes', 'number', 'Natural frequencies to find (0: none)', False, default=1)), _solid_check,

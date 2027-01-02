@@ -10,6 +10,9 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
+INSIDES = ('architecture and MT', 'The system in one picture', 'in-memory representations', 'Python files', 'Open and inspect a class', 'Edit, preview, and save', 'Reuse or extract a class',
+           'Nodes, source and indexing', 'Boundaries worth remembering', 'workspace orchestration', 'parsing, compilation, and generation', 'recipes, evaluation, and reuse',
+           'The older geometry model', 'What the editor gets back', 'Added in work package', 'Compatibility forms')      # parts of the MT guide for who works on the app, not in it
 KINDS = ('ribbon', 'setting', 'behaviour', 'class')   # what a person can use (help_agent.FOR_PEOPLE); 'command'/'tool' rows are the agents' layer
 HEAD = ('You are the helper inside LOOM, a parametric CAD application where every feature is a line of MT code. Below is the complete LOOM '
         'manual. Answer only from it. Name the real button and where it is (workspace > tab > group > button, and its key). If the manual does not '
@@ -21,13 +24,15 @@ def _line(row: dict) -> str:
     from mtstudio.studio import feature_registry
     detail = row.get('detail') if isinstance(row.get('detail'), dict) else {}
     where = feature_registry.where(row)
+    if row.get('kind') in ('ribbon', 'setting'):      # "... > Draw / Circle > 2-point circle": the button's name stands in front already
+        where = where.removesuffix(f" > {row['name']}")
     keys = f" (key {row['keys']})" if row.get('keys') else ''
     use = (detail.get('use_when') or '').strip()
     summary = re.sub(r'\s+', ' ', str(row.get('summary') or '')).strip()
     if row.get('kind') == 'class':   # 700 classes: the name and what it is is enough to point at one (the class reference has the rest)
         return f"- {row['name']}: {summary[:60]}"
-    if len(summary) > 230:      # a setting's whole story: its first part is enough, and the manual must fit a 128K model
-        summary = summary[:230].rsplit(' ', 1)[0] + ' ...'
+    if len(summary) > 190:      # a setting's whole story: its first part is enough, and the manual must fit a 128K model
+        summary = summary[:190].rsplit(' ', 1)[0] + ' ...'
     return f"- {row['name']}{keys}: {where}. {summary}" + (f' Use when: {use}' if use and len(summary) < 60 else '')   # (to fit ~80K tokens)
 
 
@@ -37,7 +42,7 @@ def text() -> str:
     from mtstudio.studio import feature_registry, studio_help
     rows = [row for row in feature_registry.load()['features'] if row.get('kind') in KINDS and (row.get('status') or 'built') == 'built']
     parts = [HEAD]
-    for kind, title in (('ribbon', 'Ribbon buttons (name (key): where. what it does)'), ('setting', 'Preferences'), ('behaviour', 'How the app behaves'),
+    for kind, title in (('ribbon', 'Ribbon buttons (name (key): workspace > tab > group it is in. what it does)'), ('setting', 'Preferences'), ('behaviour', 'How the app behaves'),
                         ('class', 'MT library classes (usable in MT code)')):
         lines = sorted({_line(row) for row in rows if row['kind'] == kind})
         parts.append(f'\n## {title}\n' + '\n'.join(lines))
@@ -45,6 +50,8 @@ def text() -> str:
     for title, body, source in studio_help._static_corpus():
         if source.startswith('FAQ'):
             faq.append(f'Q: {title}\nA: {body}')
+        elif source.startswith(('MT guide', 'MT grammar', 'Sketch language')) and any(words in title for words in INSIDES):
+            continue
         elif source.startswith(('MT grammar', 'MT guide', 'Sketch language')):   # (the tutorials' steps repeat the buttons and the FAQ: left out to fit)
             guides.append(f'### {title} ({source})\n{body[:900]}')
     parts.append('\n## Frequently asked questions\n' + '\n\n'.join(faq))

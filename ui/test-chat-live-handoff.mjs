@@ -45,3 +45,16 @@ assert.equal(takeHandoff('b.mt', 1001).pointed, 'These are in a.mt');
 const { openCodeMessage } = await import('./src/chat/openCodeChoice.js');
 assert.equal(openCodeMessage('thicker', { note: 'a table' }), 'thicker\n\na table');
 console.log('chat live handoff, what was pointed at: ok');
+
+// 2027-01-02: the person wants it in a project of its own: the file and its project are made in one call
+const sent = [];
+const library = there => async (route, options) => {
+  const body = JSON.parse(options.body); sent.push(body);
+  if (body.create_project && there) throw new Error('A project called Watch already exists');
+  return {};
+};
+assert.equal(await createPartFile(library(false), 'Watch', 'WatchAssembly', 'assembly', true), 'User Library/Watch/WatchAssembly.mt');
+assert.equal(sent[0].create_project, true);
+assert.equal(await createPartFile(library(true), 'Watch', 'WatchAssembly', 'assembly', true), 'User Library/Watch/WatchAssembly.mt');   // made meanwhile: it goes in it
+assert.equal(sent.at(-1).create_project, undefined);
+console.log('chat live handoff, a new project: ok');

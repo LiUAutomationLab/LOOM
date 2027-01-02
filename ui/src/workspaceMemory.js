@@ -33,10 +33,16 @@ export function forgetRecent(path, storage = defaultStorage()) {
   return rows;
 }
 
+// A second copy of every draft on disk (unfinishedWork.js sets where): a browser that loses its storage does not lose the work.
+let mirror = null;
+const mirrored = new Set();
+export function setDraftMirror(send) { mirror = send; }
+
 // A draft is only worth recovering when it differs from what is on disk.
 export function saveDraft(path, source, savedSource, storage = defaultStorage(), now = Date.now()) {
   if (!path || typeof source !== 'string') return false;
   if (source === savedSource) { clearDraft(path, storage); return false; }
+  if (mirror) { mirrored.add(path); mirror(path, source, now); }
   if (source.length > MAX_DRAFT_CHARS) return false;
   return guard(() => { storage.setItem(DRAFT_PREFIX + path, JSON.stringify({ path, source, savedAt: now })); return true; }, false);
 }
@@ -49,7 +55,21 @@ export function readDraft(path, storage = defaultStorage()) {
 }
 
 export function clearDraft(path, storage = defaultStorage()) {
+  if (mirror && (mirrored.delete(path) || readDraft(path, storage))) mirror(path, null);
   guard(() => storage.removeItem(DRAFT_PREFIX + path));
+}
+
+// The copies on disk that this browser does not have come in marked `disk`; a marked one that is gone from the disk was saved elsewhere, and goes.
+export function takeDiskDrafts(rows, storage = defaultStorage()) {
+  const there = new Set(rows.map(row => row.path));
+  let changed = false;
+  for (const { path } of listDrafts(storage)) if (readDraft(path, storage)?.disk && !there.has(path)) { guard(() => storage.removeItem(DRAFT_PREFIX + path)); changed = true; }
+  for (const { path, source, savedAt } of rows) {
+    const own = readDraft(path, storage);
+    if (own && (!own.disk || own.savedAt >= savedAt)) continue;
+    guard(() => { storage.setItem(DRAFT_PREFIX + path, JSON.stringify({ path, source, savedAt, disk: true })); changed = true; });
+  }
+  return changed;
 }
 
 export function listDrafts(storage = defaultStorage()) {

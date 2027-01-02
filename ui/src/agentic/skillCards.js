@@ -1,5 +1,5 @@
 import { HeartPulse, BookOpen, SearchCheck, Waves, BadgeCheck, Blocks, Bolt, Box, Bug, ClipboardCheck, Cog, Eye, Factory, FileInput, FileSearch, FileText, Handshake, History, Layers, Lightbulb,
-  ListChecks, NotebookPen, Package, Palette, PencilRuler, Ruler, RotateCw, Scale, SlidersHorizontal, Sparkles, Spline, SquarePen, Target, Wrench, Zap, Drill, Network, GraduationCap, Plug } from 'lucide-react';
+  ListChecks, NotebookPen, Package, Palette, PencilRuler, Ruler, RotateCw, Scale, Shapes, SlidersHorizontal, Sparkles, Spline, SquarePen, Target, Wrench, Zap, Drill, Network, GraduationCap, Plug } from 'lucide-react';
 
 // The Skills page: the icon on the header of a skill's card, and what the card says while it is short.
 const OF_SKILL = {
@@ -8,7 +8,7 @@ const OF_SKILL = {
   'design-architecture': Network, 'design-intent': Lightbulb, 'drawing-to-part': Ruler, 'editing-imported-models': FileInput, 'fasteners-and-standard-parts': Bolt, 'machined-part': Drill,
   'manufacturability-review': Factory, mechanisms: Cog, 'model-editing': SquarePen, 'moulded-part': Package, 'optimise-a-design': Target, 'part-modelling': Box,
   'record-a-source': NotebookPen, 'repair-a-model': Wrench, 'report-a-bug': Bug, 'requirements-from-a-brief': BadgeCheck, 'sheet-metal-part': Layers,
-  'sketch-language': FileText, sketching: Spline, 'solid-fillet-edges': Sparkles, 'tolerances-and-fits': Scale, 'turned-part': RotateCw,
+  'shape-recipes': Shapes, 'sketch-language': FileText, sketching: Spline, 'solid-fillet-edges': Sparkles, 'tolerances-and-fits': Scale, 'turned-part': RotateCw,
   weldment: Zap, 'working-with-the-designer': Handshake, 'write-from-the-product': FileText, 'write-a-skill': GraduationCap, 'write-a-plugin': Plug,
 };
 export const skillIcon = skill => OF_SKILL[skill.name] || BookOpen;
